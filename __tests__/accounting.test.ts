@@ -34,6 +34,16 @@ import {
   deleteJournalEntryAction,
   postJournalEntryAction,
   generateJournalEntryNumber,
+  getRetainerContracts,
+  createRetainerContractAction,
+  updateRetainerContractAction,
+  toggleRetainerStatusAction,
+  deleteRetainerContractAction,
+  getRecurringExpenses,
+  createRecurringExpenseAction,
+  updateRecurringExpenseAction,
+  toggleRecurringExpenseStatusAction,
+  deleteRecurringExpenseAction,
 } from '@/lib/actions/accounting'
 
 
@@ -1176,6 +1186,88 @@ describe('Accounting Module - Income & Expense Integration with Ledger', () => {
 
     expect(updatedRent.current_balance).toBe(prevRentBal + 25000)
     expect(updatedBank.current_balance).toBe(prevBankBal - 25000)
+  })
+
+  describe('Recurring Expenses and Retainer Contracts Actions', () => {
+    it('should create, update, and manage recurring expenses', async () => {
+      // 1. Create
+      const created = await createRecurringExpenseAction({
+        internal_name: 'Figma Subscription',
+        vendor_name: 'Figma Inc',
+        monthly_amount: 3500,
+        category: 'Software',
+        first_payment_date: '2026-11-01',
+        due_day_of_month: 5,
+        status: 'Active',
+      })
+      expect(created.success).toBe(true)
+      expect(created.data?.id).toBeDefined()
+      expect(created.data?.internal_name).toBe('Figma Subscription')
+      const ruleId = created.data!.id
+
+      // 2. Update
+      const updated = await updateRecurringExpenseAction({
+        id: ruleId,
+        internal_name: 'Figma Enterprise Subscription',
+        monthly_amount: 5500,
+        category: 'Software',
+        due_day_of_month: 10,
+      })
+      expect(updated.success).toBe(true)
+      expect(updated.data?.internal_name).toBe('Figma Enterprise Subscription')
+      expect(updated.data?.monthly_amount).toBe(5500)
+      expect(updated.data?.due_day_of_month).toBe(10)
+
+      // 3. Verify in list
+      const list = await getRecurringExpenses()
+      const found = list.data?.find((r) => r.id === ruleId)
+      expect(found).toBeDefined()
+      expect(found?.internal_name).toBe('Figma Enterprise Subscription')
+      expect(found?.monthly_amount).toBe(5500)
+
+      // 4. Delete
+      const deleted = await deleteRecurringExpenseAction(ruleId)
+      expect(deleted.success).toBe(true)
+    })
+
+    it('should create, update, and manage retainer contracts', async () => {
+      // 1. Create
+      const created = await createRetainerContractAction({
+        contract_name: 'Website Maintenance Retainer',
+        client_name: 'Acme Corp',
+        service: 'Hosting & Website Maintaince',
+        monthly_price: 25000,
+        start_date: '2026-11-01',
+        status: 'Active',
+      })
+      expect(created.success).toBe(true)
+      expect(created.data?.id).toBeDefined()
+      expect(created.data?.contract_name).toBe('Website Maintenance Retainer')
+      const contractId = created.data!.id
+
+      // 2. Update
+      const updated = await updateRetainerContractAction({
+        id: contractId,
+        contract_name: 'Comprehensive Web & App Support Retainer',
+        monthly_price: 35000,
+        service: 'Software Development',
+      })
+      expect(updated.success).toBe(true)
+      expect(updated.data?.contract_name).toBe('Comprehensive Web & App Support Retainer')
+      expect(updated.data?.monthly_price).toBe(35000)
+      expect(updated.data?.service).toBe('Software Development')
+
+      // 3. Verify in list
+      const list = await getRetainerContracts()
+      const found = list.data?.find((r) => r.id === contractId)
+      expect(found).toBeDefined()
+      expect(found?.contract_name).toBe('Comprehensive Web & App Support Retainer')
+      expect(found?.monthly_price).toBe(35000)
+
+      // 4. Delete
+      const deleted = await deleteRetainerContractAction(contractId)
+      expect(deleted.success).toBe(true)
+    })
   })
 })
 

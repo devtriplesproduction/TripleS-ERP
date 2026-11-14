@@ -76,7 +76,7 @@ export function CreateReceivableModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-card border border-border rounded-xl shadow-2xl p-6 sm:p-7 overflow-hidden text-card-foreground">
+      <div className="relative w-full max-w-lg bg-card border border-border rounded-md shadow-2xl p-6 sm:p-7 overflow-hidden text-card-foreground">
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div>
@@ -90,7 +90,7 @@ export function CreateReceivableModal({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="rounded-lg h-8 w-8 text-muted-foreground hover:text-foreground"
+            className="rounded-md h-8 w-8 text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -149,7 +149,7 @@ export function CreateReceivableModal({
                   type="date"
                   value={expectedDate}
                   onChange={(e) => setExpectedDate(e.target.value)}
-                  className="rounded-lg h-9 text-sm pl-9"
+                  className="rounded-md h-9 text-sm pl-9"
                   required
                 />
                 <Calendar className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
@@ -160,26 +160,22 @@ export function CreateReceivableModal({
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">Collection Status</Label>
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <Button
                 type="button"
+                variant={status === 'Overdue' ? 'default' : 'outline'}
                 onClick={() => setStatus('Overdue')}
-                className={`py-2 px-3 text-xs font-medium rounded-lg border transition-all text-center ${status === 'Overdue'
-                  ? 'bg-red-500/15 border-red-500/40 text-red-400 font-semibold shadow-xs'
-                  : 'bg-muted/40 border-border text-muted-foreground hover:bg-muted/70'
-                  }`}
+                className="py-2 px-3 text-xs font-semibold rounded-md text-center h-9"
               >
                 Overdue
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant={status === 'On Hold' ? 'default' : 'outline'}
                 onClick={() => setStatus('On Hold')}
-                className={`py-2 px-3 text-xs font-medium rounded-lg border transition-all text-center ${status === 'On Hold'
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-400 font-semibold shadow-xs'
-                  : 'bg-muted/40 border-border text-muted-foreground hover:bg-muted/70'
-                  }`}
+                className="py-2 px-3 text-xs font-semibold rounded-md text-center h-9"
               >
                 On Hold
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -191,7 +187,7 @@ export function CreateReceivableModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Promised payment after invoice revision"
-              className="rounded-lg h-9 text-sm"
+              className="rounded-md h-9 text-sm"
             />
           </div>
 
@@ -202,14 +198,14 @@ export function CreateReceivableModal({
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-lg text-xs h-9 px-5 font-semibold hover:bg-transparent hover:text-foreground"
+              className="rounded-md text-xs h-9 px-5 font-semibold"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="rounded-lg text-xs h-9 px-6 font-semibold shadow-xs hover:bg-primary"
+              className="rounded-md text-xs h-9 px-6 font-semibold shadow-xs"
             >
               {loading ? 'Saving...' : 'Save Receivable'}
             </Button>

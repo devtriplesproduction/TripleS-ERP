@@ -2,11 +2,11 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
+import { PageHeader } from '@/components/PageHeader'
 import {
   Calendar,
   Plus,
-  RefreshCw,
   TrendingUp,
   Activity,
   Wallet,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { AccountingDashboardData } from '@/types/accounting'
 import { AccountingNavTabs } from './AccountingNavTabs'
+import { PerformanceTrendChart } from './PerformanceTrendChart'
 import { createIncomeAction, createExpenseAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -77,7 +78,6 @@ export function AccountingDashboardView({
 }: AccountingDashboardViewProps) {
   // Add Transaction Modal State
   const [isNewEntryOpen, setIsNewEntryOpen] = useState(false)
-  const [isSyncing, setIsSyncing] = useState(false)
 
   // Forecast filter
   const [forecastDays, setForecastDays] = useState<'30D' | '60D' | '90D'>('30D')
@@ -102,14 +102,6 @@ export function AccountingDashboardView({
   const [isPaymentViaOpen, setIsPaymentViaOpen] = useState(false)
   const [isStatusOpen, setIsStatusOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(val)
-  }
 
   // Display calculations
   const totalRevenue = data.totalIncome > 0 ? data.totalIncome : 1818829
@@ -277,15 +269,6 @@ export function AccountingDashboardView({
     },
   ]
 
-  // Handle Sync QuoteForge
-  const handleSyncQuoteForge = () => {
-    setIsSyncing(true)
-    setTimeout(() => {
-      setIsSyncing(false)
-      toast.success('QuoteForge revenue and estimates synced successfully!')
-    }, 1000)
-  }
-
   // Handle Form Submit
   const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -356,120 +339,85 @@ export function AccountingDashboardView({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Nav Tabs */}
-      <AccountingNavTabs />
-
-      {/* Header Section: Greeting & Top Action Buttons (common Button, NO orange color) */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-            Good Morning, Founder.
-          </h1>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-            <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-            <span className="font-semibold uppercase tracking-wider text-[11px]">TODAY</span>
-            <span>·</span>
-            <span>Tuesday, November 10</span>
-          </div>
-        </div>
-
-        {/* Action Buttons using common Button component */}
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleSyncQuoteForge}
-            disabled={isSyncing}
-            className="rounded-lg"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>Sync QuoteForge</span>
-          </Button>
-
+      {/* Page Header reusing common PageHeader and project font sizes/styles */}
+      <PageHeader
+        title="Accounting Dashboard"
+        subtitle="Manage revenue streams, operational expenses, and cashflow overview."
+        actions={
           <Button
             type="button"
             variant="default"
             size="sm"
             onClick={() => setIsNewEntryOpen(true)}
-            className="rounded-lg"
+            className="rounded-md h-9 px-4 text-xs font-semibold"
           >
             <Plus className="w-4 h-4 mr-1.5" />
             <span>Add Transaction</span>
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      {/* Top 3 KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Top Nav Tabs */}
+      <AccountingNavTabs />
+
+      {/* Top 3 KPI Cards - Matching project dashboard stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
         {/* TOTAL REVENUE */}
-        <Card className="relative overflow-hidden border-border shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                TOTAL REVENUE
+        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all">
+          <CardContent className="p-5 flex items-start justify-between">
+            <div className="space-y-2 min-w-0">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block truncate">
+                Total Revenue
               </span>
-              <div className="text-muted-foreground/30">
-                <TrendingUp className="w-7 h-7" />
-              </div>
-            </div>
-            <div className="mt-2">
-              <p className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-mono">
                 {formatCurrency(totalRevenue)}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Inferred from Income
               </p>
-              <div className="mt-3">
-                <Badge variant="outline" className="text-[11px] font-normal">
-                  Inferred from Income
-                </Badge>
-              </div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0 border border-primary/20">
+              <TrendingUp className="w-5 h-5" />
             </div>
           </CardContent>
         </Card>
 
         {/* TOTAL EXPENSES */}
-        <Card className="relative overflow-hidden border-border shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                TOTAL EXPENSES
+        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all">
+          <CardContent className="p-5 flex items-start justify-between">
+            <div className="space-y-2 min-w-0">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block truncate">
+                Total Expenses
               </span>
-              <div className="text-muted-foreground/30">
-                <Activity className="w-7 h-7" />
-              </div>
-            </div>
-            <div className="mt-2">
-              <p className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-mono">
                 {formatCurrency(totalExpenses)}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Real-time tracking
               </p>
-              <div className="mt-3">
-                <Badge variant="outline" className="text-[11px] font-normal">
-                  Real-time
-                </Badge>
-              </div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-muted text-muted-foreground shrink-0 border border-border">
+              <Activity className="w-5 h-5" />
             </div>
           </CardContent>
         </Card>
 
         {/* NET PROFIT */}
-        <Card className="relative overflow-hidden border-border shadow-sm">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                NET PROFIT
+        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all">
+          <CardContent className="p-5 flex items-start justify-between">
+            <div className="space-y-2 min-w-0">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block truncate">
+                Net Profit
               </span>
-              <div className="text-muted-foreground/30">
-                <Wallet className="w-7 h-7" />
-              </div>
-            </div>
-            <div className="mt-2">
-              <p className="text-3xl font-extrabold text-foreground tracking-tight font-mono">
+              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-mono">
                 {formatCurrency(netProfit)}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                {marginPct}% Margin
               </p>
-              <div className="mt-3">
-                <Badge variant="outline" className="text-[11px] font-normal">
-                  {marginPct}% Margin
-                </Badge>
-              </div>
+            </div>
+            <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0 border border-emerald-500/20">
+              <Wallet className="w-5 h-5" />
             </div>
           </CardContent>
         </Card>
@@ -478,18 +426,23 @@ export function AccountingDashboardView({
       {/* Middle Row: Cashflow Forecast & Expecting/Upcoming Bills */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Cashflow Forecast (7 Cols) */}
-        <Card className="lg:col-span-7 border-border shadow-sm bg-card">
+        <Card className="lg:col-span-7 border-border shadow-xs bg-card rounded-xl">
           <CardContent className="p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-foreground">Cashflow Forecast</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Projected liquidity for {currentForecast.horizonLabel}
-                </p>
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-500 shrink-0">
+                  <TrendingUp className="w-4 h-4 text-orange-500" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-foreground">Cashflow Forecast</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Projected liquidity for {currentForecast.horizonLabel}
+                  </p>
+                </div>
               </div>
 
               {/* 30D / 60D / 90D Square Toggle Tabs */}
-              <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border self-start sm:self-auto">
+              <div className="flex items-center bg-muted/60 p-1 rounded-lg border border-border self-start sm:self-auto gap-1">
                 {(['30D', '60D', '90D'] as const).map((d) => {
                   const isActive = forecastDays === d
                   return (
@@ -498,10 +451,10 @@ export function AccountingDashboardView({
                       type="button"
                       onClick={() => setForecastDays(d)}
                       className={cn(
-                        "h-7 px-3 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                        "h-7 px-3 text-xs font-semibold rounded-md transition-none cursor-pointer flex items-center justify-center",
                         isActive
-                          ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                          ? "bg-orange-500 text-white shadow-xs font-bold"
+                          : "text-muted-foreground hover:text-foreground"
                       )}
                     >
                       {d}
@@ -512,24 +465,24 @@ export function AccountingDashboardView({
             </div>
 
             {/* Projected Summary KPIs for the chosen horizon */}
-            <div className="grid grid-cols-3 gap-2.5 pt-1">
-              <div className="bg-muted/30 border border-border/60 rounded-lg p-2.5">
-                <span className="text-[11px] font-medium text-muted-foreground block">Projected Inflow</span>
-                <span className="text-sm font-bold font-mono text-emerald-500">
+            <div className="grid grid-cols-3 gap-3 pt-1 w-full">
+              <div className="bg-muted/30 border border-border/60 rounded-lg p-3">
+                <span className="text-xs font-medium text-muted-foreground block">Projected Inflow</span>
+                <span className="text-sm font-bold font-mono text-emerald-500 mt-0.5 block">
                   +{formatCurrency(currentForecast.projectedInflow)}
                 </span>
               </div>
-              <div className="bg-muted/30 border border-border/60 rounded-lg p-2.5">
-                <span className="text-[11px] font-medium text-muted-foreground block">Projected Outflow</span>
-                <span className="text-sm font-bold font-mono text-foreground">
+              <div className="bg-muted/30 border border-border/60 rounded-lg p-3">
+                <span className="text-xs font-medium text-muted-foreground block">Projected Outflow</span>
+                <span className="text-sm font-bold font-mono text-foreground mt-0.5 block">
                   -{formatCurrency(currentForecast.projectedOutflow)}
                 </span>
               </div>
-              <div className="bg-muted/30 border border-border/60 rounded-lg p-2.5">
-                <span className="text-[11px] font-medium text-muted-foreground block">Net Forecast</span>
+              <div className="bg-muted/30 border border-border/60 rounded-lg p-3">
+                <span className="text-xs font-medium text-muted-foreground block">Net Forecast</span>
                 <span className={cn(
-                  "text-sm font-bold font-mono",
-                  currentForecast.netProjection >= 0 ? "text-primary font-bold" : "text-destructive"
+                  "text-sm font-bold font-mono mt-0.5 block",
+                  currentForecast.netProjection >= 0 ? "text-orange-500" : "text-destructive"
                 )}>
                   {currentForecast.netProjection >= 0 ? '+' : ''}
                   {formatCurrency(currentForecast.netProjection)}
@@ -542,8 +495,8 @@ export function AccountingDashboardView({
               <svg className="w-full h-full overflow-visible" viewBox="0 0 500 180" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="forecastGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="currentColor" className="text-primary" stopOpacity="0.3" />
-                    <stop offset="100%" stopColor="currentColor" className="text-primary" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="#f97316" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="#f97316" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
                 {/* Dashed Horizontal Grid Lines */}
@@ -562,10 +515,10 @@ export function AccountingDashboardView({
                 <path
                   d={currentForecast.linePath}
                   fill="none"
-                  stroke="currentColor"
-                  className="text-foreground transition-all duration-300"
+                  stroke="#f97316"
                   strokeWidth="2.5"
                   strokeLinecap="round"
+                  className="transition-all duration-300"
                 />
 
                 {/* Peak Point Marker */}
@@ -573,13 +526,14 @@ export function AccountingDashboardView({
                   cx={currentForecast.peakX}
                   cy={currentForecast.peakY}
                   r="5"
-                  className="fill-card stroke-primary transition-all duration-300"
+                  stroke="#f97316"
                   strokeWidth="2.5"
+                  className="fill-card transition-all duration-300"
                 />
               </svg>
 
               {/* Dynamic Timeline Axis based on selected horizon */}
-              <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground pt-2.5 px-1 border-t border-border/40">
+              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground pt-3 px-1 border-t border-border/40">
                 {currentForecast.timeline.map((dateStr, idx) => (
                   <span key={idx}>{dateStr}</span>
                 ))}
@@ -589,7 +543,7 @@ export function AccountingDashboardView({
         </Card>
 
         {/* Expecting / Upcoming Bills (5 Cols) */}
-        <Card className="lg:col-span-5 border-border shadow-sm">
+        <Card className="lg:col-span-5 border-border shadow-xs bg-card rounded-xl">
           <CardContent className="p-5 space-y-4">
             {/* Tabs Header */}
             <div className="flex items-center gap-4 border-b border-border pb-2 text-xs font-semibold">
@@ -621,32 +575,32 @@ export function AccountingDashboardView({
             </div>
 
             {/* Tab content list */}
-            <div className="space-y-3 max-h-56 overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
               {(activeBillTab === 'expecting' ? expectingItems : upcomingBills).map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between p-2 rounded-xl hover:bg-muted/40 transition-colors"
+                  className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted/40 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-7 h-7 rounded-full border-2 border-border flex items-center justify-center shrink-0">
-                      <div className="w-2.5 h-2.5 rounded-full bg-muted-foreground/60" />
+                    <div className="w-7 h-7 rounded-md border border-border/80 flex items-center justify-center shrink-0 bg-muted/30">
+                      <div className="w-2 h-2 rounded-xs bg-muted-foreground/60" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-foreground truncate">{item.title}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{item.plan}</p>
+                      <p className="text-sm font-semibold text-foreground truncate">{item.title}</p>
+                      <p className="text-xs text-muted-foreground truncate">{item.plan}</p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0 ml-3">
                     <div className="flex items-center justify-end gap-1.5">
-                      <span className="text-[10px] text-muted-foreground">{item.dueDate}</span>
+                      <span className="text-xs text-muted-foreground">{item.dueDate}</span>
                       {item.overdue && (
-                        <Badge variant="destructive" className="h-4 px-1.5 text-[9px] uppercase tracking-wider">
+                        <Badge variant="destructive" className="px-2 py-0.5 text-xs font-semibold uppercase tracking-wider rounded-md">
                           OVERDUE
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs font-bold font-mono text-foreground mt-0.5">{item.amount}</p>
+                    <p className="text-sm font-bold font-mono text-foreground mt-0.5">{item.amount}</p>
                   </div>
                 </div>
               ))}
@@ -658,65 +612,10 @@ export function AccountingDashboardView({
       {/* Bottom Row: Performance Trend & Recent Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Performance Trend (7 Cols) */}
-        <Card className="lg:col-span-7 border-border shadow-sm">
-          <CardContent className="p-5 space-y-4">
-            <h3 className="text-base font-bold text-foreground">Performance Trend</h3>
-
-            {/* Performance Trend Dual Bar Chart */}
-            <div className="h-60 w-full flex flex-col justify-between pt-2">
-              <div className="relative h-48 w-full flex items-end justify-between px-2">
-                {/* Horizontal dashed guides */}
-                <div className="absolute inset-x-0 top-0 border-b border-dashed border-border" />
-                <div className="absolute inset-x-0 top-1/4 border-b border-dashed border-border" />
-                <div className="absolute inset-x-0 top-2/4 border-b border-dashed border-border" />
-                <div className="absolute inset-x-0 top-3/4 border-b border-dashed border-border" />
-                <div className="absolute inset-x-0 bottom-0 border-b border-border" />
-
-                {/* Y-axis labels */}
-                <div className="absolute -left-1 text-[10px] text-muted-foreground font-mono space-y-7 pointer-events-none -top-1">
-                  <div>₹280k</div>
-                  <div>₹210k</div>
-                  <div>₹140k</div>
-                  <div>₹70k</div>
-                  <div>₹0k</div>
-                </div>
-
-                {/* Bar Groups for Months */}
-                <div className="w-full flex items-end justify-around pl-12 h-full z-10">
-                  {[
-                    { month: 'Jan 2026', incomeHeight: '30%', expenseHeight: '18%' },
-                    { month: 'Mar 2026', incomeHeight: '48%', expenseHeight: '55%' },
-                    { month: 'May 2026', incomeHeight: '52%', expenseHeight: '38%' },
-                    { month: 'Jul 2026', incomeHeight: '42%', expenseHeight: '36%' },
-                    { month: 'Sep 2026', incomeHeight: '85%', expenseHeight: '60%' },
-                    { month: 'Nov 2026', incomeHeight: '92%', expenseHeight: '50%' },
-                  ].map((bar) => (
-                    <div key={bar.month} className="flex flex-col items-center gap-2 h-full justify-end">
-                      <div className="flex items-end gap-1.5 h-full">
-                        {/* Revenue Bar */}
-                        <div
-                          className="w-3 sm:w-4 bg-primary rounded-t-sm transition-all hover:opacity-90"
-                          style={{ height: bar.incomeHeight }}
-                          title={`Revenue: ${bar.incomeHeight}`}
-                        />
-                        {/* Expense Bar */}
-                        <div
-                          className="w-3 sm:w-4 bg-muted-foreground/40 rounded-t-sm transition-all hover:opacity-90"
-                          style={{ height: bar.expenseHeight }}
-                          title={`Expense: ${bar.expenseHeight}`}
-                        />
-                      </div>
-                      <span className="text-[10px] text-muted-foreground whitespace-nowrap">{bar.month}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <PerformanceTrendChart cardClassName="lg:col-span-7" />
 
         {/* Recent Transactions (5 Cols) */}
-        <Card className="lg:col-span-5 border-border shadow-sm">
+        <Card className="lg:col-span-5 border-border shadow-xs bg-card rounded-xl">
           <CardContent className="p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="text-base font-bold text-foreground">Recent Transactions</h3>
@@ -725,11 +624,11 @@ export function AccountingDashboardView({
               </Link>
             </div>
 
-            <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
               {recentTransactionsList.map((tx) => (
                 <div
                   key={tx.id}
-                  className="flex items-center justify-between p-2 rounded-xl hover:bg-muted/40 transition-colors"
+                  className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted/40 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
@@ -740,12 +639,12 @@ export function AccountingDashboardView({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-foreground truncate">{tx.name}</p>
-                      <p className="text-[11px] text-muted-foreground">{tx.dateInfo}</p>
+                      <p className="text-sm font-semibold text-foreground truncate">{tx.name}</p>
+                      <p className="text-xs text-muted-foreground">{tx.dateInfo}</p>
                     </div>
                   </div>
 
-                  <span className="text-xs font-bold font-mono text-foreground shrink-0 ml-2">
+                  <span className="text-sm font-bold font-mono text-foreground shrink-0 ml-2">
                     {tx.amount}
                   </span>
                 </div>
@@ -759,7 +658,7 @@ export function AccountingDashboardView({
       {isNewEntryOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div
-            className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-2xl shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
+            className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
             onClick={() => {
               setIsNatureOpen(false)
               setIsClientOpen(false)
@@ -771,7 +670,7 @@ export function AccountingDashboardView({
             {/* Header */}
             <div className="flex items-center justify-between pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                <div className="w-9 h-9 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                   <Wallet className="w-4 h-4" />
                 </div>
                 <div>
@@ -784,7 +683,7 @@ export function AccountingDashboardView({
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => setIsNewEntryOpen(false)}
-                className="rounded-lg text-muted-foreground hover:text-foreground"
+                className="rounded-md text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -803,7 +702,7 @@ export function AccountingDashboardView({
                       e.stopPropagation()
                       setIsNatureOpen(!isNatureOpen)
                     }}
-                    className="w-full bg-input-bg border border-input rounded-xl px-3 py-2 text-left text-sm flex items-center justify-between"
+                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
                   >
                     <span className="text-foreground font-medium text-xs sm:text-sm">{nature}</span>
                     <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
@@ -811,7 +710,7 @@ export function AccountingDashboardView({
 
                   {isNatureOpen && (
                     <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-xl shadow-xl py-1"
+                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {(['Income Entry', 'Expense Entry'] as const).map((n) => (
@@ -822,7 +721,7 @@ export function AccountingDashboardView({
                             setNature(n)
                             setIsNatureOpen(false)
                           }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
                         >
                           {n}
                         </button>
@@ -842,7 +741,7 @@ export function AccountingDashboardView({
                     placeholder="0.00"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="h-9 font-mono text-sm"
+                    className="h-9 font-mono text-sm rounded-md"
                     required
                   />
                 </div>
@@ -860,7 +759,7 @@ export function AccountingDashboardView({
                       e.stopPropagation()
                       setIsClientOpen(!isClientOpen)
                     }}
-                    className="w-full bg-input-bg border border-input rounded-xl px-3 py-2 text-left text-sm flex items-center justify-between"
+                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
                   >
                     <span className={clientOrMerchant ? 'text-foreground font-medium' : 'text-muted-foreground'}>
                       {clientOrMerchant || (nature === 'Income Entry' ? 'Select client...' : 'E.g. AWS, Office Rent')}
@@ -870,7 +769,7 @@ export function AccountingDashboardView({
 
                   {isClientOpen && (
                     <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-xl shadow-xl py-1 max-h-48 overflow-y-auto"
+                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1 max-h-48 overflow-y-auto"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="p-2 border-b border-border">
@@ -879,7 +778,7 @@ export function AccountingDashboardView({
                           placeholder={nature === 'Income Entry' ? 'Type custom client...' : 'Type custom merchant...'}
                           value={clientOrMerchant}
                           onChange={(e) => setClientOrMerchant(e.target.value)}
-                          className="h-8 text-xs"
+                          className="h-8 text-xs rounded-md"
                           autoFocus
                         />
                       </div>
@@ -894,7 +793,7 @@ export function AccountingDashboardView({
                             setClientOrMerchant(name)
                             setIsClientOpen(false)
                           }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
                         >
                           {name}
                         </button>
@@ -908,7 +807,7 @@ export function AccountingDashboardView({
                   placeholder="Project details (e.g. Website Redesign)"
                   value={projectDetails}
                   onChange={(e) => setProjectDetails(e.target.value)}
-                  className="h-9 text-xs sm:text-sm"
+                  className="h-9 text-xs sm:text-sm rounded-md"
                 />
               </div>
 
@@ -924,7 +823,7 @@ export function AccountingDashboardView({
                       e.stopPropagation()
                       setIsCategoryOpen(!isCategoryOpen)
                     }}
-                    className="w-full bg-input-bg border border-input rounded-xl px-3 py-2 text-left text-sm flex items-center justify-between"
+                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
                   >
                     <span className={category ? 'text-foreground font-medium text-xs sm:text-sm' : 'text-muted-foreground text-xs'}>
                       {category || 'Select category...'}
@@ -934,7 +833,7 @@ export function AccountingDashboardView({
 
                   {isCategoryOpen && (
                     <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-xl shadow-xl py-1 max-h-48 overflow-y-auto"
+                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1 max-h-48 overflow-y-auto"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {(nature === 'Income Entry' ? SERVICE_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
@@ -945,7 +844,7 @@ export function AccountingDashboardView({
                             setCategory(cat)
                             setIsCategoryOpen(false)
                           }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
                         >
                           {cat}
                         </button>
@@ -958,7 +857,7 @@ export function AccountingDashboardView({
                   <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
                     DATE
                   </Label>
-                  <div className="relative flex items-center bg-input-bg border border-input rounded-xl px-3 py-2">
+                  <div className="relative flex items-center bg-input-bg border border-input rounded-md px-3 py-2">
                     <Calendar className="w-3.5 h-3.5 text-muted-foreground mr-2 shrink-0" />
                     <span className="text-xs text-foreground truncate select-none">{entryDate}</span>
                     <input
@@ -983,7 +882,7 @@ export function AccountingDashboardView({
                       e.stopPropagation()
                       setIsPaymentViaOpen(!isPaymentViaOpen)
                     }}
-                    className="w-full bg-input-bg border border-input rounded-xl px-3 py-2 text-left text-sm flex items-center justify-between"
+                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
                   >
                     <span className="text-foreground text-xs sm:text-sm">{paymentVia}</span>
                     <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
@@ -991,7 +890,7 @@ export function AccountingDashboardView({
 
                   {isPaymentViaOpen && (
                     <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-xl shadow-xl py-1"
+                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {PAYMENT_METHODS.map((pm) => (
@@ -1002,7 +901,7 @@ export function AccountingDashboardView({
                             setPaymentVia(pm)
                             setIsPaymentViaOpen(false)
                           }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
                         >
                           {pm}
                         </button>
@@ -1021,7 +920,7 @@ export function AccountingDashboardView({
                       e.stopPropagation()
                       setIsStatusOpen(!isStatusOpen)
                     }}
-                    className="w-full bg-input-bg border border-input rounded-xl px-3 py-2 text-left text-sm flex items-center justify-between"
+                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
                   >
                     <span className="text-emerald-500 font-semibold text-xs sm:text-sm">{entryStatus}</span>
                     <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1029,7 +928,7 @@ export function AccountingDashboardView({
 
                   {isStatusOpen && (
                     <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-xl shadow-xl py-1"
+                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {['Received (Full)', 'Paid (Full)', 'Pending'].map((st) => (
@@ -1040,7 +939,7 @@ export function AccountingDashboardView({
                             setEntryStatus(st)
                             setIsStatusOpen(false)
                           }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted"
+                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
                         >
                           {st}
                         </button>
@@ -1057,7 +956,7 @@ export function AccountingDashboardView({
                   variant="outline"
                   onClick={() => setIsNewEntryOpen(false)}
                   disabled={loading}
-                  className="rounded-lg px-5 py-2 text-xs font-semibold hover:bg-transparent hover:text-foreground"
+                  className="rounded-md px-5 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </Button>
@@ -1066,7 +965,7 @@ export function AccountingDashboardView({
                   variant="default"
                   disabled={loading}
                   isLoading={loading}
-                  className="rounded-lg px-6 py-2 text-xs font-semibold hover:bg-primary shadow-xs"
+                  className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
                 >
                   Save Entry
                 </Button>

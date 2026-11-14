@@ -473,6 +473,26 @@ export interface UpdateJournalEntryInput extends Partial<CreateJournalEntryInput
 // ==========================================
 // Retainer Contracts (Recurring Income)
 // ==========================================
+export interface RetainerPriceVersion {
+  id: string
+  monthly_price: number
+  effective_date: string
+  is_current: boolean
+  notes?: string
+}
+
+export interface RetainerBillingRecord {
+  id: string
+  month_label: string
+  month_code: string
+  period_start: string
+  period_end: string
+  amount: number
+  status: 'Paid' | 'Pending' | 'Upcoming'
+  paid_date?: string
+  notes?: string
+}
+
 export interface RetainerContract {
   id: string
   contract_name: string
@@ -484,6 +504,8 @@ export interface RetainerContract {
   status: 'Active' | 'Paused' | 'Cancelled'
   created_at: string
   updated_at: string
+  price_versions?: RetainerPriceVersion[]
+  billing_history?: RetainerBillingRecord[]
 }
 
 export interface CreateRetainerContractInput {
@@ -494,6 +516,10 @@ export interface CreateRetainerContractInput {
   monthly_price: number
   start_date: string
   status?: 'Active' | 'Paused' | 'Cancelled'
+}
+
+export interface UpdateRetainerContractInput extends Partial<CreateRetainerContractInput> {
+  id: string
 }
 
 // ==========================================
@@ -520,6 +546,10 @@ export interface CreateRecurringExpenseInput {
   first_payment_date: string
   due_day_of_month: number
   status?: 'Active' | 'Paused' | 'Cancelled'
+}
+
+export interface UpdateRecurringExpenseInput extends Partial<CreateRecurringExpenseInput> {
+  id: string
 }
 
 // ==========================================

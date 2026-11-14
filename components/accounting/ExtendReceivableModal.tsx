@@ -54,7 +54,7 @@ export function ExtendReceivableModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-md bg-card border border-border rounded-xl shadow-2xl p-6 text-card-foreground">
+      <div className="relative w-full max-w-md bg-card border border-border rounded-md shadow-2xl p-6 text-card-foreground">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div>
             <h3 className="text-base font-bold text-foreground">Extend Due Date</h3>
@@ -67,7 +67,7 @@ export function ExtendReceivableModal({
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="rounded-lg h-8 w-8 text-muted-foreground hover:text-foreground"
+            className="rounded-md h-8 w-8 text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -83,7 +83,7 @@ export function ExtendReceivableModal({
                 type="date"
                 value={newDate}
                 onChange={(e) => setNewDate(e.target.value)}
-                className="rounded-lg h-9 text-sm pl-9"
+                className="rounded-md h-9 text-sm pl-9"
                 required
               />
               <Calendar className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
@@ -99,14 +99,14 @@ export function ExtendReceivableModal({
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-lg text-xs h-9 px-5 font-semibold hover:bg-transparent hover:text-foreground"
+              className="rounded-md text-xs h-9 px-5 font-semibold"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="rounded-lg text-xs h-9 px-6 font-semibold shadow-xs hover:bg-primary"
+              className="rounded-md text-xs h-9 px-6 font-semibold shadow-xs"
             >
               {loading ? 'Updating...' : 'Update Date'}
             </Button>

@@ -1,22 +1,25 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { RetainerContract } from '@/types/accounting'
 import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateRetainerModal } from './CreateRetainerModal'
-import { toggleRetainerStatusAction, deleteRetainerContractAction } from '@/lib/actions/accounting'
+import { deleteRetainerContractAction } from '@/lib/actions/accounting'
+import { PageHeader } from '@/components/PageHeader'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { cn, formatCurrency, formatDateReadable } from '@/lib/utils'
 import {
   Plus,
   Trash2,
   FileText,
   Calendar,
-  ChevronRight,
-  Pause,
-  Play,
+  Pencil,
+  ArrowRight,
+  Settings2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -31,41 +34,14 @@ export function RetainerContractsView({
 }: RetainerContractsViewProps) {
   const [retainers, setRetainers] = useState<RetainerContract[]>(initialRetainers)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [editingContract, setEditingContract] = useState<RetainerContract | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: 'INR',
-      maximumFractionDigits: 0,
-    }).format(val)
-  }
-
   const formatCreatedDate = (dateStr: string) => {
     if (!dateStr) return '-'
-    const d = new Date(dateStr)
-    const month = d.toLocaleString('en-US', { month: 'short' })
-    const day = d.getDate()
-    const year = d.getFullYear()
-    return `Created ${month} ${day}, ${year}`
-  }
-
-  const handleToggleStatus = async (id: string) => {
-    try {
-      const res = await toggleRetainerStatusAction(id)
-      if (res.success && res.data) {
-        setRetainers((prev) =>
-          prev.map((r) => (r.id === id ? { ...r, status: res.data!.status } : r))
-        )
-        toast.success(`Retainer status updated to ${res.data.status}`)
-      } else {
-        toast.error(res.error || 'Failed to update retainer status')
-      }
-    } catch (err: any) {
-      toast.error(err.message || 'Error updating status')
-    }
+    return `Created ${formatDateReadable(dateStr)}`
   }
 
   const handleDeleteConfirm = async () => {
@@ -90,37 +66,33 @@ export function RetainerContractsView({
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
+      <PageHeader
+        title="Recurring Income"
+        subtitle="Manage long-term client engagements, recurring income streams, and billing."
+        actions={
+          <Button
+            type="button"
+            variant="default"
+            onClick={() => {
+              setEditingContract(null)
+              setIsCreateOpen(true)
+            }}
+            className="rounded-md text-xs font-semibold h-9 px-4 shadow-xs"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            <span>New Recurring Income</span>
+          </Button>
+        }
+      />
+
       {/* Top Nav Tabs */}
       <AccountingNavTabs />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-            Recurring Income
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage long-term client engagements, recurring income streams, and billing.
-          </p>
-        </div>
-
-        {/* Square button, no orange */}
-        <Button
-          type="button"
-          variant="default"
-          onClick={() => setIsCreateOpen(true)}
-          className="rounded-lg text-xs font-semibold h-9 px-4 shadow-xs"
-        >
-          <Plus className="w-4 h-4 mr-1.5" />
-          <span>New Recurring Income</span>
-        </Button>
-      </div>
-
       {/* Retainer Contracts Grid (3 Columns) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {retainers.length === 0 ? (
-          <div className="col-span-full py-16 text-center text-muted-foreground bg-card border border-border rounded-xl">
-            <p className="text-base font-medium">No recurring income contracts recorded</p>
+          <div className="col-span-full py-16 text-center text-muted-foreground bg-card border border-border rounded-xl shadow-xs">
+            <p className="text-base font-semibold text-foreground">No recurring income contracts recorded</p>
             <p className="text-xs text-muted-foreground mt-1">
               Click &quot;+ New Recurring Income&quot; to add recurring client revenue.
             </p>
@@ -129,85 +101,90 @@ export function RetainerContractsView({
           retainers.map((contract) => (
             <Card
               key={contract.id}
-              className="border-border hover:border-border/80 transition-all shadow-sm rounded-xl flex flex-col justify-between"
+              className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all flex flex-col justify-between"
             >
-              <CardContent className="p-5 space-y-4">
+              <CardContent className="p-4 sm:p-5 space-y-3">
                 {/* Card Header */}
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-foreground truncate">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
                       {contract.contract_name}
                     </h3>
                     <p className="text-xs text-muted-foreground truncate mt-0.5">
                       {contract.client_name}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => {
-                      setDeletingId(contract.id)
-                      setIsDeleteOpen(true)
-                    }}
-                    className="rounded-lg text-muted-foreground hover:text-destructive shrink-0"
-                    title="Delete contract"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-
-                {/* Status Badge */}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleStatus(contract.id)}
-                    className="cursor-pointer"
-                    title="Click to toggle Active / Paused"
-                  >
-                    {contract.status === 'Active' ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <Play className="w-2.5 h-2.5 fill-current" />
-                        Active
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-semibold bg-muted text-muted-foreground border border-border">
-                        <Pause className="w-2.5 h-2.5 fill-current" />
-                        Paused
-                      </span>
-                    )}
-                  </button>
-
-                  <span className="text-xs font-mono font-bold text-foreground ml-auto">
-                    {formatCurrency(contract.monthly_price)} / mo
-                  </span>
-                </div>
-
-                {/* Details */}
-                <div className="space-y-1.5 text-xs text-muted-foreground pt-1">
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{contract.service}</span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => setEditingContract(contract)}
+                      className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                      title="Edit contract"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => {
+                        setDeletingId(contract.id)
+                        setIsDeleteOpen(true)
+                      }}
+                      className="h-8 w-8 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      title="Delete contract"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
-                  <div className="flex items-center gap-2">
+                </div>
+
+                {/* Monthly Price & Service Tag */}
+                <div className="p-2.5 rounded-lg bg-muted/30 border border-border/60 flex items-center justify-between">
+                  <div className="min-w-0">
+                    <span className="text-xs uppercase font-semibold text-muted-foreground tracking-wider block">
+                      Monthly Retainer
+                    </span>
+                    <span className="font-mono text-base sm:text-lg font-bold text-foreground tracking-tight">
+                      {formatCurrency(contract.monthly_price)}
+                      <span className="text-xs font-normal text-muted-foreground"> / mo</span>
+                    </span>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <Badge variant="outline" className="text-xs font-medium px-2.5 py-0.5 rounded-md">
+                      {contract.service}
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Details & Created Date */}
+                <div className="flex items-center justify-between text-xs text-muted-foreground pt-0.5">
+                  <div className="flex items-center gap-1.5 truncate">
                     <Calendar className="w-3.5 h-3.5 shrink-0" />
-                    <span>{formatCreatedDate(contract.start_date || contract.created_at)}</span>
+                    <span className="truncate">{formatCreatedDate(contract.start_date || contract.created_at)}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate max-w-[130px]">{contract.service}</span>
                   </div>
                 </div>
 
-                {/* Card Footer Link */}
-                <div className="pt-3 border-t border-border flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => handleToggleStatus(contract.id)}
-                    className="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors cursor-pointer"
-                  >
-                    <span>MANAGE</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="text-[11px] text-muted-foreground">
-                    {contract.status === 'Active' ? 'Billing On' : 'Billing Paused'}
-                  </span>
+                {/* Card Footer: Action button "Manage" */}
+                <div className="pt-3 border-t border-border/40 flex items-center justify-end">
+                  <Link href={`/accounting/retainers/${contract.id}`} className="w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full sm:w-auto h-8 text-xs font-semibold px-3 rounded-md gap-1.5 border-border hover:bg-muted"
+                    >
+                      <Settings2 className="w-3.5 h-3.5 text-muted-foreground" />
+                      <span>Manage</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+                    </Button>
+                  </Link>
                 </div>
               </CardContent>
             </Card>
@@ -215,10 +192,14 @@ export function RetainerContractsView({
         )}
       </div>
 
-      {/* Create Modal */}
+      {/* Create / Edit Modal */}
       <CreateRetainerModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        isOpen={isCreateOpen || !!editingContract}
+        contractToEdit={editingContract}
+        onClose={() => {
+          setIsCreateOpen(false)
+          setEditingContract(null)
+        }}
         onSuccess={() => window.location.reload()}
         existingClients={existingClients}
       />

@@ -26,6 +26,8 @@ interface ConfirmModalProps {
   isOpen?: boolean
   onOpenChange?: (open: boolean) => void
   onCancel?: () => void
+  onClose?: () => void
+  isLoading?: boolean
 }
 
 export function ConfirmModal({
@@ -41,17 +43,21 @@ export function ConfirmModal({
   isOpen,
   onOpenChange: controlledOnOpenChange,
   onCancel,
+  onClose,
+  isLoading: externalLoading,
 }: ConfirmModalProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
+  const effectiveLoading = externalLoading !== undefined ? externalLoading : isLoading
   const effectiveOpenProp = isOpen !== undefined ? isOpen : controlledOpen
   const isControlled = effectiveOpenProp !== undefined
   const open = isControlled ? effectiveOpenProp : internalOpen
 
   const handleOpenChange = (val: boolean) => {
-    if (!val && onCancel) {
-      onCancel()
+    if (!val) {
+      if (onCancel) onCancel()
+      if (onClose) onClose()
     }
     if (isControlled) {
       controlledOnOpenChange?.(val)
@@ -93,7 +99,7 @@ export function ConfirmModal({
               if (onCancel) onCancel()
               handleOpenChange(false)
             }}
-            disabled={isLoading}
+            disabled={effectiveLoading}
             className="w-full sm:w-auto"
           >
             {cancelText}
@@ -102,10 +108,10 @@ export function ConfirmModal({
             type="button"
             variant={effectiveVariant}
             onClick={handleConfirm}
-            disabled={isLoading}
+            disabled={effectiveLoading}
             className="w-full sm:w-auto"
           >
-            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {effectiveLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {confirmText}
           </Button>
         </DialogFooter>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   AlertCircle,
   PauseCircle,
@@ -12,19 +12,31 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
-import { ReceivableRecord, ReceivableStatus } from '@/types/accounting'
+import { ReceivableRecord } from '@/types/accounting'
 import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateReceivableModal } from './CreateReceivableModal'
 import { ExtendReceivableModal } from './ExtendReceivableModal'
+import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { PageHeader } from '@/components/PageHeader'
+import { Pagination } from '@/components/ui/pagination'
 import {
   markReceivablePaidAction,
   toggleReceivableHoldAction,
   deleteReceivableAction,
 } from '@/lib/actions/accounting'
+import { formatCurrency, formatDateReadable } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { toast } from 'sonner'
 
 interface ReceivablesViewProps {
@@ -38,6 +50,8 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [selectedReceivableForExtend, setSelectedReceivableForExtend] = useState<ReceivableRecord | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
+  const [itemToDelete, setItemToDelete] = useState<ReceivableRecord | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // Counts
   const overdueCount = receivables.filter((r) => r.status === 'Overdue').length
@@ -58,25 +72,21 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
     return true
   })
 
-  // Format currency
-  const formatCurrency = (val: number) => {
-    return '₹' + Math.round(val).toLocaleString('en-IN')
-  }
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const pageSize = 10
+  const totalPages = Math.max(1, Math.ceil(filteredReceivables.length / pageSize))
 
-  // Format date: e.g. "Oct 31, 2025"
-  const formatDate = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr)
-      if (isNaN(d.getTime())) return dateStr
-      return d.toLocaleDateString('en-US', {
-        month: 'short',
-        day: '2-digit',
-        year: 'numeric',
-      })
-    } catch {
-      return dateStr
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(1)
     }
-  }
+  }, [totalPages, currentPage])
+
+  const paginatedReceivables = useMemo(() => {
+    const start = (currentPage - 1) * pageSize
+    return filteredReceivables.slice(start, start + pageSize)
+  }, [filteredReceivables, currentPage, pageSize])
 
   // Actions
   const handleMarkReceived = async (item: ReceivableRecord) => {
@@ -122,23 +132,22 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
     }
   }
 
-  const handleDelete = async (item: ReceivableRecord) => {
-    if (!confirm(`Are you sure you want to remove receivable for ${item.client_name}?`)) {
-      return
-    }
-    setActionLoadingId(item.id)
+  const confirmDelete = async () => {
+    if (!itemToDelete) return
+    setIsDeleting(true)
     try {
-      const res = await deleteReceivableAction(item.id)
+      const res = await deleteReceivableAction(itemToDelete.id)
       if (res.success) {
         toast.success('Receivable deleted')
-        setReceivables((prev) => prev.filter((r) => r.id !== item.id))
+        setReceivables((prev) => prev.filter((r) => r.id !== itemToDelete.id))
+        setItemToDelete(null)
       } else {
         toast.error(res.error || 'Failed to delete receivable')
       }
     } catch {
       toast.error('An unexpected error occurred')
     } finally {
-      setActionLoadingId(null)
+      setIsDeleting(false)
     }
   }
 
@@ -152,26 +161,22 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
 
   return (
     <div className="space-y-6">
-      <AccountingNavTabs />
-
-      {/* Header section matching screenshot */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Receivables</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Manage overdue payments and paused collections.
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
+      <PageHeader
+        title="Receivables"
+        subtitle="Manage overdue payments and paused collections."
+        icon={AlertCircle}
+        actions={
           <Button
             onClick={() => setIsAddModalOpen(true)}
-            className="rounded-lg h-9 px-4 text-xs font-semibold shadow-xs"
+            className="rounded-md h-9 px-4 text-xs font-semibold shadow-xs"
           >
             <Plus className="w-4 h-4 mr-1.5" />
             Add Receivable
           </Button>
-        </div>
-      </div>
+        }
+      />
+
+      <AccountingNavTabs />
 
       {/* Tabs and Search Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -179,40 +184,41 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
         <div className="flex items-center gap-2">
           <Button
             type="button"
-            variant={activeTab === 'Overdue' ? 'outline' : 'ghost'}
+            variant={activeTab === 'Overdue' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveTab('Overdue')}
-            className={`rounded-lg h-9 px-3.5 text-xs font-semibold transition-all ${
-              activeTab === 'Overdue'
-                ? 'bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20 hover:text-red-300'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            onClick={() => {
+              setActiveTab('Overdue')
+              setCurrentPage(1)
+            }}
+            className="rounded-md h-9 px-3.5 text-xs font-semibold"
           >
-            <AlertCircle className="w-3.5 h-3.5 mr-1.5 text-red-400" />
+            <AlertCircle className="w-3.5 h-3.5 mr-1.5" />
             Overdue ({overdueCount})
           </Button>
 
           <Button
             type="button"
-            variant={activeTab === 'On Hold' ? 'outline' : 'ghost'}
+            variant={activeTab === 'On Hold' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveTab('On Hold')}
-            className={`rounded-lg h-9 px-3.5 text-xs font-semibold transition-all ${
-              activeTab === 'On Hold'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20 hover:text-amber-300'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            onClick={() => {
+              setActiveTab('On Hold')
+              setCurrentPage(1)
+            }}
+            className="rounded-md h-9 px-3.5 text-xs font-semibold"
           >
-            <PauseCircle className="w-3.5 h-3.5 mr-1.5 text-amber-400" />
+            <PauseCircle className="w-3.5 h-3.5 mr-1.5" />
             On Hold ({onHoldCount})
           </Button>
 
           <Button
             type="button"
-            variant={activeTab === 'All' ? 'default' : 'ghost'}
+            variant={activeTab === 'All' ? 'default' : 'outline'}
             size="sm"
-            onClick={() => setActiveTab('All')}
-            className="rounded-lg h-9 px-3.5 text-xs font-semibold"
+            onClick={() => {
+              setActiveTab('All')
+              setCurrentPage(1)
+            }}
+            className="rounded-md h-9 px-3.5 text-xs font-semibold"
           >
             All ({receivables.length})
           </Button>
@@ -222,148 +228,178 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
         <div className="relative w-full sm:w-72">
           <Input
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setCurrentPage(1)
+            }}
             placeholder="Search receivables..."
-            className="rounded-lg h-9 text-xs pl-8 bg-card border-border"
+            className="rounded-md h-9 text-xs pl-8 bg-card border-border"
           />
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground pointer-events-none" />
         </div>
       </div>
 
       {/* Receivables Table Card */}
-      <Card className="border-border shadow-sm overflow-hidden bg-card">
+      <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border bg-muted/30 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  <th className="py-3.5 px-4">CLIENT / PROJECT</th>
-                  <th className="py-3.5 px-4">EXPECTED DATE</th>
-                  <th className="py-3.5 px-4">OVERDUE BY</th>
-                  <th className="py-3.5 px-4">AMOUNT</th>
-                  <th className="py-3.5 px-4 text-right">ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredReceivables.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-12 text-center text-muted-foreground">
-                      No receivable records found.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredReceivables.map((item) => {
-                    const isLoading = actionLoadingId === item.id
-                    return (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-muted/30 transition-colors group"
-                      >
-                        {/* CLIENT / PROJECT */}
-                        <td className="py-3.5 px-4">
-                          <div className="font-semibold text-foreground text-sm">
-                            {item.client_name}
-                          </div>
-                          <div className="text-xs text-muted-foreground font-normal mt-0.5">
-                            {item.project_plan}
-                          </div>
-                        </td>
+          <Table>
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Client / Project
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-40">
+                  Expected Date
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36">
+                  Overdue By
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36">
+                  Amount
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36 text-right">
+                  Actions
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredReceivables.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
+                    <p className="text-sm font-medium">No receivable records found.</p>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedReceivables.map((item) => {
+                  const isLoading = actionLoadingId === item.id
+                  return (
+                    <TableRow
+                      key={item.id}
+                      className="hover:bg-muted/40 transition-colors group"
+                    >
+                      {/* CLIENT / PROJECT */}
+                      <TableCell className="py-3 px-4">
+                        <div className="font-semibold text-foreground text-sm truncate">
+                          {item.client_name}
+                        </div>
+                        <div className="text-xs text-muted-foreground font-normal truncate mt-0.5">
+                          {item.project_plan}
+                        </div>
+                      </TableCell>
 
-                        {/* EXPECTED DATE */}
-                        <td className="py-3.5 px-4 text-muted-foreground text-xs whitespace-nowrap">
-                          {formatDate(item.expected_date)}
-                        </td>
+                      {/* EXPECTED DATE */}
+                      <TableCell className="py-3 px-4 text-muted-foreground text-xs whitespace-nowrap w-40">
+                        {formatDateReadable(item.expected_date)}
+                      </TableCell>
 
-                        {/* OVERDUE BY */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          {item.status === 'Overdue' ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
-                              {item.overdue_days} Days
-                            </span>
-                          ) : item.status === 'On Hold' ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                              Paused
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              Collected
-                            </span>
-                          )}
-                        </td>
+                      {/* OVERDUE BY */}
+                      <TableCell className="py-3 px-4 whitespace-nowrap w-36">
+                        {item.status === 'Overdue' ? (
+                          <Badge
+                            variant="destructive"
+                            className="bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 text-xs font-medium px-2.5 py-0.5 rounded-md"
+                          >
+                            {item.overdue_days} Days
+                          </Badge>
+                        ) : item.status === 'On Hold' ? (
+                          <Badge
+                            variant="outline"
+                            className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-xs font-medium px-2.5 py-0.5 rounded-md"
+                          >
+                            Paused
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-medium px-2.5 py-0.5 rounded-md"
+                          >
+                            Collected
+                          </Badge>
+                        )}
+                      </TableCell>
 
-                        {/* AMOUNT */}
-                        <td className="py-3.5 px-4 font-mono font-bold text-foreground text-sm whitespace-nowrap">
-                          {formatCurrency(item.amount)}
-                        </td>
+                      {/* AMOUNT */}
+                      <TableCell className="py-3 px-4 font-mono font-bold text-foreground text-sm whitespace-nowrap w-36">
+                        {formatCurrency(item.amount)}
+                      </TableCell>
 
-                        {/* ACTIONS */}
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            {/* Mark Paid (Green Checkmark Button) */}
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              disabled={isLoading || item.status === 'Received'}
-                              onClick={() => handleMarkReceived(item)}
-                              title="Mark Received"
-                              className="rounded-lg h-7 w-7 border-border text-emerald-500 hover:bg-muted"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            </Button>
+                      {/* ACTIONS */}
+                      <TableCell className="py-3 px-4 text-right whitespace-nowrap w-36">
+                        <div className="inline-flex items-center gap-1">
+                          {/* Mark Paid (Green Checkmark Button) */}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-xs"
+                            disabled={isLoading || item.status === 'Received'}
+                            onClick={() => handleMarkReceived(item)}
+                            title="Mark Received"
+                            className="rounded-md h-8 w-8 border-border text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                          </Button>
 
-                            {/* Reschedule Date (Clock Button) */}
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              disabled={isLoading}
-                              onClick={() => setSelectedReceivableForExtend(item)}
-                              title="Extend / Reschedule Date"
-                              className="rounded-lg h-7 w-7 border-border text-sky-400 hover:bg-muted"
-                            >
-                              <Clock className="w-3.5 h-3.5" />
-                            </Button>
+                          {/* Reschedule Date (Clock Button) */}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-xs"
+                            disabled={isLoading}
+                            onClick={() => setSelectedReceivableForExtend(item)}
+                            title="Extend / Reschedule Date"
+                            className="rounded-md h-8 w-8 border-border text-sky-400 hover:text-sky-500 hover:bg-sky-500/10"
+                          >
+                            <Clock className="w-4 h-4" />
+                          </Button>
 
-                            {/* Pause / Hold Button */}
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              disabled={isLoading}
-                              onClick={() => handleToggleHold(item)}
-                              title={item.status === 'On Hold' ? 'Resume Collection' : 'Put on Hold'}
-                              className="rounded-lg h-7 w-7 border-border text-amber-400 hover:bg-muted"
-                            >
-                              {item.status === 'On Hold' ? (
-                                <Play className="w-3.5 h-3.5" />
-                              ) : (
-                                <Pause className="w-3.5 h-3.5" />
-                              )}
-                            </Button>
+                          {/* Pause / Hold Button */}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon-xs"
+                            disabled={isLoading}
+                            onClick={() => handleToggleHold(item)}
+                            title={item.status === 'On Hold' ? 'Resume Collection' : 'Put on Hold'}
+                            className="rounded-md h-8 w-8 border-border text-amber-400 hover:text-amber-500 hover:bg-amber-500/10"
+                          >
+                            {item.status === 'On Hold' ? (
+                              <Play className="w-4 h-4" />
+                            ) : (
+                              <Pause className="w-4 h-4" />
+                            )}
+                          </Button>
 
-                            {/* Delete Button */}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              disabled={isLoading}
-                              onClick={() => handleDelete(item)}
-                              title="Delete Record"
-                              className="rounded-lg h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                          {/* Delete Button */}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            disabled={isLoading}
+                            onClick={() => setItemToDelete(item)}
+                            title="Delete Record"
+                            className="rounded-md h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
+
+        {/* Reusable common Pagination component */}
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={filteredReceivables.length}
+          itemsPerPage={pageSize}
+          onPageChange={setCurrentPage}
+          itemLabel="receivables"
+        />
       </Card>
 
       {/* Add Receivable Modal */}
@@ -379,6 +415,17 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
         receivable={selectedReceivableForExtend}
         onClose={() => setSelectedReceivableForExtend(null)}
         onSuccess={refreshData}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!itemToDelete}
+        onCancel={() => setItemToDelete(null)}
+        onConfirm={confirmDelete}
+        title="Delete Receivable"
+        description={`Are you sure you want to remove the receivable for ${itemToDelete?.client_name}? This action cannot be undone.`}
+        confirmText={isDeleting ? 'Deleting...' : 'Delete'}
+        variant="destructive"
       />
     </div>
   )

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -282,25 +282,25 @@ export function BankAccountModal({
             )}
           </div>
 
-          <DialogFooter className="flex flex-row items-center justify-center gap-3 pt-4 border-t border-border/50">
+          <div className="flex items-center justify-center gap-3 pt-4 border-t border-border/50">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="w-auto min-w-[90px] rounded-lg text-xs font-semibold hover:bg-transparent hover:text-foreground"
+              className="w-auto min-w-[90px] rounded-md text-xs font-semibold"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="w-auto min-w-[130px] rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary shadow-xs"
+              className="w-auto min-w-[130px] rounded-md text-xs font-semibold bg-primary text-primary-foreground shadow-xs hover:bg-primary"
             >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? 'Save Changes' : 'Create Account'}
+              {isEditing ? 'Save Changes' : 'Create Bank'}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

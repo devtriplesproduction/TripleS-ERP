@@ -15,10 +15,26 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { AccountingReportMetrics } from '@/types/accounting'
+import { PageHeader } from '@/components/PageHeader'
 import { AccountingNavTabs } from './AccountingNavTabs'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { toast } from 'sonner'
 
 interface ReportsViewProps {
@@ -26,15 +42,12 @@ interface ReportsViewProps {
 }
 
 export function ReportsView({ metrics }: ReportsViewProps) {
-  const [selectedPeriod, setSelectedPeriod] = useState('Last 12 Months')
-  const [isPeriodMenuOpen, setIsPeriodMenuOpen] = useState(false)
+  const [selectedPeriod, setSelectedPeriod] = useState('Current Financial Year')
 
   const periods = [
+    'Current Financial Year',
     'Last 12 Months',
-    'Current Fiscal Year',
     'Last 6 Months',
-    'Last Quarter (Q3)',
-    'All Time',
   ]
 
   // Download statement handler
@@ -111,55 +124,38 @@ export function ReportsView({ metrics }: ReportsViewProps) {
 
   return (
     <div className="space-y-7">
-      <AccountingNavTabs />
-
-      {/* Header section matching Screenshot 2 */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
-            Reports & Analytics
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Financial statements, P&L breakdown, and deep-dive insights.
-          </p>
-        </div>
-
-        {/* Filter Dropdown (Square button rounded-lg, no orange) */}
-        <div className="relative">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setIsPeriodMenuOpen(!isPeriodMenuOpen)}
-            className="rounded-lg h-9 px-3.5 text-xs font-semibold gap-2 border-border shadow-xs"
-          >
-            <Calendar className="w-4 h-4 text-muted-foreground" />
-            <span>{selectedPeriod}</span>
-            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-1" />
-          </Button>
-
-          {isPeriodMenuOpen && (
-            <div className="absolute right-0 mt-2 w-48 rounded-lg border border-border bg-card p-1 shadow-lg z-30">
+      <PageHeader
+        title="Reports & Analytics"
+        subtitle="Financial statements, P&L breakdown, and deep-dive insights."
+        actions={
+          <DropdownMenu>
+            <DropdownMenuTrigger className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3.5 h-9 text-xs font-semibold shadow-xs hover:bg-muted transition-colors cursor-pointer outline-none">
+              <Calendar className="w-4 h-4 text-muted-foreground" />
+              <span>{selectedPeriod}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-1" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48 p-1">
               {periods.map((p) => (
-                <button
+                <DropdownMenuItem
                   key={p}
-                  type="button"
                   onClick={() => {
                     setSelectedPeriod(p)
-                    setIsPeriodMenuOpen(false)
                     toast.success(`Report period switched to ${p}`)
                   }}
-                  className={`w-full text-left px-3 py-2 text-xs rounded-md font-medium transition-colors ${selectedPeriod === p
-                    ? 'bg-muted text-foreground font-semibold'
-                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
-                    }`}
+                  className={cn(
+                    "cursor-pointer text-xs rounded-md font-medium px-3 py-2",
+                    selectedPeriod === p && "bg-muted text-foreground font-semibold"
+                  )}
                 >
                   {p}
-                </button>
+                </DropdownMenuItem>
               ))}
-            </div>
-          )}
-        </div>
-      </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+      />
+
+      <AccountingNavTabs />
 
       {/* ======================================================== */}
       {/* SECTION 1: Expense Breakdown & Net Profit Trend (Screenshot 2) */}
@@ -457,29 +453,29 @@ export function ReportsView({ metrics }: ReportsViewProps) {
                     <line x1="0" y1="130" x2="500" y2="130" stroke="currentColor" className="text-border/80" />
                     <line x1="0" y1="170" x2="500" y2="170" stroke="currentColor" className="text-border/50" strokeDasharray="3 3" />
 
-                    {/* Bars matching Screenshot 3 */}
+                    {/* Bars with Orange Inflow (#f97316) and Slate Burn (#475569) */}
                     {/* Month 1: Jun (x: 40) */}
-                    <rect x="35" y="90" width="14" height="40" rx="2" fill="#ffffff" />
+                    <rect x="35" y="90" width="14" height="40" rx="2" fill="#f97316" />
                     <rect x="53" y="100" width="14" height="30" rx="2" fill="#475569" />
 
                     {/* Month 2: Jun 2 (x: 120) */}
-                    <rect x="115" y="95" width="14" height="35" rx="2" fill="#ffffff" />
+                    <rect x="115" y="95" width="14" height="35" rx="2" fill="#f97316" />
                     <rect x="133" y="95" width="14" height="35" rx="2" fill="#475569" />
 
                     {/* Month 3: Jul (x: 200) */}
-                    <rect x="195" y="30" width="14" height="100" rx="2" fill="#ffffff" />
+                    <rect x="195" y="30" width="14" height="100" rx="2" fill="#f97316" />
                     <rect x="213" y="45" width="14" height="85" rx="2" fill="#475569" />
 
                     {/* Month 4: Sep (x: 280) */}
-                    <rect x="275" y="40" width="14" height="90" rx="2" fill="#ffffff" />
+                    <rect x="275" y="40" width="14" height="90" rx="2" fill="#f97316" />
                     <rect x="293" y="65" width="14" height="65" rx="2" fill="#475569" />
 
                     {/* Month 5: Oct (x: 360) */}
-                    <rect x="355" y="15" width="14" height="115" rx="2" fill="#ffffff" />
+                    <rect x="355" y="15" width="14" height="115" rx="2" fill="#f97316" />
                     <rect x="373" y="50" width="14" height="80" rx="2" fill="#475569" />
 
                     {/* Month 6: Nov (x: 440) */}
-                    <rect x="435" y="95" width="14" height="35" rx="2" fill="#ffffff" />
+                    <rect x="435" y="95" width="14" height="35" rx="2" fill="#f97316" />
                     <rect x="453" y="85" width="14" height="45" rx="2" fill="#475569" />
 
                     {/* Net Overlay Trajectory Line (Orange) */}
@@ -562,23 +558,23 @@ export function ReportsView({ metrics }: ReportsViewProps) {
 
                   {/* Stacked Bars matching Screenshot 4 */}
                   {/* Month 1: Jun */}
-                  <rect x="25" y="110" width="22" height="70" rx="2" fill="#ffffff" />
+                  <rect x="25" y="110" width="22" height="70" rx="2" fill="#f97316" />
 
                   {/* Month 2: Jun */}
-                  <rect x="95" y="125" width="22" height="55" rx="2" fill="#ffffff" />
+                  <rect x="95" y="125" width="22" height="55" rx="2" fill="#f97316" />
 
                   {/* Month 3: Jul */}
-                  <rect x="165" y="45" width="22" height="135" rx="2" fill="#ffffff" />
+                  <rect x="165" y="45" width="22" height="135" rx="2" fill="#f97316" />
 
                   {/* Month 4: Sep (Stacked pending on top) */}
-                  <rect x="235" y="55" width="22" height="125" rx="2" fill="#ffffff" />
+                  <rect x="235" y="55" width="22" height="125" rx="2" fill="#f97316" />
                   <rect x="235" y="50" width="22" height="5" rx="1" fill="#475569" />
 
                   {/* Month 5: Oct */}
-                  <rect x="305" y="20" width="22" height="160" rx="2" fill="#ffffff" />
+                  <rect x="305" y="20" width="22" height="160" rx="2" fill="#f97316" />
 
                   {/* Month 6: Nov */}
-                  <rect x="375" y="125" width="22" height="55" rx="2" fill="#ffffff" />
+                  <rect x="375" y="125" width="22" height="55" rx="2" fill="#f97316" />
                 </svg>
 
                 {/* X-axis */}
@@ -601,7 +597,7 @@ export function ReportsView({ metrics }: ReportsViewProps) {
                 <span>Pending</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-white" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-orange-500" />
                 <span>Received</span>
               </div>
             </div>
@@ -834,75 +830,87 @@ export function ReportsView({ metrics }: ReportsViewProps) {
       {/* ======================================================== */}
       {/* SECTION 5: Available Statements (Screenshot 6) */}
       {/* ======================================================== */}
-      <Card className="border-border shadow-sm overflow-hidden bg-card">
+      <Card className="border-border shadow-xs overflow-hidden bg-card rounded-xl">
         <CardContent className="p-0">
           <div className="p-5 border-b border-border flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-foreground">Available Statements</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Download generated accounting audits, P&L statements, and tax reconciliations.
+                Download generated P&L statements and financial balance sheet summaries.
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-border bg-muted/30 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                  <th className="py-3.5 px-4">REPORT NAME</th>
-                  <th className="py-3.5 px-4">PERIOD</th>
-                  <th className="py-3.5 px-4">GENERATED</th>
-                  <th className="py-3.5 px-4 text-right">ACTION</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {metrics.availableStatements.map((statement) => (
-                  <tr
-                    key={statement.id}
-                    className="hover:bg-muted/30 transition-colors group"
-                  >
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2.5">
-                        {statement.format === 'PDF' ? (
-                          <div className="w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center shrink-0">
-                            <FileText className="w-3.5 h-3.5" />
-                          </div>
-                        ) : (
-                          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
-                            <FileSpreadsheet className="w-3.5 h-3.5" />
-                          </div>
-                        )}
-                        <span className="font-semibold text-foreground text-sm">
-                          {statement.title}
-                        </span>
-                      </div>
-                    </td>
+          <Table>
+            <TableHeader>
+              <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Report Name
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Period
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Generated
+                </TableHead>
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right w-24">
+                  Action
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {metrics.availableStatements
+                .filter(
+                  (statement) =>
+                    !statement.title.toLowerCase().includes('audit log') &&
+                    !statement.title.toLowerCase().includes('gst return')
+                )
+                .map((statement) => (
+                <TableRow
+                  key={statement.id}
+                  className="hover:bg-muted/40 transition-colors group"
+                >
+                  <TableCell className="py-3 px-4">
+                    <div className="flex items-center gap-2.5">
+                      {statement.format === 'PDF' ? (
+                        <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center shrink-0 border border-red-500/20">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                      ) : (
+                        <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
+                          <FileSpreadsheet className="w-4 h-4" />
+                        </div>
+                      )}
+                      <span className="font-semibold text-foreground text-sm">
+                        {statement.title}
+                      </span>
+                    </div>
+                  </TableCell>
 
-                    <td className="py-3.5 px-4 text-muted-foreground">
-                      {statement.period}
-                    </td>
+                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                    {statement.period}
+                  </TableCell>
 
-                    <td className="py-3.5 px-4 text-muted-foreground">
-                      {statement.generatedAt}
-                    </td>
+                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                    {statement.generatedAt}
+                  </TableCell>
 
-                    <td className="py-3.5 px-4 text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => handleDownload(statement)}
-                        title="Download Statement"
-                        className="rounded-lg h-8 w-8 border-border text-foreground hover:bg-muted"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  <TableCell className="py-3 px-4 text-right">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-xs"
+                      onClick={() => handleDownload(statement)}
+                      title="Download Statement"
+                      className="rounded-md h-8 w-8 border-border text-foreground hover:bg-muted"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>

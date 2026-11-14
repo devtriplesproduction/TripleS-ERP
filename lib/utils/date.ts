@@ -13,15 +13,38 @@
 
 export const BUSINESS_TIMEZONE = 'Asia/Kolkata';
 
-const MONTH_NAMES_SHORT = [
+export const MONTH_NAMES_SHORT = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-];
+] as const;
 
-const MONTH_NAMES_LONG = [
+export const SHORT_MONTH_NAMES = MONTH_NAMES_SHORT;
+
+export const MONTH_NAMES_LONG = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
-];
+] as const;
+
+export const MONTH_NAMES = MONTH_NAMES_LONG;
+
+/**
+ * Returns ordinal suffix for a number (e.g. 1 -> "st", 2 -> "nd", 3 -> "rd", 4 -> "th").
+ */
+export function getOrdinalSuffix(n: number): string {
+  const j = n % 10;
+  const k = n % 100;
+  if (j === 1 && k !== 11) return 'st';
+  if (j === 2 && k !== 12) return 'nd';
+  if (j === 3 && k !== 13) return 'rd';
+  return 'th';
+}
+
+/**
+ * Formats a number with ordinal suffix (e.g. 1 -> "1st", 22 -> "22nd").
+ */
+export function formatOrdinal(n: number): string {
+  return `${n}${getOrdinalSuffix(n)}`;
+}
 
 /**
  * Returns number of days in a given month of a given year (1-indexed month: 1=Jan, 12=Dec).
@@ -202,6 +225,26 @@ export function formatDateReadable(input: string | Date | number | null | undefi
   const yyyy = String(parts.year);
 
   return `${dd} ${mmm} ${yyyy}`;
+}
+
+/**
+ * Readable date with ordinal: "November 10th, 2026"
+ */
+export function formatDateWithOrdinal(
+  input: string | Date | number | null | undefined,
+  fallback: string = 'Select date...',
+  format: 'short' | 'long' = 'long'
+): string {
+  const parts = getKolkataDateParts(input);
+  if (!parts) return fallback;
+
+  const month = format === 'long'
+    ? (MONTH_NAMES_LONG[parts.month - 1] || '')
+    : (MONTH_NAMES_SHORT[parts.month - 1] || '');
+  const ordinalDay = formatOrdinal(parts.day);
+  const yyyy = String(parts.year);
+
+  return `${month} ${ordinalDay}, ${yyyy}`;
 }
 
 /**

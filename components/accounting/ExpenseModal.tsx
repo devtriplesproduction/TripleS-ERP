@@ -188,7 +188,7 @@ export function ExpenseModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div
-        className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-2xl shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
         onClick={() => setIsCategoryDropdownOpen(false)}
       >
         {/* Header */}
@@ -201,7 +201,7 @@ export function ExpenseModal({
             variant="ghost"
             size="icon-sm"
             onClick={onClose}
-            className="rounded-lg text-muted-foreground hover:text-foreground"
+            className="rounded-md text-muted-foreground hover:text-foreground"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -220,7 +220,7 @@ export function ExpenseModal({
                 e.stopPropagation()
                 setIsCategoryDropdownOpen(!isCategoryDropdownOpen)
               }}
-              className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-xl px-4 py-2.5 text-left text-sm flex items-center justify-between transition-all"
+              className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-md px-4 py-2.5 text-left text-sm flex items-center justify-between transition-all"
             >
               <span className="text-foreground font-medium">
                 {category}
@@ -230,7 +230,7 @@ export function ExpenseModal({
 
             {isCategoryDropdownOpen && (
               <div
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-xl shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto"
+                className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-md shadow-xl overflow-hidden py-1 max-h-56 overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
               >
                 {EXPENSE_CATEGORIES_LIST.map((cat) => {
@@ -271,7 +271,7 @@ export function ExpenseModal({
                   placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="pl-8 font-mono text-sm"
+                  className="pl-8 font-mono text-sm rounded-md"
                   required
                 />
               </div>
@@ -281,7 +281,7 @@ export function ExpenseModal({
               <Label className="block text-sm font-medium mb-1.5">
                 Date
               </Label>
-              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-xl px-3 py-2.5 transition-all">
+              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-md px-3 py-2.5 transition-all">
                 <Calendar className="w-4 h-4 text-muted-foreground mr-2 shrink-0 select-none" />
                 <span className="text-sm text-foreground truncate select-none">
                   {formatDisplayDate(expenseDate)}
@@ -307,7 +307,7 @@ export function ExpenseModal({
               placeholder="E.g. AWS, Office Rent"
               value={merchant}
               onChange={(e) => setMerchant(e.target.value)}
-              className="text-sm"
+              className="text-sm rounded-md"
               required
             />
           </div>
@@ -323,7 +323,7 @@ export function ExpenseModal({
               placeholder="E.g. Monthly server invoice"
               value={projectDetails}
               onChange={(e) => setProjectDetails(e.target.value)}
-              className="text-sm"
+              className="text-sm rounded-md"
             />
           </div>
 
@@ -334,7 +334,7 @@ export function ExpenseModal({
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-lg px-5 py-2 text-xs font-semibold hover:bg-transparent hover:text-foreground"
+              className="rounded-md px-5 py-2 text-xs font-semibold"
             >
               Cancel
             </Button>
@@ -343,7 +343,7 @@ export function ExpenseModal({
               variant="default"
               disabled={loading}
               isLoading={loading}
-              className="rounded-lg px-6 py-2 text-xs font-semibold hover:bg-primary shadow-xs"
+              className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
             >
               Save Expense
             </Button>

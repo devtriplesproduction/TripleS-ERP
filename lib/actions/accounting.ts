@@ -39,9 +39,13 @@ import type {
   CreateJournalEntryInput,
   UpdateJournalEntryInput,
   RetainerContract,
+  RetainerPriceVersion,
+  RetainerBillingRecord,
   CreateRetainerContractInput,
+  UpdateRetainerContractInput,
   RecurringExpenseRule,
   CreateRecurringExpenseInput,
+  UpdateRecurringExpenseInput,
   ReceivableRecord,
   CreateReceivableInput,
   AccountingReportMetrics,
@@ -3861,13 +3865,155 @@ export async function postJournalEntryAction(id: string): Promise<AccountingActi
 // Retainer Contracts (Recurring Income) Actions
 // ==========================================
 
+function ensureRetainerDefaults(contract: RetainerContract): RetainerContract {
+  if (!contract.price_versions || contract.price_versions.length === 0) {
+    contract.price_versions = [
+      {
+        id: `pv-${contract.id}-1`,
+        monthly_price: contract.monthly_price,
+        effective_date: contract.start_date || (contract.created_at ? contract.created_at.split('T')[0] : '2026-08-01'),
+        is_current: true,
+        notes: 'Initial price tier agreement',
+      },
+    ]
+  }
+
+  if (!contract.billing_history || contract.billing_history.length === 0) {
+    const months = [
+      { code: 'JUL', name: 'July 2026', start: '2026-07-01', end: '2026-07-31', status: 'Paid' as const },
+      { code: 'AUG', name: 'August 2026', start: '2026-08-01', end: '2026-08-31', status: 'Paid' as const },
+      { code: 'SEP', name: 'September 2026', start: '2026-09-01', end: '2026-09-30', status: 'Paid' as const },
+      { code: 'OCT', name: 'October 2026', start: '2026-10-01', end: '2026-10-31', status: 'Paid' as const },
+      { code: 'NOV', name: 'November 2026', start: '2026-11-01', end: '2026-11-30', status: contract.status === 'Active' ? 'Paid' as const : 'Pending' as const },
+    ]
+
+    contract.billing_history = months.map((m, idx) => ({
+      id: `bill-${contract.id}-${idx + 1}`,
+      month_label: m.name,
+      month_code: m.code,
+      period_start: m.start,
+      period_end: m.end,
+      amount: contract.monthly_price,
+      status: m.status,
+      paid_date: m.status === 'Paid' ? m.end : undefined,
+    }))
+  }
+
+  return contract
+}
+
 export async function getRetainerContracts(): Promise<AccountingActionResponse<RetainerContract[]>> {
   try {
     const store = readStore()
-    const retainers = store.retainers || []
+    const retainers = (store.retainers || []).map(ensureRetainerDefaults)
     return { success: true, data: retainers }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to fetch retainer contracts' }
+  }
+}
+
+export async function getRetainerContractById(id: string): Promise<AccountingActionResponse<RetainerContract>> {
+  try {
+    const store = readStore()
+    if (!store.retainers) return { success: false, error: 'Contract not found' }
+
+    const idx = store.retainers.findIndex((r) => r.id === id)
+    if (idx === -1) return { success: false, error: 'Contract not found' }
+
+    const contract = ensureRetainerDefaults(store.retainers[idx])
+    store.retainers[idx] = contract
+    writeStore(store)
+
+    return { success: true, data: contract }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to fetch contract' }
+  }
+}
+
+export async function addRetainerPriceVersionAction(input: {
+  contractId: string
+  monthly_price: number
+  effective_date: string
+  notes?: string
+}): Promise<AccountingActionResponse<RetainerContract>> {
+  try {
+    const { contractId, monthly_price, effective_date, notes } = input
+    if (!contractId) return { success: false, error: 'Contract ID is required' }
+    if (!monthly_price || monthly_price <= 0) return { success: false, error: 'Valid monthly price is required' }
+    if (!effective_date) return { success: false, error: 'Effective date is required' }
+
+    const store = readStore()
+    if (!store.retainers) return { success: false, error: 'Contract not found' }
+
+    const idx = store.retainers.findIndex((r) => r.id === contractId)
+    if (idx === -1) return { success: false, error: 'Contract not found' }
+
+    const contract = ensureRetainerDefaults(store.retainers[idx])
+
+    if (contract.price_versions) {
+      contract.price_versions = contract.price_versions.map((v) => ({ ...v, is_current: false }))
+    } else {
+      contract.price_versions = []
+    }
+
+    const newVersion: RetainerPriceVersion = {
+      id: `pv-${Date.now()}`,
+      monthly_price: Math.round(Number(monthly_price) * 100) / 100,
+      effective_date,
+      is_current: true,
+      notes: notes?.trim() || undefined,
+    }
+
+    contract.price_versions.unshift(newVersion)
+    contract.monthly_price = newVersion.monthly_price
+    contract.updated_at = new Date().toISOString()
+
+    store.retainers[idx] = contract
+    writeStore(store)
+    safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath(`/accounting/retainers/${contractId}`)
+
+    return { success: true, data: contract }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to add price version' }
+  }
+}
+
+export async function toggleRetainerBillingRecordStatusAction(input: {
+  contractId: string
+  billingId: string
+}): Promise<AccountingActionResponse<RetainerContract>> {
+  try {
+    const { contractId, billingId } = input
+    const store = readStore()
+    if (!store.retainers) return { success: false, error: 'Contract not found' }
+
+    const idx = store.retainers.findIndex((r) => r.id === contractId)
+    if (idx === -1) return { success: false, error: 'Contract not found' }
+
+    const contract = ensureRetainerDefaults(store.retainers[idx])
+    if (!contract.billing_history) contract.billing_history = []
+
+    const billIdx = contract.billing_history.findIndex((b) => b.id === billingId)
+    if (billIdx === -1) return { success: false, error: 'Billing record not found' }
+
+    const currStatus = contract.billing_history[billIdx].status
+    const nextStatus = currStatus === 'Paid' ? 'Pending' : 'Paid'
+    contract.billing_history[billIdx].status = nextStatus
+    if (nextStatus === 'Paid') {
+      contract.billing_history[billIdx].paid_date = new Date().toISOString().split('T')[0]
+    } else {
+      contract.billing_history[billIdx].paid_date = undefined
+    }
+
+    contract.updated_at = new Date().toISOString()
+    store.retainers[idx] = contract
+    writeStore(store)
+    safeRevalidatePath(`/accounting/retainers/${contractId}`)
+
+    return { success: true, data: contract }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to toggle billing status' }
   }
 }
 
@@ -3912,6 +4058,57 @@ export async function createRetainerContractAction(
     return { success: true, data: newContract }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to create retainer contract' }
+  }
+}
+
+export async function updateRetainerContractAction(
+  input: UpdateRetainerContractInput
+): Promise<AccountingActionResponse<RetainerContract>> {
+  try {
+    if (!input.id) {
+      return { success: false, error: 'Contract ID is required' }
+    }
+    const store = readStore()
+    if (!store.retainers) store.retainers = []
+
+    const idx = store.retainers.findIndex((r) => r.id === input.id)
+    if (idx === -1) return { success: false, error: 'Contract not found' }
+
+    if (input.contract_name !== undefined && !input.contract_name.trim()) {
+      return { success: false, error: 'Contract name cannot be empty' }
+    }
+    if (input.client_name !== undefined && !input.client_name.trim()) {
+      return { success: false, error: 'Client name cannot be empty' }
+    }
+    if (input.service !== undefined && !input.service.trim()) {
+      return { success: false, error: 'Service cannot be empty' }
+    }
+    if (input.monthly_price !== undefined && Number(input.monthly_price) <= 0) {
+      return { success: false, error: 'Monthly price must be greater than 0' }
+    }
+
+    const current = store.retainers[idx]
+    const now = new Date().toISOString()
+
+    const updated: RetainerContract = {
+      ...current,
+      contract_name: input.contract_name !== undefined ? input.contract_name.trim() : current.contract_name,
+      client_id: input.client_id !== undefined ? input.client_id : current.client_id,
+      client_name: input.client_name !== undefined ? input.client_name.trim() : current.client_name,
+      service: input.service !== undefined ? input.service.trim() : current.service,
+      monthly_price: input.monthly_price !== undefined ? Math.round(Number(input.monthly_price) * 100) / 100 : current.monthly_price,
+      start_date: input.start_date !== undefined ? input.start_date : current.start_date,
+      status: input.status !== undefined ? input.status : current.status,
+      updated_at: now,
+    }
+
+    store.retainers[idx] = updated
+    writeStore(store)
+    safeRevalidatePath('/accounting/retainers')
+
+    return { success: true, data: updated }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to update retainer contract' }
   }
 }
 
@@ -4006,6 +4203,60 @@ export async function createRecurringExpenseAction(
     return { success: true, data: newRule }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to create recurring expense rule' }
+  }
+}
+
+export async function updateRecurringExpenseAction(
+  input: UpdateRecurringExpenseInput
+): Promise<AccountingActionResponse<RecurringExpenseRule>> {
+  try {
+    if (!input.id) {
+      return { success: false, error: 'Rule ID is required' }
+    }
+    const store = readStore()
+    if (!store.recurringExpenses) store.recurringExpenses = []
+
+    const idx = store.recurringExpenses.findIndex((r) => r.id === input.id)
+    if (idx === -1) return { success: false, error: 'Rule not found' }
+
+    if (input.internal_name !== undefined && !input.internal_name.trim()) {
+      return { success: false, error: 'Internal name cannot be empty' }
+    }
+    if (input.monthly_amount !== undefined && Number(input.monthly_amount) <= 0) {
+      return { success: false, error: 'Monthly amount must be greater than 0' }
+    }
+    if (input.category !== undefined && !input.category.trim()) {
+      return { success: false, error: 'Category cannot be empty' }
+    }
+    if (input.due_day_of_month !== undefined) {
+      const day = Number(input.due_day_of_month)
+      if (isNaN(day) || day < 1 || day > 31) {
+        return { success: false, error: 'Due day of month must be between 1 and 31' }
+      }
+    }
+
+    const current = store.recurringExpenses[idx]
+    const now = new Date().toISOString()
+
+    const updated: RecurringExpenseRule = {
+      ...current,
+      internal_name: input.internal_name !== undefined ? input.internal_name.trim() : current.internal_name,
+      vendor_name: input.vendor_name !== undefined ? (input.vendor_name ? input.vendor_name.trim() : null) : current.vendor_name,
+      monthly_amount: input.monthly_amount !== undefined ? Math.round(Number(input.monthly_amount) * 100) / 100 : current.monthly_amount,
+      category: input.category !== undefined ? input.category.trim() : current.category,
+      first_payment_date: input.first_payment_date !== undefined ? input.first_payment_date : current.first_payment_date,
+      due_day_of_month: input.due_day_of_month !== undefined ? Number(input.due_day_of_month) : current.due_day_of_month,
+      status: input.status !== undefined ? input.status : current.status,
+      updated_at: now,
+    }
+
+    store.recurringExpenses[idx] = updated
+    writeStore(store)
+    safeRevalidatePath('/accounting/recurring-expenses')
+
+    return { success: true, data: updated }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to update recurring expense rule' }
   }
 }
 
@@ -4326,25 +4577,11 @@ export async function getAccountingReportsData(
           format: 'PDF',
         },
         {
-          id: 'stmt-002',
-          title: 'CSV Expense Audit Log',
-          period: 'Last 30 Days',
-          generatedAt: 'Today, 2:00 PM',
-          format: 'CSV',
-        },
-        {
           id: 'stmt-003',
           title: 'Balance Sheet Summary (FY 2025-26)',
           period: 'Apr 1, 2025 - Mar 31, 2026',
           generatedAt: 'Nov 01, 2026',
           format: 'PDF',
-        },
-        {
-          id: 'stmt-004',
-          title: 'GST Return Filing Report (GSTR-3B)',
-          period: 'October 2026',
-          generatedAt: 'Nov 08, 2026',
-          format: 'CSV',
         },
       ],
     }

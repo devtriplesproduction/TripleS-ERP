@@ -9,10 +9,11 @@ import {
   Plus,
 } from 'lucide-react'
 import { RetainerContract } from '@/types/accounting'
-import { createRetainerContractAction } from '@/lib/actions/accounting'
+import { createRetainerContractAction, updateRetainerContractAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { formatDateWithOrdinal } from '@/lib/utils'
 import { toast } from 'sonner'
 
 export const RETAINER_SERVICES = [
@@ -32,6 +33,7 @@ interface CreateRetainerModalProps {
   onClose: () => void
   onSuccess: () => void
   existingClients?: { id: string; name: string }[]
+  contractToEdit?: RetainerContract | null
 }
 
 export function CreateRetainerModal({
@@ -39,6 +41,7 @@ export function CreateRetainerModal({
   onClose,
   onSuccess,
   existingClients = [],
+  contractToEdit,
 }: CreateRetainerModalProps) {
   const [contractName, setContractName] = useState('')
   const [clientName, setClientName] = useState('')
@@ -64,38 +67,27 @@ export function CreateRetainerModal({
 
   useEffect(() => {
     if (isOpen) {
-      setContractName('')
-      setClientName('')
-      setClientId(null)
-      setService('')
-      setMonthlyPrice('')
-      setStartDate('2026-11-10')
-      setCustomClientInput('')
-    }
-  }, [isOpen])
-
-  if (!isOpen) return null
-
-  const formatDisplayDate = (dateStr: string) => {
-    if (!dateStr) return 'Select date...'
-    const [year, monthStr, dayStr] = dateStr.split('-')
-    const day = parseInt(dayStr, 10)
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ]
-    const month = monthNames[parseInt(monthStr, 10) - 1] || ''
-    const suffix = (d: number) => {
-      if (d > 3 && d < 21) return 'th'
-      switch (d % 10) {
-        case 1: return 'st'
-        case 2: return 'nd'
-        case 3: return 'rd'
-        default: return 'th'
+      if (contractToEdit) {
+        setContractName(contractToEdit.contract_name || '')
+        setClientName(contractToEdit.client_name || '')
+        setClientId(contractToEdit.client_id || null)
+        setService(contractToEdit.service || '')
+        setMonthlyPrice(contractToEdit.monthly_price ? String(contractToEdit.monthly_price) : '')
+        setStartDate(contractToEdit.start_date || '2026-11-10')
+        setCustomClientInput('')
+      } else {
+        setContractName('')
+        setClientName('')
+        setClientId(null)
+        setService('')
+        setMonthlyPrice('')
+        setStartDate('2026-11-10')
+        setCustomClientInput('')
       }
     }
-    return `${month} ${day}${suffix(day)}, ${year}`
-  }
+  }, [isOpen, contractToEdit])
+
+  if (!isOpen) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -124,22 +116,42 @@ export function CreateRetainerModal({
     setLoading(true)
 
     try {
-      const res = await createRetainerContractAction({
-        contract_name: contractName.trim(),
-        client_name: clientName.trim(),
-        client_id: clientId || undefined,
-        service: service.trim(),
-        monthly_price: price,
-        start_date: startDate,
-        status: 'Active',
-      })
+      if (contractToEdit) {
+        const res = await updateRetainerContractAction({
+          id: contractToEdit.id,
+          contract_name: contractName.trim(),
+          client_name: clientName.trim(),
+          client_id: clientId || undefined,
+          service: service.trim(),
+          monthly_price: price,
+          start_date: startDate,
+        })
 
-      if (res.success) {
-        toast.success('Retainer contract created successfully!')
-        onSuccess()
-        onClose()
+        if (res.success) {
+          toast.success('Retainer contract updated successfully!')
+          onSuccess()
+          onClose()
+        } else {
+          toast.error(res.error || 'Failed to update retainer contract.')
+        }
       } else {
-        toast.error(res.error || 'Failed to create retainer contract.')
+        const res = await createRetainerContractAction({
+          contract_name: contractName.trim(),
+          client_name: clientName.trim(),
+          client_id: clientId || undefined,
+          service: service.trim(),
+          monthly_price: price,
+          start_date: startDate,
+          status: 'Active',
+        })
+
+        if (res.success) {
+          toast.success('Retainer contract created successfully!')
+          onSuccess()
+          onClose()
+        } else {
+          toast.error(res.error || 'Failed to create retainer contract.')
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'An unexpected error occurred.')
@@ -151,7 +163,7 @@ export function CreateRetainerModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div
-        className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-2xl shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
         onClick={() => {
           setIsClientOpen(false)
           setIsServiceOpen(false)
@@ -160,14 +172,14 @@ export function CreateRetainerModal({
         {/* Header */}
         <div className="flex items-center justify-between pb-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
-            Create Recurring Income
+            {contractToEdit ? 'Manage Recurring Income Contract' : 'Create Recurring Income'}
           </h2>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             onClick={onClose}
-            className="rounded-lg text-muted-foreground hover:text-foreground"
+            className="rounded-md text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -184,7 +196,7 @@ export function CreateRetainerModal({
               placeholder="e.g. Monthly SEO Retainer"
               value={contractName}
               onChange={(e) => setContractName(e.target.value)}
-              className="text-sm rounded-lg"
+              className="text-sm rounded-md"
               required
             />
           </div>
@@ -201,7 +213,7 @@ export function CreateRetainerModal({
                 setIsServiceOpen(false)
                 setIsClientOpen(!isClientOpen)
               }}
-              className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-lg px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
+              className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-md px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
             >
               <span className={clientName ? 'text-foreground font-medium' : 'text-muted-foreground'}>
                 {clientName || 'Select client...'}
@@ -211,7 +223,7 @@ export function CreateRetainerModal({
 
             {isClientOpen && (
               <div
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-lg shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
+                className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-md shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="p-2 border-b border-border">
@@ -326,7 +338,7 @@ export function CreateRetainerModal({
                   placeholder="0.00"
                   value={monthlyPrice}
                   onChange={(e) => setMonthlyPrice(e.target.value)}
-                  className="pl-8 font-mono text-sm rounded-lg"
+                  className="pl-8 font-mono text-sm rounded-md"
                   required
                 />
               </div>
@@ -336,10 +348,10 @@ export function CreateRetainerModal({
               <Label className="block text-sm font-medium mb-1.5">
                 Start Date
               </Label>
-              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-lg px-3 py-2.5 transition-all">
+              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-md px-3 py-2.5 transition-all">
                 <Calendar className="w-4 h-4 text-muted-foreground mr-2 shrink-0 select-none" />
                 <span className="text-sm text-foreground truncate select-none">
-                  {formatDisplayDate(startDate)}
+                  {formatDateWithOrdinal(startDate)}
                 </span>
                 <input
                   type="date"
@@ -359,7 +371,7 @@ export function CreateRetainerModal({
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-lg px-5 py-2 text-xs font-semibold hover:bg-transparent hover:text-foreground"
+              className="rounded-md px-5 py-2 text-xs font-semibold"
             >
               Cancel
             </Button>
@@ -368,9 +380,9 @@ export function CreateRetainerModal({
               variant="default"
               disabled={loading}
               isLoading={loading}
-              className="rounded-lg px-6 py-2 text-xs font-semibold hover:bg-primary shadow-xs"
+              className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
             >
-              Create Recurring Income
+              {contractToEdit ? 'Save Changes' : 'Create Recurring Income'}
             </Button>
           </div>
         </form>

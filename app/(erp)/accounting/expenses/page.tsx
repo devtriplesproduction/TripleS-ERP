@@ -5,7 +5,7 @@ import { ExpenseList } from '@/components/accounting/ExpenseList'
 
 export const metadata: Metadata = {
   title: 'Expense Management | TripleS ERP',
-  description: 'Manage business outlays, vendor disbursements, and operational costs',
+  description: 'Manage business expenditures, vendor disbursements, and operational costs',
 }
 
 export default async function ExpensesPage() {

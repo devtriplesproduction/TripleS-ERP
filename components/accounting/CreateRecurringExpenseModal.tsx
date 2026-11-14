@@ -8,10 +8,11 @@ import {
   Check,
 } from 'lucide-react'
 import { RecurringExpenseRule } from '@/types/accounting'
-import { createRecurringExpenseAction } from '@/lib/actions/accounting'
+import { createRecurringExpenseAction, updateRecurringExpenseAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { formatDateWithOrdinal } from '@/lib/utils'
 import { toast } from 'sonner'
 
 export const EXPENSE_CATEGORIES = [
@@ -29,12 +30,14 @@ interface CreateRecurringExpenseModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess: () => void
+  ruleToEdit?: RecurringExpenseRule | null
 }
 
 export function CreateRecurringExpenseModal({
   isOpen,
   onClose,
   onSuccess,
+  ruleToEdit,
 }: CreateRecurringExpenseModalProps) {
   const [internalName, setInternalName] = useState('')
   const [vendorName, setVendorName] = useState('')
@@ -48,37 +51,25 @@ export function CreateRecurringExpenseModal({
 
   useEffect(() => {
     if (isOpen) {
-      setInternalName('')
-      setVendorName('')
-      setMonthlyAmount('')
-      setCategory('Software')
-      setFirstPaymentDate('2026-11-10')
-      setDueDayOfMonth('1')
-    }
-  }, [isOpen])
-
-  if (!isOpen) return null
-
-  const formatDisplayDate = (dateStr: string) => {
-    if (!dateStr) return 'Select date...'
-    const [year, monthStr, dayStr] = dateStr.split('-')
-    const day = parseInt(dayStr, 10)
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ]
-    const month = monthNames[parseInt(monthStr, 10) - 1] || ''
-    const suffix = (d: number) => {
-      if (d > 3 && d < 21) return 'th'
-      switch (d % 10) {
-        case 1: return 'st'
-        case 2: return 'nd'
-        case 3: return 'rd'
-        default: return 'th'
+      if (ruleToEdit) {
+        setInternalName(ruleToEdit.internal_name || '')
+        setVendorName(ruleToEdit.vendor_name || '')
+        setMonthlyAmount(ruleToEdit.monthly_amount ? String(ruleToEdit.monthly_amount) : '')
+        setCategory(ruleToEdit.category || 'Software')
+        setFirstPaymentDate(ruleToEdit.first_payment_date || '2026-11-10')
+        setDueDayOfMonth(ruleToEdit.due_day_of_month ? String(ruleToEdit.due_day_of_month) : '1')
+      } else {
+        setInternalName('')
+        setVendorName('')
+        setMonthlyAmount('')
+        setCategory('Software')
+        setFirstPaymentDate('2026-11-10')
+        setDueDayOfMonth('1')
       }
     }
-    return `${month} ${day}${suffix(day)}, ${year}`
-  }
+  }, [isOpen, ruleToEdit])
+
+  if (!isOpen) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -103,22 +94,42 @@ export function CreateRecurringExpenseModal({
     setLoading(true)
 
     try {
-      const res = await createRecurringExpenseAction({
-        internal_name: internalName.trim(),
-        vendor_name: vendorName.trim() || undefined,
-        monthly_amount: amount,
-        category: category.trim(),
-        first_payment_date: firstPaymentDate,
-        due_day_of_month: day,
-        status: 'Active',
-      })
+      if (ruleToEdit) {
+        const res = await updateRecurringExpenseAction({
+          id: ruleToEdit.id,
+          internal_name: internalName.trim(),
+          vendor_name: vendorName.trim() || null,
+          monthly_amount: amount,
+          category: category.trim(),
+          first_payment_date: firstPaymentDate,
+          due_day_of_month: day,
+        })
 
-      if (res.success) {
-        toast.success('Recurring expense rule created successfully!')
-        onSuccess()
-        onClose()
+        if (res.success) {
+          toast.success('Recurring expense rule updated successfully!')
+          onSuccess()
+          onClose()
+        } else {
+          toast.error(res.error || 'Failed to update recurring rule.')
+        }
       } else {
-        toast.error(res.error || 'Failed to create recurring rule.')
+        const res = await createRecurringExpenseAction({
+          internal_name: internalName.trim(),
+          vendor_name: vendorName.trim() || undefined,
+          monthly_amount: amount,
+          category: category.trim(),
+          first_payment_date: firstPaymentDate,
+          due_day_of_month: day,
+          status: 'Active',
+        })
+
+        if (res.success) {
+          toast.success('Recurring expense rule created successfully!')
+          onSuccess()
+          onClose()
+        } else {
+          toast.error(res.error || 'Failed to create recurring rule.')
+        }
       }
     } catch (err: any) {
       toast.error(err.message || 'An unexpected error occurred.')
@@ -130,20 +141,20 @@ export function CreateRecurringExpenseModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
       <div
-        className="w-full max-w-[500px] bg-card border border-border text-card-foreground rounded-2xl shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-[500px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
         onClick={() => setIsCategoryOpen(false)}
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
-            New Recurring Expense Rule
+            {ruleToEdit ? 'Edit Recurring Expense Rule' : 'New Recurring Expense Rule'}
           </h2>
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             onClick={onClose}
-            className="rounded-lg text-muted-foreground hover:text-foreground"
+            className="rounded-md text-muted-foreground hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </Button>
@@ -161,7 +172,7 @@ export function CreateRecurringExpenseModal({
                 placeholder="e.g. AWS Bill"
                 value={internalName}
                 onChange={(e) => setInternalName(e.target.value)}
-                className="text-sm rounded-lg"
+                className="text-sm rounded-md"
                 required
               />
             </div>
@@ -175,7 +186,7 @@ export function CreateRecurringExpenseModal({
                 placeholder="Specific Vendor Name"
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
-                className="text-sm rounded-lg"
+                className="text-sm rounded-md"
               />
             </div>
           </div>
@@ -197,7 +208,7 @@ export function CreateRecurringExpenseModal({
                   placeholder="0.00"
                   value={monthlyAmount}
                   onChange={(e) => setMonthlyAmount(e.target.value)}
-                  className="pl-8 font-mono text-sm rounded-lg"
+                  className="pl-8 font-mono text-sm rounded-md"
                   required
                 />
               </div>
@@ -213,7 +224,7 @@ export function CreateRecurringExpenseModal({
                   e.stopPropagation()
                   setIsCategoryOpen(!isCategoryOpen)
                 }}
-                className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-lg px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
+                className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-md px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
               >
                 <span className="text-foreground font-medium">
                   {category}
@@ -223,7 +234,7 @@ export function CreateRecurringExpenseModal({
 
               {isCategoryOpen && (
                 <div
-                  className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-lg shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
+                  className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-md shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {EXPENSE_CATEGORIES.map((cat) => (
@@ -251,10 +262,10 @@ export function CreateRecurringExpenseModal({
               <Label className="block text-sm font-medium mb-1.5">
                 First Payment Date
               </Label>
-              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-lg px-3 py-2.5 transition-all">
+              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-md px-3 py-2.5 transition-all">
                 <Calendar className="w-4 h-4 text-muted-foreground mr-2 shrink-0 select-none" />
                 <span className="text-sm text-foreground truncate select-none">
-                  {formatDisplayDate(firstPaymentDate)}
+                  {formatDateWithOrdinal(firstPaymentDate)}
                 </span>
                 <input
                   type="date"
@@ -277,7 +288,7 @@ export function CreateRecurringExpenseModal({
                 placeholder="1"
                 value={dueDayOfMonth}
                 onChange={(e) => setDueDayOfMonth(e.target.value)}
-                className="text-sm rounded-lg"
+                className="text-sm rounded-md"
                 required
               />
             </div>
@@ -290,7 +301,7 @@ export function CreateRecurringExpenseModal({
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-lg px-5 py-2 text-xs font-semibold hover:bg-transparent hover:text-foreground"
+              className="rounded-md px-5 py-2 text-xs font-semibold"
             >
               Cancel
             </Button>
@@ -299,9 +310,9 @@ export function CreateRecurringExpenseModal({
               variant="default"
               disabled={loading}
               isLoading={loading}
-              className="rounded-lg px-6 py-2 text-xs font-semibold hover:bg-primary shadow-xs"
+              className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
             >
-              Create Recurring Expense
+              {ruleToEdit ? 'Save Changes' : 'Create Recurring Expense'}
             </Button>
           </div>
         </form>
