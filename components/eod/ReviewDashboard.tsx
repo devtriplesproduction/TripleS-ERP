@@ -356,7 +356,12 @@ export function ReviewDashboard({
             options={[
               { label: 'All Employees', value: 'all' },
               ...employees
-                .filter((emp) => emp.first_name?.toLowerCase() !== 'admin')
+                .filter((emp) => {
+                  const fullName = `${emp.first_name || ''} ${emp.last_name || ''}`.trim().toLowerCase();
+                  if (emp.first_name?.toLowerCase() === 'admin') return false;
+                  if (fullName === 'raviraj ravi' || fullName === 'michael smith' || fullName === 'test onboarding') return false;
+                  return true;
+                })
                 .map((emp) => ({
                   label: `${emp.first_name} ${emp.last_name || ''}`.trim(),
                   value: emp.id,

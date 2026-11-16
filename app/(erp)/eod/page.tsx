@@ -103,7 +103,14 @@ export default async function EODPage({ searchParams }: PageProps) {
       .neq('role', 'SUPER_ADMIN')
       .neq('role', 'Admin')
       .neq('first_name', 'admin')
-    allEmployees = (emps || []) as EmployeeOption[]
+    allEmployees = ((emps || []) as EmployeeOption[]).filter((emp) => {
+      const name = `${emp.first_name || ''} ${emp.last_name || ''}`.trim().toLowerCase()
+      return (
+        name !== 'raviraj ravi' &&
+        name !== 'michael smith' &&
+        name !== 'test onboarding'
+      )
+    })
 
     const todayStr2 = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata',

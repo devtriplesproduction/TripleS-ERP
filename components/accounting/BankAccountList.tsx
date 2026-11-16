@@ -51,6 +51,22 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
 
   const activeAccountsCount = accounts.filter((a) => a.status === 'Active').length
   const totalAccountsCount = accounts.length
+  const maskedAccountsCount = accounts.filter((a) => !revealedIds[a.id]).length
+  const isAllRevealed = totalAccountsCount > 0 && maskedAccountsCount === 0
+
+  const toggleRevealAll = () => {
+    if (isAllRevealed) {
+      setRevealedIds({})
+      toast.info('All account numbers masked.')
+    } else {
+      const all: Record<string, boolean> = {}
+      accounts.forEach((a) => {
+        all[a.id] = true
+      })
+      setRevealedIds(all)
+      toast.success('All account numbers revealed.')
+    }
+  }
 
   const toggleMask = (id: string) => {
     setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -190,15 +206,20 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                 Security Protection
               </span>
               <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-mono">
-                Masked Numbers
+                {isAllRevealed ? 'All Revealed' : `${maskedAccountsCount} / ${totalAccountsCount} Masked`}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Protected by default
+                {isAllRevealed ? 'Full numbers visible' : 'Protected by default (click 👁 to show)'}
               </p>
             </div>
-            <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0 border border-primary/20">
-              <CreditCard className="w-5 h-5" />
-            </div>
+            <button
+              type="button"
+              onClick={toggleRevealAll}
+              className="p-2.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 shrink-0 border border-primary/20 transition-colors cursor-pointer"
+              title={isAllRevealed ? 'Mask all account numbers' : 'Reveal all account numbers'}
+            >
+              {isAllRevealed ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+            </button>
           </CardContent>
         </Card>
       </div>
