@@ -1,19 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import {
-  X,
-  Calendar,
-  ChevronsUpDown,
-  Check,
-  Plus,
-} from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { X } from 'lucide-react'
 import { RetainerContract } from '@/types/accounting'
 import { createRetainerContractAction, updateRetainerContractAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatDateWithOrdinal } from '@/lib/utils'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { DatePicker } from '@/components/ui/date-picker'
 import { toast } from 'sonner'
 
 export const RETAINER_SERVICES = [
@@ -46,46 +41,61 @@ export function CreateRetainerModal({
   const [contractName, setContractName] = useState('')
   const [clientName, setClientName] = useState('')
   const [clientId, setClientId] = useState<string | null>(null)
+  const [isCustomClient, setIsCustomClient] = useState(false)
+  const [customClientInput, setCustomClientInput] = useState('')
   const [service, setService] = useState('')
   const [monthlyPrice, setMonthlyPrice] = useState('')
   const [startDate, setStartDate] = useState('2026-11-10')
-
-  const [isClientOpen, setIsClientOpen] = useState(false)
-  const [isServiceOpen, setIsServiceOpen] = useState(false)
-  const [customClientInput, setCustomClientInput] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const defaultClients = [
-    { id: 'c1', name: 'Aromastra' },
-    { id: 'c2', name: 'SkinFix Clinic' },
-    { id: 'c3', name: 'BuysaleIndia' },
-    { id: 'c4', name: 'Mukta Global Associates' },
-    { id: 'c5', name: 'Nature Leaf' },
-    { id: 'c6', name: 'Earthly Flavours' },
-    ...existingClients,
-  ]
+  const defaultClients = useMemo(() => {
+    return [
+      { id: 'c1', name: 'Aromastra' },
+      { id: 'c2', name: 'SkinFix Clinic' },
+      { id: 'c3', name: 'BuysaleIndia' },
+      { id: 'c4', name: 'Mukta Global Associates' },
+      { id: 'c5', name: 'Nature Leaf' },
+      { id: 'c6', name: 'Earthly Flavours' },
+      ...existingClients,
+    ]
+  }, [existingClients])
+
+  const clientOptions = useMemo(() => {
+    return [
+      ...defaultClients.map((c) => ({ value: c.name, label: c.name })),
+      { value: '__CUSTOM__', label: '+ Other (Type custom client)' },
+    ]
+  }, [defaultClients])
+
+  const serviceOptions = useMemo(() => {
+    return RETAINER_SERVICES.map((s) => ({ value: s, label: s }))
+  }, [])
 
   useEffect(() => {
     if (isOpen) {
       if (contractToEdit) {
         setContractName(contractToEdit.contract_name || '')
-        setClientName(contractToEdit.client_name || '')
+        const cName = contractToEdit.client_name || ''
+        setClientName(cName)
         setClientId(contractToEdit.client_id || null)
+        const matched = defaultClients.some((c) => c.name.toLowerCase() === cName.toLowerCase())
+        setIsCustomClient(!matched && !!cName)
+        setCustomClientInput(!matched ? cName : '')
         setService(contractToEdit.service || '')
         setMonthlyPrice(contractToEdit.monthly_price ? String(contractToEdit.monthly_price) : '')
         setStartDate(contractToEdit.start_date || '2026-11-10')
-        setCustomClientInput('')
       } else {
         setContractName('')
         setClientName('')
         setClientId(null)
+        setIsCustomClient(false)
+        setCustomClientInput('')
         setService('')
         setMonthlyPrice('')
         setStartDate('2026-11-10')
-        setCustomClientInput('')
       }
     }
-  }, [isOpen, contractToEdit])
+  }, [isOpen, contractToEdit, defaultClients])
 
   if (!isOpen) return null
 
@@ -97,7 +107,8 @@ export function CreateRetainerModal({
       return
     }
 
-    if (!clientName.trim()) {
+    const finalClient = isCustomClient ? customClientInput.trim() : clientName.trim()
+    if (!finalClient) {
       toast.error('Please select or enter client name.')
       return
     }
@@ -120,7 +131,7 @@ export function CreateRetainerModal({
         const res = await updateRetainerContractAction({
           id: contractToEdit.id,
           contract_name: contractName.trim(),
-          client_name: clientName.trim(),
+          client_name: finalClient,
           client_id: clientId || undefined,
           service: service.trim(),
           monthly_price: price,
@@ -137,7 +148,7 @@ export function CreateRetainerModal({
       } else {
         const res = await createRetainerContractAction({
           contract_name: contractName.trim(),
-          client_name: clientName.trim(),
+          client_name: finalClient,
           client_id: clientId || undefined,
           service: service.trim(),
           monthly_price: price,
@@ -162,13 +173,7 @@ export function CreateRetainerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div
-        className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
-        onClick={() => {
-          setIsClientOpen(false)
-          setIsServiceOpen(false)
-        }}
-      >
+      <div className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between pb-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
@@ -187,145 +192,76 @@ export function CreateRetainerModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Contract Name */}
-          <div>
-            <Label className="block text-sm font-medium mb-1.5">
-              Contract Name
+          <div className="space-y-1.5">
+            <Label className="block text-sm font-medium">
+              Contract Name <span className="text-destructive">*</span>
             </Label>
             <Input
               type="text"
               placeholder="e.g. Monthly SEO Retainer"
               value={contractName}
               onChange={(e) => setContractName(e.target.value)}
-              className="text-sm rounded-md"
+              className="text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
               required
             />
           </div>
 
-          {/* Client */}
-          <div className="relative">
-            <Label className="block text-sm font-medium mb-1.5">
-              Client
+          {/* Client Dropdown */}
+          <div className="space-y-1.5">
+            <Label className="block text-sm font-medium">
+              Client <span className="text-destructive">*</span>
             </Label>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                setIsServiceOpen(false)
-                setIsClientOpen(!isClientOpen)
+            <Dropdown
+              value={isCustomClient ? '__CUSTOM__' : clientName}
+              onChange={(val) => {
+                if (val === '__CUSTOM__') {
+                  setIsCustomClient(true)
+                  setClientId(null)
+                } else {
+                  setIsCustomClient(false)
+                  setClientName(val)
+                  const found = defaultClients.find((c) => c.name === val)
+                  setClientId(found?.id && !found.id.startsWith('c') ? found.id : null)
+                }
               }}
-              className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-md px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
-            >
-              <span className={clientName ? 'text-foreground font-medium' : 'text-muted-foreground'}>
-                {clientName || 'Select client...'}
-              </span>
-              <ChevronsUpDown className="w-4 h-4 text-muted-foreground shrink-0" />
-            </button>
-
-            {isClientOpen && (
-              <div
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-md shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="p-2 border-b border-border">
-                  <Input
-                    type="text"
-                    placeholder="Type client name..."
-                    value={customClientInput}
-                    onChange={(e) => setCustomClientInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && customClientInput.trim()) {
-                        e.preventDefault()
-                        setClientName(customClientInput.trim())
-                        setClientId(null)
-                        setIsClientOpen(false)
-                      }
-                    }}
-                    className="h-8 text-xs rounded-md"
-                    autoFocus
-                  />
-                  {customClientInput.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setClientName(customClientInput.trim())
-                        setClientId(null)
-                        setIsClientOpen(false)
-                      }}
-                      className="w-full mt-1.5 text-left px-2 py-1 text-xs text-primary hover:bg-muted rounded flex items-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Use &quot;{customClientInput.trim()}&quot;
-                    </button>
-                  )}
-                </div>
-
-                {defaultClients.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      setClientName(c.name)
-                      setClientId(c.id)
-                      setIsClientOpen(false)
-                    }}
-                    className="w-full text-left px-3.5 py-2 text-sm text-foreground hover:bg-muted flex items-center justify-between"
-                  >
-                    <span>{c.name}</span>
-                    {clientName === c.name && <Check className="w-4 h-4 text-primary" />}
-                  </button>
-                ))}
-              </div>
+              options={clientOptions}
+              placeholder="Select client..."
+              buttonClassName="w-full h-10 text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-md"
+            />
+            {isCustomClient && (
+              <Input
+                type="text"
+                placeholder="Type custom client name..."
+                value={customClientInput}
+                onChange={(e) => {
+                  setCustomClientInput(e.target.value)
+                  setClientName(e.target.value)
+                }}
+                className="mt-1.5 text-xs h-8 rounded-md bg-background border-border dark:border-input dark:bg-input/30"
+                autoFocus
+              />
             )}
           </div>
 
-          {/* Service */}
-          <div className="relative">
-            <Label className="block text-sm font-medium mb-1.5">
-              Service
+          {/* Service Dropdown */}
+          <div className="space-y-1.5">
+            <Label className="block text-sm font-medium">
+              Service <span className="text-destructive">*</span>
             </Label>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                setIsClientOpen(false)
-                setIsServiceOpen(!isServiceOpen)
-              }}
-              className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-lg px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
-            >
-              <span className={service ? 'text-foreground font-medium' : 'text-muted-foreground'}>
-                {service || 'Select service...'}
-              </span>
-              <ChevronsUpDown className="w-4 h-4 text-muted-foreground shrink-0" />
-            </button>
-
-            {isServiceOpen && (
-              <div
-                className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-lg shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {RETAINER_SERVICES.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      setService(s)
-                      setIsServiceOpen(false)
-                    }}
-                    className="w-full text-left px-3.5 py-2 text-sm text-foreground hover:bg-muted flex items-center justify-between"
-                  >
-                    <span>{s}</span>
-                    {service === s && <Check className="w-4 h-4 text-primary" />}
-                  </button>
-                ))}
-              </div>
-            )}
+            <Dropdown
+              value={service}
+              onChange={setService}
+              options={serviceOptions}
+              placeholder="Select service..."
+              buttonClassName="w-full h-10 text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-md"
+            />
           </div>
 
           {/* Monthly Price and Start Date */}
           <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Monthly Price
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                Monthly Price <span className="text-destructive">*</span>
               </Label>
               <div className="relative flex items-center">
                 <span className="absolute left-3.5 text-muted-foreground font-medium text-sm select-none">
@@ -338,29 +274,21 @@ export function CreateRetainerModal({
                   placeholder="0.00"
                   value={monthlyPrice}
                   onChange={(e) => setMonthlyPrice(e.target.value)}
-                  className="pl-8 font-mono text-sm rounded-md"
+                  className="pl-8 font-mono text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
                   required
                 />
               </div>
             </div>
 
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Start Date
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                Start Date <span className="text-destructive">*</span>
               </Label>
-              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-md px-3 py-2.5 transition-all">
-                <Calendar className="w-4 h-4 text-muted-foreground mr-2 shrink-0 select-none" />
-                <span className="text-sm text-foreground truncate select-none">
-                  {formatDateWithOrdinal(startDate)}
-                </span>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  required
-                />
-              </div>
+              <DatePicker
+                value={startDate}
+                onChange={(d) => setStartDate(d || '2026-11-10')}
+                className="w-full h-10 text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
+              />
             </div>
           </div>
 
@@ -377,10 +305,9 @@ export function CreateRetainerModal({
             </Button>
             <Button
               type="submit"
-              variant="default"
               disabled={loading}
               isLoading={loading}
-              className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
+              className="rounded-md px-6 py-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
             >
               {contractToEdit ? 'Save Changes' : 'Create Recurring Income'}
             </Button>
@@ -390,4 +317,3 @@ export function CreateRetainerModal({
     </div>
   )
 }
-

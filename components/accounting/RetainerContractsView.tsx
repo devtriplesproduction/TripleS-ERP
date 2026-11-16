@@ -17,9 +17,8 @@ import {
   Trash2,
   FileText,
   Calendar,
-  Pencil,
   ArrowRight,
-  Settings2,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -101,86 +100,60 @@ export function RetainerContractsView({
           retainers.map((contract) => (
             <Card
               key={contract.id}
-              className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all flex flex-col justify-between"
+              className="rounded-2xl border border-border/80 bg-card shadow-xs hover:border-foreground/30 transition-all flex flex-col justify-between"
             >
-              <CardContent className="p-4 sm:p-5 space-y-3">
+              <CardContent className="p-5 space-y-4">
                 {/* Card Header */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
+                    <h3 className="text-base sm:text-lg font-bold text-foreground truncate tracking-tight">
                       {contract.contract_name}
                     </h3>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    <p className="text-xs sm:text-sm text-muted-foreground truncate mt-0.5">
                       {contract.client_name}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => setEditingContract(contract)}
-                      className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
-                      title="Edit contract"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => {
-                        setDeletingId(contract.id)
-                        setIsDeleteOpen(true)
-                      }}
-                      className="h-8 w-8 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                      title="Delete contract"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
                 </div>
 
-                {/* Monthly Price & Service Tag */}
-                <div className="p-2.5 rounded-lg bg-muted/30 border border-border/60 flex items-center justify-between">
-                  <div className="min-w-0">
-                    <span className="text-xs uppercase font-semibold text-muted-foreground tracking-wider block">
-                      Monthly Retainer
-                    </span>
-                    <span className="font-mono text-base sm:text-lg font-bold text-foreground tracking-tight">
-                      {formatCurrency(contract.monthly_price)}
-                      <span className="text-xs font-normal text-muted-foreground"> / mo</span>
-                    </span>
+                {/* Monthly Retainer Box */}
+                <div className="p-3.5 rounded-xl bg-muted/20 border border-border/50 space-y-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground leading-tight">
+                    MONTHLY<br />RETAINER
                   </div>
-                  <div className="text-right shrink-0">
-                    <Badge variant="outline" className="text-xs font-medium px-2.5 py-0.5 rounded-md">
-                      {contract.service}
-                    </Badge>
+                  <div className="space-y-1.5">
+                    <div className="font-mono text-xl sm:text-2xl font-bold text-foreground tracking-tight">
+                      {formatCurrency(contract.monthly_price)}
+                    </div>
+                    <div>
+                      <Badge variant="outline" className="rounded-full px-3 py-1 text-xs font-medium border-border/70 bg-card/60 text-foreground inline-flex">
+                        {contract.service}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
 
                 {/* Details & Created Date */}
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-0.5">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <div className="flex items-center gap-4 text-xs text-muted-foreground pt-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Calendar className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">{formatCreatedDate(contract.start_date || contract.created_at)}</span>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <FileText className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate max-w-[130px]">{contract.service}</span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{contract.service}</span>
                   </div>
                 </div>
 
-                {/* Card Footer: Action button "Manage" */}
-                <div className="pt-3 border-t border-border/40 flex items-center justify-end">
-                  <Link href={`/accounting/retainers/${contract.id}`} className="w-full sm:w-auto">
+                {/* Card Footer: Action button "Manage" on the left corner */}
+                <div className="pt-3 border-t border-border/40 flex items-center justify-start">
+                  <Link href={`/accounting/retainers/${contract.id}`}>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="w-full sm:w-auto h-8 text-xs font-semibold px-3 rounded-md gap-1.5 border-border hover:bg-muted"
+                      className="h-9 text-xs font-semibold px-4 rounded-xl gap-2 border-border/70 hover:bg-muted text-foreground"
                     >
-                      <Settings2 className="w-3.5 h-3.5 text-muted-foreground" />
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
                       <span>Manage</span>
                       <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
                     </Button>

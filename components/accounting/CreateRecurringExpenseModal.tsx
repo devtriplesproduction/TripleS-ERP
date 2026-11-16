@@ -1,18 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import {
-  X,
-  Calendar,
-  ChevronsUpDown,
-  Check,
-} from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { X } from 'lucide-react'
 import { RecurringExpenseRule } from '@/types/accounting'
 import { createRecurringExpenseAction, updateRecurringExpenseAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { formatDateWithOrdinal } from '@/lib/utils'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { DatePicker } from '@/components/ui/date-picker'
 import { toast } from 'sonner'
 
 export const EXPENSE_CATEGORIES = [
@@ -45,9 +41,11 @@ export function CreateRecurringExpenseModal({
   const [category, setCategory] = useState('Software')
   const [firstPaymentDate, setFirstPaymentDate] = useState('2026-11-10')
   const [dueDayOfMonth, setDueDayOfMonth] = useState('1')
-
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  const categoryOptions = useMemo(() => {
+    return EXPENSE_CATEGORIES.map((cat) => ({ value: cat, label: cat }))
+  }, [])
 
   useEffect(() => {
     if (isOpen) {
@@ -140,14 +138,11 @@ export function CreateRecurringExpenseModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div
-        className="w-full max-w-[500px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
-        onClick={() => setIsCategoryOpen(false)}
-      >
+      <div className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="flex items-center justify-between pb-4">
           <h2 className="text-xl font-bold tracking-tight text-foreground">
-            {ruleToEdit ? 'Edit Recurring Expense Rule' : 'New Recurring Expense Rule'}
+            {ruleToEdit ? 'Manage Recurring Expense Rule' : 'Create Recurring Expense'}
           </h2>
           <Button
             type="button"
@@ -163,22 +158,22 @@ export function CreateRecurringExpenseModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Row 1: Internal Name & Vendor */}
           <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Internal Name
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                Internal Name <span className="text-destructive">*</span>
               </Label>
               <Input
                 type="text"
                 placeholder="e.g. AWS Bill"
                 value={internalName}
                 onChange={(e) => setInternalName(e.target.value)}
-                className="text-sm rounded-md"
+                className="text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
                 required
               />
             </div>
 
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
                 Vendor <span className="text-muted-foreground font-normal text-xs">(Optional)</span>
               </Label>
               <Input
@@ -186,16 +181,16 @@ export function CreateRecurringExpenseModal({
                 placeholder="Specific Vendor Name"
                 value={vendorName}
                 onChange={(e) => setVendorName(e.target.value)}
-                className="text-sm rounded-md"
+                className="text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
               />
             </div>
           </div>
 
           {/* Row 2: Monthly Amount & Category */}
           <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Monthly Amount
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                Monthly Amount <span className="text-destructive">*</span>
               </Label>
               <div className="relative flex items-center">
                 <span className="absolute left-3.5 text-muted-foreground font-medium text-sm select-none">
@@ -208,78 +203,42 @@ export function CreateRecurringExpenseModal({
                   placeholder="0.00"
                   value={monthlyAmount}
                   onChange={(e) => setMonthlyAmount(e.target.value)}
-                  className="pl-8 font-mono text-sm rounded-md"
+                  className="pl-8 font-mono text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
                   required
                 />
               </div>
             </div>
 
-            <div className="relative">
-              <Label className="block text-sm font-medium mb-1.5">
-                Category
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                Category <span className="text-destructive">*</span>
               </Label>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setIsCategoryOpen(!isCategoryOpen)
-                }}
-                className="w-full bg-input-bg border border-input hover:border-input-hover focus:border-ring focus:ring-1 focus:ring-ring rounded-md px-3.5 py-2.5 text-left text-sm flex items-center justify-between transition-all"
-              >
-                <span className="text-foreground font-medium">
-                  {category}
-                </span>
-                <ChevronsUpDown className="w-4 h-4 text-muted-foreground shrink-0" />
-              </button>
-
-              {isCategoryOpen && (
-                <div
-                  className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover border border-border rounded-md shadow-xl overflow-hidden py-1 max-h-52 overflow-y-auto"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {EXPENSE_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setCategory(cat)
-                        setIsCategoryOpen(false)
-                      }}
-                      className="w-full text-left px-3.5 py-2 text-sm text-foreground hover:bg-muted flex items-center justify-between"
-                    >
-                      <span>{cat}</span>
-                      {category === cat && <Check className="w-4 h-4 text-primary" />}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <Dropdown
+                value={category}
+                onChange={setCategory}
+                options={categoryOptions}
+                placeholder="Select category..."
+                buttonClassName="w-full h-10 text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-md"
+              />
             </div>
           </div>
 
           {/* Row 3: First Payment Date & Due Day */}
           <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                First Payment Date
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                First Payment Date <span className="text-destructive">*</span>
               </Label>
-              <div className="relative flex items-center bg-input-bg border border-input hover:border-input-hover focus-within:border-ring focus-within:ring-1 focus-within:ring-ring rounded-md px-3 py-2.5 transition-all">
-                <Calendar className="w-4 h-4 text-muted-foreground mr-2 shrink-0 select-none" />
-                <span className="text-sm text-foreground truncate select-none">
-                  {formatDateWithOrdinal(firstPaymentDate)}
-                </span>
-                <input
-                  type="date"
-                  value={firstPaymentDate}
-                  onChange={(e) => setFirstPaymentDate(e.target.value)}
-                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  required
-                />
-              </div>
+              <DatePicker
+                value={firstPaymentDate}
+                onChange={(d) => setFirstPaymentDate(d || '2026-11-10')}
+                className="w-full h-10 text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
+              />
             </div>
 
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Due Day of Month
+            <div className="space-y-1.5">
+              <Label className="block text-sm font-medium">
+                Due Day of Month <span className="text-destructive">*</span>
               </Label>
               <Input
                 type="number"
@@ -288,7 +247,7 @@ export function CreateRecurringExpenseModal({
                 placeholder="1"
                 value={dueDayOfMonth}
                 onChange={(e) => setDueDayOfMonth(e.target.value)}
-                className="text-sm rounded-md"
+                className="text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
                 required
               />
             </div>
@@ -307,10 +266,9 @@ export function CreateRecurringExpenseModal({
             </Button>
             <Button
               type="submit"
-              variant="default"
               disabled={loading}
               isLoading={loading}
-              className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
+              className="rounded-md px-6 py-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
             >
               {ruleToEdit ? 'Save Changes' : 'Create Recurring Expense'}
             </Button>
@@ -320,4 +278,3 @@ export function CreateRecurringExpenseModal({
     </div>
   )
 }
-

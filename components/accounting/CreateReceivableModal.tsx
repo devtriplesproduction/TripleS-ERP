@@ -7,6 +7,8 @@ import { createReceivableAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
+import { getTodayIST } from '@/lib/utils/date'
 import { toast } from 'sonner'
 
 interface CreateReceivableModalProps {
@@ -22,7 +24,7 @@ export function CreateReceivableModal({
 }: CreateReceivableModalProps) {
   const [clientName, setClientName] = useState('')
   const [projectPlan, setProjectPlan] = useState('')
-  const [expectedDate, setExpectedDate] = useState('2026-11-10')
+  const [expectedDate, setExpectedDate] = useState(getTodayIST())
   const [amount, setAmount] = useState('')
   const [status, setStatus] = useState<ReceivableStatus>('Overdue')
   const [notes, setNotes] = useState('')
@@ -106,7 +108,7 @@ export function CreateReceivableModal({
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
               placeholder="e.g. RX Hiring Agency, Bolbo Global"
-              className="rounded-lg h-9 text-sm"
+              className="rounded-lg h-9 text-sm bg-background border-border dark:border-input dark:bg-input/30"
               required
             />
           </div>
@@ -119,7 +121,7 @@ export function CreateReceivableModal({
               value={projectPlan}
               onChange={(e) => setProjectPlan(e.target.value)}
               placeholder="e.g. Retainer, Digital Marketing, Milestone 2"
-              className="rounded-lg h-9 text-sm"
+              className="rounded-lg h-9 text-sm bg-background border-border dark:border-input dark:bg-input/30"
             />
           </div>
 
@@ -135,7 +137,7 @@ export function CreateReceivableModal({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="₹ 0.00"
-                className="rounded-lg h-9 text-sm font-mono"
+                className="rounded-lg h-9 text-sm font-mono bg-background border-border dark:border-input dark:bg-input/30"
                 required
               />
             </div>
@@ -144,16 +146,11 @@ export function CreateReceivableModal({
               <Label className="text-xs font-semibold text-foreground">
                 Expected Date <span className="text-destructive">*</span>
               </Label>
-              <div className="relative">
-                <Input
-                  type="date"
-                  value={expectedDate}
-                  onChange={(e) => setExpectedDate(e.target.value)}
-                  className="rounded-md h-9 text-sm pl-9"
-                  required
-                />
-                <Calendar className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
-              </div>
+              <DatePicker
+                value={expectedDate}
+                onChange={(d) => setExpectedDate(d || getTodayIST())}
+                className="w-full h-9 text-sm bg-background border-border dark:border-input dark:bg-input/30"
+              />
             </div>
           </div>
 
@@ -187,7 +184,7 @@ export function CreateReceivableModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g. Promised payment after invoice revision"
-              className="rounded-md h-9 text-sm"
+              className="rounded-md h-9 text-sm bg-background border-border dark:border-input dark:bg-input/30"
             />
           </div>
 
@@ -205,9 +202,10 @@ export function CreateReceivableModal({
             <Button
               type="submit"
               disabled={loading}
-              className="rounded-md text-xs h-9 px-6 font-semibold shadow-xs"
+              isLoading={loading}
+              className="rounded-md text-xs h-9 px-6 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
             >
-              {loading ? 'Saving...' : 'Save Receivable'}
+              Save Receivable
             </Button>
           </div>
         </form>

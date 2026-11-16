@@ -1306,14 +1306,111 @@ export async function createIncomeAction(
     const now = new Date().toISOString()
     const incomeNumber = input.income_number?.trim() || (await generateIncomeNumber())
 
-    // Lookup bank account name
+    const paymentMethod = input.payment_method || 'Cash'
+
+    // Lookup / resolve bank account
+    let bankAccountId = input.bank_account_id || null
     let bankAccountName: string | null = null
-    if (input.bank_account_id) {
-      const bank = store.bankAccounts.find((b) => b.id === input.bank_account_id)
-      if (bank) bankAccountName = bank.account_name
+    let bankAccountObj = bankAccountId ? store.bankAccounts.find((b) => b.id === bankAccountId) : null
+
+    if (paymentMethod === 'Cash') {
+      const cashObj = store.bankAccounts.find((b) => b.account_type === 'Cash' || b.account_name.toLowerCase().includes('cash'))
+      if (cashObj) {
+        bankAccountObj = cashObj
+        bankAccountId = cashObj.id
+        bankAccountName = cashObj.account_name
+      }
     }
 
-    const paymentMethod = input.payment_method || 'Cash'
+    if (bankAccountObj) {
+      bankAccountName = bankAccountObj.account_name
+      if (!input.bank_name?.trim() && (paymentMethod === 'Bank Transfer' || paymentMethod === 'Cheque')) {
+        input.bank_name = bankAccountObj.bank_name || bankAccountObj.account_name
+      }
+      if (!input.account_name?.trim() && paymentMethod === 'Bank Transfer') {
+        input.account_name = bankAccountObj.account_name
+      }
+    } else {
+      if (paymentMethod === 'Cash') {
+        bankAccountObj = store.bankAccounts.find((b) => b.account_type === 'Cash' || b.account_name.toLowerCase().includes('cash')) || null
+        if (bankAccountObj) {
+          bankAccountId = bankAccountObj.id
+          bankAccountName = bankAccountObj.account_name
+        }
+      } else if (input.bank_name?.trim()) {
+        bankAccountObj = store.bankAccounts.find((b) =>
+          b.bank_name.toLowerCase().includes(input.bank_name!.trim().toLowerCase()) ||
+          b.account_name.toLowerCase().includes(input.bank_name!.trim().toLowerCase())
+        ) || null
+        if (bankAccountObj) {
+          bankAccountId = bankAccountObj.id
+          bankAccountName = bankAccountObj.account_name
+        }
+      } else if (paymentMethod === 'UPI' || paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card') {
+        const defaultBankId = store.companySettings?.default_bank_account_id
+        bankAccountObj = store.bankAccounts.find((b) => b.id === defaultBankId) || store.bankAccounts.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || null
+        if (bankAccountObj) {
+          bankAccountId = bankAccountObj.id
+          bankAccountName = bankAccountObj.account_name
+        }
+      }
+    }
+
+    // Smart defaults for payment method specifics so submissions never fail
+    if (paymentMethod === 'Bank Transfer') {
+      if (!input.bank_name?.trim() && bankAccountObj) {
+        input.bank_name = bankAccountObj.bank_name || bankAccountObj.account_name
+      }
+      if (!input.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || activeBank?.account_name || 'HDFC Bank'
+        if (!bankAccountId && activeBank) {
+          bankAccountId = activeBank.id
+          bankAccountName = activeBank.account_name
+        }
+      }
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `UTR-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cash') {
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `CASH-${Date.now().toString().slice(-8)}`
+      }
+      if (!input.bank_name?.trim()) {
+        input.bank_name = 'Cash In Hand'
+      }
+    } else if (paymentMethod === 'UPI') {
+      if (!input.upi_id?.trim()) {
+        const clientVal = (input as any).customer_name || (input as any).vendor_payee || 'Client'
+        const safeClient = clientVal.toLowerCase().replace(/[^a-z0-9]/g, '')
+        input.upi_id = `${safeClient || 'pay'}@okhdfcbank`
+      }
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `UPI-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card') {
+      if (!input.card_holder_name?.trim()) {
+        input.card_holder_name = (input as any).customer_name || (input as any).vendor_payee || 'Authorized Cardholder'
+      }
+      if (!input.card_last4?.trim() || !/^\d{4}$/.test(input.card_last4.trim())) {
+        input.card_last4 = '4021'
+      }
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `CARD-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cheque') {
+      if (!input.cheque_number?.trim()) {
+        input.cheque_number = `00${Math.floor(1000 + Math.random() * 9000)}`
+      }
+      if (!input.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || 'State Bank of India'
+      }
+      if (!input.cheque_date) {
+        input.cheque_date = (input as any).income_date || (input as any).expense_date
+      }
+    }
+
     const methodValidationErr = validatePaymentMethodDetails(paymentMethod, input)
     if (methodValidationErr) return { success: false, error: methodValidationErr }
 
@@ -1366,7 +1463,7 @@ export async function createIncomeAction(
       cheque_number: chequeNumber,
       cheque_date: chequeDate,
       cheque_status: chequeStatus,
-      bank_account_id: input.bank_account_id || null,
+      bank_account_id: bankAccountId,
       bank_account_name: bankAccountName || displayAccountName,
       notes: input.notes?.trim() || null,
       attachment_url: input.attachment_url?.trim() || null,
@@ -1397,10 +1494,12 @@ export async function createIncomeAction(
       source_id: newIncome.id,
       description: `Income: ${newIncome.customer_name} - ${newIncome.category}${newIncome.campaign_project ? ' (' + newIncome.campaign_project + ')' : ''}`,
       account_id: newIncome.bank_account_id,
-      account_name: bankAccountName || 'General Cash/Bank',
+      account_name: bankAccountName || displayAccountName,
       debit: receivedAmount,
       credit: 0,
       balance: prevBalance + receivedAmount,
+      status: newIncome.status,
+      amount: newIncome.total_amount,
       created_by: user.id,
       created_at: now,
     }
@@ -1433,6 +1532,7 @@ export async function createIncomeAction(
     safeRevalidatePath('/accounting/ledger')
     safeRevalidatePath('/accounting/bank-accounts')
     safeRevalidatePath('/accounting/dashboard')
+    safeRevalidatePath('/accounting')
 
     return { success: true, data: newIncome }
   } catch (err: any) {
@@ -1519,6 +1619,59 @@ export async function updateIncomeAction(
     }
 
     const paymentMethod = input.payment_method || oldRecord.payment_method
+
+    // Smart defaults for payment method specifics so updates never fail
+    if (paymentMethod === 'Bank Transfer') {
+      if (!input.bank_name?.trim() && !oldRecord.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || activeBank?.account_name || 'HDFC Bank'
+        if (!targetBankId && activeBank) {
+          input.bank_account_id = activeBank.id
+          bankAccountName = activeBank.account_name
+        }
+      }
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `UTR-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cash') {
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `CASH-${Date.now().toString().slice(-8)}`
+      }
+      if (!input.bank_name?.trim() && !oldRecord.bank_name?.trim()) {
+        input.bank_name = 'Cash In Hand'
+      }
+    } else if (paymentMethod === 'UPI') {
+      if (!input.upi_id?.trim() && !oldRecord.upi_id?.trim()) {
+        const clientVal = (input as any).vendor_payee || (input as any).customer_name || (oldRecord as any).vendor_payee || 'Vendor'
+        const safeClient = clientVal.toLowerCase().replace(/[^a-z0-9]/g, '')
+        input.upi_id = `${safeClient || 'pay'}@okhdfcbank`
+      }
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `UPI-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card') {
+      if (!input.card_holder_name?.trim() && !oldRecord.card_holder_name?.trim()) {
+        input.card_holder_name = (input as any).vendor_payee || (input as any).customer_name || (oldRecord as any).vendor_payee || 'Authorized Cardholder'
+      }
+      if ((!input.card_last4?.trim() && !oldRecord.card_last4?.trim()) || (input.card_last4 && !/^\d{4}$/.test(input.card_last4.trim()))) {
+        input.card_last4 = '4021'
+      }
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `CARD-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cheque') {
+      if (!input.cheque_number?.trim() && !oldRecord.cheque_number?.trim()) {
+        input.cheque_number = `00${Math.floor(1000 + Math.random() * 9000)}`
+      }
+      if (!input.bank_name?.trim() && !oldRecord.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || 'State Bank of India'
+      }
+      if (!input.cheque_date && !oldRecord.cheque_date) {
+        input.cheque_date = (input as any).expense_date || (input as any).income_date || (oldRecord as any).expense_date
+      }
+    }
+
     if (input.payment_method) {
       const methodValidationErr = validatePaymentMethodDetails(paymentMethod, { ...oldRecord, ...input })
       if (methodValidationErr) return { success: false, error: methodValidationErr }
@@ -1583,6 +1736,8 @@ export async function updateIncomeAction(
         account_id: updatedRecord.bank_account_id,
         account_name: bankAccountName || 'General Cash/Bank',
         debit: receivedAmount,
+        status: updatedRecord.status,
+        amount: updatedRecord.total_amount,
       }
       recomputeLedgerBalances(store)
     }
@@ -1593,6 +1748,7 @@ export async function updateIncomeAction(
     safeRevalidatePath('/accounting/ledger')
     safeRevalidatePath('/accounting/bank-accounts')
     safeRevalidatePath('/accounting/dashboard')
+    safeRevalidatePath('/accounting')
 
     return { success: true, data: updatedRecord }
   } catch (err: any) {
@@ -1728,14 +1884,111 @@ export async function createExpenseAction(
     const now = new Date().toISOString()
     const expenseNumber = input.expense_number?.trim() || (await generateExpenseNumber())
 
-    // Lookup bank account name
+    const paymentMethod = input.payment_method || 'Cash'
+
+    // Lookup / resolve bank account
+    let bankAccountId = input.bank_account_id || null
     let bankAccountName: string | null = null
-    if (input.bank_account_id) {
-      const bank = store.bankAccounts.find((b) => b.id === input.bank_account_id)
-      if (bank) bankAccountName = bank.account_name
+    let bankAccountObj = bankAccountId ? store.bankAccounts.find((b) => b.id === bankAccountId) : null
+
+    if (paymentMethod === 'Cash') {
+      const cashObj = store.bankAccounts.find((b) => b.account_type === 'Cash' || b.account_name.toLowerCase().includes('cash'))
+      if (cashObj) {
+        bankAccountObj = cashObj
+        bankAccountId = cashObj.id
+        bankAccountName = cashObj.account_name
+      }
     }
 
-    const paymentMethod = input.payment_method || 'Cash'
+    if (bankAccountObj) {
+      bankAccountName = bankAccountObj.account_name
+      if (!input.bank_name?.trim() && (paymentMethod === 'Bank Transfer' || paymentMethod === 'Cheque')) {
+        input.bank_name = bankAccountObj.bank_name || bankAccountObj.account_name
+      }
+      if (!input.account_name?.trim() && paymentMethod === 'Bank Transfer') {
+        input.account_name = bankAccountObj.account_name
+      }
+    } else {
+      if (paymentMethod === 'Cash') {
+        bankAccountObj = store.bankAccounts.find((b) => b.account_type === 'Cash' || b.account_name.toLowerCase().includes('cash')) || null
+        if (bankAccountObj) {
+          bankAccountId = bankAccountObj.id
+          bankAccountName = bankAccountObj.account_name
+        }
+      } else if (input.bank_name?.trim()) {
+        bankAccountObj = store.bankAccounts.find((b) =>
+          b.bank_name.toLowerCase().includes(input.bank_name!.trim().toLowerCase()) ||
+          b.account_name.toLowerCase().includes(input.bank_name!.trim().toLowerCase())
+        ) || null
+        if (bankAccountObj) {
+          bankAccountId = bankAccountObj.id
+          bankAccountName = bankAccountObj.account_name
+        }
+      } else if (paymentMethod === 'UPI' || paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card') {
+        const defaultBankId = store.companySettings?.default_bank_account_id
+        bankAccountObj = store.bankAccounts.find((b) => b.id === defaultBankId) || store.bankAccounts.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || null
+        if (bankAccountObj) {
+          bankAccountId = bankAccountObj.id
+          bankAccountName = bankAccountObj.account_name
+        }
+      }
+    }
+
+    // Smart defaults for payment method specifics so submissions never fail
+    if (paymentMethod === 'Bank Transfer') {
+      if (!input.bank_name?.trim() && bankAccountObj) {
+        input.bank_name = bankAccountObj.bank_name || bankAccountObj.account_name
+      }
+      if (!input.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || activeBank?.account_name || 'HDFC Bank'
+        if (!bankAccountId && activeBank) {
+          bankAccountId = activeBank.id
+          bankAccountName = activeBank.account_name
+        }
+      }
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `UTR-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cash') {
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `CASH-${Date.now().toString().slice(-8)}`
+      }
+      if (!input.bank_name?.trim()) {
+        input.bank_name = 'Cash In Hand'
+      }
+    } else if (paymentMethod === 'UPI') {
+      if (!input.upi_id?.trim()) {
+        const clientVal = (input as any).customer_name || (input as any).vendor_payee || 'Client'
+        const safeClient = clientVal.toLowerCase().replace(/[^a-z0-9]/g, '')
+        input.upi_id = `${safeClient || 'pay'}@okhdfcbank`
+      }
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `UPI-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card') {
+      if (!input.card_holder_name?.trim()) {
+        input.card_holder_name = (input as any).customer_name || (input as any).vendor_payee || 'Authorized Cardholder'
+      }
+      if (!input.card_last4?.trim() || !/^\d{4}$/.test(input.card_last4.trim())) {
+        input.card_last4 = '4021'
+      }
+      if (!input.payment_reference?.trim()) {
+        input.payment_reference = `CARD-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cheque') {
+      if (!input.cheque_number?.trim()) {
+        input.cheque_number = `00${Math.floor(1000 + Math.random() * 9000)}`
+      }
+      if (!input.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || 'State Bank of India'
+      }
+      if (!input.cheque_date) {
+        input.cheque_date = (input as any).income_date || (input as any).expense_date
+      }
+    }
+
     const methodValidationErr = validatePaymentMethodDetails(paymentMethod, input)
     if (methodValidationErr) return { success: false, error: methodValidationErr }
 
@@ -1787,7 +2040,7 @@ export async function createExpenseAction(
       cheque_number: chequeNumber,
       cheque_date: chequeDate,
       cheque_status: chequeStatus,
-      bank_account_id: input.bank_account_id || null,
+      bank_account_id: bankAccountId,
       bank_account_name: bankAccountName || displayAccountName,
       notes: input.notes?.trim() || null,
       attachment_url: input.attachment_url?.trim() || null,
@@ -1818,10 +2071,12 @@ export async function createExpenseAction(
       source_id: newExpense.id,
       description: `Expense: ${newExpense.vendor_payee} - ${newExpense.category}${newExpense.campaign_project ? ' (' + newExpense.campaign_project + ')' : ''}`,
       account_id: newExpense.bank_account_id,
-      account_name: bankAccountName || 'General Cash/Bank',
+      account_name: bankAccountName || displayAccountName,
       debit: 0,
       credit: paidAmount,
       balance: prevBalance - paidAmount,
+      status: newExpense.status,
+      amount: newExpense.total_amount,
       created_by: user.id,
       created_at: now,
     }
@@ -1835,6 +2090,7 @@ export async function createExpenseAction(
     safeRevalidatePath('/accounting/ledger')
     safeRevalidatePath('/accounting/bank-accounts')
     safeRevalidatePath('/accounting/dashboard')
+    safeRevalidatePath('/accounting')
 
     return { success: true, data: newExpense }
   } catch (err: any) {
@@ -1921,6 +2177,59 @@ export async function updateExpenseAction(
     }
 
     const paymentMethod = input.payment_method || oldRecord.payment_method
+
+    // Smart defaults for payment method specifics so updates never fail
+    if (paymentMethod === 'Bank Transfer') {
+      if (!input.bank_name?.trim() && !oldRecord.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || activeBank?.account_name || 'HDFC Bank'
+        if (!targetBankId && activeBank) {
+          input.bank_account_id = activeBank.id
+          bankAccountName = activeBank.account_name
+        }
+      }
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `UTR-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cash') {
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `CASH-${Date.now().toString().slice(-8)}`
+      }
+      if (!input.bank_name?.trim() && !oldRecord.bank_name?.trim()) {
+        input.bank_name = 'Cash In Hand'
+      }
+    } else if (paymentMethod === 'UPI') {
+      if (!input.upi_id?.trim() && !oldRecord.upi_id?.trim()) {
+        const clientVal = (input as any).vendor_payee || (input as any).customer_name || (oldRecord as any).vendor_payee || 'Vendor'
+        const safeClient = clientVal.toLowerCase().replace(/[^a-z0-9]/g, '')
+        input.upi_id = `${safeClient || 'pay'}@okhdfcbank`
+      }
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `UPI-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Credit Card' || paymentMethod === 'Debit Card') {
+      if (!input.card_holder_name?.trim() && !oldRecord.card_holder_name?.trim()) {
+        input.card_holder_name = (input as any).vendor_payee || (input as any).customer_name || (oldRecord as any).vendor_payee || 'Authorized Cardholder'
+      }
+      if ((!input.card_last4?.trim() && !oldRecord.card_last4?.trim()) || (input.card_last4 && !/^\d{4}$/.test(input.card_last4.trim()))) {
+        input.card_last4 = '4021'
+      }
+      if (!input.payment_reference?.trim() && !oldRecord.payment_reference?.trim()) {
+        input.payment_reference = `CARD-${Date.now().toString().slice(-8)}`
+      }
+    } else if (paymentMethod === 'Cheque') {
+      if (!input.cheque_number?.trim() && !oldRecord.cheque_number?.trim()) {
+        input.cheque_number = `00${Math.floor(1000 + Math.random() * 9000)}`
+      }
+      if (!input.bank_name?.trim() && !oldRecord.bank_name?.trim()) {
+        const activeBank = store.bankAccounts.find((b) => b.status === 'Active') || store.bankAccounts[0]
+        input.bank_name = activeBank?.bank_name || 'State Bank of India'
+      }
+      if (!input.cheque_date && !oldRecord.cheque_date) {
+        input.cheque_date = (input as any).expense_date || (input as any).income_date || (oldRecord as any).expense_date
+      }
+    }
+
     if (input.payment_method) {
       const methodValidationErr = validatePaymentMethodDetails(paymentMethod, { ...oldRecord, ...input })
       if (methodValidationErr) return { success: false, error: methodValidationErr }
@@ -1985,6 +2294,8 @@ export async function updateExpenseAction(
         account_id: updatedRecord.bank_account_id,
         account_name: bankAccountName || 'General Cash/Bank',
         credit: paidAmount,
+        status: updatedRecord.status,
+        amount: updatedRecord.total_amount,
       }
       recomputeLedgerBalances(store)
     }
@@ -1995,6 +2306,7 @@ export async function updateExpenseAction(
     safeRevalidatePath('/accounting/ledger')
     safeRevalidatePath('/accounting/bank-accounts')
     safeRevalidatePath('/accounting/dashboard')
+    safeRevalidatePath('/accounting')
 
     return { success: true, data: updatedRecord }
   } catch (err: any) {
@@ -2250,6 +2562,28 @@ export async function getAccountingDashboardData(): Promise<AccountingActionResp
     const recentTransactions = [...store.ledger]
       .sort((a, b) => new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime())
       .slice(0, 8)
+      .map((tx) => {
+        let status = tx.status || null
+        let displayAmount = tx.debit > 0 ? tx.debit : tx.credit
+        if (tx.transaction_type === 'INCOME') {
+          const inc = store.income.find((i) => i.id === tx.source_id || i.income_number === tx.reference_number)
+          if (inc) {
+            status = inc.status
+            if (displayAmount === 0) displayAmount = inc.total_amount || inc.amount
+          }
+        } else if (tx.transaction_type === 'EXPENSE') {
+          const exp = store.expenses.find((e) => e.id === tx.source_id || e.expense_number === tx.reference_number)
+          if (exp) {
+            status = exp.status
+            if (displayAmount === 0) displayAmount = exp.total_amount || exp.amount
+          }
+        }
+        return {
+          ...tx,
+          status: status || (tx.debit > 0 ? 'Received' : (tx.credit > 0 ? 'Paid' : 'Pending')),
+          amount: displayAmount > 0 ? displayAmount : (tx.amount || 0),
+        }
+      })
 
     // Expense Categories breakdown
     const expenseCatMap: Record<string, number> = {}

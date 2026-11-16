@@ -50,6 +50,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
     .reduce((sum, a) => sum + (a.current_balance || 0), 0)
 
   const activeAccountsCount = accounts.filter((a) => a.status === 'Active').length
+  const totalAccountsCount = accounts.length
 
   const toggleMask = (id: string) => {
     setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -212,7 +213,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
           </p>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {accounts.map((acc) => {
             const isRevealed = !!revealedIds[acc.id]
 
@@ -226,28 +227,30 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                     : 'border-border/40 opacity-75 bg-muted/20'
                 )}
               >
-                <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/40">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <CardTitle className="text-sm sm:text-base font-semibold truncate flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-primary shrink-0" />
-                        <span className="truncate">{acc.account_name}</span>
-                      </CardTitle>
-                      <CardDescription className="text-xs text-muted-foreground truncate mt-0.5">
-                        {acc.bank_name} {acc.branch ? `• ${acc.branch}` : ''}
-                      </CardDescription>
-                    </div>
+                <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/40 space-y-2.5">
+                  <div className="flex items-center justify-between">
                     <Badge
-                      variant={acc.status === 'Active' ? 'default' : 'secondary'}
+                      variant="outline"
                       className={cn(
-                        "text-xs font-semibold px-2.5 py-0.5 rounded-md shrink-0",
+                        "text-xs font-semibold px-2.5 py-0.5 rounded-full border shrink-0",
                         acc.status === 'Active'
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                          : 'bg-muted text-muted-foreground border border-border'
+                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          : 'border-border bg-muted/40 text-muted-foreground'
                       )}
                     >
                       {acc.status}
                     </Badge>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-foreground/80 shrink-0" />
+                      <CardTitle className="text-sm sm:text-base font-bold text-foreground tracking-tight truncate">
+                        {acc.account_name}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs text-muted-foreground truncate mt-1">
+                      {acc.bank_name}{acc.branch ? ` · ${acc.branch}` : ''}
+                    </CardDescription>
                   </div>
                 </CardHeader>
 

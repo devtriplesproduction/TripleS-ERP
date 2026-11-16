@@ -534,15 +534,17 @@ export function ExpenseList({
                       </TableCell>
 
                       <TableCell className="py-3 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold tracking-wider uppercase ${
-                            item.status === 'Paid'
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                              : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                          }`}
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-xs font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-md border',
+                            item.status === 'Pending'
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          )}
                         >
-                          {item.status ? item.status.toUpperCase() : 'PAID'}
-                        </span>
+                          {item.status ? item.status.toUpperCase() : 'PENDING'}
+                        </Badge>
                       </TableCell>
 
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">
@@ -626,7 +628,7 @@ export function ExpenseList({
                 <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
                   Total Expenses
                 </span>
-                <p className="text-xl font-bold text-rose-600 dark:text-rose-400 mt-1 font-mono">
+                <p className="text-xl font-bold text-foreground mt-1 font-mono">
                   {formatCurrency(totalExpenseAmount, 2)}
                 </p>
                 <span className="text-[11px] text-muted-foreground mt-0.5 block">

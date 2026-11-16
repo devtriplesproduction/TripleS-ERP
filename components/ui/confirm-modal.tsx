@@ -91,7 +91,7 @@ export function ConfirmModal({
           <DialogTitle>{title}</DialogTitle>
           {effectiveDescription && <DialogDescription>{effectiveDescription}</DialogDescription>}
         </DialogHeader>
-        <DialogFooter className="gap-2 sm:gap-3 justify-center sm:justify-center">
+        <DialogFooter className="m-0 sm:m-0 p-0 sm:p-0 bg-transparent border-t-0 static flex flex-row items-center justify-end gap-3 mt-6">
           <Button
             type="button"
             variant="outline"
@@ -100,7 +100,7 @@ export function ConfirmModal({
               handleOpenChange(false)
             }}
             disabled={effectiveLoading}
-            className="w-full sm:w-auto"
+            className="h-9 px-4 text-xs font-semibold rounded-md"
           >
             {cancelText}
           </Button>
@@ -109,7 +109,7 @@ export function ConfirmModal({
             variant={effectiveVariant}
             onClick={handleConfirm}
             disabled={effectiveLoading}
-            className="w-full sm:w-auto"
+            className="h-9 px-4 text-xs font-semibold rounded-md"
           >
             {effectiveLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {confirmText}

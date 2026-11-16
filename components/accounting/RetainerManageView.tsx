@@ -15,6 +15,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
+import { getTodayIST } from '@/lib/utils/date'
 import {
   Dialog,
   DialogContent,
@@ -52,7 +54,7 @@ export function RetainerManageView({ initialContract }: RetainerManageViewProps)
   // New Price Modal state
   const [isPriceModalOpen, setIsPriceModalOpen] = useState(false)
   const [newPrice, setNewPrice] = useState('')
-  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().split('T')[0])
+  const [effectiveDate, setEffectiveDate] = useState(getTodayIST())
   const [priceNotes, setPriceNotes] = useState('')
   const [isSavingPrice, setIsSavingPrice] = useState(false)
 
@@ -64,14 +66,14 @@ export function RetainerManageView({ initialContract }: RetainerManageViewProps)
   const priceVersions: RetainerPriceVersion[] = contract.price_versions && contract.price_versions.length > 0
     ? contract.price_versions
     : [
-        {
-          id: 'pv-default',
-          monthly_price: contract.monthly_price,
-          effective_date: contract.start_date || contract.created_at?.split('T')[0] || '2026-08-01',
-          is_current: true,
-          notes: 'Standard contract plan',
-        },
-      ]
+      {
+        id: 'pv-default',
+        monthly_price: contract.monthly_price,
+        effective_date: contract.start_date || contract.created_at?.split('T')[0] || '2026-08-01',
+        is_current: true,
+        notes: 'Standard contract plan',
+      },
+    ]
 
   // Billing history list
   const billingHistory: RetainerBillingRecord[] = contract.billing_history || []
@@ -270,7 +272,6 @@ export function RetainerManageView({ initialContract }: RetainerManageViewProps)
                         <span className="font-mono text-2xl font-bold text-foreground tracking-tight">
                           {formatCurrency(v.monthly_price)}
                         </span>
-                        <span className="text-xs font-normal text-muted-foreground">/mo</span>
                       </div>
 
                       {isCurrent ? (
@@ -414,12 +415,10 @@ export function RetainerManageView({ initialContract }: RetainerManageViewProps)
               <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
                 Effective Date
               </Label>
-              <Input
-                type="date"
-                required
+              <DatePicker
                 value={effectiveDate}
-                onChange={(e) => setEffectiveDate(e.target.value)}
-                className="h-9 text-sm rounded-md"
+                onChange={(d) => setEffectiveDate(d || getTodayIST())}
+                className="w-full h-9 text-sm rounded-md"
               />
             </div>
 

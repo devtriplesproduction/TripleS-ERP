@@ -1,12 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Calendar } from 'lucide-react'
+import { X } from 'lucide-react'
 import { ReceivableRecord } from '@/types/accounting'
 import { extendReceivableDateAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { DatePicker } from '@/components/ui/date-picker'
 import { toast } from 'sonner'
 
 interface ExtendReceivableModalProps {
@@ -78,16 +78,12 @@ export function ExtendReceivableModal({
             <Label className="text-xs font-semibold text-foreground">
               New Expected Payment Date
             </Label>
-            <div className="relative">
-              <Input
-                type="date"
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="rounded-md h-9 text-sm pl-9"
-                required
-              />
-              <Calendar className="w-4 h-4 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
-            </div>
+            <DatePicker
+              value={newDate}
+              onChange={(d) => setNewDate(d || '')}
+              placeholder="Select date"
+              className="w-full h-9 text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-start"
+            />
             <p className="text-[11px] text-muted-foreground">
               Current expected date was: {receivable.expected_date} ({receivable.overdue_days} days overdue)
             </p>
@@ -106,9 +102,10 @@ export function ExtendReceivableModal({
             <Button
               type="submit"
               disabled={loading}
-              className="rounded-md text-xs h-9 px-6 font-semibold shadow-xs"
+              isLoading={loading}
+              className="rounded-md text-xs h-9 px-6 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
             >
-              {loading ? 'Updating...' : 'Update Date'}
+              Update Date
             </Button>
           </div>
         </form>

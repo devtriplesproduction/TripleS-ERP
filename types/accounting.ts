@@ -284,6 +284,8 @@ export interface LedgerTransaction {
   debit: number
   credit: number
   balance: number
+  status?: string | null
+  amount?: number
   created_by?: string | null
   created_at: string
 }

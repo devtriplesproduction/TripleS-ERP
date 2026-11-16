@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { cn, formatCurrency } from '@/lib/utils'
 import { PageHeader } from '@/components/PageHeader'
 import {
@@ -13,11 +14,22 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   X,
-  ChevronsUpDown,
   ChevronDown,
   Check,
+  CreditCard,
+  Building2,
+  QrCode,
+  DollarSign,
+  Receipt,
+  ShieldAlert,
 } from 'lucide-react'
-import { AccountingDashboardData } from '@/types/accounting'
+import {
+  AccountingDashboardData,
+  PaymentMethod,
+  PAYMENT_METHODS,
+  ChequeStatus,
+  CHEQUE_STATUSES,
+} from '@/types/accounting'
 import { AccountingNavTabs } from './AccountingNavTabs'
 import { PerformanceTrendChart } from './PerformanceTrendChart'
 import { createIncomeAction, createExpenseAction } from '@/lib/actions/accounting'
@@ -26,6 +38,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import { DatePicker } from '@/components/ui/date-picker'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { getTodayIST, formatDateReadable } from '@/lib/utils/date'
 import { toast } from 'sonner'
 
 interface AccountingDashboardViewProps {
@@ -63,19 +85,12 @@ const EXPENSE_CATEGORIES = [
   'Other Expenses',
 ] as const
 
-const PAYMENT_METHODS = [
-  'Bank Transfer',
-  'Cash',
-  'UPI',
-  'Credit Card',
-  'Debit Card',
-  'Cheque',
-] as const
-
 export function AccountingDashboardView({
   data,
   existingClients = [],
 }: AccountingDashboardViewProps) {
+  const router = useRouter()
+
   // Add Transaction Modal State
   const [isNewEntryOpen, setIsNewEntryOpen] = useState(false)
 
@@ -89,19 +104,178 @@ export function AccountingDashboardView({
   const [nature, setNature] = useState<'Income Entry' | 'Expense Entry'>('Income Entry')
   const [amount, setAmount] = useState('')
   const [clientOrMerchant, setClientOrMerchant] = useState('')
+  const [isCustomClient, setIsCustomClient] = useState(false)
+  const [customClientText, setCustomClientText] = useState('')
   const [projectDetails, setProjectDetails] = useState('')
+  const [isCustomProject, setIsCustomProject] = useState(false)
+  const [customProjectText, setCustomProjectText] = useState('')
   const [category, setCategory] = useState('')
-  const [entryDate, setEntryDate] = useState('2026-11-10')
-  const [paymentVia, setPaymentVia] = useState('Bank Transfer')
-  const [entryStatus, setEntryStatus] = useState('Received (Full)')
+  const [entryDate, setEntryDate] = useState<string>(getTodayIST())
+  const [paymentVia, setPaymentVia] = useState<PaymentMethod>('Bank Transfer')
+  const [entryStatus, setEntryStatus] = useState('Pending')
 
-  // Form Dropdown UI states
-  const [isNatureOpen, setIsNatureOpen] = useState(false)
-  const [isClientOpen, setIsClientOpen] = useState(false)
-  const [isCategoryOpen, setIsCategoryOpen] = useState(false)
-  const [isPaymentViaOpen, setIsPaymentViaOpen] = useState(false)
-  const [isStatusOpen, setIsStatusOpen] = useState(false)
+  // Bank accounts helper
+  const defaultBank = useMemo(() => {
+    const list = data.bankAccounts || []
+    return list.find((b) => b.status === 'Active' && b.account_type !== 'Cash') || list[0]
+  }, [data.bankAccounts])
+
+  // Dynamic payment fields state
+  const [bankAccountId, setBankAccountId] = useState(defaultBank?.id || '')
+  const [bankName, setBankName] = useState(defaultBank?.bank_name || defaultBank?.account_name || '')
+  const [accountName, setAccountName] = useState(defaultBank?.account_name || '')
+  const [paymentReference, setPaymentReference] = useState('')
+  const [upiId, setUpiId] = useState('')
+  const [cardHolderName, setCardHolderName] = useState('')
+  const [cardLast4, setCardLast4] = useState('')
+  const [chequeNumber, setChequeNumber] = useState('')
+  const [chequeDate, setChequeDate] = useState<string>(getTodayIST())
+  const [chequeStatus, setChequeStatus] = useState<ChequeStatus>('Pending')
   const [loading, setLoading] = useState(false)
+
+  // Options for Dropdown common components
+  const clientOptions = useMemo(() => {
+    if (nature === 'Income Entry') {
+      const list = [
+        'Malee House',
+        'Constrotrait',
+        'Indictrans',
+        'Mukta Global Associates',
+        ...(existingClients || []).map((c) => c.name),
+      ]
+      const unique = Array.from(new Set(list))
+      return [
+        ...unique.map((name) => ({ value: name, label: name })),
+        { value: '__CUSTOM__', label: '+ Other (Type custom client)' },
+      ]
+    } else {
+      const list = [
+        'AWS Cloud',
+        'Office Space Hub',
+        'Google Workspace',
+        'Meta Ads',
+        'Upwork Contractors',
+        'Adobe Creative Cloud',
+        'GitHub Enterprise',
+        'Zoho Corp',
+        'Figma Inc',
+        'Slack Technologies',
+      ]
+      return [
+        ...list.map((name) => ({ value: name, label: name })),
+        { value: '__CUSTOM__', label: '+ Other (Type custom merchant)' },
+      ]
+    }
+  }, [nature, existingClients])
+
+  const descriptionOptions = useMemo(() => {
+    if (nature === 'Income Entry') {
+      const list = [
+        'Website Redesign & Development',
+        'Mobile App Development',
+        'UI/UX Design & Prototyping',
+        'Cloud Architecture & DevOps',
+        'Annual Maintenance Contract (AMC)',
+        'Consulting & Strategy Services',
+        'API Integration & Testing',
+        'Enterprise ERP Implementation',
+        'SEO & Content Retainer',
+        'Security Audit & Hardening',
+      ]
+      return [
+        ...list.map((item) => ({ value: item, label: item })),
+        { value: '__CUSTOM__', label: '+ Other (Type custom description)' },
+      ]
+    } else {
+      const list = [
+        'Monthly Office Space Rent',
+        'Cloud Server Hosting & Infrastructure',
+        'Google Workspace & Business Tools',
+        'Meta & Google Advertising Spend',
+        'Contractor & Freelancer Fees',
+        'Software Licenses & Tool Subscriptions',
+        'High-Speed Internet & Office Utilities',
+        'Hardware & Workstation Purchases',
+        'Team Meals & Employee Refreshments',
+        'Legal, CA & Compliance Advisory',
+      ]
+      return [
+        ...list.map((item) => ({ value: item, label: item })),
+        { value: '__CUSTOM__', label: '+ Other (Type custom description)' },
+      ]
+    }
+  }, [nature])
+
+  const categoryOptions = useMemo(() => {
+    const list = nature === 'Income Entry' ? SERVICE_CATEGORIES : EXPENSE_CATEGORIES
+    return list.map((cat) => ({ value: cat, label: cat }))
+  }, [nature])
+
+  const statusOptions = useMemo(() => {
+    return [
+      { value: 'Pending', label: 'Pending' },
+      { value: 'Received', label: 'Received' },
+    ]
+  }, [])
+
+  const bankAccountOptions = useMemo(() => {
+    const active = (data.bankAccounts || []).filter((b) => b.status === 'Active' && b.account_type !== 'Cash')
+    const list = active.length > 0 ? active : (data.bankAccounts || []).filter((b) => b.status === 'Active')
+    return list.map((b) => ({
+      value: b.id,
+      label: `${b.account_name} (${b.bank_name || b.account_type || 'Bank'})`,
+    }))
+  }, [data.bankAccounts])
+
+  const cashAccountOptions = useMemo(() => {
+    const list = (data.bankAccounts || []).filter((b) => b.account_type === 'Cash')
+    if (list.length === 0) {
+      return [{ value: 'cash-default', label: 'Office Petty Cash (Cash In Hand)' }]
+    }
+    return list.map((b) => ({
+      value: b.id,
+      label: `${b.account_name} (Cash In Hand)`,
+    }))
+  }, [data.bankAccounts])
+
+  const chequeStatusOptions = useMemo(() => {
+    return CHEQUE_STATUSES.map((st) => ({
+      value: st,
+      label: st,
+    }))
+  }, [])
+
+  const openNewEntryModal = () => {
+    setNature('Income Entry')
+    setAmount('')
+    setClientOrMerchant('')
+    setIsCustomClient(false)
+    setCustomClientText('')
+    setProjectDetails('')
+    setIsCustomProject(false)
+    setCustomProjectText('')
+    setCategory('')
+    setEntryDate(getTodayIST())
+    setPaymentVia('Bank Transfer')
+    setEntryStatus('Pending')
+
+    const firstBank =
+      (data.bankAccounts || []).find((b) => b.status === 'Active' && b.account_type !== 'Cash') ||
+      (data.bankAccounts || []).find((b) => b.status === 'Active') ||
+      (data.bankAccounts || [])[0]
+
+    setBankAccountId(firstBank?.id || '')
+    setBankName(firstBank?.bank_name || firstBank?.account_name || 'HDFC Bank')
+    setAccountName(firstBank?.account_name || 'HDFC Corporate Current')
+    setPaymentReference('')
+    setUpiId('')
+    setCardHolderName('')
+    setCardLast4('')
+    setChequeNumber('')
+    setChequeDate(getTodayIST())
+    setChequeStatus('Pending')
+    setIsNewEntryOpen(true)
+  }
 
   // Display calculations
   const totalRevenue = data.totalIncome > 0 ? data.totalIncome : 1818829
@@ -230,45 +404,6 @@ export function AccountingDashboardView({
     },
   ]
 
-  // Recent Transactions matching screenshot
-  const recentTransactionsList = [
-    {
-      id: 'tx-1',
-      name: 'Software Milestone 6',
-      dateInfo: 'Nov 06 · Income',
-      amount: '+₹25,000',
-      type: 'income',
-    },
-    {
-      id: 'tx-2',
-      name: 'Suansh Salary',
-      dateInfo: 'Nov 05 · Expense',
-      amount: '-₹19,800',
-      type: 'expense',
-    },
-    {
-      id: 'tx-3',
-      name: 'SEO 25 Oct to 25 Nov',
-      dateInfo: 'Nov 04 · Income',
-      amount: '+₹15,650',
-      type: 'income',
-    },
-    {
-      id: 'tx-4',
-      name: 'Software Milestone 3',
-      dateInfo: 'Nov 04 · Income',
-      amount: '+₹40,000',
-      type: 'income',
-    },
-    {
-      id: 'tx-5',
-      name: 'Justdial Marketing',
-      dateInfo: 'Nov 03 · Expense',
-      amount: '-₹8,500',
-      type: 'expense',
-    },
-  ]
-
   // Handle Form Submit
   const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -284,10 +419,66 @@ export function AccountingDashboardView({
       return
     }
 
+    if (!category.trim()) {
+      toast.error('Please select a category.')
+      return
+    }
+
+    if (!entryDate) {
+      toast.error('Please select a transaction date.')
+      return
+    }
+
+    // Auto-fill and resolve payment details based on selected payment method
+    let refToUse = paymentReference.trim()
+    const activeBank =
+      (data.bankAccounts || []).find((b) => b.id === bankAccountId) ||
+      (data.bankAccounts || []).find((b) => b.status === 'Active' && b.account_type !== 'Cash') ||
+      (data.bankAccounts || []).find((b) => b.status === 'Active') ||
+      data.bankAccounts?.[0]
+
+    let bankNameToUse = bankName.trim() || activeBank?.bank_name || activeBank?.account_name || 'HDFC Bank'
+    let accountNameToUse = accountName.trim() || activeBank?.account_name || 'HDFC Corporate Current'
+    let bankAccountIdToUse = bankAccountId || activeBank?.id || 'b1111111-1111-1111-1111-111111111111'
+
+    let upiIdToUse: string | undefined = undefined
+    let cardHolderToUse: string | undefined = undefined
+    let cardLast4ToUse: string | undefined = undefined
+    let chequeNumToUse: string | undefined = undefined
+    let chequeBankToUse: string | undefined = undefined
+
+    if (paymentVia === 'UPI') {
+      upiIdToUse = upiId.trim() || `${clientOrMerchant.toLowerCase().replace(/[^a-z0-9]/g, '') || 'pay'}@okhdfcbank`
+      if (!refToUse) refToUse = `UPI-${Date.now().toString().slice(-8)}`
+    } else if (paymentVia === 'Credit Card' || paymentVia === 'Debit Card') {
+      cardHolderToUse = cardHolderName.trim() || clientOrMerchant.trim() || 'Authorized Cardholder'
+      const cleanDigits = cardLast4.replace(/\D/g, '').slice(-4)
+      cardLast4ToUse = cleanDigits.length === 4 ? cleanDigits : '4021'
+      if (!refToUse) refToUse = `${paymentVia === 'Credit Card' ? 'CARD' : 'DEBIT'}-${Date.now().toString().slice(-8)}`
+    } else if (paymentVia === 'Bank Transfer') {
+      if (!refToUse) refToUse = `UTR-${Date.now().toString().slice(-8)}`
+    } else if (paymentVia === 'Cheque') {
+      chequeNumToUse = chequeNumber.trim() || `00${Math.floor(1000 + Math.random() * 9000)}`
+      chequeBankToUse = bankNameToUse
+      if (!refToUse) refToUse = `CHQ-${chequeNumToUse}`
+    } else if (paymentVia === 'Cash') {
+      const cashAcc = (data.bankAccounts || []).find((b) => b.account_type === 'Cash') || (data.bankAccounts || [])[0]
+      if (cashAcc) {
+        bankAccountIdToUse = cashAcc.id
+        accountNameToUse = cashAcc.account_name
+      }
+      bankNameToUse = 'Cash In Hand'
+      if (!refToUse) refToUse = `CASH-${Date.now().toString().slice(-8)}`
+    }
+
     setLoading(true)
 
     try {
       if (nature === 'Income Entry') {
+        const isReceived = entryStatus === 'Received'
+        const finalStatus = isReceived ? 'Received' : 'Pending'
+        const receivedAmount = isReceived ? parsedAmount : 0
+
         const res = await createIncomeAction({
           customer_name: clientOrMerchant.trim(),
           amount: parsedAmount,
@@ -295,20 +486,35 @@ export function AccountingDashboardView({
           campaign_project: projectDetails.trim() || undefined,
           description: projectDetails.trim() || undefined,
           category: category || 'Software Development',
-          payment_method: (paymentVia as any) || 'Bank Transfer',
-          status: entryStatus.includes('Received') ? 'Received' : 'Pending',
+          payment_method: paymentVia,
+          payment_reference: refToUse,
+          payment_date: entryDate,
+          bank_account_id: bankAccountIdToUse,
+          bank_name: (paymentVia === 'Bank Transfer' || paymentVia === 'Cheque') ? bankNameToUse : (paymentVia === 'Cash' ? 'Cash In Hand' : bankNameToUse),
+          account_name: accountNameToUse,
+          upi_id: paymentVia === 'UPI' ? upiIdToUse : undefined,
+          card_holder_name: (paymentVia === 'Credit Card' || paymentVia === 'Debit Card') ? cardHolderToUse : undefined,
+          card_last4: (paymentVia === 'Credit Card' || paymentVia === 'Debit Card') ? cardLast4ToUse : undefined,
+          cheque_number: paymentVia === 'Cheque' ? chequeNumToUse : undefined,
+          cheque_date: paymentVia === 'Cheque' ? (chequeDate || entryDate) : undefined,
+          cheque_status: paymentVia === 'Cheque' ? (chequeStatus || (isReceived ? 'Cleared' : 'Pending')) : undefined,
+          status: finalStatus,
           tax_type: 'No Tax',
-          received_amount: parsedAmount,
+          received_amount: receivedAmount,
         })
 
         if (res.success) {
           toast.success('Income entry recorded successfully!')
           setIsNewEntryOpen(false)
-          window.location.reload()
+          router.push('/accounting/income')
         } else {
           toast.error(res.error || 'Failed to record income entry.')
         }
       } else {
+        const isPaid = entryStatus === 'Paid' || entryStatus === 'Received'
+        const finalStatus = isPaid ? 'Paid' : 'Pending'
+        const paidAmount = isPaid ? parsedAmount : 0
+
         const res = await createExpenseAction({
           vendor_payee: clientOrMerchant.trim(),
           amount: parsedAmount,
@@ -316,16 +522,27 @@ export function AccountingDashboardView({
           campaign_project: projectDetails.trim() || undefined,
           description: projectDetails.trim() || undefined,
           category: category || 'Variable Cost',
-          payment_method: (paymentVia as any) || 'Bank Transfer',
-          status: entryStatus.includes('Paid') ? 'Paid' : 'Pending',
+          payment_method: paymentVia,
+          payment_reference: refToUse,
+          payment_date: entryDate,
+          bank_account_id: bankAccountIdToUse,
+          bank_name: (paymentVia === 'Bank Transfer' || paymentVia === 'Cheque') ? bankNameToUse : (paymentVia === 'Cash' ? 'Cash In Hand' : bankNameToUse),
+          account_name: accountNameToUse,
+          upi_id: paymentVia === 'UPI' ? upiIdToUse : undefined,
+          card_holder_name: (paymentVia === 'Credit Card' || paymentVia === 'Debit Card') ? cardHolderToUse : undefined,
+          card_last4: (paymentVia === 'Credit Card' || paymentVia === 'Debit Card') ? cardLast4ToUse : undefined,
+          cheque_number: paymentVia === 'Cheque' ? chequeNumToUse : undefined,
+          cheque_date: paymentVia === 'Cheque' ? (chequeDate || entryDate) : undefined,
+          cheque_status: paymentVia === 'Cheque' ? (chequeStatus || (isPaid ? 'Cleared' : 'Pending')) : undefined,
+          status: finalStatus,
           tax_type: 'No Tax',
-          paid_amount: parsedAmount,
+          paid_amount: paidAmount,
         })
 
         if (res.success) {
           toast.success('Expense entry recorded successfully!')
           setIsNewEntryOpen(false)
-          window.location.reload()
+          router.push('/accounting/expenses')
         } else {
           toast.error(res.error || 'Failed to record expense entry.')
         }
@@ -348,7 +565,7 @@ export function AccountingDashboardView({
             type="button"
             variant="default"
             size="sm"
-            onClick={() => setIsNewEntryOpen(true)}
+            onClick={openNewEntryModal}
             className="rounded-md h-9 px-4 text-xs font-semibold"
           >
             <Plus className="w-4 h-4 mr-1.5" />
@@ -625,355 +842,567 @@ export function AccountingDashboardView({
             </div>
 
             <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-              {recentTransactionsList.map((tx) => (
-                <div
-                  key={tx.id}
-                  className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted/40 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                      {tx.type === 'income' ? (
-                        <ArrowDownLeft className="w-4 h-4 text-emerald-500" />
-                      ) : (
-                        <ArrowUpRight className="w-4 h-4 text-muted-foreground" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{tx.name}</p>
-                      <p className="text-xs text-muted-foreground">{tx.dateInfo}</p>
-                    </div>
-                  </div>
+              {data.recentTransactions && data.recentTransactions.length > 0 ? (
+                data.recentTransactions.map((tx) => {
+                  const isIncome = tx.transaction_type === 'INCOME' || tx.debit > 0
+                  const amountVal = tx.amount || (isIncome ? tx.debit : tx.credit)
+                  const isPending = tx.status === 'Pending'
+                  const statusLabel = tx.status || (isPending ? 'Pending' : (isIncome ? 'Received' : 'Paid'))
+                  return (
+                    <div
+                      key={tx.id}
+                      className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted/40 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                          {isIncome ? (
+                            <ArrowDownLeft className="w-4 h-4 text-emerald-500" />
+                          ) : (
+                            <ArrowUpRight className="w-4 h-4 text-rose-500" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-foreground truncate">{tx.description}</p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <p className="text-xs text-muted-foreground">
+                              {formatDateReadable(tx.transaction_date)} · {isIncome ? 'Income' : 'Expense'}
+                            </p>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-[10px] px-1.5 py-0 font-semibold uppercase tracking-wider rounded-sm border',
+                                isPending
+                                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                              )}
+                            >
+                              {statusLabel}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
 
-                  <span className="text-sm font-bold font-mono text-foreground shrink-0 ml-2">
-                    {tx.amount}
-                  </span>
+                      <span
+                        className={cn(
+                          'text-sm font-bold font-mono shrink-0 ml-2',
+                          isIncome ? 'text-emerald-500' : 'text-foreground'
+                        )}
+                      >
+                        {isIncome ? '+' : '-'}₹{amountVal.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  )
+                })
+              ) : (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  No recent transactions recorded yet.
                 </div>
-              ))}
+              )}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* New Entry Modal matching Screenshot 3 */}
-      {isNewEntryOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div
-            className="w-full max-w-[480px] bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150"
-            onClick={() => {
-              setIsNatureOpen(false)
-              setIsClientOpen(false)
-              setIsCategoryOpen(false)
-              setIsPaymentViaOpen(false)
-              setIsStatusOpen(false)
-            }}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between pb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                  <Wallet className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold tracking-tight text-foreground">New Entry</h2>
-                  <p className="text-xs text-muted-foreground">Record income or an expense</p>
-                </div>
+      {/* New Transaction Entry Modal Matching Image 2 */}
+      <Dialog open={isNewEntryOpen} onOpenChange={setIsNewEntryOpen}>
+        <DialogContent
+          className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-[480px] max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6 rounded-2xl bg-card border border-border shadow-2xl"
+          showCloseButton={true}
+        >
+          {/* Header */}
+          <DialogHeader className="pb-3 border-b border-border/60 pr-8">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-700/80 flex items-center justify-center text-white shrink-0 shadow-xs">
+                <Wallet className="w-4 h-4 text-white" />
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setIsNewEntryOpen(false)}
-                className="rounded-md text-muted-foreground hover:text-foreground"
-              >
-                <X className="w-4 h-4" />
-              </Button>
+              <div>
+                <DialogTitle className="text-base sm:text-lg font-bold tracking-tight text-foreground">
+                  New Entry
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                  Record income or an expense
+                </DialogDescription>
+              </div>
             </div>
+          </DialogHeader>
 
-            <form onSubmit={handleSaveEntry} className="space-y-4">
-              {/* Row 1: NATURE & AMOUNT */}
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="relative">
-                  <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                    NATURE
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsNatureOpen(!isNatureOpen)
-                    }}
-                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
-                  >
-                    <span className="text-foreground font-medium text-xs sm:text-sm">{nature}</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                  </button>
-
-                  {isNatureOpen && (
-                    <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {(['Income Entry', 'Expense Entry'] as const).map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => {
-                            setNature(n)
-                            setIsNatureOpen(false)
-                          }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                    AMOUNT (₹)
-                  </Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="h-9 font-mono text-sm rounded-md"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Row 2: CLIENT & DESCRIPTION */}
-              <div className="space-y-2">
-                <Label className="block text-xs font-semibold uppercase tracking-wider">
-                  {nature === 'Income Entry' ? 'CLIENT & DESCRIPTION' : 'MERCHANT & DESCRIPTION'}
+          <form onSubmit={handleSaveEntry} className="space-y-4 pt-3">
+            {/* Row 1: NATURE & AMOUNT (₹) */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  NATURE
                 </Label>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsClientOpen(!isClientOpen)
-                    }}
-                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
-                  >
-                    <span className={clientOrMerchant ? 'text-foreground font-medium' : 'text-muted-foreground'}>
-                      {clientOrMerchant || (nature === 'Income Entry' ? 'Select client...' : 'E.g. AWS, Office Rent')}
-                    </span>
-                    <ChevronsUpDown className="w-4 h-4 text-muted-foreground" />
-                  </button>
-
-                  {isClientOpen && (
-                    <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1 max-h-48 overflow-y-auto"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="p-2 border-b border-border">
-                        <Input
-                          type="text"
-                          placeholder={nature === 'Income Entry' ? 'Type custom client...' : 'Type custom merchant...'}
-                          value={clientOrMerchant}
-                          onChange={(e) => setClientOrMerchant(e.target.value)}
-                          className="h-8 text-xs rounded-md"
-                          autoFocus
-                        />
-                      </div>
-                      {(nature === 'Income Entry'
-                        ? ['Malee House', 'Constrotrait', 'Indictrans', 'Mukta Global Associates', ...existingClients.map((c) => c.name)]
-                        : ['AWS Cloud', 'Office Space Hub', 'Google Workspace', 'Meta Ads', 'Upwork Contractors']
-                      ).map((name) => (
-                        <button
-                          key={name}
-                          type="button"
-                          onClick={() => {
-                            setClientOrMerchant(name)
-                            setIsClientOpen(false)
-                          }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-                        >
-                          {name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <Input
-                  type="text"
-                  placeholder="Project details (e.g. Website Redesign)"
-                  value={projectDetails}
-                  onChange={(e) => setProjectDetails(e.target.value)}
-                  className="h-9 text-xs sm:text-sm rounded-md"
+                <Dropdown
+                  value={nature}
+                  onChange={(val) => {
+                    setNature(val as 'Income Entry' | 'Expense Entry')
+                    setCategory('')
+                    setEntryStatus('Pending')
+                  }}
+                  options={[
+                    { value: 'Income Entry', label: 'Income Entry' },
+                    { value: 'Expense Entry', label: 'Expense Entry' },
+                  ]}
+                  placeholder="Select nature..."
+                  buttonClassName="h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
                 />
               </div>
 
-              {/* Row 3: CATEGORY & DATE */}
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="relative">
-                  <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                    CATEGORY
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsCategoryOpen(!isCategoryOpen)
+              <div className="space-y-1.5">
+                <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  AMOUNT (₹)
+                </Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="h-10 text-xs sm:text-sm font-mono rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Row 2: CLIENT & DESCRIPTION (Stacked) */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                CLIENT & DESCRIPTION
+              </Label>
+              <Dropdown
+                value={isCustomClient ? '__CUSTOM__' : clientOrMerchant}
+                onChange={(val) => {
+                  if (val === '__CUSTOM__') {
+                    setIsCustomClient(true)
+                    setClientOrMerchant(customClientText)
+                  } else {
+                    setIsCustomClient(false)
+                    setClientOrMerchant(val)
+                  }
+                }}
+                options={clientOptions}
+                placeholder={nature === 'Income Entry' ? 'Select client...' : 'Select merchant / payee...'}
+                buttonClassName="h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+              />
+              {isCustomClient && (
+                <div className="pt-1">
+                  <Input
+                    type="text"
+                    placeholder={
+                      nature === 'Income Entry'
+                        ? 'Type custom client name...'
+                        : 'Type custom merchant / payee name...'
+                    }
+                    value={customClientText}
+                    onChange={(e) => {
+                      setCustomClientText(e.target.value)
+                      setClientOrMerchant(e.target.value)
                     }}
-                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
-                  >
-                    <span className={category ? 'text-foreground font-medium text-xs sm:text-sm' : 'text-muted-foreground text-xs'}>
-                      {category || 'Select category...'}
-                    </span>
-                    <ChevronsUpDown className="w-4 h-4 text-muted-foreground" />
-                  </button>
-
-                  {isCategoryOpen && (
-                    <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1 max-h-48 overflow-y-auto"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {(nature === 'Income Entry' ? SERVICE_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => {
-                            setCategory(cat)
-                            setIsCategoryOpen(false)
-                          }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                    className="h-10 text-xs sm:text-sm rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
+                    autoFocus
+                    required
+                  />
                 </div>
+              )}
 
-                <div>
-                  <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                    DATE
-                  </Label>
-                  <div className="relative flex items-center bg-input-bg border border-input rounded-md px-3 py-2">
-                    <Calendar className="w-3.5 h-3.5 text-muted-foreground mr-2 shrink-0" />
-                    <span className="text-xs text-foreground truncate select-none">{entryDate}</span>
-                    <input
-                      type="date"
-                      value={entryDate}
-                      onChange={(e) => setEntryDate(e.target.value)}
-                      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              <Input
+                type="text"
+                placeholder="Project details (e.g. Website Redesign)"
+                value={projectDetails}
+                onChange={(e) => setProjectDetails(e.target.value)}
+                className="h-10 text-xs sm:text-sm rounded-lg bg-background border-border dark:border-input dark:bg-input/30 mt-2"
+              />
+            </div>
+
+            {/* Row 3: CATEGORY & DATE */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  CATEGORY
+                </Label>
+                <Dropdown
+                  value={category}
+                  onChange={setCategory}
+                  options={categoryOptions}
+                  placeholder={nature === 'Income Entry' ? 'Select service...' : 'Select category...'}
+                  buttonClassName="h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  DATE
+                </Label>
+                <DatePicker
+                  value={entryDate}
+                  onChange={(d) => setEntryDate(d || getTodayIST())}
+                  placeholder="Select date"
+                  className="h-10 text-xs sm:text-sm w-full rounded-lg bg-background border-border dark:border-input dark:bg-input/30 justify-start"
+                />
+              </div>
+            </div>
+
+            {/* Row 4: PAYMENT VIA & STATUS */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  PAYMENT VIA
+                </Label>
+                <Dropdown
+                  value={paymentVia}
+                  onChange={(val) => {
+                    const pm = val as PaymentMethod
+                    setPaymentVia(pm)
+                    if (pm === 'Cash') {
+                      const cashAcc = (data.bankAccounts || []).find((b) => b.account_type === 'Cash') || (data.bankAccounts || [])[0]
+                      setBankAccountId(cashAcc?.id || 'cash-default')
+                      setBankName('Cash In Hand')
+                      setAccountName(cashAcc?.account_name || 'Office Petty Cash')
+                    } else {
+                      const nonCash = (data.bankAccounts || []).find((b) => b.status === 'Active' && b.account_type !== 'Cash') || (data.bankAccounts || [])[0]
+                      if (nonCash) {
+                        setBankAccountId(nonCash.id)
+                        setBankName(nonCash.bank_name || nonCash.account_name || 'HDFC Bank')
+                        setAccountName(nonCash.account_name || 'HDFC Corporate Current')
+                      }
+                    }
+                  }}
+                  options={PAYMENT_METHODS.map((pm) => ({ value: pm, label: pm }))}
+                  placeholder="Select payment method..."
+                  buttonClassName="h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  STATUS
+                </Label>
+                <Dropdown
+                  value={entryStatus}
+                  onChange={setEntryStatus}
+                  options={statusOptions}
+                  placeholder="Select status..."
+                  buttonClassName={cn(
+                    "h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg",
+                    entryStatus === 'Pending'
+                      ? "text-amber-500 dark:text-amber-400 font-semibold"
+                      : "text-emerald-500 dark:text-emerald-400 font-semibold"
+                  )}
+                />
+              </div>
+            </div>
+
+            {/* Dynamic Method-Specific Payment Fields Using Common Components */}
+            {paymentVia === 'Bank Transfer' && (
+              <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <Building2 className="w-3.5 h-3.5 text-primary" />
+                  <span>Bank Transfer Details</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      BANK ACCOUNT
+                    </Label>
+                    <Dropdown
+                      value={bankAccountId}
+                      onChange={(val) => {
+                        setBankAccountId(val)
+                        const b = (data.bankAccounts || []).find((acc) => acc.id === val)
+                        if (b) {
+                          setBankName(b.bank_name || b.account_name)
+                          setAccountName(b.account_name)
+                        }
+                      }}
+                      options={bankAccountOptions}
+                      placeholder="Select bank account..."
+                      buttonClassName="h-9 text-xs bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      TRANSACTION / UTR NO.
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. UTR-HDFC9821734"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
                     />
                   </div>
                 </div>
               </div>
+            )}
 
-              {/* Row 4: PAYMENT VIA & STATUS */}
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="relative">
-                  <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                    PAYMENT VIA
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsPaymentViaOpen(!isPaymentViaOpen)
-                    }}
-                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
-                  >
-                    <span className="text-foreground text-xs sm:text-sm">{paymentVia}</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                  </button>
-
-                  {isPaymentViaOpen && (
-                    <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {PAYMENT_METHODS.map((pm) => (
-                        <button
-                          key={pm}
-                          type="button"
-                          onClick={() => {
-                            setPaymentVia(pm)
-                            setIsPaymentViaOpen(false)
-                          }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-                        >
-                          {pm}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+            {paymentVia === 'Cash' && (
+              <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <DollarSign className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Cash Payment Details</span>
                 </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      CASH ACCOUNT
+                    </Label>
+                    <Dropdown
+                      value={bankAccountId}
+                      onChange={(val) => {
+                        setBankAccountId(val)
+                        const b = (data.bankAccounts || []).find((acc) => acc.id === val)
+                        if (b) {
+                          setAccountName(b.account_name)
+                        }
+                      }}
+                      options={cashAccountOptions}
+                      placeholder="Select cash account..."
+                      buttonClassName="h-9 text-xs bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                    />
+                  </div>
 
-                <div className="relative">
-                  <Label className="block text-xs font-semibold uppercase tracking-wider mb-1.5">
-                    STATUS
-                  </Label>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsStatusOpen(!isStatusOpen)
-                    }}
-                    className="w-full bg-input-bg border border-input rounded-md px-3 py-2 text-left text-sm flex items-center justify-between cursor-pointer"
-                  >
-                    <span className="text-emerald-500 font-semibold text-xs sm:text-sm">{entryStatus}</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                  </button>
-
-                  {isStatusOpen && (
-                    <div
-                      className="absolute left-0 right-0 top-full mt-1 z-50 bg-popover border border-border rounded-md shadow-xl py-1"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {['Received (Full)', 'Paid (Full)', 'Pending'].map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => {
-                            setEntryStatus(st)
-                            setIsStatusOpen(false)
-                          }}
-                          className="w-full text-left px-3 py-1.5 text-xs text-foreground hover:bg-muted cursor-pointer"
-                        >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      RECEIPT / VOUCHER NO.
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. CASH-SLIP-049"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
+                    />
+                  </div>
                 </div>
               </div>
+            )}
 
-              {/* Modal Footer Actions - CENTERED SQUARE BUTTONS, NO COLOR HOVER SHIFT */}
-              <div className="flex items-center justify-center gap-3 pt-4 border-t border-border mt-6">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsNewEntryOpen(false)}
-                  disabled={loading}
-                  className="rounded-md px-5 py-2 text-xs font-semibold"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="default"
-                  disabled={loading}
-                  isLoading={loading}
-                  className="rounded-md px-6 py-2 text-xs font-semibold shadow-xs"
-                >
-                  Save Entry
-                </Button>
+            {paymentVia === 'Cheque' && (
+              <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <Receipt className="w-3.5 h-3.5 text-primary" />
+                  <span>Cheque Payment Details</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      BANK ACCOUNT / BANK
+                    </Label>
+                    <Dropdown
+                      value={bankAccountId}
+                      onChange={(val) => {
+                        setBankAccountId(val)
+                        const b = (data.bankAccounts || []).find((acc) => acc.id === val)
+                        if (b) {
+                          setBankName(b.bank_name || b.account_name)
+                          setAccountName(b.account_name)
+                        }
+                      }}
+                      options={bankAccountOptions}
+                      placeholder="Select bank account..."
+                      buttonClassName="h-9 text-xs bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      CHEQUE NUMBER
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. 004819"
+                      value={chequeNumber}
+                      onChange={(e) => setChequeNumber(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      CHEQUE DATE
+                    </Label>
+                    <DatePicker
+                      value={chequeDate}
+                      onChange={(val) => setChequeDate(val || getTodayIST())}
+                      placeholder="Select cheque date"
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 w-full justify-start"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      CHEQUE STATUS
+                    </Label>
+                    <Dropdown
+                      value={chequeStatus}
+                      onChange={(val) => setChequeStatus(val as ChequeStatus)}
+                      options={chequeStatusOptions}
+                      placeholder="Select cheque status..."
+                      buttonClassName="h-9 text-xs bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                    />
+                  </div>
+                </div>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+            )}
+
+            {(paymentVia === 'Credit Card' || paymentVia === 'Debit Card') && (
+              <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                    <CreditCard className="w-3.5 h-3.5 text-primary" />
+                    <span>{paymentVia} Details</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-[10px] text-amber-500">
+                    <ShieldAlert className="w-3 h-3" />
+                    <span>PCI-DSS: Last 4 digits only</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      SETTLEMENT BANK
+                    </Label>
+                    <Dropdown
+                      value={bankAccountId}
+                      onChange={(val) => {
+                        setBankAccountId(val)
+                        const b = (data.bankAccounts || []).find((acc) => acc.id === val)
+                        if (b) {
+                          setBankName(b.bank_name || b.account_name)
+                          setAccountName(b.account_name)
+                        }
+                      }}
+                      options={bankAccountOptions}
+                      placeholder="Select bank account..."
+                      buttonClassName="h-9 text-xs bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      CARD HOLDER NAME
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder={clientOrMerchant || 'Card Holder Name'}
+                      value={cardHolderName}
+                      onChange={(e) => setCardHolderName(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      LAST 4 DIGITS OF CARD
+                    </Label>
+                    <Input
+                      type="text"
+                      maxLength={4}
+                      placeholder="e.g. 4021"
+                      value={cardLast4}
+                      onChange={(e) => setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      AUTH / REFERENCE NO.
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. AUTH-982103"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {paymentVia === 'UPI' && (
+              <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                  <QrCode className="w-3.5 h-3.5 text-primary" />
+                  <span>UPI Payment Details</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      LINKED BANK
+                    </Label>
+                    <Dropdown
+                      value={bankAccountId}
+                      onChange={(val) => {
+                        setBankAccountId(val)
+                        const b = (data.bankAccounts || []).find((acc) => acc.id === val)
+                        if (b) {
+                          setBankName(b.bank_name || b.account_name)
+                          setAccountName(b.account_name)
+                        }
+                      }}
+                      options={bankAccountOptions}
+                      placeholder="Select bank account..."
+                      buttonClassName="h-9 text-xs bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      UPI ID
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. business@okhdfcbank"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      TRANSACTION / UTR NO.
+                    </Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. UPI-9821734"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Footer Actions: Centered with White Action Button & Common UI Components */}
+            <div className="flex items-center justify-center gap-4 pt-4 border-t border-border/40 mt-6">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsNewEntryOpen(false)}
+                disabled={loading}
+                className="rounded-lg px-6 py-2.5 text-sm font-medium cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={loading}
+                isLoading={loading}
+                className="rounded-lg px-8 py-2.5 text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
+              >
+                Save Entry
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

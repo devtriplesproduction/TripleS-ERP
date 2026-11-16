@@ -536,9 +536,17 @@ export function IncomeList({
                       </TableCell>
 
                       <TableCell className="py-3 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold tracking-wider uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                          {item.status === 'Received' ? 'RECEIVED' : item.status.toUpperCase()}
-                        </span>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-xs font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-md border',
+                            item.status === 'Pending'
+                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          )}
+                        >
+                          {item.status ? item.status.toUpperCase() : 'PENDING'}
+                        </Badge>
                       </TableCell>
 
                       <TableCell className="py-3 px-4 text-right whitespace-nowrap">

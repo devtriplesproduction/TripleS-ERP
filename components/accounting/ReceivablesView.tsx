@@ -233,7 +233,7 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
               setCurrentPage(1)
             }}
             placeholder="Search receivables..."
-            className="rounded-md h-9 text-xs pl-8 bg-card border-border"
+            className="rounded-md h-9 text-xs pl-8 bg-background border-border dark:border-input dark:bg-input/30"
           />
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground pointer-events-none" />
         </div>

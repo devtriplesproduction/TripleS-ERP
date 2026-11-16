@@ -253,15 +253,20 @@ export function ReportsView({ metrics }: ReportsViewProps) {
                 </div>
               </div>
 
-              {/* Legend matching Screenshot 2 */}
-              <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 mt-5 text-[11px] text-muted-foreground">
+              {/* Legend formatted in proper vertical and horizontal layout without truncation */}
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mt-6 pt-4 border-t border-border/60 text-xs w-full max-w-2xl mx-auto">
                 {metrics.expenseBreakdown.map((item) => (
-                  <div key={item.name} className="flex items-center gap-1.5">
+                  <div
+                    key={item.name}
+                    className="flex items-center gap-2 shrink-0 p-1 rounded-md hover:bg-muted/40 transition-colors"
+                  >
                     <span
-                      className="w-2.5 h-2.5 rounded-xs shrink-0"
+                      className="w-2.5 h-2.5 rounded-xs shrink-0 shadow-2xs"
                       style={{ backgroundColor: item.color }}
                     />
-                    <span>{item.name}</span>
+                    <span className="text-xs text-foreground/90 font-medium whitespace-nowrap">
+                      {item.name}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -768,15 +773,20 @@ export function ReportsView({ metrics }: ReportsViewProps) {
                 </div>
               </div>
 
-              {/* Legend */}
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-5 text-[11px] text-muted-foreground">
+              {/* Legend formatted in proper vertical and horizontal layout without truncation */}
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mt-6 pt-4 border-t border-border/60 text-xs w-full max-w-xl mx-auto">
                 {metrics.revenueByService.map((item) => (
-                  <div key={item.name} className="flex items-center gap-1.5">
+                  <div
+                    key={item.name}
+                    className="flex items-center gap-1.5 shrink-0 p-1 rounded-md hover:bg-muted/40 transition-colors"
+                  >
                     <span
-                      className="w-2.5 h-2.5 rounded-xs shrink-0"
+                      className="w-2.5 h-2.5 rounded-xs shrink-0 shadow-2xs"
                       style={{ backgroundColor: item.color }}
                     />
-                    <span>{item.name} ({item.percentage}%)</span>
+                    <span className="text-xs text-foreground/90 font-medium whitespace-nowrap">
+                      {item.name} ({item.percentage}%)
+                    </span>
                   </div>
                 ))}
               </div>
@@ -810,15 +820,20 @@ export function ReportsView({ metrics }: ReportsViewProps) {
                 </div>
               </div>
 
-              {/* Legend */}
-              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-5 text-[11px] text-muted-foreground">
+              {/* Legend formatted in proper vertical and horizontal layout without truncation */}
+              <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mt-6 pt-4 border-t border-border/60 text-xs w-full max-w-xl mx-auto">
                 {metrics.revenueByClient.map((item) => (
-                  <div key={item.name} className="flex items-center gap-1.5">
+                  <div
+                    key={item.name}
+                    className="flex items-center gap-1.5 shrink-0 p-1 rounded-md hover:bg-muted/40 transition-colors"
+                  >
                     <span
-                      className="w-2.5 h-2.5 rounded-xs shrink-0"
+                      className="w-2.5 h-2.5 rounded-xs shrink-0 shadow-2xs"
                       style={{ backgroundColor: item.color }}
                     />
-                    <span>{item.name} ({item.percentage}%)</span>
+                    <span className="text-xs text-foreground/90 font-medium whitespace-nowrap">
+                      {item.name} ({item.percentage}%)
+                    </span>
                   </div>
                 ))}
               </div>
@@ -866,49 +881,49 @@ export function ReportsView({ metrics }: ReportsViewProps) {
                     !statement.title.toLowerCase().includes('gst return')
                 )
                 .map((statement) => (
-                <TableRow
-                  key={statement.id}
-                  className="hover:bg-muted/40 transition-colors group"
-                >
-                  <TableCell className="py-3 px-4">
-                    <div className="flex items-center gap-2.5">
-                      {statement.format === 'PDF' ? (
-                        <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center shrink-0 border border-red-500/20">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                      ) : (
-                        <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-                          <FileSpreadsheet className="w-4 h-4" />
-                        </div>
-                      )}
-                      <span className="font-semibold text-foreground text-sm">
-                        {statement.title}
-                      </span>
-                    </div>
-                  </TableCell>
+                  <TableRow
+                    key={statement.id}
+                    className="hover:bg-muted/40 transition-colors group"
+                  >
+                    <TableCell className="py-3 px-4">
+                      <div className="flex items-center gap-2.5">
+                        {statement.format === 'PDF' ? (
+                          <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center shrink-0 border border-red-500/20">
+                            <FileText className="w-4 h-4" />
+                          </div>
+                        ) : (
+                          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
+                            <FileSpreadsheet className="w-4 h-4" />
+                          </div>
+                        )}
+                        <span className="font-semibold text-foreground text-sm">
+                          {statement.title}
+                        </span>
+                      </div>
+                    </TableCell>
 
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                    {statement.period}
-                  </TableCell>
+                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                      {statement.period}
+                    </TableCell>
 
-                  <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                    {statement.generatedAt}
-                  </TableCell>
+                    <TableCell className="py-3 px-4 text-xs text-muted-foreground">
+                      {statement.generatedAt}
+                    </TableCell>
 
-                  <TableCell className="py-3 px-4 text-right">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-xs"
-                      onClick={() => handleDownload(statement)}
-                      title="Download Statement"
-                      className="rounded-md h-8 w-8 border-border text-foreground hover:bg-muted"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    <TableCell className="py-3 px-4 text-right">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon-xs"
+                        onClick={() => handleDownload(statement)}
+                        title="Download Statement"
+                        className="rounded-md h-8 w-8 border-border text-foreground hover:bg-muted"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
             </TableBody>
           </Table>
         </CardContent>
