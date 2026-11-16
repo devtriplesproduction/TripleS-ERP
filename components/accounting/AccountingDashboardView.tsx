@@ -872,7 +872,9 @@ export function AccountingDashboardView({
                               className={cn(
                                 'text-[10px] px-1.5 py-0 font-semibold uppercase tracking-wider rounded-sm border',
                                 isPending
-                                  ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                                  ? (isIncome
+                                      ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                                      : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30')
                                   : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
                               )}
                             >
@@ -1087,7 +1089,9 @@ export function AccountingDashboardView({
                   buttonClassName={cn(
                     "h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 w-full justify-between rounded-lg",
                     entryStatus === 'Pending'
-                      ? "text-amber-500 dark:text-amber-400 font-semibold"
+                      ? (nature === 'Expense Entry'
+                          ? "text-red-500 dark:text-red-400 font-semibold"
+                          : "text-amber-500 dark:text-amber-400 font-semibold")
                       : "text-emerald-500 dark:text-emerald-400 font-semibold"
                   )}
                 />
