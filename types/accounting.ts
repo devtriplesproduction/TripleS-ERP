@@ -305,15 +305,25 @@ export interface CreateLedgerEntryInput {
 export interface AccountingCompanySettings {
   id: string
   company_name: string
+  business_type?: string | null
+  gstin?: string | null
+  tax_gst_number?: string | null
+  pan_number?: string | null
+  address_line?: string | null
+  city?: string | null
+  state?: string | null
+  zip_code?: string | null
   company_address?: string | null
-  contact_email?: string | null
+  telephone?: string | null
+  mobile_number?: string | null
   contact_phone?: string | null
+  email?: string | null
+  contact_email?: string | null
+  website?: string | null
   currency: string
   currency_symbol: string
   financial_year_start: string
   financial_year_end: string
-  tax_gst_number?: string | null
-  pan_number?: string | null
   default_bank_account_id?: string | null
   default_payment_method?: PaymentMethod | null
   updated_at: string
@@ -321,15 +331,25 @@ export interface AccountingCompanySettings {
 
 export interface UpdateCompanySettingsInput {
   company_name: string
+  business_type?: string | null
+  gstin?: string | null
+  tax_gst_number?: string | null
+  pan_number?: string | null
+  address_line?: string | null
+  city?: string | null
+  state?: string | null
+  zip_code?: string | null
   company_address?: string | null
-  contact_email?: string | null
+  telephone?: string | null
+  mobile_number?: string | null
   contact_phone?: string | null
+  email?: string | null
+  contact_email?: string | null
+  website?: string | null
   currency?: string
   currency_symbol?: string
   financial_year_start?: string
   financial_year_end?: string
-  tax_gst_number?: string | null
-  pan_number?: string | null
   default_bank_account_id?: string | null
   default_payment_method?: PaymentMethod | null
 }
@@ -360,6 +380,11 @@ export interface AccountingDashboardData {
     percentage: number
   }[]
   bankAccounts: BankAccount[]
+  receivables?: ReceivableRecord[]
+  retainers?: RetainerContract[]
+  pendingIncomes?: IncomeRecord[]
+  pendingExpenses?: ExpenseRecord[]
+  recurringExpenses?: RecurringExpenseRule[]
 }
 
 export interface AccountingActionResponse<T> {
@@ -644,6 +669,18 @@ export interface AccountingReportMetrics {
   revenueByService: RevenueShareItem[]
   revenueByClient: RevenueShareItem[]
   availableStatements: AvailableStatementItem[]
+  totalRevenue?: number
+  totalExpenses?: number
+  netProfit?: number
+  companyName?: string
+  rawTransactions?: Array<{
+    date: string
+    description: string
+    category: string
+    amount: number
+    type: 'Income' | 'Expense'
+    status: string
+  }>
 }
 
 

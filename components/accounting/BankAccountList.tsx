@@ -9,7 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { BankAccountModal } from './BankAccountModal'
-import { AccountingNavTabs } from './AccountingNavTabs'
 import { toggleBankAccountStatusAction, deleteBankAccountAction } from '@/lib/actions/accounting'
 import { cn, formatCurrency } from '@/lib/utils'
 import { toast } from 'sonner'
@@ -138,7 +137,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-10">
+    <div className="space-y-4 max-w-7xl mx-auto pb-10">
       <PageHeader
         title="Bank & Cash Accounts"
         subtitle="Manage corporate checking accounts, petty cash reserves, and banking integrations."
@@ -154,87 +153,85 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
         }
       />
 
-      <AccountingNavTabs />
-
-      {/* Overview Cards - Matching dashboard metric cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+      {/* Overview Cards - Compact small box size matching existing system */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">
         {/* TOTAL RESERVES */}
-        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all">
-          <CardContent className="p-5 flex items-start justify-between">
-            <div className="space-y-2 min-w-0">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block truncate">
+        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
+          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between">
+            <div className="space-y-0.5 min-w-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">
                 Total Liquid Reserves
               </span>
-              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-mono">
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono">
                 {formatCurrency(totalBalance)}
               </h3>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[10px] text-muted-foreground">
                 Across all active accounts
               </p>
             </div>
-            <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0 border border-primary/20">
-              <Wallet className="w-5 h-5" />
+            <div className="p-1.5 rounded-lg bg-primary/10 text-primary shrink-0 border border-primary/20">
+              <Wallet className="w-3.5 h-3.5" />
             </div>
           </CardContent>
         </Card>
 
         {/* ACTIVE ACCOUNTS */}
-        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all">
-          <CardContent className="p-5 flex items-start justify-between">
-            <div className="space-y-2 min-w-0">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block truncate">
+        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
+          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between">
+            <div className="space-y-0.5 min-w-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">
                 Active Accounts
               </span>
-              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 font-mono">
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono">
                 {activeAccountsCount} Accounts
               </h3>
-              <p className="text-xs text-emerald-600 dark:text-emerald-400">
+              <p className="text-[10px] text-muted-foreground">
                 Ready for posting
               </p>
             </div>
-            <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0 border border-emerald-500/20">
-              <CheckCircle2 className="w-5 h-5" />
+            <div className="p-1.5 rounded-lg bg-muted/60 text-muted-foreground shrink-0 border border-border/60">
+              <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
           </CardContent>
         </Card>
 
         {/* SECURITY PROTECTION */}
-        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all">
-          <CardContent className="p-5 flex items-start justify-between">
-            <div className="space-y-2 min-w-0">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block truncate">
+        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
+          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between">
+            <div className="space-y-0.5 min-w-0">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">
                 Security Protection
               </span>
-              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground font-mono">
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono">
                 {isAllRevealed ? 'All Revealed' : `${maskedAccountsCount} / ${totalAccountsCount} Masked`}
               </h3>
-              <p className="text-xs text-muted-foreground">
-                {isAllRevealed ? 'Full numbers visible' : 'Protected by default (click 👁 to show)'}
+              <p className="text-[10px] text-muted-foreground">
+                {isAllRevealed ? 'Full numbers visible' : 'Click 👁 to reveal'}
               </p>
             </div>
             <button
               type="button"
               onClick={toggleRevealAll}
-              className="p-2.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 shrink-0 border border-primary/20 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-muted/60 text-muted-foreground hover:text-foreground shrink-0 border border-border/60 transition-colors cursor-pointer"
               title={isAllRevealed ? 'Mask all account numbers' : 'Reveal all account numbers'}
             >
-              {isAllRevealed ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+              {isAllRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
           </CardContent>
         </Card>
       </div>
 
-      {/* Account Cards Grid */}
+      {/* Account Cards Grid - Small compact boxes with edit icon button on top without text */}
       {accounts.length === 0 ? (
-        <Card className="rounded-xl border border-border bg-card shadow-xs p-12 text-center">
-          <Building2 className="w-10 h-10 text-muted-foreground/50 mx-auto mb-3" />
-          <p className="text-base font-semibold text-foreground">No bank accounts registered</p>
-          <p className="text-xs text-muted-foreground mt-1">
+        <Card className="rounded-xl border border-border bg-card shadow-xs p-6 text-center">
+          <Building2 className="w-7 h-7 text-muted-foreground/50 mx-auto mb-1.5" />
+          <p className="text-xs sm:text-sm font-semibold text-foreground">No bank accounts registered</p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
             Click &quot;Add Bank Account&quot; to add your first corporate bank or cash account.
           </p>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {accounts.map((acc) => {
             const isRevealed = !!revealedIds[acc.id]
 
@@ -242,18 +239,19 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
               <Card
                 key={acc.id}
                 className={cn(
-                  "rounded-xl border bg-card shadow-xs hover:border-foreground/30 transition-all duration-200",
+                  "rounded-xl border bg-card shadow-xs hover:border-foreground/30 transition-all duration-200 py-0 gap-0 [--card-spacing:0px]",
                   acc.status === 'Active'
                     ? 'border-border'
                     : 'border-border/40 opacity-75 bg-muted/20'
                 )}
               >
-                <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/40 space-y-2.5">
+                {/* Compact Card Header with Top Edit Icon Button (No Text) */}
+                <CardHeader className="p-3 pb-2 border-b border-border/40 space-y-1">
                   <div className="flex items-center justify-between">
                     <Badge
                       variant="outline"
                       className={cn(
-                        "text-xs font-semibold px-2.5 py-0.5 rounded-full border shrink-0",
+                        "text-[9px] font-semibold px-2 py-0.5 rounded-full border shrink-0",
                         acc.status === 'Active'
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                           : 'border-border bg-muted/40 text-muted-foreground'
@@ -261,111 +259,115 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                     >
                       {acc.status}
                     </Badge>
+
+                    {/* Top Edit and Delete Icon Buttons */}
+                    <div className="flex items-center gap-0.5">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleOpenEdit(acc)}
+                        className="h-6 w-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                        title="Edit Account"
+                      >
+                        <Edit2 className="w-3 h-3" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() => handleOpenDelete(acc.id)}
+                        className="h-6 w-6 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        title="Delete Account"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
                   </div>
+
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-foreground/80 shrink-0" />
-                      <CardTitle className="text-sm sm:text-base font-bold text-foreground tracking-tight truncate">
+                    <div className="flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-foreground/80 shrink-0" />
+                      <CardTitle className="text-xs sm:text-sm font-semibold text-foreground tracking-tight truncate">
                         {acc.account_name}
                       </CardTitle>
                     </div>
-                    <CardDescription className="text-xs text-muted-foreground truncate mt-1">
+                    <CardDescription className="text-[11px] text-muted-foreground truncate">
                       {acc.bank_name}{acc.branch ? ` · ${acc.branch}` : ''}
                     </CardDescription>
                   </div>
                 </CardHeader>
 
-                <CardContent className="p-4 sm:p-5 space-y-3.5">
-                  {/* Account Number with Mask / Reveal */}
-                  <div className="p-2.5 rounded-lg bg-muted/30 border border-border/60 flex items-center justify-between">
+                <CardContent className="p-3 pt-2 space-y-2">
+                  {/* Account Number with Mask / Reveal - Small Compact Box */}
+                  <div className="p-1.5 px-2.5 rounded-md bg-muted/30 border border-border/50 flex items-center justify-between">
                     <div className="min-w-0">
-                      <p className="text-xs uppercase font-semibold text-muted-foreground tracking-wider">
+                      <p className="text-[9px] uppercase font-semibold text-muted-foreground tracking-wider">
                         Account Number
                       </p>
-                      <p className="font-mono text-sm font-semibold text-foreground tracking-wide mt-0.5 truncate">
+                      <p className="font-mono text-xs font-semibold text-foreground tracking-wide mt-0.5 truncate">
                         {maskAccountNumber(acc.account_number, isRevealed)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => toggleMask(acc.id)}
-                        className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                        className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                         title={isRevealed ? 'Mask number' : 'Reveal number'}
                       >
-                        {isRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {isRevealed ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleCopy(acc.account_number)}
-                        className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                        className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                         title="Copy account number"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
 
                   {/* Details Grid */}
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-2 gap-1.5 text-xs">
                     <div className="min-w-0">
-                      <span className="text-xs text-muted-foreground uppercase font-semibold tracking-wider block">Type</span>
-                      <p className="font-medium text-foreground text-sm truncate mt-0.5">{acc.account_type}</p>
+                      <span className="text-[9px] text-muted-foreground uppercase font-semibold tracking-wider block">Type</span>
+                      <p className="font-medium text-foreground text-xs truncate mt-0.5">{acc.account_type}</p>
                     </div>
                     <div className="min-w-0">
-                      <span className="text-xs text-muted-foreground uppercase font-semibold tracking-wider block">IFSC / Code</span>
-                      <p className="font-mono font-medium text-foreground text-sm truncate mt-0.5">{acc.ifsc_code || '—'}</p>
+                      <span className="text-[9px] text-muted-foreground uppercase font-semibold tracking-wider block">IFSC / Code</span>
+                      <p className="font-mono font-medium text-foreground text-xs truncate mt-0.5">{acc.ifsc_code || '—'}</p>
                     </div>
                   </div>
 
                   {/* Balance display */}
-                  <div className="pt-3 border-t border-border/40 flex items-end justify-between">
+                  <div className="pt-1.5 border-t border-border/40 flex items-end justify-between">
                     <div>
-                      <span className="text-xs text-muted-foreground uppercase font-semibold tracking-wider block">Current Balance</span>
-                      <p className="text-lg sm:text-xl font-bold text-foreground tracking-tight font-mono mt-0.5">
+                      <span className="text-[9px] text-muted-foreground uppercase font-semibold tracking-wider block">Current Balance</span>
+                      <p className="text-sm sm:text-base font-bold text-foreground tracking-tight font-mono mt-0.5">
                         {formatCurrency(acc.current_balance)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-xs text-muted-foreground uppercase font-medium block">Opening</span>
-                      <p className="text-xs font-medium font-mono text-muted-foreground mt-0.5">
+                      <span className="text-[9px] text-muted-foreground uppercase font-medium block">Opening</span>
+                      <p className="text-[11px] font-medium font-mono text-muted-foreground mt-0.5">
                         {formatCurrency(acc.opening_balance)}
                       </p>
                     </div>
                   </div>
 
-                  {/* Action buttons */}
-                  <div className="pt-3 border-t border-border/40 flex items-center justify-between gap-2">
+                  {/* Quick Toggle Status */}
+                  <div className="pt-1.5 border-t border-border/40 flex items-center justify-between">
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       onClick={() => handleToggleStatus(acc)}
-                      className="text-xs h-8 px-2.5 text-muted-foreground hover:text-foreground rounded-md"
+                      className="text-[10px] h-6 px-1.5 text-muted-foreground hover:text-foreground rounded-md"
                     >
-                      <Power className={`w-3.5 h-3.5 mr-1.5 ${acc.status === 'Active' ? 'text-amber-500' : 'text-emerald-500'}`} />
+                      <Power className={`w-2.5 h-2.5 mr-1 ${acc.status === 'Active' ? 'text-amber-500' : 'text-emerald-500'}`} />
                       {acc.status === 'Active' ? 'Deactivate' : 'Activate'}
                     </Button>
-
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => handleOpenEdit(acc)}
-                        className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
-                        title="Edit Account"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => handleOpenDelete(acc.id)}
-                        className="h-8 w-8 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                        title="Delete Account"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
                   </div>
                 </CardContent>
               </Card>

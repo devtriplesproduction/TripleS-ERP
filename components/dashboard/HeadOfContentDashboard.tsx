@@ -38,6 +38,14 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { AuthUser } from '@/lib/auth'
 import { Project, Task } from '@/types/project-management'
 import { ContentItem, ContentStatus, ContentPriority, computeDeadlineState } from '@/types/content-management'
@@ -580,70 +588,68 @@ export function HeadOfContentDashboard({
                 <ExternalLink className="w-3 h-3" />
               </Link>
             </CardHeader>
-            <CardContent className="p-4">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border text-muted-foreground uppercase tracking-wider text-[11px]">
-                      <th className="pb-2.5 font-medium">Content Staff</th>
-                      <th className="pb-2.5 font-medium text-center">Assigned</th>
-                      <th className="pb-2.5 font-medium text-center">In Progress</th>
-                      <th className="pb-2.5 font-medium text-center">Completed</th>
-                      <th className="pb-2.5 font-medium text-center">Overdue</th>
-                      <th className="pb-2.5 font-medium text-right">Capacity</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {teamWorkloads.map((member) => {
-                      const capacityPercent = Math.min(100, Math.round((member.assigned / 8) * 100))
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40 text-[11px] uppercase tracking-wider">
+                    <TableHead className="py-2.5 font-medium">Content Staff</TableHead>
+                    <TableHead className="py-2.5 font-medium text-center">Assigned</TableHead>
+                    <TableHead className="py-2.5 font-medium text-center">In Progress</TableHead>
+                    <TableHead className="py-2.5 font-medium text-center">Completed</TableHead>
+                    <TableHead className="py-2.5 font-medium text-center">Overdue</TableHead>
+                    <TableHead className="py-2.5 font-medium text-right">Capacity</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {teamWorkloads.map((member) => {
+                    const capacityPercent = Math.min(100, Math.round((member.assigned / 8) * 100))
 
-                      return (
-                        <tr key={member.id} className="hover:bg-muted/30 transition-colors">
-                          <td className="py-3 font-medium text-foreground">
-                            <div className="flex items-center gap-2">
-                              <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px] shrink-0">
-                                {member.name.charAt(0)}
-                              </div>
-                              <div>
-                                <div className="font-semibold">{member.name}</div>
-                                <span className="text-[10px] text-muted-foreground">{member.role}</span>
-                              </div>
+                    return (
+                      <TableRow key={member.id} className="hover:bg-muted/30 transition-colors border-b border-border">
+                        <TableCell className="py-3 font-medium text-foreground">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-[10px] shrink-0">
+                              {member.name.charAt(0)}
                             </div>
-                          </td>
-                          <td className="py-3 text-center text-foreground font-bold">{member.assigned}</td>
-                          <td className="py-3 text-center text-amber-400 font-semibold">{member.inProgress}</td>
-                          <td className="py-3 text-center text-emerald-400 font-semibold">{member.completed}</td>
-                          <td className="py-3 text-center font-semibold">
-                            <span className={member.overdue > 0 ? 'text-rose-400 font-bold' : 'text-muted-foreground'}>
-                              {member.overdue}
+                            <div>
+                              <div className="font-semibold">{member.name}</div>
+                              <span className="text-[10px] text-muted-foreground">{member.role}</span>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3 text-center text-foreground font-bold">{member.assigned}</TableCell>
+                        <TableCell className="py-3 text-center text-amber-400 font-semibold">{member.inProgress}</TableCell>
+                        <TableCell className="py-3 text-center text-emerald-400 font-semibold">{member.completed}</TableCell>
+                        <TableCell className="py-3 text-center font-semibold">
+                          <span className={member.overdue > 0 ? 'text-rose-400 font-bold' : 'text-muted-foreground'}>
+                            {member.overdue}
+                          </span>
+                        </TableCell>
+                        <TableCell className="py-3 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
+                              <div
+                                className={cn(
+                                  "h-full rounded-full transition-all",
+                                  capacityPercent >= 90
+                                    ? "bg-rose-500"
+                                    : capacityPercent >= 60
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500"
+                                )}
+                                style={{ width: `${capacityPercent}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-mono text-muted-foreground w-7">
+                              {capacityPercent}%
                             </span>
-                          </td>
-                          <td className="py-3 text-right">
-                            <div className="flex items-center justify-end gap-2">
-                              <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
-                                <div
-                                  className={cn(
-                                    "h-full rounded-full transition-all",
-                                    capacityPercent >= 90
-                                      ? "bg-rose-500"
-                                      : capacityPercent >= 60
-                                      ? "bg-amber-500"
-                                      : "bg-emerald-500"
-                                  )}
-                                  style={{ width: `${capacityPercent}%` }}
-                                />
-                              </div>
-                              <span className="text-[10px] font-mono text-muted-foreground w-7">
-                                {capacityPercent}%
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         </div>

@@ -21,10 +21,18 @@ import {
 
 const navItems = [
   { label: 'Dashboard', href: '/accounting/dashboard', icon: LayoutDashboard },
-  { label: 'Income', href: '/accounting/income', icon: ArrowDownLeft },
-  { label: 'Recurring Income', href: '/accounting/retainers', icon: FileCheck },
-  { label: 'Expenses', href: '/accounting/expenses', icon: ArrowUpRight },
-  { label: 'Recurring Expenses', href: '/accounting/recurring-expenses', icon: Repeat },
+  {
+    label: 'Income',
+    href: '/accounting/income',
+    icon: ArrowDownLeft,
+    matchPaths: ['/accounting/income', '/accounting/retainers'],
+  },
+  {
+    label: 'Expenses',
+    href: '/accounting/expenses',
+    icon: ArrowUpRight,
+    matchPaths: ['/accounting/expenses', '/accounting/recurring-expenses'],
+  },
   { label: 'Receivables', href: '/accounting/receivables', icon: Receipt },
   { label: 'Reports', href: '/accounting/reports', icon: BarChart3 },
   { label: 'Bank Accounts', href: '/accounting/bank-accounts', icon: Building2 },
@@ -94,9 +102,10 @@ export function AccountingNavTabs() {
       >
         {navItems.map((item) => {
           const Icon = item.icon
-          const isActive =
-            pathname === item.href ||
-            (item.href !== '/accounting/dashboard' && pathname.startsWith(item.href))
+          const isActive = item.matchPaths
+            ? item.matchPaths.some((p) => pathname.startsWith(p))
+            : pathname === item.href ||
+              (item.href !== '/accounting/dashboard' && pathname.startsWith(item.href))
 
           return (
             <Link
@@ -104,7 +113,7 @@ export function AccountingNavTabs() {
               href={item.href}
               data-active={isActive ? 'true' : undefined}
               className={cn(
-                'flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-all whitespace-nowrap shrink-0',
+                'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap shrink-0',
                 isActive
                   ? 'bg-primary text-primary-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -112,7 +121,7 @@ export function AccountingNavTabs() {
             >
               <Icon
                 className={cn(
-                  'w-4 h-4 shrink-0',
+                  'w-3.5 h-3.5 shrink-0',
                   isActive ? 'text-primary-foreground' : 'text-muted-foreground'
                 )}
               />

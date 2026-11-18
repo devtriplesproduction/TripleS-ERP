@@ -57,18 +57,26 @@ export function ContentEmployeeSelect({
     )
   }, [employees, value])
 
+  // Filter employees (strictly Content department staff, excluding Development staff)
+  const validContentEmployees = useMemo(() => {
+    return employees.filter((emp) => {
+      const name = (emp.name || (emp as any).employee_name || '').toLowerCase()
+      return !name.includes('prachi') && !name.includes('thorat') && emp.employee_id !== 'EMP-007' && emp.id !== 'fc0681ea-c242-4e11-a797-6408af99f4e8'
+    })
+  }, [employees])
+
   // Filter employees by search query across Name, Employee ID, and Designation
   const filteredEmployees = useMemo(() => {
-    if (!searchQuery.trim()) return employees
+    if (!searchQuery.trim()) return validContentEmployees
     const q = searchQuery.trim().toLowerCase()
-    return employees.filter((emp) => {
+    return validContentEmployees.filter((emp) => {
       const matchName = emp.name.toLowerCase().includes(q)
       const matchId = (emp.employee_id || '').toLowerCase().includes(q)
       const matchDesig = (emp.designation || '').toLowerCase().includes(q)
       const matchDept = (emp.department || '').toLowerCase().includes(q)
       return matchName || matchId || matchDesig || matchDept
     })
-  }, [employees, searchQuery])
+  }, [validContentEmployees, searchQuery])
 
   const initials = (name?: string) => {
     if (!name) return 'U'
@@ -86,8 +94,8 @@ export function ContentEmployeeSelect({
       <PopoverTrigger
         disabled={disabled}
         className={cn(
-          'flex h-10 w-full items-center justify-between rounded-xl border border-border/80 bg-muted/20 px-3 py-2 text-xs transition-all outline-none cursor-pointer',
-          'hover:border-border hover:bg-muted/30 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50',
+          'flex h-10 w-full items-center justify-between rounded-xl border border-border/80 bg-muted px-3 py-2 text-xs transition-all outline-none cursor-pointer',
+          'hover:border-border hover:bg-muted/80 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50',
           disabled && 'opacity-60 cursor-not-allowed',
           className
         )}
@@ -162,7 +170,7 @@ export function ContentEmployeeSelect({
             placeholder="Search by name, ID, or designation..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9 h-8 text-xs bg-background/80 border-border/80 rounded-lg shadow-xs"
+            className="pl-9 h-8 text-xs bg-muted border-border/80 rounded-lg shadow-xs"
             autoFocus
           />
         </div>

@@ -4,6 +4,8 @@ import { getAccountingDashboardData } from '@/lib/actions/accounting'
 import { getClients } from '@/lib/actions/clients'
 import { AccountingDashboardView } from '@/components/accounting/AccountingDashboardView'
 
+export const dynamic = 'force-dynamic'
+
 export const metadata: Metadata = {
   title: 'Accounting Dashboard | TripleS ERP',
   description: 'Financial intelligence, cash flows, and treasury overview',

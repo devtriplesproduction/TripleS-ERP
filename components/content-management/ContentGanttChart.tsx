@@ -415,14 +415,14 @@ export function ContentGanttChart({
                   const isOverdue = computeDeadlineCategory(item.due_date, item.status) === 'Overdue'
                   const isOverlapping = overlappingTaskIds.has(item.id)
 
-                  // Bar color styling matching ERP dark theme
-                  let barGradient = 'from-zinc-800 to-zinc-700 border border-zinc-600/50'
+                  // Bar color styling matching ERP dark theme (clean, neutral, no harsh colors)
+                  let barGradient = 'bg-secondary/90 border border-border/80 text-foreground'
                   if (item.status === 'Completed' || item.status === 'Published' || item.status === 'Approved') {
-                    barGradient = 'from-emerald-700 to-teal-700 border border-emerald-500/40'
+                    barGradient = 'bg-emerald-950/60 border border-emerald-500/40 text-emerald-100'
                   } else if (item.status === 'In Review') {
-                    barGradient = 'from-indigo-700 to-violet-700 border border-indigo-500/40'
+                    barGradient = 'bg-indigo-950/60 border border-indigo-500/40 text-indigo-100'
                   } else if (item.status === 'In Progress' || item.status === 'Changes Requested') {
-                    barGradient = 'from-amber-700 to-orange-700 border border-amber-500/40'
+                    barGradient = 'bg-secondary/90 border border-border/80 text-foreground'
                   }
 
                   // Match assigned employee for inline dropdown
@@ -623,12 +623,12 @@ export function ContentGanttChart({
                               title="Drag to adjust Start Date"
                             />
 
-                            {/* Gradient Background */}
-                            <div className={cn("absolute inset-0 bg-gradient-to-r rounded-lg", barGradient, isOverdue && "ring-2 ring-rose-500")} />
+                            {/* Bar Background */}
+                            <div className={cn("absolute inset-0 rounded-lg", barGradient, isOverdue && "ring-2 ring-rose-500")} />
 
                             {/* Inner Progress Shading */}
                             <div
-                              className="absolute left-0 top-0 bottom-0 bg-black/25 rounded-l-lg transition-all"
+                              className="absolute left-0 top-0 bottom-0 bg-primary/15 rounded-l-lg transition-all"
                               style={{ width: `${progress}%` }}
                             />
 
@@ -682,19 +682,19 @@ export function ContentGanttChart({
           <div className="flex items-center gap-4 flex-wrap text-[11px]">
             <span className="font-semibold text-foreground">Timeline Guide:</span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-zinc-800 to-zinc-700 border border-zinc-600 inline-block" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-secondary border border-border/80 inline-block" />
               <span>To Do</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-amber-700 to-orange-700 border border-amber-500/50 inline-block" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-secondary border border-border/80 inline-block" />
               <span>In Progress</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-indigo-700 to-violet-700 border border-indigo-500/50 inline-block" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-indigo-950/60 border border-indigo-500/40 inline-block" />
               <span>In Review</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-r from-emerald-700 to-teal-700 border border-emerald-500/50 inline-block" />
+              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-950/60 border border-emerald-500/40 inline-block" />
               <span>Completed</span>
             </span>
           </div>

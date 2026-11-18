@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { RetainerContract } from '@/types/accounting'
-import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateRetainerModal } from './CreateRetainerModal'
 import { deleteRetainerContractAction } from '@/lib/actions/accounting'
 import { PageHeader } from '@/components/PageHeader'
@@ -25,11 +24,15 @@ import { toast } from 'sonner'
 interface RetainerContractsViewProps {
   initialRetainers: RetainerContract[]
   existingClients: { id: string; name: string }[]
+  hidePageHeader?: boolean
+  hideNavTabs?: boolean
 }
 
 export function RetainerContractsView({
   initialRetainers,
   existingClients,
+  hidePageHeader = false,
+  hideNavTabs = false,
 }: RetainerContractsViewProps) {
   const [retainers, setRetainers] = useState<RetainerContract[]>(initialRetainers)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
@@ -64,28 +67,49 @@ export function RetainerContractsView({
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      <PageHeader
-        title="Recurring Income"
-        subtitle="Manage long-term client engagements, recurring income streams, and billing."
-        actions={
+    <div className={cn("max-w-7xl mx-auto", hidePageHeader ? "space-y-4" : "space-y-6 pb-12")}>
+      {!hidePageHeader && (
+        <PageHeader
+          title="Recurring Income"
+          subtitle="Manage long-term client engagements, recurring income streams, and billing."
+          actions={
+            <Button
+              type="button"
+              variant="default"
+              onClick={() => {
+                setEditingContract(null)
+                setIsCreateOpen(true)
+              }}
+              className="rounded-md text-xs font-semibold h-9 px-4 shadow-xs"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              <span>New Recurring Income</span>
+            </Button>
+          }
+        />
+      )}
+
+      {hidePageHeader && (
+        <div className="flex items-center justify-between pb-1">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Fixed Recurring Contracts</h3>
+            <p className="text-xs text-muted-foreground">Active recurring billing schedules and client agreements</p>
+          </div>
           <Button
             type="button"
             variant="default"
+            size="sm"
             onClick={() => {
               setEditingContract(null)
               setIsCreateOpen(true)
             }}
-            className="rounded-md text-xs font-semibold h-9 px-4 shadow-xs"
+            className="rounded-md text-xs font-semibold h-8 px-3 shadow-xs"
           >
             <Plus className="w-4 h-4 mr-1.5" />
-            <span>New Recurring Income</span>
+            <span>Add Recurring Contract</span>
           </Button>
-        }
-      />
-
-      {/* Top Nav Tabs */}
-      <AccountingNavTabs />
+        </div>
+      )}
 
       {/* Retainer Contracts Grid (3 Columns) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -118,7 +142,7 @@ export function RetainerContractsView({
                 {/* Monthly Retainer Box */}
                 <div className="p-3.5 rounded-xl bg-muted/20 border border-border/50 space-y-2">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground leading-tight">
-                    MONTHLY<br />RETAINER
+                    MONTHLY<br />RECURRING
                   </div>
                   <div className="space-y-1.5">
                     <div className="font-mono text-xl sm:text-2xl font-bold text-foreground tracking-tight">
@@ -185,8 +209,8 @@ export function RetainerContractsView({
           setDeletingId(null)
         }}
         onConfirm={handleDeleteConfirm}
-        title="Delete Retainer Contract"
-        description="Are you sure you want to permanently delete this retainer contract? Active monthly automated billings will stop."
+        title="Delete Recurring Contract"
+        description="Are you sure you want to permanently delete this recurring contract? Active monthly automated billings will stop."
         confirmText={isDeleting ? 'Deleting...' : 'Delete'}
         variant="destructive"
       />

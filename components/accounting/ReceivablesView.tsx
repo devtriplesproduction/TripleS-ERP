@@ -13,7 +13,6 @@ import {
   Trash2,
 } from 'lucide-react'
 import { ReceivableRecord } from '@/types/accounting'
-import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateReceivableModal } from './CreateReceivableModal'
 import { ExtendReceivableModal } from './ExtendReceivableModal'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
@@ -175,8 +174,6 @@ export function ReceivablesView({ initialReceivables }: ReceivablesViewProps) {
           </Button>
         }
       />
-
-      <AccountingNavTabs />
 
       {/* Tabs and Search Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

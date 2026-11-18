@@ -35,12 +35,23 @@ export function canViewRestrictedClientInfo(user: AuthUser | null): boolean {
  * Admin and Manager also have project creation rights.
  */
 export function canCreateProjects(user: AuthUser | null): boolean {
-  return isUserAdmin(user) || isUserManager(user) || isUserHOD(user)
+  if (!user) return false
+  const isPrince = Boolean(
+    user.email?.toLowerCase().includes('prince') ||
+    user.employee_name?.toLowerCase().includes('prince') ||
+    user.employee_id === 'EMP-001'
+  )
+  return isUserAdmin(user) || isUserManager(user) || isUserHOD(user) || isPrince
 }
 
 export function canEditProject(user: AuthUser | null, projectCreatedBy?: string | null): boolean {
   if (!user) return false
-  if (isUserAdmin(user) || isUserManager(user)) return true
+  const isPrince = Boolean(
+    user.email?.toLowerCase().includes('prince') ||
+    user.employee_name?.toLowerCase().includes('prince') ||
+    user.employee_id === 'EMP-001'
+  )
+  if (isUserAdmin(user) || isUserManager(user) || isPrince) return true
   if (isUserHOD(user)) return true
   return false
 }

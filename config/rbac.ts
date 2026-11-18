@@ -135,14 +135,16 @@ export function hasRouteAccess(
   role: AppRole | string | null | undefined, 
   pathname: string, 
   isHod?: boolean,
-  department?: string | null
+  department?: string | null,
+  userIdentifier?: string | null
 ): boolean {
   if (!role || !ALL_ROLES.includes(role as AppRole)) return false
 
-  // Special Content Management access for Admin, Manager, HODs, and Content department members
+  // Special Content Management access for Admin, Manager, HODs, Content department members, and Prince
   if (pathname.startsWith('/content-management')) {
     if (role === 'Admin' || role === 'Manager' || isHod) return true
     if (department && department.toLowerCase().trim() === 'content') return true
+    if (userIdentifier && userIdentifier.toLowerCase().includes('prince')) return true
   }
 
   // Special Project Management bypass for HODs

@@ -19,8 +19,13 @@ import {
   Clock,
   FileText,
   Landmark,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Receipt,
+  BarChart3,
+  Building2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { type AppRole, hasRouteAccess, canAccessProjectManagement } from '@/config/rbac'
@@ -66,6 +71,24 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
   const attendanceHref = '/attendance'
   const holidayHref = '/holidays'
   const payrollHref = '/payroll'
+
+  const accountingChildren: NavItem[] = [
+    { label: 'Dashboard', href: '/accounting/dashboard', icon: <LayoutDashboard className="mr-3 h-4 w-4 shrink-0" /> },
+    { label: 'Income', href: '/accounting/income', icon: <ArrowDownLeft className="mr-3 h-4 w-4 shrink-0" /> },
+    { label: 'Expenses', href: '/accounting/expenses', icon: <ArrowUpRight className="mr-3 h-4 w-4 shrink-0" /> },
+    { label: 'Receivables', href: '/accounting/receivables', icon: <Receipt className="mr-3 h-4 w-4 shrink-0" /> },
+    { label: 'Reports', href: '/accounting/reports', icon: <BarChart3 className="mr-3 h-4 w-4 shrink-0" /> },
+    { label: 'Bank Accounts', href: '/accounting/bank-accounts', icon: <Building2 className="mr-3 h-4 w-4 shrink-0" /> },
+    { label: 'Company Settings', href: '/accounting/company-settings', icon: <Settings className="mr-3 h-4 w-4 shrink-0" /> },
+  ]
+
+  const accountingNavItem: NavItem = {
+    label: 'Accounting',
+    href: '/accounting',
+    icon: <Landmark className="mr-3 h-5 w-5 shrink-0" />,
+    moduleKey: 'accounting',
+    children: accountingChildren,
+  }
   
   const allItems: NavItem[] = []
 
@@ -81,7 +104,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
       allItems.push({ label: 'Clients', href: '/clients', icon: <Briefcase className="mr-3 h-5 w-5 shrink-0" /> })
       allItems.push({ label: 'Content Management', href: '/content-management', icon: <FileText className="mr-3 h-5 w-5 shrink-0" /> })
     }
-    allItems.push({ label: 'Accounting', href: '/accounting', icon: <Landmark className="mr-3 h-5 w-5 shrink-0" /> })
+    allItems.push(accountingNavItem)
     allItems.push({ label: 'EOD Reports', href: eodHref, icon: <ClipboardList className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Request Leave / WFH', href: leaveHref, icon: <Calendar className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Attendance', href: attendanceHref, icon: <ClipboardList className="mr-3 h-5 w-5 shrink-0" /> })
@@ -96,7 +119,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     }
     allItems.push({ label: 'My Tasks', href: '/my-tasks', icon: <ClipboardList className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Content Management', href: '/content-management', icon: <FileText className="mr-3 h-5 w-5 shrink-0" /> })
-    allItems.push({ label: 'Accounting', href: '/accounting', icon: <Landmark className="mr-3 h-5 w-5 shrink-0" /> })
+    allItems.push(accountingNavItem)
     allItems.push({ label: 'Payroll', href: payrollHref, icon: <CreditCard className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Review EOD', href: eodHref, icon: <ClipboardList className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Leave | WFH | Credits', href: leaveHref, icon: <Calendar className="mr-3 h-5 w-5 shrink-0" /> })
@@ -110,8 +133,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Projects', href: '/projects', icon: <FolderKanban className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Tasks Board', href: '/tasks', icon: <CheckSquare className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Clients', href: '/clients', icon: <Briefcase className="mr-3 h-5 w-5 shrink-0" /> })
-    allItems.push({ label: 'Content Management', href: '/content-management', icon: <FileText className="mr-3 h-5 w-5 shrink-0" /> })
-    allItems.push({ label: 'Accounting', href: '/accounting', icon: <Landmark className="mr-3 h-5 w-5 shrink-0" /> })
+    allItems.push(accountingNavItem)
     allItems.push({ label: 'Payroll', href: payrollHref, icon: <CreditCard className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Review EOD', href: eodHref, icon: <ClipboardList className="mr-3 h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Leave | WFH | Credits', href: leaveHref, icon: <Calendar className="mr-3 h-5 w-5 shrink-0" /> })
@@ -136,8 +158,17 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
     ) {
       return 'pm'
     }
+    if (pathname.startsWith('/accounting')) {
+      return 'accounting'
+    }
     return null
   })
+
+  useEffect(() => {
+    if (pathname.startsWith('/accounting')) {
+      setOpenModule('accounting')
+    }
+  }, [pathname])
 
   const toggleModule = (moduleName: string) => {
     setOpenModule(openModule === moduleName ? null : moduleName)

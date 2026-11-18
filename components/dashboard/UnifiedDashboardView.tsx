@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import Link from 'next/link'
 import { AuthUser } from '@/lib/auth'
 import { Project, Task } from '@/types/project-management'
@@ -10,8 +10,10 @@ import { DashboardAnnouncementReader } from '@/components/announcements/Dashboar
 import { DashboardMyTasks } from '@/components/dashboard/DashboardMyTasks'
 import { DashboardMyProjects } from '@/components/dashboard/DashboardMyProjects'
 import { TopContributorCard } from '@/components/dashboard/TopContributorCard'
-import { HeadOfContentDashboard } from '@/components/dashboard/HeadOfContentDashboard'
+import { ContentManagementView } from '@/components/content-management/ContentManagementView'
 import { AccountingDashboardView } from '@/components/accounting/AccountingDashboardView'
+import { ContentItem, ContentType } from '@/types/content-management'
+import { AssignableEmployee } from '@/lib/actions/team'
 import {
   LayoutDashboard,
   Code2,
@@ -25,98 +27,132 @@ import {
   Camera,
   Clock,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 
 interface UnifiedDashboardViewProps {
   user: AuthUser
   announcements: any[]
   myProjects: Project[]
+  allProjects?: Project[]
   taskData: any
   topContributorData: any
   accountingData: AccountingDashboardData
   existingClients: { id: string; name: string }[]
+  contentItems?: ContentItem[]
+  contentTypes?: ContentType[]
+  contentEmployees?: AssignableEmployee[]
 }
 
 export function UnifiedDashboardView({
   user,
   announcements = [],
   myProjects = [],
+  allProjects = [],
   taskData,
   topContributorData,
   accountingData,
   existingClients = [],
+  contentItems = [],
+  contentTypes = [],
+  contentEmployees = [],
 }: UnifiedDashboardViewProps) {
-  const isContentHod = user.is_hod && user.department?.toLowerCase() === 'content'
+  const isContentHod = Boolean(user.is_hod && user.department?.toLowerCase() === 'content')
+  const isContentDept = Boolean(user.department?.toLowerCase() === 'content')
+  const isPrince = Boolean(
+    user.email?.toLowerCase().includes('prince') ||
+    user.employee_name?.toLowerCase().includes('prince') ||
+    user.employee_id === 'EMP-001'
+  )
   const isAdmin = user.role === 'Admin'
+  const canAccessContent = isAdmin || user.role === 'Manager' || isContentHod || isContentDept || isPrince
 
   const [activeDashboardTab, setActiveDashboardTab] = useState<'DEVELOPER' | 'CONTENT' | 'ACCOUNTING'>(
-    isContentHod ? 'CONTENT' : 'DEVELOPER'
+    isPrince || isContentHod || isContentDept ? 'CONTENT' : 'DEVELOPER'
   )
+
+  // Strictly Content Management projects only
+  const contentManagementProjects = useMemo(() => {
+    const source = allProjects && allProjects.length > 0 ? allProjects : myProjects
+    return source.filter((p) => {
+      const dept = (p.department || '').toLowerCase()
+      return (
+        dept.includes('content') ||
+        dept.includes('marketing') ||
+        ['Agency ERP', 'Constrotrait', 'Construction ERP', 'Maleehouse', 'GIS'].includes(p.name)
+      )
+    })
+  }, [allProjects, myProjects])
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Top Segmented Dashboard View Switcher */}
-      <div className="p-3 bg-zinc-950/80 border border-zinc-800 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-indigo-500/10 rounded-xl border border-indigo-500/20 text-indigo-400">
-            <LayoutDashboard className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm font-bold text-zinc-100">Enterprise Dashboard Overview</h1>
-              <Badge variant="outline" className="text-[10px] text-zinc-400 border-zinc-700 bg-zinc-900">
-                {user.role} {user.is_hod ? '• HOD' : ''}
-              </Badge>
+      {/* Top Segmented Dashboard View Switcher - Hidden on Prince Dashboard */}
+      {!isPrince && (isAdmin || canAccessContent) && (
+        <div className="p-3 bg-card border border-border rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-primary/10 rounded-xl border border-primary/20 text-primary">
+              <LayoutDashboard className="w-5 h-5" />
             </div>
-            <p className="text-xs text-zinc-400">
-              Switch dynamically between Developer tasks, Content Operations, and Financial Intelligence.
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-bold text-foreground">Enterprise Dashboard Overview</h1>
+                <Badge variant="outline" className="text-[10px] text-muted-foreground border-border bg-muted/40">
+                  {user.role} {user.is_hod ? '• HOD' : ''}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Switch dynamically between Developer tasks, Content Operations, and Financial Intelligence.
+              </p>
+            </div>
+          </div>
+
+          {/* Tab Controls */}
+          <div className="flex items-center bg-muted/60 border border-border rounded-xl p-1 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setActiveDashboardTab('DEVELOPER')}
+              className={cn(
+                "flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                activeDashboardTab === 'DEVELOPER'
+                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              )}
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              <span>Developer View</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveDashboardTab('CONTENT')}
+              className={cn(
+                "flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                activeDashboardTab === 'CONTENT'
+                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              )}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Content Operations</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveDashboardTab('ACCOUNTING')}
+              className={cn(
+                "flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer",
+                activeDashboardTab === 'ACCOUNTING'
+                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
+              )}
+            >
+              <Landmark className="w-3.5 h-3.5" />
+              <span>Accounting Module</span>
+            </button>
           </div>
         </div>
-
-        {/* Tab Controls */}
-        <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-xl p-1 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setActiveDashboardTab('DEVELOPER')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              activeDashboardTab === 'DEVELOPER'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-            }`}
-          >
-            <Code2 className="w-3.5 h-3.5" />
-            <span>Developer View</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveDashboardTab('CONTENT')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              activeDashboardTab === 'CONTENT'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Content Operations</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveDashboardTab('ACCOUNTING')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              activeDashboardTab === 'ACCOUNTING'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
-            }`}
-          >
-            <Landmark className="w-3.5 h-3.5" />
-            <span>Accounting Module</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* 1. DEVELOPER DASHBOARD VIEW */}
       {activeDashboardTab === 'DEVELOPER' && (
@@ -131,37 +167,43 @@ export function UnifiedDashboardView({
           {isAdmin && (
             <div className="flex flex-wrap gap-6 items-start">
               {topContributorData && <TopContributorCard data={topContributorData} />}
-              <div className="w-full max-w-[340px] sm:w-[340px] rounded-2xl sm:rounded-3xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-xs shrink-0 flex flex-col justify-between">
+              <div className="w-full max-w-[340px] sm:w-[340px] rounded-2xl sm:rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-xs shrink-0 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <Camera className="h-5 w-5 text-zinc-100 stroke-[2.2] shrink-0" />
-                      <h3 className="text-base sm:text-lg font-semibold tracking-tight text-zinc-100 whitespace-nowrap">
+                      <Camera className="h-5 w-5 text-foreground stroke-[2.2] shrink-0" />
+                      <h3 className="text-base sm:text-lg font-semibold tracking-tight text-foreground whitespace-nowrap">
                         Screen Monitoring
                       </h3>
                     </div>
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-semibold border border-emerald-500/20">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold border border-emerald-500/20">
                       Live
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-400 mb-4 leading-relaxed">
+                  <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
                     Inspect employee desktop screenshots and active work intervals filtered by staff members and date.
                   </p>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-zinc-800">
+                <div className="space-y-2 pt-2 border-t border-border">
                   <Link
                     href="/time-tracking?tab=screenshots"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-500 transition-colors shadow-sm"
+                    className={cn(
+                      buttonVariants({ variant: 'default' }),
+                      "w-full h-10 rounded-xl text-xs font-semibold gap-2 shadow-xs cursor-pointer"
+                    )}
                   >
-                    <Camera size={14} />
+                    <Camera className="w-3.5 h-3.5" />
                     <span>View Employee Screenshots</span>
                   </Link>
                   <Link
                     href="/time-tracking"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-zinc-800 text-zinc-200 hover:bg-zinc-900 text-xs font-semibold transition-colors"
+                    className={cn(
+                      buttonVariants({ variant: 'outline' }),
+                      "w-full h-9 rounded-xl text-xs font-semibold gap-2 cursor-pointer"
+                    )}
                   >
-                    <Clock size={14} />
+                    <Clock className="w-3.5 h-3.5" />
                     <span>Time Tracking Dashboard</span>
                   </Link>
                 </div>
@@ -200,10 +242,14 @@ export function UnifiedDashboardView({
       {/* 2. CONTENT MANAGEMENT OPERATIONS DASHBOARD */}
       {activeDashboardTab === 'CONTENT' && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          <HeadOfContentDashboard
+          <ContentManagementView
+            initialItems={contentItems || []}
+            initialTypes={contentTypes || []}
+            employees={contentEmployees || []}
+            projects={contentManagementProjects}
+            clients={existingClients}
             user={user}
-            projects={myProjects}
-            tasks={taskData?.todayTasks || []}
+            hideHeader={isPrince}
           />
         </div>
       )}

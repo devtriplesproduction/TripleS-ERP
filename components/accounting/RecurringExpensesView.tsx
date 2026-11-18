@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import { RecurringExpenseRule } from '@/types/accounting'
-import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateRecurringExpenseModal } from './CreateRecurringExpenseModal'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { ConfirmModal } from '@/components/ui/confirm-modal'
 import {
   Table,
   TableBody,
@@ -17,43 +17,91 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatCurrency, formatOrdinal, cn } from '@/lib/utils'
+import { deleteRecurringExpenseAction } from '@/lib/actions/accounting'
 import {
   Plus,
   Calendar,
   Repeat,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
+import { toast } from 'sonner'
 
 interface RecurringExpensesViewProps {
   initialRules: RecurringExpenseRule[]
+  hidePageHeader?: boolean
+  hideNavTabs?: boolean
 }
 
 export function RecurringExpensesView({
   initialRules,
+  hidePageHeader = false,
+  hideNavTabs = false,
 }: RecurringExpensesViewProps) {
   const [rules, setRules] = useState<RecurringExpenseRule[]>(initialRules)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [editingRule, setEditingRule] = useState<RecurringExpenseRule | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingId) return
+    setIsDeleting(true)
+    try {
+      const res = await deleteRecurringExpenseAction(deletingId)
+      if (res.success) {
+        setRules((prev) => prev.filter((r) => r.id !== deletingId))
+        toast.success('Recurring expense rule deleted successfully.')
+      } else {
+        toast.error(res.error || 'Failed to delete rule.')
+      }
+    } catch {
+      toast.error('An unexpected error occurred.')
+    } finally {
+      setIsDeleting(false)
+      setDeletingId(null)
+    }
+  }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      <PageHeader
-        title="Recurring Expenses"
-        subtitle="Manage fixed monthly obligations (Rent, Hosting, salaries)."
-        icon={Repeat}
-        actions={
+    <div className={cn("max-w-7xl mx-auto", hidePageHeader ? "space-y-4" : "space-y-6 pb-12")}>
+      {!hidePageHeader && (
+        <PageHeader
+          title="Recurring Expenses"
+          subtitle="Manage fixed monthly obligations (Rent, Hosting, salaries)."
+          icon={Repeat}
+          actions={
+            <Button
+              type="button"
+              variant="default"
+              onClick={() => setIsCreateOpen(true)}
+              className="rounded-md"
+            >
+              <Plus className="w-4 h-4 mr-1.5" />
+              <span>Add Recurring Rule</span>
+            </Button>
+          }
+        />
+      )}
+
+      {hidePageHeader && (
+        <div className="flex items-center justify-between pb-1">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Fixed Recurring Overhead Rules</h3>
+            <p className="text-xs text-muted-foreground">Monthly overheads, rent, utilities, and operational commitments</p>
+          </div>
           <Button
             type="button"
             variant="default"
+            size="sm"
             onClick={() => setIsCreateOpen(true)}
-            className="rounded-md"
+            className="rounded-md text-xs font-semibold h-8 px-3 shadow-xs"
           >
             <Plus className="w-4 h-4 mr-1.5" />
             <span>Add Recurring Rule</span>
           </Button>
-        }
-      />
-
-      {/* Top Nav Tabs */}
-      <AccountingNavTabs />
+        </div>
+      )}
 
       {/* Recurring Expenses Table Card */}
       <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
@@ -73,8 +121,8 @@ export function RecurringExpensesView({
                 <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-40">
                   Schedule
                 </TableHead>
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-32 text-right">
-                  Status
+                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-28 text-right">
+                  Actions
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -127,19 +175,30 @@ export function RecurringExpensesView({
                       </div>
                     </TableCell>
 
-                    {/* Status */}
-                    <TableCell className="py-3 px-4 text-right whitespace-nowrap w-32">
-                      <Badge
-                        variant={rule.status === 'Active' ? 'default' : 'secondary'}
-                        className={cn(
-                          "text-xs font-semibold px-2.5 py-0.5 rounded-md",
-                          rule.status === 'Active'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                            : 'bg-muted text-muted-foreground border border-border'
-                        )}
-                      >
-                        {rule.status}
-                      </Badge>
+                    {/* Actions */}
+                    <TableCell className="py-3 px-4 text-right whitespace-nowrap w-28">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => setEditingRule(rule)}
+                          title="Edit rule"
+                          className="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => setDeletingId(rule.id)}
+                          title="Delete rule"
+                          className="h-8 w-8 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -149,11 +208,26 @@ export function RecurringExpensesView({
         </CardContent>
       </Card>
 
-      {/* Create Modal */}
+      {/* Create / Edit Modal */}
       <CreateRecurringExpenseModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
+        isOpen={isCreateOpen || !!editingRule}
+        ruleToEdit={editingRule}
+        onClose={() => {
+          setIsCreateOpen(false)
+          setEditingRule(null)
+        }}
         onSuccess={() => window.location.reload()}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        open={!!deletingId}
+        onCancel={() => setDeletingId(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Recurring Expense"
+        description="Are you sure you want to delete this recurring expense rule? Upcoming monthly projections and automated disbursements will stop."
+        confirmText={isDeleting ? 'Deleting...' : 'Delete'}
+        variant="destructive"
       />
     </div>
   )

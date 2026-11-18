@@ -1,21 +1,23 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { ExpenseRecord, BankAccount } from '@/types/accounting'
-import { cn, formatCurrency, MONTH_NAMES, SHORT_MONTH_NAMES } from '@/lib/utils'
+import { format } from 'date-fns'
+import { ExpenseRecord, BankAccount, RecurringExpenseRule } from '@/types/accounting'
+import { cn, formatCurrency } from '@/lib/utils'
+import { parseDate } from '@/lib/utils/date'
 import {
   Search,
   Plus,
   BarChart2,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   Pencil,
   Trash2,
   X,
+  ArrowUpRight,
+  Repeat,
 } from 'lucide-react'
 import { ExpenseModal } from './ExpenseModal'
-import { AccountingNavTabs } from './AccountingNavTabs'
+import { RecurringExpensesView } from './RecurringExpensesView'
 import { PerformanceTrendChart, TrendDataPoint } from './PerformanceTrendChart'
 import { deleteExpenseAction } from '@/lib/actions/accounting'
 import { PageHeader } from '@/components/PageHeader'
@@ -25,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
+import { DatePicker } from '@/components/ui/date-picker'
 import {
   Table,
   TableBody,
@@ -37,24 +40,27 @@ import { toast } from 'sonner'
 
 interface ExpenseListProps {
   initialExpenses: ExpenseRecord[]
+  initialRules?: RecurringExpenseRule[]
   bankAccounts: BankAccount[]
+  defaultTab?: 'direct' | 'recurring'
 }
 
 export function ExpenseList({
   initialExpenses,
+  initialRules = [],
   bankAccounts,
+  defaultTab = 'direct',
 }: ExpenseListProps) {
+  const [activeTab, setActiveTab] = useState<'direct' | 'recurring'>(defaultTab)
   const [expenseList, setExpenseList] = useState<ExpenseRecord[]>(initialExpenses)
   const [search, setSearch] = useState('')
 
-  // Date and Time Range Filtering
-  const [selectedMonth, setSelectedMonth] = useState<number>(10) // 10 is November
-  const [selectedYear, setSelectedYear] = useState<number>(2026)
-  const [quickFilter, setQuickFilter] = useState<'THIS_MONTH' | 'LAST_MONTH' | 'ALL_TIME' | null>('ALL_TIME')
-
-  // Dropdown UI states
-  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false)
-  const [isYearPickerOpen, setIsYearPickerOpen] = useState(false)
+  // Date and Time Range Filtering using common DatePicker (Month & Year)
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+  })
+  const [quickFilter, setQuickFilter] = useState<'THIS_MONTH' | 'LAST_MONTH' | 'ALL_TIME' | null>('THIS_MONTH')
 
   // Modals
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -64,11 +70,6 @@ export function ExpenseList({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  // Number of days in selected month
-  const daysInSelectedMonth = useMemo(() => {
-    return new Date(selectedYear, selectedMonth + 1, 0).getDate()
-  }, [selectedYear, selectedMonth])
-
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 10
@@ -76,11 +77,15 @@ export function ExpenseList({
   // Format table date: "Nov 06, 2026"
   const formatTableDate = (dateStr: string) => {
     if (!dateStr) return '-'
-    const [y, m, d] = dateStr.split('-')
-    const monthIndex = parseInt(m, 10) - 1
-    const shortMonth = SHORT_MONTH_NAMES[monthIndex] || m
-    const day = d ? d.padStart(2, '0') : ''
-    return `${shortMonth} ${day}, ${y}`
+    const parsed = parseDate(dateStr)
+    if (parsed) {
+      try {
+        return format(parsed, 'MMM dd, yyyy')
+      } catch {
+        return dateStr
+      }
+    }
+    return dateStr
   }
 
   // Handle Quick Filter Change
@@ -89,59 +94,20 @@ export function ExpenseList({
     setCurrentPage(1)
     const now = new Date()
     if (type === 'THIS_MONTH') {
-      setSelectedMonth(now.getMonth())
-      setSelectedYear(now.getFullYear())
+      const y = now.getFullYear()
+      const m = String(now.getMonth() + 1).padStart(2, '0')
+      setSelectedDate(`${y}-${m}-01`)
     } else if (type === 'LAST_MONTH') {
-      const prevMonth = (now.getMonth() - 1 + 12) % 12
-      const prevYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear()
-      setSelectedMonth(prevMonth)
-      setSelectedYear(prevYear)
+      const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+      const y = prevDate.getFullYear()
+      const m = String(prevDate.getMonth() + 1).padStart(2, '0')
+      setSelectedDate(`${y}-${m}-01`)
+    } else if (type === 'ALL_TIME') {
+      setSelectedDate('')
     }
   }
 
-  // Month navigation helper
-  const updateMonthYear = (newMonth: number, newYear: number) => {
-    setSelectedMonth(newMonth)
-    setSelectedYear(newYear)
-    setCurrentPage(1)
-
-    const now = new Date()
-    const thisMonth = now.getMonth()
-    const thisYear = now.getFullYear()
-    const lastMonth = (now.getMonth() - 1 + 12) % 12
-    const lastMonthYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear()
-
-    if (newYear === thisYear && newMonth === thisMonth) {
-      setQuickFilter('THIS_MONTH')
-    } else if (newYear === lastMonthYear && newMonth === lastMonth) {
-      setQuickFilter('LAST_MONTH')
-    } else {
-      setQuickFilter(null)
-    }
-  }
-
-  // Month navigation: < and >
-  const handlePrevMonth = () => {
-    let newMonth = selectedMonth - 1
-    let newYear = selectedYear
-    if (newMonth < 0) {
-      newMonth = 11
-      newYear -= 1
-    }
-    updateMonthYear(newMonth, newYear)
-  }
-
-  const handleNextMonth = () => {
-    let newMonth = selectedMonth + 1
-    let newYear = selectedYear
-    if (newMonth > 11) {
-      newMonth = 0
-      newYear += 1
-    }
-    updateMonthYear(newMonth, newYear)
-  }
-
-  // Filter list
+  // Filter list by search query and month-year date
   const filteredList = useMemo(() => {
     return expenseList.filter((item) => {
       const q = search.toLowerCase().trim()
@@ -156,20 +122,18 @@ export function ExpenseList({
 
       if (!matchesSearch) return false
 
-      if (quickFilter === 'ALL_TIME') {
-        return true
+      if (selectedDate) {
+        const ym = selectedDate.slice(0, 7)
+        return item.expense_date ? item.expense_date.startsWith(ym) : false
       }
 
-      if (item.expense_date) {
-        const [y, m] = item.expense_date.split('-')
-        const itemYear = parseInt(y, 10)
-        const itemMonth = parseInt(m, 10) - 1
-        return itemYear === selectedYear && itemMonth === selectedMonth
+      if (quickFilter === 'ALL_TIME' || !selectedDate) {
+        return true
       }
 
       return true
     })
-  }, [expenseList, search, quickFilter, selectedMonth, selectedYear])
+  }, [expenseList, search, selectedDate, quickFilter])
 
   const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize))
 
@@ -203,12 +167,12 @@ export function ExpenseList({
   // Monthly trend points for the Performance Trend Chart matching reference view
   const monthlyTrendData: TrendDataPoint[] = useMemo(() => {
     const months = [
-      { key: '01', name: 'Jan 2026', defaultRev: 84000, defaultExp: 50400 },
-      { key: '03', name: 'Mar 2026', defaultRev: 134400, defaultExp: 154000 },
-      { key: '05', name: 'May 2026', defaultRev: 145600, defaultExp: 106400 },
-      { key: '07', name: 'Jul 2026', defaultRev: 117600, defaultExp: 100800 },
-      { key: '09', name: 'Sep 2026', defaultRev: 238000, defaultExp: 168000 },
-      { key: '11', name: 'Nov 2026', defaultRev: 257600, defaultExp: 140000 },
+      { key: '06', name: 'Jun 2026', defaultRev: 125000, defaultExp: 88000 },
+      { key: '07', name: 'Jul 2026', defaultRev: 145000, defaultExp: 98000 },
+      { key: '08', name: 'Aug 2026', defaultRev: 168000, defaultExp: 115000 },
+      { key: '09', name: 'Sep 2026', defaultRev: 210000, defaultExp: 138000 },
+      { key: '10', name: 'Oct 2026', defaultRev: 235000, defaultExp: 154000 },
+      { key: '11', name: 'Nov 2026', defaultRev: 257600, defaultExp: 132000 },
     ]
 
     const maxVal = 280000
@@ -270,31 +234,64 @@ export function ExpenseList({
     }
   }
 
-  const handleSuccess = () => {
-    window.location.reload()
+  const handleSuccess = (updated?: ExpenseRecord) => {
+    if (updated) {
+      setExpenseList((prev) => {
+        const idx = prev.findIndex((e) => e.id === updated.id)
+        if (idx !== -1) {
+          const next = [...prev]
+          next[idx] = updated
+          return next
+        }
+        return [updated, ...prev]
+      })
+    } else {
+      window.location.reload()
+    }
   }
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
+    <div className="space-y-4 max-w-7xl mx-auto pb-12">
       <PageHeader
         title="Expenses"
         actions={
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsTrendsOpen(true)}
-              className="rounded-md"
-            >
-              <BarChart2 className="w-4 h-4 mr-1.5" />
-              <span>View Expense Trends</span>
-            </Button>
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap">
+            {/* Top Sub-Tabs: Direct Expenses vs Recurring Expenses */}
+            <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border">
+              <button
+                type="button"
+                onClick={() => setActiveTab('direct')}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                  activeTab === 'direct'
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Direct Expenses ({expenseList.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('recurring')}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer",
+                  activeTab === 'recurring'
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Repeat className="w-3.5 h-3.5" />
+                <span>Recurring Expenses ({initialRules.length})</span>
+              </button>
+            </div>
 
             <Button
               type="button"
               variant="default"
+              size="sm"
               onClick={handleOpenCreate}
-              className="rounded-md"
+              className="rounded-md h-9 text-xs px-3 sm:px-3.5 font-semibold shadow-xs shrink-0 whitespace-nowrap"
             >
               <Plus className="w-4 h-4 mr-1.5" />
               <span>Record Expense</span>
@@ -303,159 +300,118 @@ export function ExpenseList({
         }
       />
 
-      {/* Top Nav Tabs */}
-      <AccountingNavTabs />
+      {activeTab === 'recurring' ? (
+        <RecurringExpensesView
+          initialRules={initialRules}
+          hidePageHeader={true}
+          hideNavTabs={true}
+        />
+      ) : (
+        <>
+          {/* Filter and Action Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 w-full">
+            {/* Left: Search, DatePicker, and Quick Filters */}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap min-w-0">
+              {/* Search Input using common Input with adjusted width */}
+              <div className="relative w-36 sm:w-44 md:w-52 shrink-0 min-w-[120px]">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                <Input
+                  type="text"
+                  placeholder="Search expenses..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    setCurrentPage(1)
+                  }}
+                  className="pl-8 h-9 text-xs sm:text-sm rounded-md"
+                />
+              </div>
 
-      {/* Filter and Time Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pt-2">
-        {/* Search Input using common Input */}
-        <div className="relative min-w-[260px] lg:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Search expenses..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setCurrentPage(1)
-            }}
-            className="pl-9 h-10 rounded-md"
-          />
-        </div>
-
-        {/* Center: Month/Year Nav & Right: Quick Ranges */}
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Month & Year Navigator */}
-          <div className="flex items-center bg-card border border-border rounded-md px-2 py-1 text-sm text-foreground relative">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={handlePrevMonth}
-              aria-label="Previous month"
-              className="rounded-md"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-
-            {/* Month Dropdown */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsYearPickerOpen(false)
-                  setIsMonthPickerOpen(!isMonthPickerOpen)
+              {/* Common Project DatePicker Component (Month & Year) */}
+              <DatePicker
+                value={selectedDate}
+                onChange={(val) => {
+                  if (val) {
+                    setSelectedDate(val)
+                    setCurrentPage(1)
+                    const now = new Date()
+                    const curYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+                    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+                    const prevYM = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`
+                    const pickedYM = val.slice(0, 7)
+                    if (pickedYM === curYM) {
+                      setQuickFilter('THIS_MONTH')
+                    } else if (pickedYM === prevYM) {
+                      setQuickFilter('LAST_MONTH')
+                    } else {
+                      setQuickFilter(null)
+                    }
+                  }
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 text-sm font-medium hover:text-foreground transition-colors cursor-pointer rounded-md"
-              >
-                <span>{MONTH_NAMES[selectedMonth]}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-              </button>
+                formatStr="MMMM yyyy"
+                placeholder="Month & Year"
+                className="h-9 w-28 sm:w-32 md:w-36 text-xs rounded-md shrink-0 font-medium"
+                iconLeft={true}
+                isClearable={false}
+              />
 
-              {isMonthPickerOpen && (
-                <div className="absolute left-0 top-full mt-2 z-50 bg-popover border border-border rounded-md shadow-2xl py-1 w-36 max-h-56 overflow-y-auto">
-                  {MONTH_NAMES.map((m, idx) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        setIsMonthPickerOpen(false)
-                        updateMonthYear(idx, selectedYear)
-                      }}
-                      className={`w-full text-left px-3 py-1.5 text-xs transition-colors rounded-sm ${
-                        selectedMonth === idx
-                          ? 'bg-primary text-primary-foreground font-semibold'
-                          : 'text-foreground hover:bg-muted'
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Quick Range Selector with ALL TIME */}
+              <div className="flex items-center bg-card border border-border rounded-md p-0.5 gap-0.5 sm:gap-1 text-xs font-semibold shrink-0">
+                <Button
+                  type="button"
+                  variant={quickFilter === 'THIS_MONTH' ? 'default' : 'ghost'}
+                  size="xs"
+                  onClick={() => handleQuickFilter('THIS_MONTH')}
+                  className="rounded-md text-[11px] h-7 px-1.5 sm:px-2"
+                >
+                  THIS MONTH
+                </Button>
+                <Button
+                  type="button"
+                  variant={quickFilter === 'LAST_MONTH' ? 'default' : 'ghost'}
+                  size="xs"
+                  onClick={() => handleQuickFilter('LAST_MONTH')}
+                  className="rounded-md text-[11px] h-7 px-1.5 sm:px-2"
+                >
+                  LAST MONTH
+                </Button>
+                <Button
+                  type="button"
+                  variant={quickFilter === 'ALL_TIME' ? 'default' : 'ghost'}
+                  size="xs"
+                  onClick={() => handleQuickFilter('ALL_TIME')}
+                  className="rounded-md text-[11px] h-7 px-1.5 sm:px-2"
+                >
+                  ALL TIME
+                </Button>
+              </div>
             </div>
 
-            {/* Year Dropdown */}
-            <div className="relative">
-              <button
+            {/* Right: View Expense Trends and Record Expense Buttons in line */}
+            <div className="flex items-center gap-2 shrink-0 sm:ml-auto flex-nowrap">
+              <Button
                 type="button"
-                onClick={() => {
-                  setIsMonthPickerOpen(false)
-                  setIsYearPickerOpen(!isYearPickerOpen)
-                }}
-                className="flex items-center gap-1 px-2.5 py-1 text-sm font-medium hover:text-foreground transition-colors cursor-pointer rounded-md"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsTrendsOpen(true)}
+                className="rounded-md h-9 text-xs px-2.5 sm:px-3 shadow-xs shrink-0 whitespace-nowrap"
               >
-                <span>{selectedYear}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-              </button>
+                <BarChart2 className="w-3.5 h-3.5 mr-1.5" />
+                <span>View Expense Trends</span>
+              </Button>
 
-              {isYearPickerOpen && (
-                <div className="absolute right-0 top-full mt-2 z-50 bg-popover border border-border rounded-md shadow-2xl py-1 w-24">
-                  {[2024, 2025, 2026, 2027, 2028].map((y) => (
-                    <button
-                      key={y}
-                      type="button"
-                      onClick={() => {
-                        setIsYearPickerOpen(false)
-                        updateMonthYear(selectedMonth, y)
-                      }}
-                      className={`w-full text-left px-3 py-1.5 text-xs transition-colors rounded-sm ${
-                        selectedYear === y
-                          ? 'bg-primary text-primary-foreground font-semibold'
-                          : 'text-foreground hover:bg-muted'
-                      }`}
-                    >
-                      {y}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={handleOpenCreate}
+                className="rounded-md h-9 text-xs px-3 sm:px-3.5 font-semibold shadow-xs shrink-0 whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4 mr-1.5" />
+                <span>Record Expense</span>
+              </Button>
             </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={handleNextMonth}
-              aria-label="Next month"
-              className="rounded-md"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
           </div>
-
-          {/* Quick Range Selector using standard common styles */}
-          <div className="flex items-center bg-card border border-border rounded-md p-1 gap-1 text-xs font-semibold">
-            <Button
-              type="button"
-              variant={quickFilter === 'THIS_MONTH' ? 'default' : 'ghost'}
-              size="xs"
-              onClick={() => handleQuickFilter('THIS_MONTH')}
-              className="rounded-md text-xs"
-            >
-              THIS MONTH
-            </Button>
-            <Button
-              type="button"
-              variant={quickFilter === 'LAST_MONTH' ? 'default' : 'ghost'}
-              size="xs"
-              onClick={() => handleQuickFilter('LAST_MONTH')}
-              className="rounded-md text-xs"
-            >
-              LAST MONTH
-            </Button>
-            <Button
-              type="button"
-              variant={quickFilter === 'ALL_TIME' ? 'default' : 'ghost'}
-              size="xs"
-              onClick={() => handleQuickFilter('ALL_TIME')}
-              className="rounded-md text-xs"
-            >
-              ALL TIME
-            </Button>
-          </div>
-        </div>
-      </div>
 
       {/* Expense Records Table Container */}
       <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
@@ -467,7 +423,7 @@ export function ExpenseList({
                   Date
                 </TableHead>
                 <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  Merchant
+                  Vendor / Supplier
                 </TableHead>
                 <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Project Details
@@ -497,20 +453,11 @@ export function ExpenseList({
                   </TableCell>
                 </TableRow>
               ) : (
-                <>
-                  <TableRow className="bg-muted/20 hover:bg-muted/20">
-                    <TableCell colSpan={7} className="py-2.5 px-4">
-                      <Badge variant="outline" className="font-semibold uppercase tracking-wider text-xs">
-                        {MONTH_NAMES[selectedMonth]}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-
-                  {paginatedList.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className="hover:bg-muted/40 transition-colors group"
-                    >
+                paginatedList.map((item) => (
+                  <TableRow
+                    key={item.id}
+                    className="hover:bg-muted/40 transition-colors group"
+                  >
                       <TableCell className="py-3 px-4 whitespace-nowrap text-muted-foreground text-xs">
                         {formatTableDate(item.expense_date)}
                       </TableCell>
@@ -575,8 +522,7 @@ export function ExpenseList({
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
-                </>
+                  ))
               )}
             </TableBody>
           </Table>
@@ -592,6 +538,8 @@ export function ExpenseList({
           itemLabel="expenses"
         />
       </Card>
+      </>
+      )}
 
       {/* Expense Trends Modal with Performance Trend Chart View */}
       {isTrendsOpen && (

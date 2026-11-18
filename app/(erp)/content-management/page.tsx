@@ -10,6 +10,7 @@ import {
   getContentEmployees,
 } from '@/lib/actions/content-management'
 import { getProjects } from '@/lib/actions/projects'
+import { getClients } from '@/lib/actions/clients'
 import { getAssignableEmployees } from '@/lib/actions/team'
 import { ContentManagementView } from '@/components/content-management/ContentManagementView'
 
@@ -31,6 +32,7 @@ export default async function ContentManagementPage() {
     attachmentsRes,
     projectsRes,
     employeesRes,
+    clientsRes,
   ] = await Promise.all([
     getContentItems(),
     getContentTypes(),
@@ -41,6 +43,7 @@ export default async function ContentManagementPage() {
     getContentAttachments(),
     getProjects(),
     getContentEmployees(),
+    getClients(),
   ])
 
   return (
@@ -55,6 +58,7 @@ export default async function ContentManagementPage() {
         initialAttachments={attachmentsRes.data || []}
         projects={projectsRes.data || []}
         employees={employeesRes.data || []}
+        clients={clientsRes.data || []}
         user={user}
       />
     </div>

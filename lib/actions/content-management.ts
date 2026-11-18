@@ -245,8 +245,17 @@ function normalizeContentItem(item: ContentItem): ContentItem {
     ? item.progress
     : (item.status === 'Completed' || item.status === 'Published' || item.status === 'Approved' ? 100 : item.status === 'In Review' ? 75 : item.status === 'In Progress' ? 40 : 0);
 
+  const isPrachi = Boolean(
+    (item.assigned_to_name && (item.assigned_to_name.toLowerCase().includes('prachi') || item.assigned_to_name.toLowerCase().includes('thorat'))) ||
+    item.assigned_to_id === 'fc0681ea-c242-4e11-a797-6408af99f4e8' ||
+    (item as any).assigned_to_employee_id === 'EMP-007'
+  )
+
   return {
     ...item,
+    assigned_to_id: isPrachi ? null : item.assigned_to_id,
+    assigned_to_name: isPrachi ? null : item.assigned_to_name,
+    assigned_role: isPrachi ? undefined : item.assigned_role,
     start_date: item.start_date || (item.created_at ? item.created_at.slice(0, 10) : null),
     instructions: item.instructions || item.creative_brief || null,
     progress: calculatedProgress,
@@ -770,11 +779,13 @@ export async function getContentEmployees(): Promise<{ success: boolean; data: A
     const res = await getAssignableEmployees()
     if (!res.success) return res
 
-    // Filter strictly to active employees belonging to Content department
+    // Filter strictly to active employees belonging to Content department (excluding Development staff)
     const contentEmployees = (res.data || []).filter((emp) => {
       const dept = (emp.department || '').toLowerCase().trim()
       const status = (emp.employment_status || 'active').toLowerCase().trim()
+      const name = (emp.name || (emp as any).employee_name || '').toLowerCase()
       if (status !== 'active') return false
+      if (name.includes('prachi') || name.includes('thorat') || emp.employee_id === 'EMP-007' || emp.id === 'fc0681ea-c242-4e11-a797-6408af99f4e8') return false
 
       return dept === 'content' || dept.includes('content')
     })
@@ -797,9 +808,15 @@ export async function getContentItems(options?: ContentFilterOptions): Promise<{
     const isHod = Boolean(user?.is_hod || /\b(hod|head of department|head of content)\b/i.test(user?.designation || ''))
     const isAdmin = user?.role === 'Admin' || (user?.role as string)?.toLowerCase() === 'admin'
     const isManager = user?.role === 'Manager' || (user?.role as string)?.toLowerCase() === 'manager'
+    const isPrince = Boolean(
+      user?.email?.toLowerCase().includes('prince') ||
+      user?.employee_name?.toLowerCase().includes('prince') ||
+      user?.employee_id === 'EMP-001'
+    )
+    const isContentDept = (user?.department || '').toLowerCase().trim() === 'content'
 
-    // If regular employee, strictly restrict to their own assigned or created tasks
-    if (user && !isAdmin && !isHod && !isManager) {
+    // If regular employee not in Content department or Prince, strictly restrict to their own assigned or created tasks
+    if (user && !isAdmin && !isHod && !isManager && !isPrince && !isContentDept) {
       filtered = filtered.filter(i =>
         i.assigned_to_id === user.id ||
         (user.employee_id && (i.assigned_to_id === user.employee_id || (i as any).assigned_to_employee_id === user.employee_id)) ||

@@ -18,6 +18,7 @@ import {
   Sparkles,
   Layers,
   Trash2,
+  FolderKanban,
   X
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -132,6 +133,12 @@ export function ViewContentModal({
               <Badge variant="outline" className="border-border text-xs font-medium">
                 {item.content_type || 'Content'}
               </Badge>
+              {item.project_name && (
+                <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary text-xs font-semibold flex items-center gap-1">
+                  <FolderKanban className="w-3 h-3" />
+                  <span>{item.project_name}</span>
+                </Badge>
+              )}
               {getPriorityBadge(item.priority)}
               {getStatusBadge(item.status)}
               {isOverdue && (

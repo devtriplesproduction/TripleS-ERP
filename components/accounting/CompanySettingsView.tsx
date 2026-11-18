@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -8,6 +8,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
+import { updateCompanySettingsAction } from '@/lib/actions/accounting'
+import { AccountingCompanySettings } from '@/types/accounting'
 import {
   Building2,
   Briefcase,
@@ -20,6 +22,7 @@ import {
   RotateCcw,
   Shield,
   Hash,
+  Loader2,
 } from 'lucide-react'
 
 const BUSINESS_TYPE_OPTIONS = [
@@ -71,46 +74,95 @@ const INDIAN_STATES = [
   'Puducherry',
 ].map((s) => ({ value: s, label: s }))
 
-export function CompanySettingsView() {
-  // All fields initially empty (no dummy or sample data)
-  const [companyName, setCompanyName] = useState('')
-  const [businessType, setBusinessType] = useState('')
-  const [gstin, setGstin] = useState('')
-  const [addressLine, setAddressLine] = useState('')
-  const [city, setCity] = useState('')
-  const [state, setState] = useState('')
-  const [zipCode, setZipCode] = useState('')
-  const [telephone, setTelephone] = useState('')
-  const [mobileNumber, setMobileNumber] = useState('')
-  const [email, setEmail] = useState('')
-  const [website, setWebsite] = useState('')
+interface CompanySettingsViewProps {
+  initialSettings?: AccountingCompanySettings | null
+}
+
+export function CompanySettingsView({ initialSettings }: CompanySettingsViewProps = {}) {
+  const [companyName, setCompanyName] = useState(initialSettings?.company_name || '')
+  const [businessType, setBusinessType] = useState(initialSettings?.business_type || '')
+  const [gstin, setGstin] = useState(initialSettings?.gstin || initialSettings?.tax_gst_number || '')
+  const [addressLine, setAddressLine] = useState(initialSettings?.address_line || initialSettings?.company_address || '')
+  const [city, setCity] = useState(initialSettings?.city || '')
+  const [state, setState] = useState(initialSettings?.state || '')
+  const [zipCode, setZipCode] = useState(initialSettings?.zip_code || '')
+  const [telephone, setTelephone] = useState(initialSettings?.telephone || '')
+  const [mobileNumber, setMobileNumber] = useState(initialSettings?.mobile_number || initialSettings?.contact_phone || '')
+  const [email, setEmail] = useState(initialSettings?.email || initialSettings?.contact_email || '')
+  const [website, setWebsite] = useState(initialSettings?.website || '')
 
   const [saving, setSaving] = useState(false)
 
+  // Synchronize state when initialSettings changes or revalidates
+  useEffect(() => {
+    if (initialSettings) {
+      setCompanyName(initialSettings.company_name || '')
+      setBusinessType(initialSettings.business_type || '')
+      setGstin(initialSettings.gstin || initialSettings.tax_gst_number || '')
+      setAddressLine(initialSettings.address_line || initialSettings.company_address || '')
+      setCity(initialSettings.city || '')
+      setState(initialSettings.state || '')
+      setZipCode(initialSettings.zip_code || '')
+      setTelephone(initialSettings.telephone || '')
+      setMobileNumber(initialSettings.mobile_number || initialSettings.contact_phone || '')
+      setEmail(initialSettings.email || initialSettings.contact_email || '')
+      setWebsite(initialSettings.website || '')
+    }
+  }, [initialSettings])
+
   // Handle Save
-  const handleSave = (e?: React.FormEvent) => {
+  const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
+    if (!companyName.trim()) {
+      toast.error('Company Name is required.')
+      return
+    }
+
     setSaving(true)
-    setTimeout(() => {
+    try {
+      const res = await updateCompanySettingsAction({
+        company_name: companyName.trim(),
+        business_type: businessType,
+        gstin: gstin.trim(),
+        tax_gst_number: gstin.trim(),
+        address_line: addressLine.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        zip_code: zipCode.trim(),
+        telephone: telephone.trim(),
+        mobile_number: mobileNumber.trim(),
+        contact_phone: mobileNumber.trim() || telephone.trim(),
+        email: email.trim(),
+        contact_email: email.trim(),
+        website: website.trim(),
+      })
+
+      if (res.success) {
+        toast.success('Company settings saved successfully.')
+      } else {
+        toast.error(res.error || 'Failed to save company settings.')
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'An unexpected error occurred while saving.')
+    } finally {
       setSaving(false)
-      toast.success('Company settings saved successfully.')
-    }, 400)
+    }
   }
 
   // Handle Reset / Cancel
   const handleReset = () => {
-    setCompanyName('')
-    setBusinessType('')
-    setGstin('')
-    setAddressLine('')
-    setCity('')
-    setState('')
-    setZipCode('')
-    setTelephone('')
-    setMobileNumber('')
-    setEmail('')
-    setWebsite('')
-    toast.info('All fields have been reset to empty.')
+    setCompanyName(initialSettings?.company_name || '')
+    setBusinessType(initialSettings?.business_type || '')
+    setGstin(initialSettings?.gstin || initialSettings?.tax_gst_number || '')
+    setAddressLine(initialSettings?.address_line || initialSettings?.company_address || '')
+    setCity(initialSettings?.city || '')
+    setState(initialSettings?.state || '')
+    setZipCode(initialSettings?.zip_code || '')
+    setTelephone(initialSettings?.telephone || '')
+    setMobileNumber(initialSettings?.mobile_number || initialSettings?.contact_phone || '')
+    setEmail(initialSettings?.email || initialSettings?.contact_email || '')
+    setWebsite(initialSettings?.website || '')
+    toast.info('Reverted to saved settings.')
   }
 
   // Helper formatting for Section 1 Overview
@@ -482,8 +534,17 @@ export function CompanySettingsView() {
             disabled={saving}
             className="w-full sm:w-auto h-10 px-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary font-semibold shadow-xs"
           >
-            <Save className="mr-2 h-4 w-4" />
-            Save Changes
+            {saving ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save className="mr-2 h-4 w-4" />
+                Save Changes
+              </>
+            )}
           </Button>
         </div>
       </form>

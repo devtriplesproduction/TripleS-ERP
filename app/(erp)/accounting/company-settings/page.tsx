@@ -3,6 +3,7 @@ import { requireRole } from '@/lib/auth'
 import { PageHeader } from '@/components/PageHeader'
 import { AccountingNavTabs } from '@/components/accounting/AccountingNavTabs'
 import { CompanySettingsView } from '@/components/accounting/CompanySettingsView'
+import { getCompanySettings } from '@/lib/actions/accounting'
 import { Settings } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
 export default async function CompanySettingsPage() {
   await requireRole('/accounting')
 
+  const res = await getCompanySettings()
+  const initialSettings = res.data || null
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       <PageHeader
@@ -26,7 +30,7 @@ export default async function CompanySettingsPage() {
 
       <AccountingNavTabs />
 
-      <CompanySettingsView />
+      <CompanySettingsView initialSettings={initialSettings} />
     </div>
   )
 }

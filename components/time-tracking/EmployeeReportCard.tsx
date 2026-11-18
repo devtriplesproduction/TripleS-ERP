@@ -62,29 +62,100 @@ export function EmployeeReportCard({ employee, onClick }: EmployeeReportCardProp
     ? 0
     : Math.min(100, Math.max(0, Math.round((employee.workedMinutes / 540) * 100)))
 
-  // 7. Status Category & Harmonized Color Schemes for White and Black Themes:
-  // - Active Employee (Working): Vibrant high-contrast Emerald Green wash on white, glowing rich emerald on black
-  // - Other Employees (Clocked Out, Not Started, Break, Idle): Soft Pink wash on white, deep pink-tinted charcoal on black
-  const isActive = employee.status?.toLowerCase() === 'working'
+  // 7. Status Category & Harmonized Color Schemes for Active & Inactive Employees:
+  // - Active Employee (Working): Vibrant Emerald Green with pulsing online indicator
+  // - On Break Employee: Subtle Warm Amber
+  // - Idle Employee: Balanced Slate
+  // - Clocked Out Employee: Neutral Card with Clocked Out status
+  // - Inactive / Not Started: Clean Muted Card with Inactive badge
+  const statusLower = (employee.status || '').toLowerCase()
+  const isActive = statusLower === 'working'
+  const isOnBreak = statusLower === 'on break'
+  const isIdle = statusLower === 'idle'
+  const isClockedOut = statusLower === 'clocked out'
 
-  const themeStyles = {
-    active: {
-      card: "bg-emerald-50/90 border-emerald-300/90 hover:border-emerald-400 dark:bg-emerald-950/40 dark:border-emerald-500/50 dark:hover:border-emerald-400 shadow-xs hover:shadow-md dark:shadow-[0_0_16px_rgba(16,185,129,0.14)]",
-      avatar: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-600/70",
-      activeText: "text-emerald-600 dark:text-emerald-400",
-      pillBadge: "bg-emerald-100/90 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60",
-      progressBar: "bg-emerald-500 dark:bg-emerald-400 border border-emerald-400/80 dark:border-emerald-300/40"
-    },
-    other: {
-      card: "bg-pink-50/85 border-pink-200/90 hover:border-pink-400 dark:bg-pink-950/25 dark:border-pink-500/40 dark:hover:border-pink-400 dark:shadow-[0_0_15px_rgba(244,114,182,0.06)]",
-      avatar: "bg-pink-100 text-pink-800 border-pink-200 dark:bg-pink-900/50 dark:text-pink-200 dark:border-pink-700/50",
-      activeText: isYetToStart ? "text-neutral-500 dark:text-neutral-400" : "text-emerald-600 dark:text-emerald-400",
-      pillBadge: "bg-[#dff3fb] text-[#0284c7] border-[#bae6fd] dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800/60",
-      progressBar: isYetToStart ? "bg-neutral-300 dark:bg-neutral-700 border border-neutral-400/40" : "bg-sky-400 dark:bg-sky-400 border border-sky-300/80 dark:border-sky-300/40"
+  const themeStyles = (() => {
+    if (isActive) {
+      return {
+        card: "bg-emerald-500/8 border-emerald-500/30 hover:border-emerald-500/60 dark:bg-emerald-950/25 dark:border-emerald-500/40 dark:hover:border-emerald-400/80 shadow-xs hover:shadow-md dark:shadow-[0_0_16px_rgba(16,185,129,0.12)]",
+        avatar: "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-600/70",
+        activeText: "text-emerald-600 dark:text-emerald-400",
+        pillBadge: "bg-emerald-100/90 text-emerald-800 border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60",
+        progressBar: "bg-emerald-500 dark:bg-emerald-400 border border-emerald-400/80 dark:border-emerald-300/40",
+        badge: (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Active
+          </span>
+        )
+      }
     }
-  }
 
-  const currentTheme = isActive ? themeStyles.active : themeStyles.other
+    if (isOnBreak) {
+      return {
+        card: "bg-amber-500/8 border-amber-500/30 hover:border-amber-500/50 dark:bg-amber-950/20 dark:border-amber-500/35 dark:hover:border-amber-400/60 shadow-xs hover:shadow-md",
+        avatar: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-700/60",
+        activeText: "text-amber-600 dark:text-amber-400",
+        pillBadge: "bg-amber-100/80 text-amber-800 border-amber-300/70 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/50",
+        progressBar: "bg-amber-500 dark:bg-amber-400 border border-amber-400/70",
+        badge: (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            On Break
+          </span>
+        )
+      }
+    }
+
+    if (isIdle) {
+      return {
+        card: "bg-slate-500/5 border-slate-500/25 hover:border-slate-500/40 dark:bg-slate-900/30 dark:border-slate-700/40 shadow-xs hover:shadow-md",
+        avatar: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
+        activeText: "text-slate-600 dark:text-slate-400",
+        pillBadge: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800/60 dark:text-slate-300 dark:border-slate-700/60",
+        progressBar: "bg-slate-400 dark:bg-slate-500 border border-slate-400/40",
+        badge: (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30 shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+            Idle
+          </span>
+        )
+      }
+    }
+
+    if (isClockedOut) {
+      return {
+        card: "bg-card border-border hover:border-foreground/30 dark:bg-card/70 dark:border-border/80 shadow-xs hover:shadow-md",
+        avatar: "bg-muted text-muted-foreground border-border dark:bg-muted/50 dark:text-muted-foreground dark:border-border/60",
+        activeText: "text-muted-foreground",
+        pillBadge: "bg-muted/60 text-muted-foreground border-border/70 dark:bg-muted/40 dark:text-muted-foreground dark:border-border/50",
+        progressBar: "bg-slate-400/50 dark:bg-slate-600/50 border border-slate-400/30",
+        badge: (
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider bg-muted text-muted-foreground border border-border shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/60" />
+            Clocked Out
+          </span>
+        )
+      }
+    }
+
+    // Default / Not Started / Inactive
+    return {
+      card: "bg-muted/15 border-border/70 hover:border-border dark:bg-muted/10 dark:border-border/60 shadow-xs opacity-90",
+      avatar: "bg-muted/80 text-muted-foreground border-border/60 dark:bg-muted/40 dark:text-muted-foreground dark:border-border/50",
+      activeText: "text-muted-foreground/70",
+      pillBadge: "bg-muted/40 text-muted-foreground border-border/50 dark:bg-muted/30 dark:text-muted-foreground dark:border-border/40",
+      progressBar: "bg-neutral-300/60 dark:bg-neutral-700/60 border border-neutral-400/20",
+      badge: (
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider bg-muted/60 text-muted-foreground border border-border/60 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground/40" />
+          Inactive
+        </span>
+      )
+    }
+  })()
+
+  const currentTheme = themeStyles
   const initial = (employee.name || 'U').trim().charAt(0).toUpperCase()
 
   return (
@@ -113,12 +184,7 @@ export function EmployeeReportCard({ employee, onClick }: EmployeeReportCardProp
               <h4 className="font-bold text-neutral-900 dark:text-neutral-100 text-xs sm:text-sm leading-tight truncate group-hover:text-primary transition-colors font-sans">
                 {employee.name}
               </h4>
-              {isActive && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Active
-                </span>
-              )}
+              {currentTheme.badge}
             </div>
             <p className="text-[11px] text-neutral-600 dark:text-neutral-400 font-medium mt-0.5 truncate font-sans">
               {subtitle}

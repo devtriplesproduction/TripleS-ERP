@@ -1,13 +1,19 @@
 'use client'
 
 import { useState } from 'react'
-import { X, Calendar } from 'lucide-react'
-import { ReceivableRecord, ReceivableStatus } from '@/types/accounting'
+import { ReceivableStatus } from '@/types/accounting'
 import { createReceivableAction } from '@/lib/actions/accounting'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 import { getTodayIST } from '@/lib/utils/date'
 import { toast } from 'sonner'
 
@@ -29,8 +35,6 @@ export function CreateReceivableModal({
   const [status, setStatus] = useState<ReceivableStatus>('Overdue')
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(false)
-
-  if (!isOpen) return null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -77,29 +81,18 @@ export function CreateReceivableModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in">
-      <div className="relative w-full max-w-lg bg-card border border-border rounded-md shadow-2xl p-6 sm:p-7 overflow-hidden text-card-foreground">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] sm:w-full sm:max-w-lg p-5 sm:p-7 rounded-2xl bg-card border border-border shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-border">
-          <div>
-            <h2 className="text-lg font-bold text-foreground">Add Receivable</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Record an upcoming or overdue client payment for collection tracking.
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onClose}
-            className="rounded-md h-8 w-8 text-muted-foreground hover:text-foreground"
-          >
-            <X className="w-4 h-4" />
-          </Button>
-        </div>
+        <DialogHeader className="pb-4 border-b border-border">
+          <DialogTitle className="text-lg font-bold text-foreground">Add Receivable</DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+            Record an upcoming or overdue client payment for collection tracking.
+          </DialogDescription>
+        </DialogHeader>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground">
               Client Name <span className="text-destructive">*</span>
@@ -188,14 +181,14 @@ export function CreateReceivableModal({
             />
           </div>
 
-          {/* Action Buttons - CENTERED SQUARE BUTTONS, NO COLOR HOVER SHIFT */}
-          <div className="flex items-center justify-center gap-3 pt-4 border-t border-border mt-5">
+          {/* Action Buttons - Aligned Bottom Right with System Theme Button */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border mt-5">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-md text-xs h-9 px-5 font-semibold"
+              className="rounded-lg px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
             >
               Cancel
             </Button>
@@ -203,14 +196,13 @@ export function CreateReceivableModal({
               type="submit"
               disabled={loading}
               isLoading={loading}
-              className="rounded-md text-xs h-9 px-6 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
+              className="rounded-lg px-7 py-2 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer transition-all"
             >
               Save Receivable
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
-

@@ -10,6 +10,7 @@ import {
   Receipt,
   CreditCard,
   Smartphone,
+  ArrowUpRight,
 } from 'lucide-react'
 import {
   ExpenseRecord,
@@ -91,7 +92,7 @@ const FALLBACK_BANK_ACCOUNTS: BankAccount[] = [
 interface ExpenseModalProps {
   isOpen: boolean
   onClose: () => void
-  onSuccess: () => void
+  onSuccess: (updated?: ExpenseRecord) => void
   expenseToEdit?: ExpenseRecord | null
   bankAccounts?: BankAccount[]
 }
@@ -252,7 +253,7 @@ export function ExpenseModal({
     }
 
     if (!merchant.trim()) {
-      toast.error('Please enter a merchant or payee name.')
+      toast.error('Please enter a vendor / supplier name.')
       return
     }
 
@@ -331,7 +332,7 @@ export function ExpenseModal({
 
         if (res.success) {
           toast.success('Expense entry updated successfully!')
-          onSuccess()
+          onSuccess(res.data)
           onClose()
         } else {
           toast.error(res.error || 'Failed to update expense entry.')
@@ -363,7 +364,7 @@ export function ExpenseModal({
 
         if (res.success) {
           toast.success('Expense entry saved successfully!')
-          onSuccess()
+          onSuccess(res.data)
           onClose()
         } else {
           toast.error(res.error || 'Failed to record expense.')
@@ -378,47 +379,57 @@ export function ExpenseModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-full max-w-[480px] max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card border border-border text-card-foreground rounded-md shadow-2xl p-6 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-full max-w-4xl lg:max-w-5xl max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card border border-border text-card-foreground rounded-2xl shadow-2xl p-5 sm:p-7 relative animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4">
-          <h2 className="text-xl font-bold tracking-tight text-foreground">
-            {isEditing ? 'Edit Expense' : 'Record Expense'}
-          </h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            className="rounded-md text-muted-foreground hover:text-foreground"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </Button>
+        <div className="flex items-center justify-between pb-4 border-b border-border/60">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-zinc-900 border border-zinc-700/80 flex items-center justify-center text-white shrink-0 shadow-xs">
+              <ArrowUpRight className="w-4 h-4 text-red-400" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground">
+                {isEditing ? 'Edit Expense Entry' : 'Record Expense Entry'}
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {isEditing ? 'Modify vendor expense details and payment settlement' : 'Record business expenditure, vendor invoice, or operating cost'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Badge
+              variant="outline"
+              className={cn(
+                'text-[11px] px-2.5 py-0.5 font-semibold uppercase tracking-wider rounded-md border',
+                status === 'Pending'
+                  ? 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30'
+                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+              )}
+            >
+              {status === 'Pending' ? '● Pending' : '● Paid'}
+            </Badge>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onClose}
+              className="rounded-md text-muted-foreground hover:text-foreground"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Category Field */}
-          <div className="space-y-1.5">
-            <Label className="block text-sm font-medium">
-              Category <span className="text-destructive">*</span>
-            </Label>
-            <Dropdown
-              value={category}
-              onChange={setCategory}
-              options={EXPENSE_CATEGORIES_LIST.map((cat) => ({ value: cat, label: cat }))}
-              placeholder="Select category..."
-              buttonClassName="w-full h-10 text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-md"
-            />
-          </div>
-
-          {/* Amount and Expense Date */}
-          <div className="grid grid-cols-2 gap-3.5">
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Amount (₹)
+        <form onSubmit={handleSubmit} className="space-y-4 pt-3">
+          {/* Row 1: Core Transaction Fields (4-column horizontal grid) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* Amount */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Amount (₹) <span className="text-destructive">*</span>
               </Label>
               <div className="relative flex items-center">
-                <span className="absolute left-3.5 text-muted-foreground font-medium text-sm select-none">
+                <span className="absolute left-3 text-muted-foreground font-medium text-xs select-none">
                   ₹
                 </span>
                 <Input
@@ -428,67 +439,125 @@ export function ExpenseModal({
                   placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="pl-8 font-mono text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
+                  className="pl-7 font-mono h-10 text-xs sm:text-sm rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
                   required
                 />
               </div>
             </div>
 
-            <div>
-              <Label className="block text-sm font-medium mb-1.5">
-                Expense Date
+            {/* Vendor / Supplier */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Vendor / Supplier <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="text"
+                placeholder="e.g. AWS Cloud, WeWork, Adobe"
+                value={merchant}
+                onChange={(e) => setMerchant(e.target.value)}
+                className="h-10 text-xs sm:text-sm rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
+                required
+              />
+            </div>
+
+            {/* Expense Category */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Category <span className="text-destructive">*</span>
+              </Label>
+              <Dropdown
+                value={category}
+                onChange={setCategory}
+                options={EXPENSE_CATEGORIES_LIST.map((cat) => ({ value: cat, label: cat }))}
+                placeholder="Select category..."
+                buttonClassName="w-full h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-lg"
+              />
+            </div>
+
+            {/* Expense Date */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Expense Date <span className="text-destructive">*</span>
               </Label>
               <DatePicker
                 value={expenseDate}
                 onChange={(d) => setExpenseDate(d || getTodayISO())}
-                className="w-full h-10 text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
+                placeholder="Select date"
+                className="w-full h-10 text-xs sm:text-sm rounded-lg bg-background border-border dark:border-input dark:bg-input/30 justify-start"
               />
             </div>
           </div>
 
-          {/* Payee / Merchant */}
-          <div>
-            <Label className="block text-sm font-medium mb-1.5">
-              Merchant / Payee <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              type="text"
-              placeholder="e.g. AWS Cloud Services, WeWork, Upwork"
-              value={merchant}
-              onChange={(e) => setMerchant(e.target.value)}
-              className="text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
-              required
-            />
-          </div>
-
-          {/* Project Details */}
-          <div>
-            <Label className="block text-sm font-medium mb-1.5">
-              Project Details
-            </Label>
-            <Input
-              type="text"
-              maxLength={50}
-              placeholder="e.g. Infrastructure Hosting, Marketing Ops"
-              value={projectDetails}
-              onChange={(e) => setProjectDetails(e.target.value)}
-              className="text-sm rounded-md bg-background border-border dark:border-input dark:bg-input/30"
-            />
-            <div className="text-right text-[11px] text-muted-foreground mt-1 font-mono">
-              {projectDetails.length}/50
+          {/* Row 2: Settlement Details (4-column horizontal grid) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {/* Payment Method */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Payment Via
+              </Label>
+              <Dropdown
+                value={paymentMethod}
+                onChange={(val) => handleSelectPaymentMethod(val as PaymentMethod)}
+                options={PAYMENT_METHODS.map((method) => ({ value: method, label: method }))}
+                placeholder="Select payment method..."
+                buttonClassName="w-full h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-lg"
+              />
             </div>
-          </div>
 
-          {/* Payment Method */}
-          <div className="space-y-1.5">
-            <Label className="block text-sm font-medium">Payment Via</Label>
-            <Dropdown
-              value={paymentMethod}
-              onChange={(val) => handleSelectPaymentMethod(val as PaymentMethod)}
-              options={PAYMENT_METHODS.map((method) => ({ value: method, label: method }))}
-              placeholder="Select payment method..."
-              buttonClassName="w-full h-10 text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-md"
-            />
+            {/* Account / Ledger */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Account / Ledger
+              </Label>
+              <Dropdown
+                value={bankAccountId}
+                onChange={(val) => {
+                  setBankAccountId(val)
+                  const b = availableBanks.find((acc) => acc.id === val)
+                  if (b) {
+                    setBankName(b.bank_name || b.account_name)
+                    setAccountName(b.account_name)
+                  }
+                }}
+                options={paymentMethod === 'Cash' ? cashAccountOptions : bankAccountOptions}
+                placeholder="Select bank account..."
+                buttonClassName="w-full h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-lg"
+              />
+            </div>
+
+            {/* Settlement Status */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Payment Status
+              </Label>
+              <Dropdown
+                value={status}
+                onChange={(val) => setStatus(val as 'Paid' | 'Pending')}
+                options={[
+                  { value: 'Paid', label: 'Paid' },
+                  { value: 'Pending', label: 'Pending' },
+                ]}
+                placeholder="Select status..."
+                buttonClassName={cn(
+                  "w-full h-10 text-xs sm:text-sm bg-background border-border dark:border-input dark:bg-input/30 justify-between rounded-lg font-semibold",
+                  status === 'Pending' ? "text-red-500" : "text-emerald-500"
+                )}
+              />
+            </div>
+
+            {/* Project Details / Memo */}
+            <div className="space-y-1.5">
+              <Label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Project Details / Memo
+              </Label>
+              <Input
+                type="text"
+                placeholder="e.g. Infrastructure Hosting"
+                value={projectDetails}
+                onChange={(e) => setProjectDetails(e.target.value)}
+                className="h-10 text-xs sm:text-sm rounded-lg bg-background border-border dark:border-input dark:bg-input/30"
+              />
+            </div>
           </div>
 
           {/* Dynamic Method-Specific Payment Fields Using Common Components */}
@@ -748,7 +817,7 @@ export function ExpenseModal({
                   </Label>
                   <Input
                     type="text"
-                    placeholder="e.g. merchant@okhdfcbank"
+                    placeholder="e.g. vendor@okhdfcbank"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
                     className="h-9 text-xs rounded-lg bg-background border-border dark:border-input dark:bg-input/30 font-mono"
@@ -771,64 +840,14 @@ export function ExpenseModal({
             </div>
           )}
 
-          {/* Settlement Status */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <Label className="block text-sm font-medium">
-                Payment Status
-              </Label>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'text-[10px] px-2 py-0.5 font-semibold uppercase tracking-wider rounded-md border',
-                  status === 'Pending'
-                    ? 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30'
-                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                )}
-              >
-                {status === 'Pending' ? '● Pending' : '● Paid'}
-              </Badge>
-            </div>
-            <div className="grid grid-cols-2 gap-2 p-1 bg-muted/40 rounded-md border border-border">
-              <Button
-                type="button"
-                variant={status === 'Pending' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => setStatus('Pending')}
-                className={cn(
-                  'h-8 text-xs font-semibold rounded-sm transition-all',
-                  status === 'Pending'
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs font-bold'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Pending
-              </Button>
-              <Button
-                type="button"
-                variant={status === 'Paid' ? 'default' : 'ghost'}
-                size="sm"
-                onClick={() => setStatus('Paid')}
-                className={cn(
-                  'h-8 text-xs font-semibold rounded-sm transition-all',
-                  status === 'Paid'
-                    ? 'bg-emerald-600 text-white shadow-xs font-bold'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                Paid
-              </Button>
-            </div>
-          </div>
-
-          {/* Modal Footer Actions - CENTERED SQUARE BUTTONS, NO COLOR HOVER SHIFT */}
-          <div className="flex items-center justify-center gap-3 pt-4 border-t border-border mt-6">
+          {/* Modal Footer Actions - Aligned Bottom Right with Common UI Components */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border mt-6">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="rounded-md px-5 py-2 text-xs font-semibold"
+              className="rounded-lg px-5 py-2 text-xs sm:text-sm font-semibold cursor-pointer"
             >
               Cancel
             </Button>
@@ -836,7 +855,7 @@ export function ExpenseModal({
               type="submit"
               disabled={loading}
               isLoading={loading}
-              className="rounded-md px-6 py-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 border border-zinc-900 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 dark:border-white shadow-sm cursor-pointer transition-all"
+              className="rounded-lg px-7 py-2 text-xs sm:text-sm font-semibold shadow-sm cursor-pointer transition-all"
             >
               Save Entry
             </Button>

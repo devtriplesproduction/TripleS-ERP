@@ -16,7 +16,8 @@ import {
   ArrowRight,
   Eye,
   Check,
-  CalendarDays
+  CalendarDays,
+  Plus,
 } from 'lucide-react'
 import { ContentItem, ContentStatus, ContentPriority, computeDeadlineState } from '@/types/content-management'
 import { AssignableEmployee } from '@/lib/actions/team'
@@ -38,6 +39,8 @@ interface ContentCalendarViewProps {
   onItemClick?: (item: ContentItem) => void
   onStatusChange?: (itemId: string, status: ContentStatus) => Promise<void> | void
   onDateChange?: (itemId: string, newStartDate: string, newDueDate: string) => Promise<void> | void
+  onAddTask?: (targetDate?: string) => void
+  isAuthorizedManager?: boolean
 }
 
 type CalendarMode = 'MONTH' | 'WEEK' | 'DAY'
@@ -48,6 +51,8 @@ export function ContentCalendarView({
   onItemClick,
   onStatusChange,
   onDateChange,
+  onAddTask,
+  isAuthorizedManager = true,
 }: ContentCalendarViewProps) {
   const [mode, setMode] = useState<CalendarMode>('MONTH')
   // Anchor date locked to noon (12:00:00) to eliminate any Daylight Saving Time / UTC midnight shifting
@@ -254,9 +259,9 @@ export function ContentCalendarView({
           </div>
         </div>
 
-        {/* Right: Search Input */}
+        {/* Right: Search Input & Add Task */}
         <div className="flex items-center gap-2">
-          <div className="relative min-w-[200px]">
+          <div className="relative min-w-[180px]">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="text"
@@ -266,6 +271,17 @@ export function ContentCalendarView({
               className="pl-8 h-8 text-xs bg-muted/30 border-border/80 text-foreground rounded-lg shadow-xs"
             />
           </div>
+          {isAuthorizedManager && onAddTask && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onAddTask(currentDate.format('YYYY-MM-DD'))}
+              className="h-8 px-3 text-xs font-semibold gap-1.5 border border-border bg-card text-foreground hover:bg-card hover:text-foreground rounded-lg shadow-xs cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Task</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -316,7 +332,7 @@ export function ContentCalendarView({
                     handleTaskDropOnDate(taskId, dayStr)
                   }}
                   className={cn(
-                    "min-h-[110px] p-2 flex flex-col justify-between transition-all",
+                    "min-h-[110px] p-2 flex flex-col justify-between transition-all group",
                     !isCurrentMonth && "bg-muted/10 opacity-40",
                     isWeekend && isCurrentMonth && "bg-muted/15",
                     isToday && "bg-primary/5 ring-1 ring-inset ring-primary/40",
@@ -337,11 +353,26 @@ export function ContentCalendarView({
                     >
                       {day.format('D')}
                     </span>
-                    {dayTasks.length > 0 && (
-                      <span className="text-[10px] font-bold text-muted-foreground">
-                        {dayTasks.length} {dayTasks.length === 1 ? 'task' : 'tasks'}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {isAuthorizedManager && onAddTask && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onAddTask(dayStr)
+                          }}
+                          className="w-5 h-5 rounded text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer opacity-70 group-hover:opacity-100"
+                          title={`Add task on ${day.format('MMM D, YYYY')}`}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      )}
+                      {dayTasks.length > 0 && (
+                        <span className="text-[10px] font-bold text-muted-foreground">
+                          {dayTasks.length} {dayTasks.length === 1 ? 'task' : 'tasks'}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Tasks List inside Day Cell */}
@@ -429,10 +460,25 @@ export function ContentCalendarView({
                   )}
                 >
                   {/* Day Column Header */}
-                  <div className="border-b border-border pb-2 text-center space-y-0.5">
-                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                      {day.format('ddd')}
-                    </span>
+                  <div className="border-b border-border pb-2 text-center space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                        {day.format('ddd')}
+                      </span>
+                      {isAuthorizedManager && onAddTask && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onAddTask(dayStr)
+                          }}
+                          className="w-5 h-5 rounded text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
+                          title={`Add task on ${day.format('MMM D')}`}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
                     <span
                       className={cn(
                         "text-sm font-mono font-bold inline-block px-2 py-0.5 rounded-full",
@@ -446,8 +492,19 @@ export function ContentCalendarView({
                   {/* Tasks List */}
                   <div className="space-y-2 flex-1 overflow-y-auto">
                     {dayTasks.length === 0 ? (
-                      <div className="py-8 text-center text-[11px] text-muted-foreground italic">
-                        No tasks scheduled
+                      <div className="py-8 text-center text-[11px] text-muted-foreground italic flex flex-col items-center gap-2">
+                        <span>No tasks scheduled</span>
+                        {isAuthorizedManager && onAddTask && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onAddTask(dayStr)}
+                            className="h-7 text-[11px] font-semibold gap-1 border border-border bg-card text-foreground hover:bg-card hover:text-foreground rounded-lg cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add task</span>
+                          </Button>
+                        )}
                       </div>
                     ) : (
                       dayTasks.map((task) => {
@@ -541,19 +598,43 @@ export function ContentCalendarView({
                   Daily Content Schedule for {currentDate.format('dddd, D MMMM YYYY')}
                 </CardTitle>
               </div>
-              <Badge variant="outline" className="border-border text-xs font-mono">
-                {getTasksForDate(currentDate).length} Deliverables Active
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="border-border text-xs font-mono">
+                  {getTasksForDate(currentDate).length} Deliverables Active
+                </Badge>
+                {isAuthorizedManager && onAddTask && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onAddTask(currentDate.format('YYYY-MM-DD'))}
+                    className="h-8 px-3 text-xs font-semibold gap-1.5 border border-border bg-card text-foreground hover:bg-card hover:text-foreground rounded-lg cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Task</span>
+                  </Button>
+                )}
+              </div>
             </CardHeader>
 
             <CardContent className="p-6">
               {getTasksForDate(currentDate).length === 0 ? (
-                <div className="py-16 text-center space-y-2">
+                <div className="py-16 text-center space-y-3">
                   <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
                   <p className="text-sm font-semibold text-foreground">No tasks scheduled for this day.</p>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                     Use the calendar controls or view switcher to navigate across dates.
                   </p>
+                  {isAuthorizedManager && onAddTask && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onAddTask(currentDate.format('YYYY-MM-DD'))}
+                      className="mt-2 text-xs font-semibold gap-1.5 rounded-lg border border-border bg-card text-foreground hover:bg-card hover:text-foreground cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 mr-1" />
+                      <span>Add Task for this Day</span>
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
