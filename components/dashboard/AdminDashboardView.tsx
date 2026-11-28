@@ -1031,203 +1031,203 @@ export function AdminDashboardView({
                   <p className="text-xs text-muted-foreground">No active employees found.</p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                  {eodStatusRows.map((emp) => {
-                    const statusConfig =
-                      emp.state === 'approved'
-                        ? {
+                  <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                    {eodStatusRows.map((emp) => {
+                      const statusConfig =
+                        emp.state === 'approved'
+                          ? {
                             label: 'APPROVED',
                             dot: 'bg-emerald-500',
                             text: 'text-emerald-600 dark:text-emerald-400',
                           }
-                        : emp.state === 'pending_review'
-                          ? {
+                          : emp.state === 'pending_review'
+                            ? {
                               label: 'SUBMITTED · PENDING REVIEW',
                               dot: 'bg-amber-500',
                               text: 'text-amber-600 dark:text-amber-400',
                             }
-                          : emp.state === 'rejected'
-                            ? {
+                            : emp.state === 'rejected'
+                              ? {
                                 label: 'REJECTED',
                                 dot: 'bg-destructive',
                                 text: 'text-destructive',
                               }
-                            : {
+                              : {
                                 label: 'PENDING SUBMISSION',
                                 dot: 'bg-destructive',
                                 text: 'text-destructive',
                               }
 
-                    return (
-                      <Link
-                        key={emp.id}
-                        href="/admin-eod"
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Avatar className="h-8 w-8 shrink-0 border border-border">
-                            {emp.profile_photo && (
-                              <AvatarImage
-                                src={emp.profile_photo}
-                                alt={emp.name}
-                                className="object-cover"
-                              />
-                            )}
-                            <AvatarFallback className="text-[11px] font-semibold bg-secondary text-foreground">
-                              {getInitials(emp.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0">
-                            <p className="text-xs sm:text-sm font-medium text-foreground truncate">
-                              {emp.name}
-                            </p>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', statusConfig.dot)} />
-                              <span
-                                className={cn(
-                                  'text-[10px] font-semibold uppercase tracking-wide truncate',
-                                  statusConfig.text
-                                )}
-                              >
-                                {statusConfig.label}
-                              </span>
+                      return (
+                        <Link
+                          key={emp.id}
+                          href="/admin-eod"
+                          className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar className="h-8 w-8 shrink-0 border border-border">
+                              {emp.profile_photo && (
+                                <AvatarImage
+                                  src={emp.profile_photo}
+                                  alt={emp.name}
+                                  className="object-cover"
+                                />
+                              )}
+                              <AvatarFallback className="text-[11px] font-semibold bg-secondary text-foreground">
+                                {getInitials(emp.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-medium text-foreground truncate">
+                                {emp.name}
+                              </p>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', statusConfig.dot)} />
+                                <span
+                                  className={cn(
+                                    'text-[10px] font-semibold uppercase tracking-wide truncate',
+                                    statusConfig.text
+                                  )}
+                                >
+                                  {statusConfig.label}
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        {emp.state === 'approved' ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                        ) : (
-                          <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
-                        )}
-                      </Link>
-                    )
-                  })}
-                </div>
-              )
-            ) : timeTrackingRows.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border py-8 text-center">
-                <p className="text-xs text-muted-foreground">No active employees found.</p>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
-                {timeTrackingRows.map((emp) => {
-                  const isWorking = emp.status === 'Working' || emp.status === 'In Meeting'
-                  const statusDot =
-                    isWorking
-                      ? 'bg-emerald-500'
-                      : emp.status === 'On Break' || emp.status === 'Idle'
-                        ? 'bg-amber-500'
-                        : emp.status === 'Clocked Out'
-                          ? 'bg-blue-500'
-                          : 'bg-muted-foreground/50'
-
-                  return (
-                    <Link
-                      key={emp.id}
-                      href="/time-tracking"
-                      className="block rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Avatar className="h-7 w-7 shrink-0 border border-border">
-                            {emp.profile_photo && (
-                              <AvatarImage
-                                src={emp.profile_photo}
-                                alt={emp.name}
-                                className="object-cover"
-                              />
-                            )}
-                            <AvatarFallback className="text-[10px] font-semibold bg-secondary text-foreground">
-                              {getInitials(emp.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <p className="text-xs font-medium text-foreground truncate">
-                            {emp.name}
-                          </p>
-                        </div>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">
-                          <span className={cn('w-1.5 h-1.5 rounded-full', statusDot)} />
-                          {emp.status}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-[1.5fr_1fr] gap-2 pt-1.5 border-t border-border/60 text-[10px]">
-                        <div className="min-w-0">
-                          <p className="text-muted-foreground uppercase tracking-wider font-semibold text-[9px]">
-                            In / Out
-                          </p>
-                          <p className="font-sans tabular-nums text-foreground font-medium truncate leading-tight mt-0.5">
-                            {emp.clockInTime} / {emp.clockOutTime}
-                          </p>
-                        </div>
-                        <div className="min-w-0 text-right">
-                          <p className="text-muted-foreground uppercase tracking-wider font-semibold text-[9px]">
-                            Worked
-                          </p>
-                          <p className="font-sans tabular-nums text-foreground font-medium truncate mt-0.5">
-                            {emp.workedHours}
-                          </p>
-                        </div>
-                      </div>
-                    </Link>
+                          {emp.state === 'approved' ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                          ) : (
+                            <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                          )}
+                        </Link>
+                      )
+                    })}
+                  </div>
                   )
-                })}
-              </div>
+                  ) : timeTrackingRows.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border py-8 text-center">
+                    <p className="text-xs text-muted-foreground">No active employees found.</p>
+                  </div>
+                  ) : (
+                  <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+                    {timeTrackingRows.map((emp) => {
+                      const isWorking = emp.status === 'Working' || emp.status === 'In Meeting'
+                      const statusDot =
+                        isWorking
+                          ? 'bg-emerald-500'
+                          : emp.status === 'On Break' || emp.status === 'Idle'
+                            ? 'bg-amber-500'
+                            : emp.status === 'Clocked Out'
+                              ? 'bg-blue-500'
+                              : 'bg-muted-foreground/50'
+
+                      return (
+                        <Link
+                          key={emp.id}
+                          href="/time-tracking"
+                          className="block rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Avatar className="h-7 w-7 shrink-0 border border-border">
+                                {emp.profile_photo && (
+                                  <AvatarImage
+                                    src={emp.profile_photo}
+                                    alt={emp.name}
+                                    className="object-cover"
+                                  />
+                                )}
+                                <AvatarFallback className="text-[10px] font-semibold bg-secondary text-foreground">
+                                  {getInitials(emp.name)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <p className="text-xs font-medium text-foreground truncate">
+                                {emp.name}
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">
+                              <span className={cn('w-1.5 h-1.5 rounded-full', statusDot)} />
+                              {emp.status}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-[1.5fr_1fr] gap-2 pt-1.5 border-t border-border/60 text-[10px]">
+                            <div className="min-w-0">
+                              <p className="text-muted-foreground uppercase tracking-wider font-semibold text-[9px]">
+                                In / Out
+                              </p>
+                              <p className="font-sans tabular-nums text-foreground font-medium truncate leading-tight mt-0.5">
+                                {emp.clockInTime} / {emp.clockOutTime}
+                              </p>
+                            </div>
+                            <div className="min-w-0 text-right">
+                              <p className="text-muted-foreground uppercase tracking-wider font-semibold text-[9px]">
+                                Worked
+                              </p>
+                              <p className="font-sans tabular-nums text-foreground font-medium truncate mt-0.5">
+                                {emp.workedHours}
+                              </p>
+                            </div>
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
             )}
-          </div>
+                </div>
         </div>
+        </div>
+
+        {/* Modals for Command Center & Task Review */}
+        <TaskFormModal
+          isOpen={isNewTaskOpen}
+          onClose={() => setIsNewTaskOpen(false)}
+          onSuccess={() => {
+            setIsNewTaskOpen(false)
+            router.refresh()
+          }}
+          projects={projectOptions}
+          employees={assignableEmployees}
+          canManage={true}
+        />
+
+        <ClientModal
+          isOpen={isNewClientOpen}
+          onClose={() => setIsNewClientOpen(false)}
+          onSuccess={() => {
+            setIsNewClientOpen(false)
+            router.refresh()
+          }}
+        />
+
+        <ProjectModal
+          isOpen={isNewProjectOpen}
+          onClose={() => setIsNewProjectOpen(false)}
+          onSuccess={() => {
+            setIsNewProjectOpen(false)
+            router.refresh()
+          }}
+          clients={clients}
+          employees={assignableEmployees}
+          currentUserId={user.id}
+          currentUserRole={user.role}
+          isCurrentUserHod={user.is_hod}
+          currentUserDepartment={user.department}
+        />
+
+        <TaskDetailsWizardModal
+          task={selectedTask}
+          isOpen={Boolean(selectedTask)}
+          onClose={() => setSelectedTask(null)}
+          onSuccess={() => {
+            setSelectedTask(null)
+            router.refresh()
+          }}
+          projects={projectOptions}
+          employees={assignableEmployees}
+          canManage={true}
+        />
       </div>
-
-      {/* Modals for Command Center & Task Review */}
-      <TaskFormModal
-        isOpen={isNewTaskOpen}
-        onClose={() => setIsNewTaskOpen(false)}
-        onSuccess={() => {
-          setIsNewTaskOpen(false)
-          router.refresh()
-        }}
-        projects={projectOptions}
-        employees={assignableEmployees}
-        canManage={true}
-      />
-
-      <ClientModal
-        isOpen={isNewClientOpen}
-        onClose={() => setIsNewClientOpen(false)}
-        onSuccess={() => {
-          setIsNewClientOpen(false)
-          router.refresh()
-        }}
-      />
-
-      <ProjectModal
-        isOpen={isNewProjectOpen}
-        onClose={() => setIsNewProjectOpen(false)}
-        onSuccess={() => {
-          setIsNewProjectOpen(false)
-          router.refresh()
-        }}
-        clients={clients}
-        employees={assignableEmployees}
-        currentUserId={user.id}
-        currentUserRole={user.role}
-        isCurrentUserHod={user.is_hod}
-        currentUserDepartment={user.department}
-      />
-
-      <TaskDetailsWizardModal
-        task={selectedTask}
-        isOpen={Boolean(selectedTask)}
-        onClose={() => setSelectedTask(null)}
-        onSuccess={() => {
-          setSelectedTask(null)
-          router.refresh()
-        }}
-        projects={projectOptions}
-        employees={assignableEmployees}
-        canManage={true}
-      />
-    </div>
-  )
+      )
 }
