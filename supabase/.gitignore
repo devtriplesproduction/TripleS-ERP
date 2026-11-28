@@ -1,0 +1,10 @@
+# Supabase
+.branches
+.temp
+remote_dump.sql
+*.dump
+
+# dotenvx
+.env.keys
+.env.local
+.env.*.local

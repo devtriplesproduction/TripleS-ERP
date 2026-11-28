@@ -1,0 +1,67 @@
+import { Sidebar } from '@/components/layout/sidebar'
+import { Header } from '@/components/layout/header'
+import { SidebarProvider } from '@/components/layout/sidebar-context'
+import { ReactNode } from 'react'
+import { headers } from 'next/headers'
+import { forbidden } from 'next/navigation'
+import { requireAuth } from '@/lib/auth'
+import { checkEmployeeProjectAccess, checkEmployeeHasTasks } from '@/lib/actions/projects'
+import { isDashboardViewBlocked, parseRequestedDashboardView } from '@/config/dashboard'
+
+export default async function ERPLayout({ children }: { children: ReactNode }) {
+  const user = await requireAuth()
+
+  // Enforce view-level and module-level 403 restrictions before streaming begins
+  // (prevents loading.tsx Suspense boundaries from returning HTTP 200 on direct URL hits)
+  try {
+    const headerStore = await headers()
+    const pathname = headerStore.get('x-pathname') || ''
+    const search = headerStore.get('x-search') || ''
+
+    if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+      const requestedView = parseRequestedDashboardView(new URLSearchParams(search))
+      if (requestedView && requestedView !== 'INVALID' && isDashboardViewBlocked(user, requestedView)) {
+        forbidden()
+      }
+    }
+
+    if (pathname === '/accounting' || pathname.startsWith('/accounting/')) {
+      if (isDashboardViewBlocked(user, 'ACCOUNTING')) {
+        forbidden()
+      }
+    }
+  } catch (err: any) {
+    if (err?.digest?.startsWith('NEXT_HTTP_ERROR_FALLBACK') || err?.digest?.startsWith('NEXT_')) {
+      throw err
+    }
+  }
+  
+  // Privileged roles (Admin, HR) have full or specialized access, avoiding redundant DB queries
+  const isPrivileged = user.role === 'Admin' || user.role === 'HR'
+  let hasProjectAccess = true
+  let hasTasks = true
+
+  if (!isPrivileged) {
+    const isHodOrManager = user.role === 'Manager' || !!user.is_hod
+    const [projectAccessRes, tasksRes] = await Promise.all([
+      isHodOrManager ? true : checkEmployeeProjectAccess(user.id),
+      checkEmployeeHasTasks(user.id)
+    ])
+    hasProjectAccess = projectAccessRes
+    hasTasks = tasksRes
+  }
+
+  return (
+    <SidebarProvider>
+      <div className="flex h-dvh overflow-hidden erp-ambient-bg">
+        <Sidebar userRole={user.role} isHod={user.is_hod} hasProjectAccess={hasProjectAccess} hasTasks={hasTasks} department={user.department} />
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden w-full">
+          <Header user={user} />
+          <main className="flex-1 overflow-y-auto overflow-x-hidden erp-ambient-bg p-4 sm:p-6 lg:p-8 pb-[max(1rem,env(safe-area-inset-bottom))] min-w-0 w-full">
+            {children}
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  )
+}

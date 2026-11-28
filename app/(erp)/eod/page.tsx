@@ -1,0 +1,273 @@
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+// @ts-nocheck
+
+import { getEODHistory, getApprovedEODCount, EODReport, getAllEODs } from "@/lib/actions/eod"
+import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { EODSubmissionForm } from "@/components/eod/EODSubmissionForm"
+import { ReviewDashboard } from "@/components/eod/ReviewDashboard"
+import { CalendarDays, FileText, ClipboardList } from "lucide-react"
+import { PageHeader } from "@/components/PageHeader"
+import { countTasks } from "@/lib/utils"
+import { formatOfficeHoursAsHHMM, formatMinutesAsHHMM } from "@/lib/utils/time"
+import { RecentEODLogs } from "@/components/eod/RecentEODLogs"
+import { BranchSelectorClient } from "@/components/eod/BranchSelectorClient"
+import { EodTabsClient } from "@/components/eod/EodTabsClient"
+import { requireRole } from '@/lib/auth'
+
+interface PageProps {
+  searchParams?: Promise<{ tab?: string; branch?: string }>
+}
+
+export const metadata = {
+  title: 'EOD Reports | TripleS ERP',
+  description: 'Submit daily end-of-day reports and review team task completions',
+}
+
+export default async function EODPage({ searchParams }: PageProps) {
+  const authUser = await requireRole('/eod')
+  const supabase = await createClient()
+
+  // Look up employee onboarding record
+  let user: any = { id: '', first_name: '', last_name: '', employee_id_number: '' }
+  if (authUser.employee_id) {
+    const { data } = await supabase
+      .from('employee_onboarding')
+      .select('id, first_name, last_name, employee_id_number, department, designation')
+      .eq('employee_id_number', authUser.employee_id)
+      .single()
+    if (data) user = data
+  }
+
+  const isSuperAdmin = authUser.role === 'Admin'
+  const canReview = authUser.role === 'Admin' || authUser.role === 'HR'
+
+  const params = searchParams ? await searchParams : {}
+  const activeTab = canReview ? (params?.tab || 'review') : 'submit'
+  const selectedBranch = params?.branch || 'all'
+
+  let activeBranches: { id: string; name: string }[] = []
+  if (isSuperAdmin) {
+    activeBranches = [{ id: "branch-1", name: "Main Branch" }]
+  }
+
+  type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string }
+  type EODWithEmployee = EODReport & { profiles: EmployeeOption | null }
+
+  let history: EODReport[] = []
+  let approvedEodsCount = 0
+  let todayEOD: EODReport | undefined
+  let tasksCompleted = 0
+  let hoursLogged = 0
+  let allEmployees: EmployeeOption[] = []
+  let allEODs: EODWithEmployee[] = []
+  let todayReportsCount = 0
+
+  // 1. Fetch data for Submit view (Employee, Manager, or HR on submit tab)
+  if (activeTab === 'submit') {
+    const roleCtx = authUser.role === 'HR' ? 'HR' : 'Employee'
+    const targetUserId = authUser.id
+    const { data: h } = await getEODHistory(targetUserId, roleCtx)
+    history = (h || []) as EODReport[]
+    const { count: approvedCount } = await getApprovedEODCount(targetUserId, roleCtx)
+    approvedEodsCount = approvedCount || 0
+
+    const getISTDateString = () =>
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date())
+    const todayStr = getISTDateString()
+    todayEOD = history.find((report) => report.report_date === todayStr)
+
+    tasksCompleted = todayEOD ? countTasks(todayEOD.tasks_accomplished) : 0
+    hoursLogged = todayEOD ? todayEOD.office_hours : 0
+  }
+
+  // 2. Fetch data for Review view (Admin and HR)
+  if (activeTab === 'review' && canReview) {
+    const adminSupa = await createAdminClient()
+    const [{ data: emps }, { data: obList }] = await Promise.all([
+      adminSupa
+        .from('profiles')
+        .select('id, first_name, last_name, employee_id')
+        .neq('role', 'SUPER_ADMIN')
+        .neq('role', 'Admin')
+        .neq('first_name', 'admin'),
+      adminSupa
+        .from('employee_onboarding')
+        .select('employee_id_number, employment_status')
+    ])
+
+    const inactiveEmpNumbers = new Set(
+      (obList || [])
+        .filter((o: any) => {
+          const s = (o.employment_status || '').toLowerCase()
+          return s === 'inactive' || s === 'terminated'
+        })
+        .map((o: any) => o.employee_id_number)
+    )
+
+    allEmployees = ((emps || []) as EmployeeOption[]).filter((emp) => {
+      if ((emp as any)?.is_active === false) return false
+      if (emp.employee_id && inactiveEmpNumbers.has(emp.employee_id)) return false
+      const name = `${emp.first_name || ''} ${emp.last_name || ''}`.trim().toLowerCase()
+      return (
+        name !== 'raviraj ravi' &&
+        name !== 'michael smith'
+      )
+    })
+
+    const filter = isSuperAdmin ? undefined : 'Employee'
+    const { data: eods } = await getAllEODs({
+      branchId: selectedBranch,
+      roleContextFilter: filter as any,
+    })
+
+    // Retain ONLY active employees' EOD reports; exclude deactivated or inactive employees
+    const activeEmployeeIdSet = new Set(allEmployees.map((e) => e.id))
+    allEODs = ((eods || []) as unknown as EODWithEmployee[]).filter(
+      (report) => report.employee_id && activeEmployeeIdSet.has(report.employee_id)
+    )
+
+    const todayStr2 = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+    todayReportsCount = allEODs.filter((e) => e.report_date === todayStr2).length
+  }
+
+  return (
+    <div className="space-y-6 max-w-[1600px] mx-auto">
+      {/* Top-level EOD Reports header is rendered for Submit view only */}
+      {activeTab !== 'review' && (
+        <PageHeader
+          title="EOD Reports"
+          subtitle={
+            canReview
+              ? 'Team daily reports and updates'
+              : 'Daily end-of-day task summary'
+          }
+          icon={ClipboardList}
+          actions={
+            <div className="flex items-center gap-3">
+              {canReview && (
+                <EodTabsClient activeTab={activeTab} isSuperAdmin={isSuperAdmin} />
+              )}
+
+              <div className="glass-active px-4 h-9 rounded-lg font-semibold flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm">
+                Current Streak: {approvedEodsCount} days 🔥
+              </div>
+            </div>
+          }
+        />
+      )}
+
+      {activeTab === 'review' && canReview ? (
+        <ReviewDashboard
+          initialEods={allEODs}
+          employees={allEmployees}
+          showHeader={true}
+          title={!isSuperAdmin ? "EOD Reports" : "Review EOD"}
+          subtitle={
+            !isSuperAdmin
+              ? "Team daily reports and updates"
+              : "Employee end-of-day report reviews"
+          }
+          tabs={canReview && !isSuperAdmin ? <EodTabsClient activeTab={activeTab} isSuperAdmin={isSuperAdmin} /> : null}
+          todayReportsCount={todayReportsCount}
+          showTodayKpi={isSuperAdmin}
+          branchSelector={isSuperAdmin ? <BranchSelectorClient branches={activeBranches} /> : null}
+          reviewEodButton={null}
+        />
+      ) : (
+        <div className="max-w-[1280px] mx-auto space-y-4 w-full">
+          {/* Form */}
+          <div className="bg-card text-card-foreground border-border rounded-2xl border shadow-sm overflow-hidden">
+            <div className="px-5 py-4 border-b border-border bg-muted/30 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-card/80 shadow-sm flex items-center justify-center border border-border/50">
+                  <FileText className="w-4 h-4 text-foreground/80" />
+                </div>
+                <h2 className="text-lg font-bold text-foreground">Today's EOD</h2>
+              </div>
+              <div className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground bg-card/50 px-3 py-1.5 rounded-md border border-border/40">
+                <CalendarDays className="w-3.5 h-3.5 opacity-70" />
+                {new Intl.DateTimeFormat('en-IN', {
+                  weekday: 'short',
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'Asia/Kolkata',
+                }).format(new Date())}
+              </div>
+            </div>
+            <EODSubmissionForm
+              employeeId={authUser.id}
+              canEditDate={false}
+              canManage={false}
+              employeeName={`${user.first_name || authUser.employee_name || ''} ${user.last_name || ''}`.trim()}
+              employeeStringId={user.employee_id_number || authUser.employee_id || ''}
+            />
+          </div>
+
+          {/* Today's Summary */}
+          <div>
+            <h3 className="text-lg font-bold text-foreground mb-4 pl-1">Today's Summary</h3>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-4 rounded-xl border border-border bg-card text-card-foreground shadow-sm flex flex-col justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Tasks Completed
+                </span>
+                <div className="text-2xl font-bold text-foreground">{tasksCompleted}</div>
+              </div>
+              <div className="p-4 rounded-xl border border-border bg-card text-card-foreground shadow-sm flex flex-col justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Hours Logged
+                </span>
+                <div className="text-2xl font-bold text-foreground">
+                  {todayEOD ? formatOfficeHoursAsHHMM(Number(hoursLogged)) : '0.00'}
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-border bg-card text-card-foreground shadow-sm flex flex-col justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Today's Work Duration
+                </span>
+                <div className="text-2xl font-bold text-foreground">
+                  {todayEOD ? formatOfficeHoursAsHHMM(Number(hoursLogged)) : '0.00'}
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-border bg-card text-card-foreground shadow-sm flex flex-col justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                  Extra Hours
+                </span>
+                <div className="text-2xl font-bold text-foreground">
+                  {todayEOD && Number(hoursLogged) > 8
+                    ? formatMinutesAsHHMM(Math.round(Number(hoursLogged) * 60) - 480)
+                    : '0.00'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent EOD Reports */}
+          <div>
+            <RecentEODLogs
+              history={history}
+              user={{
+                first_name: user.first_name || authUser.employee_name || '',
+                last_name: user.last_name || '',
+                employee_id: user.employee_id_number || authUser.employee_id || '',
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

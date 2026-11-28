@@ -1,0 +1,90 @@
+import type { Metadata, Viewport } from "next";
+import { Montserrat } from "next/font/google";
+import "./globals.css";
+import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner"
+import NextTopLoader from 'nextjs-toploader';
+
+const montserrat = Montserrat({
+  variable: "--font-montserrat",
+  subsets: ["latin"],
+});
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export const metadata: Metadata = {
+  title: "TripleS ERP",
+  description: "TripleS Enterprise Resource Planning System",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html
+      lang="en"
+      className={`${montserrat.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        {/* Suppress third-party browser extension errors (e.g. MetaMask inpage.js) from hijacking Next.js dev overlay */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                if (typeof window === 'undefined') return;
+                function isExtensionError(err) {
+                  var text = (err && (err.message || err.stack || err.toString())) || '';
+                  return text.includes('MetaMask') ||
+                         text.includes('chrome-extension://') ||
+                         text.includes('moz-extension://') ||
+                         text.includes('nkbihfbeogaeaoehlefnkodbefgpgknn');
+                }
+                window.addEventListener('unhandledrejection', function(e) {
+                  if (isExtensionError(e.reason)) {
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                  }
+                }, true);
+                window.addEventListener('error', function(e) {
+                  if (
+                    isExtensionError(e.error) ||
+                    isExtensionError(e.message) ||
+                    (e.filename && (e.filename.indexOf('chrome-extension://') !== -1 || e.filename.indexOf('moz-extension://') !== -1))
+                  ) {
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                  }
+                }, true);
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body className="min-h-dvh flex flex-col overflow-x-hidden">
+        <NextTopLoader color="var(--primary)" showSpinner={false} />
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+          disableTransitionOnChange
+        >
+          {children}
+          <Toaster />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

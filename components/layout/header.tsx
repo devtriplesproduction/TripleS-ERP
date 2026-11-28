@@ -1,0 +1,148 @@
+'use client'
+
+import { Bell, LogOut, Search, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { NotificationBell } from '@/components/announcements/NotificationBell'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import React, { useState, useEffect } from 'react'
+import { ThemeToggle } from '@/components/theme-toggle'
+import { logoutAction } from '@/actions/auth.actions'
+import { type AuthUser } from '@/lib/auth'
+import { useSidebar } from './sidebar-context'
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
+import { GlobalSearch } from '@/components/global-search/global-search'
+import { NotesNavbarTrigger } from '@/components/notes/NotesNavbarTrigger'
+import { QuickTasksNavbarTrigger } from '@/components/quick-tasks/QuickTasksNavbarTrigger'
+import { NavbarIdBadgeTrigger } from '@/components/id-card/NavbarIdBadgeTrigger'
+import { createClient } from '@/lib/supabase/client'
+import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
+
+interface HeaderProps {
+  user: AuthUser
+}
+
+export function Header({ user }: HeaderProps) {
+  const { toggleSidebar, isCollapsed, toggleCollapse } = useSidebar()
+  const [photoUrl, setPhotoUrl] = useState<string | null>(() => {
+    const raw = user.profile_photo || user.avatar_url || null
+    return raw ? getProfilePhotoUrl(raw) : null
+  })
+  const [imageError, setImageError] = useState(false)
+
+  useEffect(() => {
+    setImageError(false)
+    const raw = user.profile_photo || user.avatar_url || null
+    setPhotoUrl(raw ? getProfilePhotoUrl(raw) : null)
+  }, [user])
+
+  useEffect(() => {
+    const handlePhotoUpdated = (e: Event) => {
+      const customEvent = e as CustomEvent<{ photoUrl?: string }>
+      if (customEvent.detail?.photoUrl) {
+        setImageError(false)
+        setPhotoUrl(customEvent.detail.photoUrl)
+      }
+    }
+    window.addEventListener('profile-photo-updated', handlePhotoUpdated)
+    return () => {
+      window.removeEventListener('profile-photo-updated', handlePhotoUpdated)
+    }
+  }, [])
+
+  const initials = user.employee_name
+    ? user.employee_name
+        .split(' ')
+        .map(n => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2)
+    : user.email[0]?.toUpperCase() || 'U'
+
+  const displayName = user.employee_name || user.email
+
+  return (
+    <header className="min-h-16 border-b border-border/70 glass-shell flex flex-wrap items-center justify-between px-3 sm:px-6 pt-[env(safe-area-inset-top)] shrink-0 gap-1.5 sm:gap-4 select-none">
+      {/* Left side: Hamburger button on mobile + Collapse toggle on desktop/tablet + Search */}
+      <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="md:hidden w-11 h-11 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground glass shrink-0 cursor-pointer"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={toggleCollapse}
+                className="hidden md:flex w-9 h-9 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground glass shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!isCollapsed}
+              />
+            }
+          >
+            {isCollapsed ? (
+              <PanelLeftOpen className="h-5 w-5" />
+            ) : (
+              <PanelLeftClose className="h-5 w-5" />
+            )}
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          </TooltipContent>
+        </Tooltip>
+
+        <GlobalSearch />
+      </div>
+      
+      {/* Right side: Tasks, Notes, Theme toggle, Notifications, Profile, Signout */}
+      <div className="flex items-center gap-1 sm:gap-3 lg:gap-4 shrink-0">
+        <QuickTasksNavbarTrigger user={user} />
+
+        <NotesNavbarTrigger />
+
+        <ThemeToggle />
+
+        <NotificationBell />
+
+        {/* User-side only ID Badge trigger (hidden on Admin side) */}
+        {user.role !== 'Admin' && user.role !== 'HR' && (
+          <NavbarIdBadgeTrigger user={user} />
+        )}
+        
+        <div className="flex items-center gap-2 sm:gap-3 pl-1 sm:pl-2 border-l border-border">
+          <Avatar className="h-8 w-8 sm:h-9 sm:w-9 border border-border shrink-0 overflow-hidden">
+            {photoUrl && !imageError ? (
+              <AvatarImage
+                src={photoUrl}
+                alt={displayName}
+                className="h-full w-full object-cover"
+                keepMounted
+                onError={() => setImageError(true)}
+              />
+            ) : null}
+            <AvatarFallback className="bg-muted text-xs font-medium text-foreground">{initials}</AvatarFallback>
+          </Avatar>
+          <div className="hidden sm:flex flex-col min-w-0 max-w-[130px] md:max-w-[180px]">
+            <span className="text-sm font-semibold leading-none truncate text-foreground capitalize">{displayName}</span>
+            <span className="text-xs text-muted-foreground mt-1 truncate">{user.role}</span>
+          </div>
+          <form action={logoutAction} className="flex items-center">
+            <button
+              type="submit"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground glass cursor-pointer"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </form>
+        </div>
+      </div>
+    </header>
+  )
+}
