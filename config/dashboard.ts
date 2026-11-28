@@ -34,8 +34,8 @@ export interface DashboardViewMeta {
 export const DASHBOARD_VIEW_META: Record<DashboardView, DashboardViewMeta> = {
   ADMIN: { id: 'ADMIN', label: 'Admin View' },
   DEVELOPER: { id: 'DEVELOPER', label: 'Developer View' },
-  CONTENT: { id: 'CONTENT', label: 'Content Operations' },
-  ACCOUNTING: { id: 'ACCOUNTING', label: 'Accounting Module' },
+  CONTENT: { id: 'CONTENT', label: 'Content View' },
+  ACCOUNTING: { id: 'ACCOUNTING', label: 'Accounting' },
 }
 
 export interface DashboardAccessRule {

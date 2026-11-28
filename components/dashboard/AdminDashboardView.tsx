@@ -110,11 +110,6 @@ export function AdminDashboardView({
     return source.map((p) => ({ id: p.id, name: p.name }))
   }, [allProjects, myProjects])
 
-  // KPI metrics
-  const activeTasksCount = useMemo(
-    () => allTasks.filter((t) => t.status !== 'DONE').length,
-    [allTasks]
-  )
   const tasksForReview = useMemo(
     () => allTasks.filter((t) => t.status === 'IN_REVIEW'),
     [allTasks]
@@ -351,34 +346,7 @@ export function AdminDashboardView({
 
   return (
     <div className="space-y-6">
-      {/* 1. KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Link
-          href="/tasks"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
-        >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            ACTIVE TASKS
-          </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
-            {activeTasksCount}
-          </p>
-        </Link>
-
-        <Link
-          href="/tasks"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
-        >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            PENDING REVIEWS
-          </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
-            {tasksForReview.length}
-          </p>
-        </Link>
-      </div>
-
-      {/* 3. Main 3-Column Bento Grid */}
+      {/* Main 3-Column Bento Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN: Command Center */}
         <div className="lg:col-span-3 space-y-5">

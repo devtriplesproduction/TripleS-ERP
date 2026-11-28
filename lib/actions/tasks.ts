@@ -898,10 +898,6 @@ async function generateTaskId(): Promise<string> {
                   return { success: false, statusCode: 400, error: 'Estimated hours must be a valid non-negative number.' }
                 }
 
-                if (parsedEstimatedHours > DAILY_WORKING_HOURS_LIMIT) {
-                  return { success: false, statusCode: 400, error: 'Max 8 hours per day' }
-                }
-
                 const admin = await createAdminClient()
 
                 const frozenError = await assertProjectNotFrozen(input.project_id, user, admin)
@@ -918,69 +914,6 @@ async function generateTaskId(): Promise<string> {
                       success: false,
                       statusCode: 400,
                       error: `Cannot assign task to inactive or deactivated employee(s): ${validation.inactiveNames.join(', ')}.`,
-                    }
-                  }
-
-                  // Enforce per-assignee single-task daily limit (6h for Part Time, 8h otherwise)
-                  if (parsedEstimatedHours > 0) {
-                    const empTypeMap = await fetchEmployeeEmploymentTypes(admin, uniqueAssignees)
-                    const partTimeOverIds = uniqueAssignees.filter((uid) => {
-                      const empType = empTypeMap.get(uid)
-                      return isPartTimeEmployment(empType) && parsedEstimatedHours > getDailyWorkingHoursLimit(empType) + 1e-9
-                    })
-                    if (partTimeOverIds.length > 0) {
-                      const { data: profs } = await admin
-                        .from('profiles')
-                        .select('id, first_name, last_name')
-                        .in('id', partTimeOverIds)
-                      const ptNames = (profs || []).map(
-                        (p: any) => `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee'
-                      )
-                      return {
-                        success: false,
-                        statusCode: 400,
-                        error: `Max 6 hours per day for Part Time assignee(s): ${ptNames.join(', ')}.`,
-                      }
-                    }
-                  }
-
-                  // Server-side daily capacity check (6h/day Part Time, 8h/day others on Start Date / Due Date)
-                  const targetDates = getTargetTaskDates(input.start_date, input.due_date)
-                  if (targetDates.length > 0 && parsedEstimatedHours > 0) {
-                    const availability = await computeAssigneesDailyBookedHours(
-                      admin,
-                      uniqueAssignees,
-                      input.start_date,
-                      input.due_date
-                    )
-
-                    const overloadedIds = uniqueAssignees.filter((uid) => {
-                      const info = availability[uid]
-                      return info && parsedEstimatedHours > info.remainingHours + 1e-9
-                    })
-
-                    if (overloadedIds.length > 0) {
-                      const { data: profs } = await admin
-                        .from('profiles')
-                        .select('id, first_name, last_name')
-                        .in('id', overloadedIds)
-
-                      const nameMap = new Map<string, string>()
-                      ;(profs || []).forEach((p: any) => {
-                        nameMap.set(p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee')
-                      })
-
-                      const details = overloadedIds.map((uid) => {
-                        const name = nameMap.get(uid) || 'Employee'
-                        const rem = availability[uid]?.remainingHours ?? 0
-                        return `${name} (${rem}h left)`
-                      })
-
-                      return {
-                        success: false,
-                        statusCode: 400,
-                        error: `Estimated hours (${parsedEstimatedHours}h) exceed remaining daily capacity for: ${details.join(', ')}.`,
-                      }
                     }
                   }
                 }
@@ -1245,13 +1178,9 @@ async function generateTaskId(): Promise<string> {
                   if (Number.isNaN(nextHours) || nextHours < 0) {
                     return { success: false, error: 'Estimated hours must be a valid non-negative number.' }
                   }
-                  const prevHours = Number(existingTask?.estimated_hours ?? 0)
-                  if (nextHours > DAILY_WORKING_HOURS_LIMIT && nextHours !== prevHours) {
-                    return { success: false, error: 'Max 8 hours per day' }
-                  }
                 }
 
-                // Resolve target assignees and validate active status + per-employee daily capacity before persisting edits
+                // Resolve target assignees and validate active status before persisting edits
                 const uniqueAssignees = input.assignees ? Array.from(new Set(input.assignees)) : null
                 if (uniqueAssignees && uniqueAssignees.length > 0) {
                   const validation = await validateActiveEmployees(uniqueAssignees, admin)
@@ -1259,89 +1188,6 @@ async function generateTaskId(): Promise<string> {
                     return {
                       success: false,
                       error: `Cannot assign task to inactive or deactivated employee(s): ${validation.inactiveNames.join(', ')}.`,
-                    }
-                  }
-                }
-
-                let targetAssignees = uniqueAssignees
-                const shouldCheckCapacity =
-                  uniqueAssignees !== null ||
-                  input.estimated_hours !== undefined ||
-                  input.start_date !== undefined ||
-                  input.due_date !== undefined
-
-                if (shouldCheckCapacity) {
-                  if (targetAssignees === null) {
-                    const { data: existingAssignees } = await admin
-                      .from('task_assignees')
-                      .select('user_id')
-                      .eq('task_id', input.id)
-                    targetAssignees = Array.from(
-                      new Set((existingAssignees || []).map((a: any) => a?.user_id).filter(Boolean))
-                    )
-                  }
-
-                  const effectiveHours =
-                    input.estimated_hours !== undefined && input.estimated_hours !== null
-                      ? Number(input.estimated_hours)
-                      : Number(existingTask?.estimated_hours ?? 0)
-                  const effectiveStartDate =
-                    input.start_date !== undefined ? input.start_date : existingTask?.start_date
-                  const effectiveDueDate =
-                    input.due_date !== undefined ? input.due_date : existingTask?.due_date
-
-                  if (targetAssignees.length > 0 && effectiveHours > 0) {
-                    const empTypeMap = await fetchEmployeeEmploymentTypes(admin, targetAssignees)
-                    const partTimeOverIds = targetAssignees.filter((uid) => {
-                      const empType = empTypeMap.get(uid)
-                      return isPartTimeEmployment(empType) && effectiveHours > getDailyWorkingHoursLimit(empType) + 1e-9
-                    })
-                    if (partTimeOverIds.length > 0) {
-                      const { data: profs } = await admin
-                        .from('profiles')
-                        .select('id, first_name, last_name')
-                        .in('id', partTimeOverIds)
-                      const ptNames = (profs || []).map(
-                        (p: any) => `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee'
-                      )
-                      return {
-                        success: false,
-                        error: `Max 6 hours per day for Part Time assignee(s): ${ptNames.join(', ')}.`,
-                      }
-                    }
-
-                    const targetDates = getTargetTaskDates(effectiveStartDate, effectiveDueDate)
-                    if (targetDates.length > 0) {
-                      const availability = await computeAssigneesDailyBookedHours(
-                        admin,
-                        targetAssignees,
-                        effectiveStartDate,
-                        effectiveDueDate,
-                        input.id
-                      )
-                      const overloadedIds = targetAssignees.filter((uid) => {
-                        const info = availability[uid]
-                        return info && effectiveHours > info.remainingHours + 1e-9
-                      })
-                      if (overloadedIds.length > 0) {
-                        const { data: profs } = await admin
-                          .from('profiles')
-                          .select('id, first_name, last_name')
-                          .in('id', overloadedIds)
-                        const nameMap = new Map<string, string>()
-                        ;(profs || []).forEach((p: any) => {
-                          nameMap.set(p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee')
-                        })
-                        const details = overloadedIds.map((uid) => {
-                          const name = nameMap.get(uid) || 'Employee'
-                          const rem = availability[uid]?.remainingHours ?? 0
-                          return `${name} (${rem}h left)`
-                        })
-                        return {
-                          success: false,
-                          error: `Estimated hours (${effectiveHours}h) exceed remaining daily capacity for: ${details.join(', ')}.`,
-                        }
-                      }
                     }
                   }
                 }

@@ -9,17 +9,9 @@ import { Label } from '@/components/ui/label'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Task, TaskStatus, TaskPriority } from '@/types/project-management'
 import { AssignableEmployee } from '@/lib/actions/team'
-import { createTaskAction, updateTaskAction, toggleTaskChecklistItemAction, getAssigneesDailyBookedHoursAction } from '@/lib/actions/tasks'
+import { createTaskAction, updateTaskAction, toggleTaskChecklistItemAction } from '@/lib/actions/tasks'
 import { getProjectMembers } from '@/lib/actions/projects'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
-import {
-  DAILY_WORKING_HOURS_LIMIT,
-  PART_TIME_DAILY_WORKING_HOURS_LIMIT,
-  formatRemainingHoursBadge,
-  getDailyWorkingHoursLimit,
-  roundHours,
-  type MemberAvailabilityInfo,
-} from '@/lib/utils/task-hours'
 import { getDraft, saveDraft, clearDraft } from '@/lib/utils/draft-storage'
 import { toast } from 'sonner'
 import { Loader2, Check, User, CheckSquare, Plus, X, Pencil, Trash2, Calendar, ChevronRight, ArrowRight, ArrowLeft } from 'lucide-react'
@@ -112,8 +104,6 @@ export function TaskFormModal({
   )
   const [projectEmployees, setProjectEmployees] = useState<AssignableEmployee[]>([])
   const [loadingProjectMembers, setLoadingProjectMembers] = useState(false)
-  const [dailyBookedByMember, setDailyBookedByMember] = useState<Record<string, MemberAvailabilityInfo>>({})
-  const [blockedAssigneeMsg, setBlockedAssigneeMsg] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isOpen) return
@@ -181,47 +171,6 @@ export function TaskFormModal({
       cancelled = true
     }
   }, [isOpen, projectId, employees, isReadOnly])
-
-  // Fetch daily booked hours for project members whenever dates or members change
-  useEffect(() => {
-    if (!isOpen || isReadOnly) return
-    if (!startDate && !dueDate) {
-      setDailyBookedByMember({})
-      return
-    }
-    const candidateIds = Array.from(
-      new Set([
-        ...projectEmployees.map((e) => e.id),
-        ...selectedAssignees,
-      ].filter(Boolean))
-    )
-    if (candidateIds.length === 0) {
-      setDailyBookedByMember({})
-      return
-    }
-
-    let cancelled = false
-    getAssigneesDailyBookedHoursAction({
-      userIds: candidateIds,
-      startDate: startDate || null,
-      dueDate: dueDate || null,
-      excludeTaskId: taskToEdit?.id,
-    })
-      .then((res) => {
-        if (!cancelled && res.success) {
-          setDailyBookedByMember(res.data || {})
-        }
-      })
-      .catch(() => {})
-
-    return () => {
-      cancelled = true
-    }
-  }, [isOpen, isReadOnly, startDate, dueDate, projectEmployees, selectedAssignees, taskToEdit?.id])
-
-  useEffect(() => {
-    setBlockedAssigneeMsg(null)
-  }, [startDate, dueDate, estimatedHours, selectedAssignees])
 
   // Execution Checklist state
   const [checklist, setChecklist] = useState<Array<{ id: string; title: string; is_completed: boolean; order_index: number; due_date?: string | null }>>(
@@ -456,75 +405,6 @@ export function TaskFormModal({
     setEditingChecklistDate('')
   }
 
-  const parsedEstimatedHours = estimatedHours.trim() === '' ? 0 : parseFloat(estimatedHours)
-  const initialEstimatedHoursStr = taskToEdit?.estimated_hours ? String(taskToEdit.estimated_hours) : ''
-
-  const effectiveDailyHoursLimit = useMemo(() => {
-    let limit = DAILY_WORKING_HOURS_LIMIT
-    for (const uid of selectedAssignees) {
-      const emp =
-        projectEmployees.find((e) => e.id === uid) ||
-        employees.find((e) => e.id === uid)
-      const empType = emp?.employment_type ?? dailyBookedByMember[uid]?.employmentType ?? null
-      const memberLimit = dailyBookedByMember[uid]?.dailyLimitHours ?? getDailyWorkingHoursLimit(empType)
-      if (memberLimit < limit) limit = memberLimit
-    }
-    return limit
-  }, [selectedAssignees, projectEmployees, employees, dailyBookedByMember])
-
-  const dailyLimitErrorMessage =
-    effectiveDailyHoursLimit === PART_TIME_DAILY_WORKING_HOURS_LIMIT
-      ? 'Max 6 hours per day for Part Time employees'
-      : `Max ${effectiveDailyHoursLimit} hours per day`
-
-  const isEstimatedHoursOverLimit =
-    !isReadOnly &&
-    estimatedHours.trim() !== '' &&
-    !Number.isNaN(parsedEstimatedHours) &&
-    parsedEstimatedHours > effectiveDailyHoursLimit &&
-    (!isEditing || estimatedHours !== initialEstimatedHoursStr || effectiveDailyHoursLimit < DAILY_WORKING_HOURS_LIMIT)
-
-  const memberAvailability = useMemo<Record<string, MemberAvailabilityInfo> | undefined>(() => {
-    if (isReadOnly || (!startDate && !dueDate) || Object.keys(dailyBookedByMember).length === 0) {
-      return undefined
-    }
-    const entered = !Number.isNaN(parsedEstimatedHours) && parsedEstimatedHours > 0 ? parsedEstimatedHours : 0
-    const next: Record<string, MemberAvailabilityInfo> = {}
-    for (const [uid, info] of Object.entries(dailyBookedByMember)) {
-      const exceedsLimit = entered > info.remainingHours + 1e-9
-      next[uid] = {
-        ...info,
-        afterTaskRemainingHours: Math.max(0, roundHours(info.remainingHours - entered)),
-        exceedsLimit,
-      }
-    }
-    return next
-  }, [isReadOnly, startDate, dueDate, dailyBookedByMember, parsedEstimatedHours])
-
-  const overLimitAssignees = useMemo(() => {
-    if (!memberAvailability) return []
-    return selectedAssignees
-      .filter((uid) => memberAvailability[uid]?.exceedsLimit)
-      .map((uid) => {
-        const emp =
-          projectEmployees.find((e) => e.id === uid) ||
-          employees.find((e) => e.id === uid)
-        const name = emp?.name || 'Selected member'
-        const remaining = memberAvailability[uid]?.remainingHours ?? 0
-        return { uid, name, remaining }
-      })
-  }, [memberAvailability, selectedAssignees, projectEmployees, employees])
-
-  const assigneeLimitWarning = useMemo(() => {
-    if (overLimitAssignees.length > 0) {
-      const details = overLimitAssignees
-        .map((a) => `${a.name} (${formatRemainingHoursBadge(a.remaining)})`)
-        .join(', ')
-      return `Estimated hours (${parsedEstimatedHours}h) exceed remaining daily capacity for ${details}.`
-    }
-    return blockedAssigneeMsg
-  }, [overLimitAssignees, parsedEstimatedHours, blockedAssigneeMsg])
-
   const handleNextStep = () => {
     if (!isReadOnly) {
       const trimmedTitle = title.trim()
@@ -534,14 +414,6 @@ export function TaskFormModal({
       }
       if (!projectId) {
         toast.error('Please select a project.')
-        return
-      }
-      if (isEstimatedHoursOverLimit) {
-        toast.error(dailyLimitErrorMessage)
-        return
-      }
-      if (overLimitAssignees.length > 0 && assigneeLimitWarning) {
-        toast.error(assigneeLimitWarning)
         return
       }
     }
@@ -599,18 +471,6 @@ export function TaskFormModal({
     if (!projectId) {
       setCurrentStep(1)
       toast.error('Please select a project.')
-      return
-    }
-
-    if (isEstimatedHoursOverLimit) {
-      setCurrentStep(1)
-      toast.error(dailyLimitErrorMessage)
-      return
-    }
-
-    if (overLimitAssignees.length > 0 && assigneeLimitWarning) {
-      setCurrentStep(1)
-      toast.error(assigneeLimitWarning)
       return
     }
 
@@ -927,8 +787,7 @@ export function TaskFormModal({
                     type="number"
                     step="0.5"
                     min="0"
-                    max={effectiveDailyHoursLimit}
-                    placeholder={`e.g. ${effectiveDailyHoursLimit}`}
+                    placeholder="e.g. 8"
                     value={estimatedHours}
                     onChange={(e) => {
                       const val = e.target.value
@@ -937,15 +796,9 @@ export function TaskFormModal({
                     readOnly={isReadOnly}
                     className={cn(
                       "h-9 sm:h-9.5 bg-background border-border",
-                      isEstimatedHoursOverLimit && "border-destructive focus-visible:border-destructive",
                       isReadOnly && "cursor-default bg-muted/20 border-border/40 text-foreground focus-visible:ring-0 focus-visible:border-border/40"
                     )}
                   />
-                  {isEstimatedHoursOverLimit && (
-                    <p className="text-[11px] font-medium text-destructive leading-tight">
-                      {dailyLimitErrorMessage}
-                    </p>
-                  )}
                 </div>
 
                 <div className="space-y-1 sm:col-span-1 lg:col-span-2">
@@ -955,7 +808,7 @@ export function TaskFormModal({
                   <DatePicker
                     value={startDate}
                     onChange={setStartDate}
-                    displayFormat="DD MMM YYYY"
+                    displayFormat="DD/MM/YYYY"
                     placeholder={isReadOnly ? "Unset" : "Select date"}
                     disabled={isReadOnly}
                     className={cn("h-9 sm:h-9.5 text-xs sm:text-sm bg-background border-border", isReadOnly && "cursor-default opacity-90")}
@@ -991,12 +844,6 @@ export function TaskFormModal({
                     employees={isReadOnly ? employees : projectEmployees}
                     selectedAssignees={selectedAssignees}
                     onChange={setSelectedAssignees}
-                    memberAvailability={memberAvailability}
-                    onBlockedSelect={(emp, info) => {
-                      const msg = `${emp.name} only has ${formatRemainingHoursBadge(info.remainingHours)} on this date (cannot assign ${parsedEstimatedHours}h).`
-                      setBlockedAssigneeMsg(msg)
-                      toast.error(msg)
-                    }}
                     disabled={isReadOnly || !projectId}
                     placeholder={
                       !projectId
@@ -1007,11 +854,6 @@ export function TaskFormModal({
                     }
                     taskAssigneesFallback={taskToEdit?.assignees}
                   />
-                  {assigneeLimitWarning && (
-                    <p className="text-[11px] font-medium text-destructive leading-tight">
-                      {assigneeLimitWarning}
-                    </p>
-                  )}
                 </div>
               </div>
             </div>
@@ -1100,7 +942,7 @@ export function TaskFormModal({
                         value={newChecklistDate}
                         onChange={setNewChecklistDate}
                         placeholder="Due date (opt)"
-                        displayFormat="DD MMM YYYY"
+                        displayFormat="DD/MM/YYYY"
                         className="h-9 sm:h-9.5 text-xs bg-background border-border/80 rounded-md"
                         isClearable
                       />
@@ -1180,7 +1022,7 @@ export function TaskFormModal({
                                   value={editingChecklistDate}
                                   onChange={setEditingChecklistDate}
                                   placeholder="Due date"
-                                  displayFormat="DD MMM YYYY"
+                                  displayFormat="DD/MM/YYYY"
                                   className="h-7 text-xs bg-background border-border/80 rounded-md"
                                   isClearable
                                 />
