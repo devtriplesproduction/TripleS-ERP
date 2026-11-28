@@ -148,7 +148,7 @@ export function EmployeeReportCard({ employee, onClick }: EmployeeReportCardProp
         {/* Right: Active percentage & Exact Active Time */}
         <div className="text-right shrink-0">
           <div className={cn(
-            "text-xl sm:text-2xl font-extrabold tracking-tight leading-none font-sans",
+            "text-xl sm:text-2xl font-semibold tracking-tight leading-none font-sans",
             isNeutralMuted ? "text-muted-foreground" : "text-foreground"
           )}>
             {activePct}%

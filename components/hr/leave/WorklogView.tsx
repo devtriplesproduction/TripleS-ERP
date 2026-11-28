@@ -4,12 +4,14 @@ import { useState, useEffect } from "react"
 import {
   Loader2,
   Clock,
+  ChevronDown,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Pagination } from "@/components/ui/pagination"
 import { useUrlPagination } from "@/hooks/useUrlPagination"
 import { toast } from "sonner"
 import { getWorklogDataAction, WorklogData } from "@/lib/actions/worklog"
+import { cn } from "@/lib/utils"
 
 interface WorklogViewProps {
   selectedMonth: number
@@ -19,6 +21,8 @@ interface WorklogViewProps {
 export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
   const [data, setData] = useState<WorklogData | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [expandedEmpId, setExpandedEmpId] = useState<string | null>(null)
+  const [avgMode, setAvgMode] = useState<'employee' | 'company'>('employee')
 
   const { page, pageSize, setPage, setPageSize, resetPage, hydrated } = useUrlPagination({
     defaultPageSize: 10,
@@ -47,6 +51,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
 
   // Reset to page 1 when month or year changes
   useEffect(() => {
+    setExpandedEmpId(null)
     if (!hydrated) return
     resetPage()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,48 +207,186 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                   .slice(0, 2)
                   .toUpperCase()
 
+                const isExpanded = expandedEmpId === emp.id
+
                 return (
-                  <div
-                    key={emp.id}
-                    className="flex items-center gap-3 sm:gap-4 py-3 sm:py-3.5 hover:bg-muted/20 px-2 rounded-xl transition-colors group"
-                  >
-                    {/* Left: Avatar & Name */}
-                    <div className="flex items-center gap-3 w-44 sm:w-56 shrink-0 min-w-0">
-                      <Avatar className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 border border-border/80">
-                        <AvatarImage src={emp.profilePhoto || ""} alt={emp.name} />
-                        <AvatarFallback className="text-xs font-semibold bg-secondary text-foreground">
-                          {initials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                          {emp.name}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground truncate">
-                          {emp.department && emp.department !== '—' ? emp.department : emp.jobTitle}
+                  <div key={emp.id} className="transition-colors">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onClick={() => setExpandedEmpId((prev) => (prev === emp.id ? null : emp.id))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault()
+                          setExpandedEmpId((prev) => (prev === emp.id ? null : emp.id))
+                        }
+                      }}
+                      className="flex items-center gap-3 sm:gap-4 py-3 sm:py-3.5 hover:bg-muted/20 px-2 rounded-xl transition-colors group cursor-pointer select-none"
+                    >
+                      {/* Left: Avatar & Name */}
+                      <div className="flex items-center gap-3 w-44 sm:w-56 shrink-0 min-w-0">
+                        <Avatar className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 border border-border/80">
+                          <AvatarImage src={emp.profilePhoto || ""} alt={emp.name} />
+                          <AvatarFallback className="text-xs font-semibold bg-secondary text-foreground">
+                            {initials}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                            {emp.name}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground truncate">
+                            {emp.department && emp.department !== '—' ? emp.department : emp.jobTitle}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Middle: Progress Bar */}
-                    <div className="flex-1 min-w-[70px] sm:min-w-[120px] h-2 bg-secondary/70 dark:bg-zinc-800/80 rounded-full overflow-hidden relative">
-                      <div
-                        className="h-full bg-foreground rounded-full transition-all duration-500"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, emp.percentage))}%`
-                        }}
+                      {/* Middle: Progress Bar */}
+                      <div className="flex-1 min-w-[70px] sm:min-w-[120px] h-2 bg-secondary/70 dark:bg-zinc-800/80 rounded-full overflow-hidden relative">
+                        <div
+                          className="h-full bg-foreground rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, emp.percentage))}%`
+                          }}
+                        />
+                      </div>
+
+                      {/* Right: Percentage */}
+                      <div className="w-14 sm:w-16 text-right text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
+                        {emp.percentage.toFixed(1)}%
+                      </div>
+
+                      {/* Right: Total Approved Hours */}
+                      <div className="w-20 sm:w-24 text-right text-xs sm:text-sm font-sans tabular-nums font-bold text-foreground shrink-0">
+                        {emp.approvedHours.toFixed(1)} hrs
+                      </div>
+
+                      {/* Expand Chevron */}
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200",
+                          isExpanded && "rotate-180 text-foreground"
+                        )}
                       />
                     </div>
 
-                    {/* Right: Percentage */}
-                    <div className="w-14 sm:w-16 text-right text-xs font-mono font-medium text-muted-foreground shrink-0">
-                      {emp.percentage.toFixed(1)}%
-                    </div>
+                    {isExpanded && (
+                      <div className="px-2 pb-3 pt-1 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-muted-foreground">
+                            {avgMode === "employee"
+                              ? "Calculated on employee's worked days"
+                              : "Calculated on company working days (incl. worked Sundays & holidays)"}
+                          </span>
+                          <div
+                            role="tablist"
+                            aria-label="Average calculation mode"
+                            className="inline-flex p-0.5 glass rounded-lg border border-border/60 shrink-0"
+                          >
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={avgMode === "employee"}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setAvgMode("employee")
+                              }}
+                              className={cn(
+                                "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap",
+                                avgMode === "employee"
+                                  ? "glass-active font-semibold text-foreground"
+                                  : "text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              Employee Active
+                            </button>
+                            <button
+                              type="button"
+                              role="tab"
+                              aria-selected={avgMode === "company"}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setAvgMode("company")
+                              }}
+                              className={cn(
+                                "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap",
+                                avgMode === "company"
+                                  ? "glass-active font-semibold text-foreground"
+                                  : "text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              Company Active
+                            </button>
+                          </div>
+                        </div>
 
-                    {/* Right: Total Approved Hours */}
-                    <div className="w-20 sm:w-24 text-right text-xs sm:text-sm font-mono font-bold text-foreground shrink-0">
-                      {emp.approvedHours.toFixed(1)} hrs
-                    </div>
+                        {(() => {
+                          const dailyAvg = avgMode === "company" ? emp.companyDailyAverageHours : emp.dailyAverageHours
+                          const weeklyAvg = avgMode === "company" ? emp.companyWeeklyAverageHours : emp.weeklyAverageHours
+                          const monthlyAvg = avgMode === "company" ? emp.companyMonthlyAverageHours : emp.monthlyAverageHours
+                          const daysCount = avgMode === "company" ? emp.companyActiveDays : emp.activeDays
+                          const weeksCount = avgMode === "company" ? emp.companyActiveWeeks : emp.activeWeeks
+                          const monthsCount = avgMode === "company" ? emp.companyActiveMonths : emp.activeMonths
+                          const dayLabel = avgMode === "company" ? "working" : "active"
+
+                          return (
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div className="rounded-lg border border-border/50 bg-card/80 px-3.5 py-2.5">
+                                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                                  Daily Average
+                                </span>
+                                <div className="flex items-baseline gap-1 mt-1">
+                                  <span className="text-lg font-bold text-foreground font-sans tabular-nums">
+                                    {dailyAvg.toFixed(1)}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">hrs / day</span>
+                                </div>
+                                <span className="text-[11px] text-muted-foreground/80 block mt-0.5">
+                                  {daysCount > 0
+                                    ? `Across ${daysCount} ${dayLabel} ${daysCount === 1 ? "day" : "days"}`
+                                    : `No ${dayLabel} days in month`}
+                                </span>
+                              </div>
+
+                              <div className="rounded-lg border border-border/50 bg-card/80 px-3.5 py-2.5">
+                                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                                  Weekly Average
+                                </span>
+                                <div className="flex items-baseline gap-1 mt-1">
+                                  <span className="text-lg font-bold text-foreground font-sans tabular-nums">
+                                    {weeklyAvg.toFixed(1)}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">hrs / week</span>
+                                </div>
+                                <span className="text-[11px] text-muted-foreground/80 block mt-0.5">
+                                  {weeksCount > 0
+                                    ? `Across ${weeksCount} ${dayLabel} ${weeksCount === 1 ? "week" : "weeks"}`
+                                    : `No ${dayLabel} weeks in month`}
+                                </span>
+                              </div>
+
+                              <div className="rounded-lg border border-border/50 bg-card/80 px-3.5 py-2.5">
+                                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
+                                  Monthly Average
+                                </span>
+                                <div className="flex items-baseline gap-1 mt-1">
+                                  <span className="text-lg font-bold text-foreground font-sans tabular-nums">
+                                    {monthlyAvg.toFixed(1)}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">hrs / month</span>
+                                </div>
+                                <span className="text-[11px] text-muted-foreground/80 block mt-0.5">
+                                  {monthsCount > 0
+                                    ? `Across ${monthsCount} ${dayLabel} ${monthsCount === 1 ? "month" : "months"}`
+                                    : `No ${dayLabel} months recorded`}
+                                </span>
+                              </div>
+                            </div>
+                          )
+                        })()}
+                      </div>
+                    )}
                   </div>
                 )
               })}

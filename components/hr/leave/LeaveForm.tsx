@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
-import { formatHoursMinutes } from "@/lib/utils/time"
+import { formatHoursMinutes, getWorkPolicy } from "@/lib/utils/time"
 import { getTodayIST } from "@/lib/utils/date"
 import { cn } from "@/lib/utils"
 
@@ -18,6 +18,7 @@ import { submitLeaveAction } from "@/actions/leave.actions"
 export function LeaveForm({ 
   onCancel, 
   currentEmployeeId, 
+  employmentType = null,
   onSuccess, 
   initialStatus = "Pending HR", 
   compOffBalance = 0,
@@ -26,12 +27,14 @@ export function LeaveForm({
 }: { 
   onCancel: () => void, 
   currentEmployeeId: string, 
+  employmentType?: string | null,
   onSuccess: (leave: any) => void, 
   initialStatus?: string, 
   compOffBalance?: number,
   initialRequestType?: string,
   initialLeaveType?: string
 }) {
+  const workPolicy = getWorkPolicy(employmentType)
   const [requestType, setRequestType] = useState(initialRequestType)
   const [leaveType, setLeaveType] = useState(initialLeaveType)
   const [duration, setDuration] = useState("Full Day")
@@ -41,6 +44,13 @@ export function LeaveForm({
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const supabase = createClient()
+
+  // Enforce Full Day duration for employment types without half-day support (e.g., Part Time)
+  useEffect(() => {
+    if (!workPolicy.halfDaySupported && duration !== "Full Day") {
+      setDuration("Full Day")
+    }
+  }, [workPolicy.halfDaySupported, duration])
 
   // Clear unsaved file if switching away from Sick Leave or if switching to WFH
   useEffect(() => {
@@ -112,11 +122,11 @@ export function LeaveForm({
       const diffTime = Math.abs(eDate.getTime() - sDate.getTime());
       let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
       
-      if (duration === 'Half Day') {
+      if (workPolicy.halfDaySupported && duration === 'Half Day') {
         diffDays = 0.5;
       }
       
-      const requiredHours = diffDays * 8;
+      const requiredHours = diffDays * workPolicy.compOffDayHours;
       if (compOffBalance < requiredHours) {
         toast.error(`Insufficient Comp Off balance. Required: ${requiredHours}h (${diffDays} day${diffDays > 1 ? 's' : ''}), Available: ${formatHoursMinutes(compOffBalance)}.`);
         return;
@@ -208,9 +218,9 @@ export function LeaveForm({
                 <SelectContent>
                   <SelectItem value="Casual Leave">Casual Leave</SelectItem>
                   <SelectItem value="Sick Leave">Sick Leave</SelectItem>
-                  {compOffBalance >= 8 && (
+                  {compOffBalance >= workPolicy.compOffDayHours && (
                     <SelectItem value="Compensatory Off">
-                      Compensatory Off ({formatHoursMinutes(compOffBalance)} • {Math.floor(compOffBalance / 8)} {Math.floor(compOffBalance / 8) === 1 ? 'day' : 'days'} available)
+                      Compensatory Off ({formatHoursMinutes(compOffBalance)} • {Math.floor(compOffBalance / workPolicy.compOffDayHours)} {Math.floor(compOffBalance / workPolicy.compOffDayHours) === 1 ? 'day' : 'days'} available)
                     </SelectItem>
                   )}
                   <SelectItem value="Unpaid Leave">Unpaid Leave</SelectItem>
@@ -225,15 +235,23 @@ export function LeaveForm({
           <Label className="flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground">
             <Clock className="w-4 h-4 text-muted-foreground shrink-0" /> {requestType === 'WFH' ? 'WFH Duration' : 'Leave Duration'}
           </Label>
-          <Select value={duration} onValueChange={(val) => val && setDuration(val)}>
+          <Select value={workPolicy.halfDaySupported ? duration : "Full Day"} onValueChange={(val) => val && setDuration(val)}>
             <SelectTrigger className="w-full bg-background border-border h-10 text-xs sm:text-sm">
               <SelectValue placeholder="Select Duration" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Full Day">Full Day</SelectItem>
-              <SelectItem value="Half Day">Half Day</SelectItem>
+              <SelectItem value="Full Day">Full Day{workPolicy.isPartTime ? ` (${workPolicy.standardHours}h)` : ''}</SelectItem>
+              {workPolicy.halfDaySupported && (
+                <SelectItem value="Half Day">Half Day</SelectItem>
+              )}
             </SelectContent>
           </Select>
+          {!workPolicy.halfDaySupported && (
+            <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0 text-violet-500" />
+              Half-day leave/WFH is disabled for Part Time employees (Full Day = {workPolicy.standardHours}h).
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

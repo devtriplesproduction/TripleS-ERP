@@ -147,6 +147,7 @@ export function LeaveClientPage({
   canApprove,
   isSuperAdmin = false,
   currentEmployeeId,
+  employmentType = null,
   isHR = false,
   initialCompOffOverview = null,
 }: any) {
@@ -395,6 +396,7 @@ export function LeaveClientPage({
           <LeaveForm
             onCancel={() => setShowForm(false)}
             currentEmployeeId={currentEmployeeId}
+            employmentType={employmentType}
             compOffBalance={compOffBalance}
             initialStatus={isHR ? "Pending Admin" : "Pending HR"}
             onSuccess={(newLeave) => {
@@ -598,7 +600,7 @@ export function LeaveClientPage({
               <div className="h-10 px-2.5 sm:px-3 rounded-xl border border-border/80 bg-muted/40 dark:bg-[#141416] flex items-center gap-1.5 text-xs text-muted-foreground shrink-0 shadow-xs">
                 <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                 <span>
-                  Comp-Off: <strong className="font-semibold text-foreground">{formatCompOffBalance(compOffBalance * 60)}</strong>
+                  Comp-Off: <strong className="font-semibold text-foreground">{formatCompOffBalance(compOffBalance * 60, employmentType)}</strong>
                 </span>
               </div>
             )}

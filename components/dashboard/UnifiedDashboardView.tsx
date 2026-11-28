@@ -10,13 +10,14 @@ import {
   DASHBOARD_VIEW_META,
   getDashboardAccessConfig,
 } from '@/config/dashboard'
+import { canAccessAccounting } from '@/config/rbac'
 import { Project, Task } from '@/types/project-management'
 import { AccountingDashboardData } from '@/types/accounting'
 import { PageHeader } from '@/components/PageHeader'
 import { DashboardAnnouncementReader } from '@/components/announcements/DashboardAnnouncementReader'
 import { DashboardMyTasks } from '@/components/dashboard/DashboardMyTasks'
 import { DashboardMyProjects } from '@/components/dashboard/DashboardMyProjects'
-import { AdminDashboardView } from '@/components/dashboard/AdminDashboardView'
+import { AdminDashboardView, type DashboardTimeTrackingSummary } from '@/components/dashboard/AdminDashboardView'
 import { HodDevelopmentDashboardView } from '@/components/dashboard/HodDevelopmentDashboardView'
 import { HRDashboardView } from '@/components/dashboard/HRDashboardView'
 import { EmployeeDashboardView } from '@/components/dashboard/EmployeeDashboardView'
@@ -88,6 +89,7 @@ interface UnifiedDashboardViewProps {
   allTasks?: Task[]
   assignableEmployees?: AssignableEmployee[]
   todayEODs?: any[]
+  todayTimeTracking?: DashboardTimeTrackingSummary[]
   topContributorData: any
   accountingData: AccountingDashboardData
   clients?: Client[]
@@ -108,6 +110,7 @@ interface UnifiedDashboardViewProps {
 }
 
 const VIEW_ICONS: Record<DashboardView, React.ComponentType<{ className?: string }>> = {
+  ADMIN: ShieldCheck,
   DEVELOPER: Code2,
   CONTENT: FileText,
   ACCOUNTING: Landmark,
@@ -123,6 +126,7 @@ export function UnifiedDashboardView({
   allTasks = [],
   assignableEmployees = [],
   todayEODs = [],
+  todayTimeTracking = [],
   topContributorData,
   accountingData,
   clients = [],
@@ -142,7 +146,13 @@ export function UnifiedDashboardView({
   initialTab,
 }: UnifiedDashboardViewProps) {
   const dashboardConfig = useMemo(() => getDashboardAccessConfig(user), [user])
-  const effectiveAllowedViews = allowedViews ?? dashboardConfig.allowedViews
+  const effectiveAllowedViews = useMemo(
+    () =>
+      (allowedViews ?? dashboardConfig.allowedViews).filter(
+        (view) => view !== 'ACCOUNTING' || canAccessAccounting(user)
+      ),
+    [allowedViews, dashboardConfig.allowedViews, user]
+  )
   const effectiveDefaultView = defaultView ?? dashboardConfig.defaultView
   const effectiveShowSwitcher =
     (showViewSwitcher ?? dashboardConfig.showSwitcher) && effectiveAllowedViews.length > 1
@@ -240,31 +250,37 @@ export function UnifiedDashboardView({
         </div>
       ) : null}
 
-      {/* 1. DEVELOPER / ADMIN OS DASHBOARD VIEW */}
+      {/* 0. ADMIN VIEW */}
+      {effectiveAllowedViews.includes('ADMIN') && activeDashboardTab === 'ADMIN' && isAdmin && (
+        <div className="animate-in fade-in duration-200">
+          <AdminDashboardView
+            user={user}
+            announcements={announcements}
+            adminAnnouncements={adminAnnouncements}
+            myProjects={myProjects}
+            allProjects={allProjects}
+            taskData={taskData}
+            allTasks={allTasks}
+            assignableEmployees={assignableEmployees}
+            todayEODs={todayEODs}
+            todayTimeTracking={todayTimeTracking}
+            topContributorData={topContributorData}
+            clients={clients}
+            contentItems={contentItems}
+          />
+        </div>
+      )}
+
+      {/* 1. DEVELOPER / HOD / HR / EMPLOYEE DASHBOARD VIEW */}
       {effectiveAllowedViews.includes('DEVELOPER') && activeDashboardTab === 'DEVELOPER' && (
-        isAdmin ? (
-          <div className="animate-in fade-in duration-200">
-            <AdminDashboardView
-              user={user}
-              announcements={announcements}
-              adminAnnouncements={adminAnnouncements}
-              myProjects={myProjects}
-              allProjects={allProjects}
-              taskData={taskData}
-              allTasks={allTasks}
-              assignableEmployees={assignableEmployees}
-              todayEODs={todayEODs}
-              topContributorData={topContributorData}
-              clients={clients}
-            />
-          </div>
-        ) : isDevHod ? (
+        isAdmin || isDevHod ? (
           <div className="animate-in fade-in duration-200">
             <HodDevelopmentDashboardView
               user={user}
               projects={allProjects.length > 0 ? allProjects : myProjects}
               tasks={allTasks}
               employees={assignableEmployees}
+              hideHeader={isAdmin}
             />
           </div>
         ) : isHR ? (
@@ -317,7 +333,7 @@ export function UnifiedDashboardView({
       )}
 
       {/* 3. ACCOUNTING & FINANCIAL DASHBOARD */}
-      {effectiveAllowedViews.includes('ACCOUNTING') && activeDashboardTab === 'ACCOUNTING' && (
+      {canAccessAccounting(user) && effectiveAllowedViews.includes('ACCOUNTING') && activeDashboardTab === 'ACCOUNTING' && (
         <div className="space-y-6 animate-in fade-in duration-200">
           <AccountingDashboardView
             data={accountingData}

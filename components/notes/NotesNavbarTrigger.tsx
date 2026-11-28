@@ -15,7 +15,7 @@ export function NotesNavbarTrigger() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
-        className="relative p-2 rounded-lg glass text-muted-foreground hover:text-foreground data-[state=open]:text-foreground outline-none cursor-pointer group"
+        className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group"
         aria-label="Personal Notes"
         title="Personal Notes"
       >

@@ -36,7 +36,7 @@ import {
 import { Dropdown } from "@/components/ui/Dropdown"
 import { EmployeePagination } from "@/components/ui/pagination"
 import { cn } from "@/lib/utils"
-import { formatHoursMinutes, formatKolkataDateTime, formatCanonicalDuration, canonicalOfficeHoursToMinutes } from "@/lib/utils/time"
+import { formatHoursMinutes, formatKolkataDateTime, formatCanonicalDuration, canonicalOfficeHoursToMinutes, getWorkPolicy } from "@/lib/utils/time"
 import { formatDateReadable } from "@/lib/utils/date"
 import { format } from "date-fns"
 import {
@@ -233,8 +233,9 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
           return false
         }
 
-        // Eligibility filter
-        if (eligibilityFilter === "ELIGIBLE" && emp.availableHours < 8) return false
+        // Eligibility filter (6h/day for Part Time, 8h/day otherwise)
+        const minHoursForDay = emp.compOffDayHours ?? getWorkPolicy(emp.employment_type).compOffDayHours
+        if (eligibilityFilter === "ELIGIBLE" && emp.availableHours < minHoursForDay) return false
         if (eligibilityFilter === "HAS_BALANCE" && emp.availableHours <= 0) return false
         if (eligibilityFilter === "ZERO" && emp.availableHours > 0) return false
 
@@ -424,7 +425,7 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
             placeholder="Eligibility"
             options={[
               { label: "All Balances", value: "ALL" },
-              { label: "Eligible (≥ 8h)", value: "ELIGIBLE" },
+              { label: "Eligible (≥ 1 day)", value: "ELIGIBLE" },
               { label: "Has Balance (> 0)", value: "HAS_BALANCE" },
               { label: "Zero Balance", value: "ZERO" },
             ]}
@@ -489,7 +490,8 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
                 </tr>
               ) : (
                 paginatedEmployees.map((emp) => {
-                  const isEligible = emp.availableHours >= 8
+                  const dayHours = emp.compOffDayHours ?? getWorkPolicy(emp.employment_type).compOffDayHours
+                  const isEligible = emp.availableHours >= dayHours
 
                   return (
                     <tr
@@ -511,8 +513,13 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
                             <div className="font-semibold text-foreground text-sm truncate group-hover:text-primary transition-colors">
                               {emp.first_name} {emp.last_name}
                             </div>
-                            <div className="text-xs text-muted-foreground truncate">
-                              {emp.job_title}
+                            <div className="text-xs text-muted-foreground truncate flex items-center gap-1.5">
+                              <span className="truncate">{emp.job_title}</span>
+                              {dayHours === 6 && (
+                                <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.2 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20">
+                                  Part Time (6h/d)
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -591,7 +598,8 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
             </div>
           ) : (
             paginatedEmployees.map((emp) => {
-              const isEligible = emp.availableHours >= 8
+              const dayHours = emp.compOffDayHours ?? getWorkPolicy(emp.employment_type).compOffDayHours
+              const isEligible = emp.availableHours >= dayHours
               return (
                 <div
                   key={emp.id}
@@ -729,12 +737,15 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
                     </div>
                     <div className="mt-1">
                       {(() => {
+                        const dayHours =
+                          selectedEmpOverview?.compOffDayHours ??
+                          getWorkPolicy(selectedEmpOverview?.employment_type).compOffDayHours
                         const days =
                           detailData?.balance?.availableDays ??
-                          (selectedEmpOverview ? Math.floor(selectedEmpOverview.availableHours / 8) : 0)
+                          (selectedEmpOverview ? Math.floor(selectedEmpOverview.availableHours / dayHours) : 0)
                         return (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/30">
-                            {days} full {days === 1 ? "day" : "days"}
+                            {days} full {days === 1 ? "day" : "days"} ({dayHours}h/day)
                           </span>
                         )
                       })()}

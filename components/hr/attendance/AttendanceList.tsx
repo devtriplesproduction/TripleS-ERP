@@ -100,10 +100,10 @@ export function AttendanceList({
         icon={CalendarCheck2}
         actions={
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-            <div className="relative flex-1 min-w-[180px] sm:w-[220px] md:w-[260px]">
+            <div className="relative w-full sm:w-[170px] shrink-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
               <Input
-                placeholder="Search by name or ID..."
+                placeholder="Search name or ID..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 className="h-10 pl-9 rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm"

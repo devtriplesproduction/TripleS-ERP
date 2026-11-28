@@ -143,6 +143,8 @@ export interface PayrollItem {
   is_locked: boolean;
   has_payroll_data: boolean;
   metadata?: {
+    employmentType?: string;
+    dailyStandardHours?: number;
     proration?: SalaryProrationDetail;
     deductionsList?: any[];
     dailyBreakdown?: DayPayrollBreakdown[];

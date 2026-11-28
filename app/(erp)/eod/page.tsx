@@ -10,7 +10,8 @@ import { ReviewDashboard } from "@/components/eod/ReviewDashboard"
 import { CalendarDays, FileText, ClipboardList } from "lucide-react"
 import { PageHeader } from "@/components/PageHeader"
 import { countTasks } from "@/lib/utils"
-import { formatOfficeHoursAsHHMM, formatMinutesAsHHMM } from "@/lib/utils/time"
+import { formatOfficeHoursAsHHMM, formatMinutesAsHHMM, calculateExtraMinutes, canonicalOfficeHoursToMinutes, getDayOfWeek } from "@/lib/utils/time"
+import { extractOffboardingDate } from "@/lib/utils/attendance-builder"
 import { RecentEODLogs } from "@/components/eod/RecentEODLogs"
 import { BranchSelectorClient } from "@/components/eod/BranchSelectorClient"
 import { EodTabsClient } from "@/components/eod/EodTabsClient"
@@ -30,11 +31,11 @@ export default async function EODPage({ searchParams }: PageProps) {
   const supabase = await createClient()
 
   // Look up employee onboarding record
-  let user: any = { id: '', first_name: '', last_name: '', employee_id_number: '' }
+  let user: any = { id: '', first_name: '', last_name: '', employee_id_number: '', employment_type: null }
   if (authUser.employee_id) {
     const { data } = await supabase
       .from('employee_onboarding')
-      .select('id, first_name, last_name, employee_id_number, department, designation')
+      .select('id, first_name, last_name, employee_id_number, department, designation, employment_type')
       .eq('employee_id_number', authUser.employee_id)
       .single()
     if (data) user = data
@@ -52,7 +53,7 @@ export default async function EODPage({ searchParams }: PageProps) {
     activeBranches = [{ id: "branch-1", name: "Main Branch" }]
   }
 
-  type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string }
+  type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string; employment_type?: string | null }
   type EODWithEmployee = EODReport & { profiles: EmployeeOption | null }
 
   let history: EODReport[] = []
@@ -63,15 +64,24 @@ export default async function EODPage({ searchParams }: PageProps) {
   let allEmployees: EmployeeOption[] = []
   let allEODs: EODWithEmployee[] = []
   let todayReportsCount = 0
+  let paidHolidayDates: string[] = []
+  let todaySummaryExtraMinutes = 0
 
   // 1. Fetch data for Submit view (Employee, Manager, or HR on submit tab)
   if (activeTab === 'submit') {
     const roleCtx = authUser.role === 'HR' ? 'HR' : 'Employee'
     const targetUserId = authUser.id
-    const { data: h } = await getEODHistory(targetUserId, roleCtx)
+    const [{ data: h }, { count: approvedCount }, { data: holidayRows }] = await Promise.all([
+      getEODHistory(targetUserId, roleCtx),
+      getApprovedEODCount(targetUserId, roleCtx),
+      supabase
+        .from('holidays')
+        .select('date, holiday_type')
+        .eq('holiday_type', 'Paid Holiday'),
+    ])
     history = (h || []) as EODReport[]
-    const { count: approvedCount } = await getApprovedEODCount(targetUserId, roleCtx)
     approvedEodsCount = approvedCount || 0
+    paidHolidayDates = (holidayRows || []).map((row: any) => row.date).filter(Boolean)
 
     const getISTDateString = () =>
       new Intl.DateTimeFormat('en-CA', {
@@ -85,6 +95,14 @@ export default async function EODPage({ searchParams }: PageProps) {
 
     tasksCompleted = todayEOD ? countTasks(todayEOD.tasks_accomplished) : 0
     hoursLogged = todayEOD ? todayEOD.office_hours : 0
+
+    if (todayEOD) {
+      const workedMins = canonicalOfficeHoursToMinutes(Number(hoursLogged))
+      const isSun = getDayOfWeek(todayStr) === 0
+      const isPaidHol = paidHolidayDates.includes(todayStr)
+      const ctx = isSun ? 'sunday' : isPaidHol ? 'paid_holiday' : 'normal'
+      todaySummaryExtraMinutes = calculateExtraMinutes(workedMins, ctx, user.employment_type)
+    }
   }
 
   // 2. Fetch data for Review view (Admin and HR)
@@ -93,45 +111,56 @@ export default async function EODPage({ searchParams }: PageProps) {
     const [{ data: emps }, { data: obList }] = await Promise.all([
       adminSupa
         .from('profiles')
-        .select('id, first_name, last_name, employee_id')
+        .select('id, first_name, last_name, employee_id, deactivated_at')
         .neq('role', 'SUPER_ADMIN')
         .neq('role', 'Admin')
         .neq('first_name', 'admin'),
       adminSupa
         .from('employee_onboarding')
-        .select('employee_id_number, employment_status')
+        .select('employee_id_number, employment_status, deactivated_at, notes, updated_at')
     ])
 
-    const inactiveEmpNumbers = new Set(
-      (obList || [])
-        .filter((o: any) => {
-          const s = (o.employment_status || '').toLowerCase()
-          return s === 'inactive' || s === 'terminated'
-        })
-        .map((o: any) => o.employee_id_number)
-    )
+    const offboardingDateByEmpNum = new Map<string, string | null>()
+    ;(obList || []).forEach((o: any) => {
+      if (o.employee_id_number) {
+        offboardingDateByEmpNum.set(o.employee_id_number, extractOffboardingDate(o))
+      }
+    })
 
-    allEmployees = ((emps || []) as EmployeeOption[]).filter((emp) => {
-      if ((emp as any)?.is_active === false) return false
-      if (emp.employee_id && inactiveEmpNumbers.has(emp.employee_id)) return false
+    const candidateEmployees = ((emps || []) as EmployeeOption[]).filter((emp) => {
       const name = `${emp.first_name || ''} ${emp.last_name || ''}`.trim().toLowerCase()
-      return (
-        name !== 'raviraj ravi' &&
-        name !== 'michael smith'
-      )
+      return name !== 'raviraj ravi' && name !== 'michael smith'
+    })
+
+    const empOffboardDateByProfileId = new Map<string, string | null>()
+    candidateEmployees.forEach((emp: any) => {
+      const offDate =
+        (emp.employee_id ? offboardingDateByEmpNum.get(emp.employee_id) : null) ||
+        (emp.deactivated_at ? String(emp.deactivated_at).split('T')[0] : null)
+      empOffboardDateByProfileId.set(emp.id, offDate || null)
     })
 
     const filter = isSuperAdmin ? undefined : 'Employee'
     const { data: eods } = await getAllEODs({
       branchId: selectedBranch,
       roleContextFilter: filter as any,
+      includeInactive: true,
     })
 
-    // Retain ONLY active employees' EOD reports; exclude deactivated or inactive employees
-    const activeEmployeeIdSet = new Set(allEmployees.map((e) => e.id))
-    allEODs = ((eods || []) as unknown as EODWithEmployee[]).filter(
-      (report) => report.employee_id && activeEmployeeIdSet.has(report.employee_id)
-    )
+    // Retain all EOD reports submitted on or before the employee's offboarding date
+    const candidateIdSet = new Set(candidateEmployees.map((e) => e.id))
+    allEODs = ((eods || []) as unknown as EODWithEmployee[]).filter((report) => {
+      if (!report.employee_id || !candidateIdSet.has(report.employee_id)) return false
+      const offDate = empOffboardDateByProfileId.get(report.employee_id)
+      if (offDate && report.report_date && report.report_date > offDate) return false
+      return true
+    })
+
+    const empIdsWithReports = new Set(allEODs.map((r) => r.employee_id))
+    allEmployees = candidateEmployees.filter((emp: any) => {
+      const isOffboarded = Boolean(empOffboardDateByProfileId.get(emp.id)) || emp?.is_active === false
+      return !isOffboarded || empIdsWithReports.has(emp.id)
+    })
 
     const todayStr2 = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata',
@@ -213,6 +242,8 @@ export default async function EODPage({ searchParams }: PageProps) {
               canManage={false}
               employeeName={`${user.first_name || authUser.employee_name || ''} ${user.last_name || ''}`.trim()}
               employeeStringId={user.employee_id_number || authUser.employee_id || ''}
+              employmentType={user.employment_type || null}
+              paidHolidayDates={paidHolidayDates}
             />
           </div>
 
@@ -247,8 +278,8 @@ export default async function EODPage({ searchParams }: PageProps) {
                   Extra Hours
                 </span>
                 <div className="text-2xl font-bold text-foreground">
-                  {todayEOD && Number(hoursLogged) > 8
-                    ? formatMinutesAsHHMM(Math.round(Number(hoursLogged) * 60) - 480)
+                  {todayEOD && todaySummaryExtraMinutes > 0
+                    ? formatMinutesAsHHMM(todaySummaryExtraMinutes)
                     : '0.00'}
                 </div>
               </div>

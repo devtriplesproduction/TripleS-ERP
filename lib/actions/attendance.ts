@@ -30,10 +30,14 @@ export async function getAttendanceEmployees(month: number, year: number) {
 
     const supabaseAdmin = await createAdminClient();
 
+    const startDateStr = `${year}-${String(month).padStart(2, '0')}-01`;
+    const endDate = new Date(year, month, 0);
+    const endDateStr = `${year}-${String(month).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
+
     // Parallel fetch: profiles and employee_onboarding
     const [profilesRes, onboardingRes] = await Promise.all([
-      supabaseAdmin.from('profiles').select('id, first_name, last_name, employee_id').order('first_name'),
-      supabaseAdmin.from('employee_onboarding').select('id, employee_id_number, department, profile_photo, designation, employment_type, joining_date, employment_status, notes, updated_at')
+      supabaseAdmin.from('profiles').select('id, first_name, last_name, employee_id, deactivated_at').order('first_name'),
+      supabaseAdmin.from('employee_onboarding').select('id, employee_id_number, department, profile_photo, designation, employment_type, joining_date, employment_status, deactivated_at, notes, updated_at')
     ]);
 
     const profiles = profilesRes.data || [];
@@ -50,10 +54,9 @@ export async function getAttendanceEmployees(month: number, year: number) {
       }
     });
 
-    // Filter out admin and inactive profiles
+    // Filter out admin profiles
     const filteredProfiles = profiles.filter(p => {
       if (p.first_name?.toLowerCase() === 'admin') return false;
-      if ((p as any).is_active === false) return false;
       return true;
     });
 
@@ -61,8 +64,13 @@ export async function getAttendanceEmployees(month: number, year: number) {
       .filter(p => {
         if (!p.employee_id || !onboardingByEmpNumMap.has(p.employee_id)) return false;
         const ob = onboardingByEmpNumMap.get(p.employee_id);
+        if (ob?.joining_date && ob.joining_date > endDateStr) return false;
         const s = (ob?.employment_status || '').toLowerCase();
-        if (s === 'inactive' || s === 'terminated') return false;
+        const isInactive = s === 'inactive' || s === 'terminated' || (p as any).is_active === false;
+        if (isInactive) {
+          const offDate = extractOffboardingDate({ ...ob, deactivated_at: ob?.deactivated_at || (p as any).deactivated_at });
+          if (offDate && offDate < startDateStr) return false;
+        }
         return true;
       })
       .map(p => {
@@ -76,16 +84,13 @@ export async function getAttendanceEmployees(month: number, year: number) {
           employment_type: ob.employment_type || '',
           joining_date: ob.joining_date || null,
           employment_status: ob.employment_status || 'Active',
+          deactivated_at: ob.deactivated_at || (p as any).deactivated_at || null,
           notes: ob.notes || null,
           updated_at: ob.updated_at || null,
         };
       });
 
     if (data.length === 0) return [];
-
-    const startDateStr = `${year}-${String(month).padStart(2, '0')}-01`;
-    const endDate = new Date(year, month, 0);
-    const endDateStr = `${year}-${String(month).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
 
     const allAuthIds = data.map(d => d.id);
     const allEmpIds = Array.from(new Set(data.map(d => d.onboarding_id)));
@@ -136,7 +141,8 @@ export async function getAttendanceEmployees(month: number, year: number) {
         const empLeaves = leavesByEmpId.get(emp.onboarding_id) || [];
         const attendance = _buildAttendanceRecords(year, month, empEods, empLeaves, holidays, {
           joiningDate: emp.joining_date,
-          offboardingDate: extractOffboardingDate(emp)
+          offboardingDate: extractOffboardingDate(emp),
+          employmentType: emp.employment_type || null,
         });
         const summary = calculateAttendanceSummary(attendance);
 
@@ -149,6 +155,7 @@ export async function getAttendanceEmployees(month: number, year: number) {
           a.status === 'Casual Leave' ||
           a.status === 'Sick Leave' ||
           a.status === 'Pending' ||
+          a.status === 'Unpaid Leave' ||
           a.status === 'Half Day + Present' ||
           a.status === 'Half Day + WFH' ||
           a.status === 'Half Day'
@@ -217,7 +224,7 @@ async function _calculateAttendance(employeeId: string, month: number, year: num
   if (isUuid) {
     const { data: obData } = await supabase
       .from('employee_onboarding')
-      .select('id, employee_id_number, joining_date, employment_status, notes, updated_at, created_at')
+      .select('id, employee_id_number, joining_date, employment_status, employment_type, notes, updated_at, created_at')
       .eq('id', employeeId)
       .maybeSingle();
 
@@ -242,7 +249,7 @@ async function _calculateAttendance(employeeId: string, month: number, year: num
         if (prof.employee_id) {
           const { data: ob } = await supabase
             .from('employee_onboarding')
-            .select('id, employee_id_number, joining_date, employment_status, notes, updated_at, created_at')
+            .select('id, employee_id_number, joining_date, employment_status, employment_type, notes, updated_at, created_at')
             .eq('employee_id_number', prof.employee_id)
             .maybeSingle();
           onboardingRecord = ob;
@@ -252,7 +259,7 @@ async function _calculateAttendance(employeeId: string, month: number, year: num
   } else {
     const { data: ob } = await supabase
       .from('employee_onboarding')
-      .select('id, employee_id_number, joining_date, employment_status, notes, updated_at, created_at')
+      .select('id, employee_id_number, joining_date, employment_status, employment_type, notes, updated_at, created_at')
       .eq('employee_id_number', employeeId)
       .maybeSingle();
     onboardingRecord = ob;
@@ -293,7 +300,8 @@ async function _calculateAttendance(employeeId: string, month: number, year: num
 
   return _buildAttendanceRecords(year, month, eods || [], leaveRequestsRes.data || [], holidaysRes.data || [], {
     joiningDate,
-    offboardingDate
+    offboardingDate,
+    employmentType: onboardingRecord?.employment_type || null,
   });
 }
 

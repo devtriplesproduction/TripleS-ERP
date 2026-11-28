@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -56,30 +56,8 @@ export function EmployeePagination({
   const rawPage = page ?? currentPage ?? 1
   const resolvedPage = Math.min(Math.max(1, rawPage), computedTotalPages)
 
-  const minOption = Math.min(...pageSizeOptions)
-  const baselinePageSize = defaultPageSize ?? minOption
-
-  // Track if user explicitly picked a larger page size so we keep the bar visible for them to switch back
-  const [hasExpandedPageSize, setHasExpandedPageSize] = useState(
-    () => resolvedPageSize > baselinePageSize
-  )
-
-  useEffect(() => {
-    if (resolvedPageSize > baselinePageSize) {
-      setHasExpandedPageSize(true)
-    }
-  }, [resolvedPageSize, baselinePageSize])
-
-  // Hide entirely when empty
-  if (resolvedTotal <= 0) return null
-
-  // Hide when total <= smallest per-page option (10) or fits on one page (unless user expanded page size)
-  if (
-    !hasExpandedPageSize &&
-    (resolvedTotal <= minOption || resolvedTotal <= resolvedPageSize)
-  ) {
-    return null
-  }
+  // Hide pagination whenever empty or everything fits on a single page
+  if (resolvedTotal <= 0 || computedTotalPages <= 1) return null
 
   const shouldShowPageSize =
     showPageSizeSelector !== undefined ? showPageSizeSelector : Boolean(onPageSizeChange)
@@ -90,11 +68,6 @@ export function EmployeePagination({
   const handlePageSizeSelect = (val: string) => {
     const nextSize = Number(val)
     if (!Number.isFinite(nextSize) || nextSize <= 0) return
-    if (nextSize > baselinePageSize) {
-      setHasExpandedPageSize(true)
-    } else {
-      setHasExpandedPageSize(false)
-    }
     onPageSizeChange?.(nextSize)
     if (resolvedPage !== 1) {
       onPageChange(1)

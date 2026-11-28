@@ -1,9 +1,10 @@
 import type { AttendanceStatus, DerivedAttendance } from "@/lib/actions/attendance"
-import { getDayOfWeek, STANDARD_WORK_MINUTES, HALF_DAY_THRESHOLD, calculateExtraMinutes, classifyWorkDay, getISTDateString, canonicalOfficeHoursToMinutes } from "@/lib/utils/time"
+import { getDayOfWeek, STANDARD_WORK_MINUTES, HALF_DAY_THRESHOLD, calculateExtraMinutes, classifyWorkDay, getISTDateString, canonicalOfficeHoursToMinutes, getWorkPolicy } from "@/lib/utils/time"
 
 export interface AttendanceBuilderOptions {
   joiningDate?: string | null;
   offboardingDate?: string | null;
+  employmentType?: string | null;
 }
 
 /**
@@ -237,15 +238,17 @@ export function buildAttendanceRecords(
       workedHours = workedMinutes / 60; // Keep for backwards compat
     }
 
+    const policy = getWorkPolicy(options?.employmentType);
+
     // Determine extra hours context
     let context: 'normal' | 'sunday' | 'paid_holiday' | 'approved_leave' | 'half_day' = 'normal';
     if (isSunday) context = 'sunday';
     else if (holidayRecord) context = 'paid_holiday';
-    else if (leave) context = leave.is_half_day ? 'half_day' : 'approved_leave';
-    else if (wfh && wfh.is_half_day) context = 'half_day';
+    else if (leave) context = (policy.halfDaySupported && leave.is_half_day) ? 'half_day' : 'approved_leave';
+    else if (wfh && policy.halfDaySupported && wfh.is_half_day) context = 'half_day';
 
     // Centralized classification for approved EODs
-    const classification = isApprovedEod ? classifyWorkDay(workedMinutes, context) : null;
+    const classification = isApprovedEod ? classifyWorkDay(workedMinutes, context, options?.employmentType) : null;
     const compOffMinutes = classification ? classification.compOffMinutes : 0;
     const payrollStatus = classification ? classification.payrollStatus : '';
 
@@ -261,7 +264,7 @@ export function buildAttendanceRecords(
       }
     } else {
       // Normal working days (Mon-Sat, non-holiday)
-      if (leave && !leave.is_half_day) {
+      if (leave && (!leave.is_half_day || !policy.halfDaySupported)) {
         const lType = (leave.leave_type || '').trim().toLowerCase();
         if (lType === 'compensatory off' || lType === 'comp-off' || lType.includes('comp')) {
           status = 'Comp-Off';
@@ -274,18 +277,26 @@ export function buildAttendanceRecords(
         } else {
           status = 'Leave';
         }
-      } else if (wfh && !wfh.is_half_day) {
+      } else if (wfh && (!wfh.is_half_day || !policy.halfDaySupported)) {
         status = 'WFH';
-      } else if (leave && leave.is_half_day && isApprovedEod) {
+      } else if (policy.halfDaySupported && leave && leave.is_half_day && isApprovedEod) {
         status = 'Half Day';
-      } else if (wfh && wfh.is_half_day && isApprovedEod) {
+      } else if (policy.halfDaySupported && wfh && wfh.is_half_day && isApprovedEod) {
         status = 'Half Day';
-      } else if (leave && leave.is_half_day) {
+      } else if (policy.halfDaySupported && leave && leave.is_half_day) {
         status = 'Half Day';
-      } else if (wfh && wfh.is_half_day) {
+      } else if (policy.halfDaySupported && wfh && wfh.is_half_day) {
         status = 'Half Day';
       } else if (isApprovedEod) {
-        if (workedMinutes < HALF_DAY_THRESHOLD) {
+        if (policy.isPartTime) {
+          if (workedMinutes <= 0) {
+            status = 'Absent';
+          } else if (workedMinutes < policy.fullDayMinMinutes) {
+            status = 'Unpaid Leave';
+          } else {
+            status = 'Present';
+          }
+        } else if (workedMinutes < HALF_DAY_THRESHOLD) {
           status = 'Absent';
         } else if (workedMinutes < STANDARD_WORK_MINUTES) {
           status = 'Half Day';
@@ -314,7 +325,7 @@ export function buildAttendanceRecords(
       }
     }
 
-    const extraMinutes = calculateExtraMinutes(workedMinutes, context);
+    const extraMinutes = calculateExtraMinutes(workedMinutes, context, options?.employmentType);
     const extraHours = extraMinutes / 60;
     
     attendance.push({

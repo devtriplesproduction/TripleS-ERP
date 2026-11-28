@@ -5,6 +5,7 @@ import { isSecurityAuditLogsTableAvailable } from '@/lib/utils/audit-logger'
 import { checkRateLimit } from '@/lib/utils/rate-limiter'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { getTodayIST } from '@/lib/utils/date'
+import { extractOffboardingDate } from '@/lib/utils/attendance-builder'
 import {
   parseTimeMinutes,
   getISTTimeMinutes,
@@ -164,7 +165,7 @@ export interface MonthlyEmployeeDailyLog {
   workedHours: string
   activeHours: string
   efficiency: number
-  status: 'Present' | 'Half Day' | 'In Progress'
+  status: 'Present' | 'Half Day' | 'Unpaid Leave' | 'In Progress'
 }
 
 export interface MonthlyEmployeeSummary {
@@ -241,7 +242,7 @@ export async function getTimeTrackingDashboardData(params?: {
         .order('first_name', { ascending: true }),
       adminSupa
         .from('employee_onboarding')
-        .select('employee_id_number, employment_status')
+        .select('employee_id_number, employment_status, employment_type')
     ])
 
     if (profilesRes.error) {
@@ -978,11 +979,11 @@ export async function getMonthlyTrackingSummary(params?: {
     const [profilesRes, onboardingRes] = await Promise.all([
       adminSupa
         .from('profiles')
-        .select('id, first_name, last_name, employee_id, department, designation, role')
+        .select('id, first_name, last_name, employee_id, department, designation, role, deactivated_at')
         .order('first_name', { ascending: true }),
       adminSupa
         .from('employee_onboarding')
-        .select('employee_id_number, employment_status')
+        .select('employee_id_number, employment_status, employment_type, joining_date, deactivated_at, notes, updated_at')
     ])
 
     if (profilesRes.error) {
@@ -995,15 +996,24 @@ export async function getMonthlyTrackingSummary(params?: {
       })
 
     const profiles = (profilesRes.data || []).filter((p: any) => {
-      if (p.is_active === false) return false
       // Exclude admin role and test users by role or ID (not by name)
       if (isTimeTrackingExcluded(p)) return false
-      if (p.employee_id) {
-        const onb = onboardingMap.get(p.employee_id)
-        if (onb) {
-          const s = (onb.employment_status || '').toLowerCase()
-          if (s === 'inactive' || s === 'terminated') return false
-        }
+      const onb = p.employee_id ? onboardingMap.get(p.employee_id) : null
+      if (onb?.joining_date && onb.joining_date > endDate) return false
+      const s = (onb?.employment_status || '').toLowerCase()
+      const isInactive =
+        p.is_active === false ||
+        p.deactivated_at != null ||
+        s === 'inactive' ||
+        s === 'terminated' ||
+        onb?.deactivated_at != null
+      if (isInactive) {
+        const offDate = extractOffboardingDate({
+          ...(onb || {}),
+          employment_status: onb?.employment_status || 'Inactive',
+          deactivated_at: onb?.deactivated_at || p.deactivated_at || null,
+        })
+        if (offDate && offDate < startDate) return false
       }
       return true
     })
@@ -1073,10 +1083,12 @@ export async function getMonthlyTrackingSummary(params?: {
           const dateLabel = `${String(d).padStart(2, '0')} ${dateObj.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}, ${y}`
           const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })
 
+          const onbRecord = p.employee_id ? onboardingMap.get(p.employee_id) : null
+          const isPartTime = (onbRecord?.employment_type || '').toLowerCase() === 'part time'
           const status: MonthlyEmployeeDailyLog['status'] = hasOpenSession
             ? 'In Progress'
             : workedMinutes > 0 && workedMinutes < 240
-              ? 'Half Day'
+              ? (isPartTime ? 'Unpaid Leave' : 'Half Day')
               : 'Present'
 
           return {

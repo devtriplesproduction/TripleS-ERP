@@ -86,6 +86,10 @@ export function PayrollDetailModal({
   if (!payroll) return null
 
   const isLocked = isFinalizedCycle || Boolean(payroll.isLocked)
+  const isPartTime =
+    (payroll.employmentType || '').toLowerCase() === 'part time' ||
+    payroll.dailyStandardHours === 6
+  const dayBasisHours = payroll.dailyStandardHours ?? (isPartTime ? 6 : 8)
 
   const handleCancelDeduction = async (deductionId: string, type: string, amt: number) => {
     if (isLocked) {
@@ -415,7 +419,7 @@ export function PayrollDetailModal({
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-1">
-              <StatItem label="Standard Expected Hrs" value={`${payroll.standardHours.toFixed(1)}h`} />
+              <StatItem label={`Standard Expected Hrs (${dayBasisHours}h/day)`} value={`${payroll.standardHours.toFixed(1)}h`} />
               <StatItem label="Actual Worked Hrs" value={`${payroll.actualWorkedHours.toFixed(1)}h`} />
               <StatItem label="Paid Leave Credited Hrs" value={`${payroll.creditedLeaveHours.toFixed(1)}h`} />
               <StatItem label="Unpaid Leave Hrs" value={`${payroll.unpaidLeaveHours.toFixed(1)}h`} valueClass="text-muted-foreground" />
@@ -424,9 +428,16 @@ export function PayrollDetailModal({
 
               <div className="mt-4 pt-4 border-t border-border space-y-1">
                 {payroll.daysFullDay !== undefined && (
-                  <StatItem label="Full Working Days (8h+)" value={payroll.daysFullDay.toString()} valueClass="text-foreground font-semibold" />
+                  <StatItem
+                    label={isPartTime ? "Full Working Days (4h–6h+)" : "Full Working Days (8h+)"}
+                    value={payroll.daysFullDay.toString()}
+                    valueClass="text-foreground font-semibold"
+                  />
                 )}
-                <StatItem label="Half Days (4h-7h59m)" value={payroll.daysHalfDay.toString()} />
+                <StatItem
+                  label={isPartTime ? "Half Days (N/A for Part Time)" : "Half Days (4h-7h59m)"}
+                  value={isPartTime ? "N/A" : payroll.daysHalfDay.toString()}
+                />
                 <StatItem label="Unpaid Days (<4h)" value={payroll.daysUnpaidLeaveEod.toString()} valueClass="text-muted-foreground" />
                 {payroll.daysAbsent !== undefined && payroll.daysAbsent > 0 && (
                   <StatItem label="Absent Days (Unexcused)" value={payroll.daysAbsent.toString()} valueClass="text-foreground font-semibold" />

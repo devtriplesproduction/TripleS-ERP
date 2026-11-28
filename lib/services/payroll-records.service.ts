@@ -222,6 +222,8 @@ export async function getFinalizedPayroll(
 
     hasPayrollData: item.has_payroll_data,
     isLocked: item.is_locked,
+    employmentType: item.metadata?.employmentType,
+    dailyStandardHours: item.metadata?.dailyStandardHours,
     prorationDetail: item.metadata?.proration,
     dailyBreakdown: item.metadata?.dailyBreakdown,
     reconciliation: item.metadata?.reconciliation
@@ -311,6 +313,8 @@ export async function finalizePayrollRun(
     is_locked: true,
     has_payroll_data: r.hasPayrollData,
     metadata: {
+      employmentType: r.employmentType,
+      dailyStandardHours: r.dailyStandardHours,
       proration: r.prorationDetail,
       deductionsList: r.deductionsList,
       dailyBreakdown: r.dailyBreakdown,

@@ -17,18 +17,18 @@ import { saveProjectBudget } from '@/lib/utils/project-budgets-store'
 
 vi.mock('@/lib/auth', () => ({
   getCurrentUser: vi.fn().mockResolvedValue({
-    id: 'emp-user-456',
-    email: 'employee@triplesproduction.com',
-    role: 'Employee',
-    employee_id: 'EMP-005',
-    employee_name: 'Staff Employee',
+    id: 'admin-user-001',
+    email: 'admin@triplesproduction.com',
+    role: 'Admin',
+    employee_id: 'EMP-001',
+    employee_name: 'Admin User',
   }),
   requireRole: vi.fn().mockResolvedValue({
-    id: 'emp-user-456',
-    email: 'employee@triplesproduction.com',
-    role: 'Employee',
-    employee_id: 'EMP-005',
-    employee_name: 'Staff Employee',
+    id: 'admin-user-001',
+    email: 'admin@triplesproduction.com',
+    role: 'Admin',
+    employee_id: 'EMP-001',
+    employee_name: 'Admin User',
   }),
 }))
 

@@ -14,6 +14,7 @@ export interface AssignableEmployee {
   designation: string | null
   profile_photo: string | null
   employment_status?: string | null
+  employment_type?: string | null
 }
 
 // In-memory cache for assignable employees (60s TTL)
@@ -48,7 +49,7 @@ export const getAssignableEmployees = cache(async (): Promise<{ success: boolean
     // 1. Fetch profiles and employee_onboarding concurrently
     const [profilesRes, onboardingRes] = await Promise.all([
       admin.from('profiles').select('id, first_name, last_name, employee_id, department').order('first_name', { ascending: true }),
-      admin.from('employee_onboarding').select('employee_id_number, department, designation, profile_photo, employment_status')
+      admin.from('employee_onboarding').select('employee_id_number, department, designation, profile_photo, employment_status, employment_type')
     ])
 
     const profiles = profilesRes.data
@@ -99,6 +100,7 @@ export const getAssignableEmployees = cache(async (): Promise<{ success: boolean
         designation: emp?.designation || null,
         profile_photo: getProfilePhotoUrl(emp?.profile_photo),
         employment_status: emp?.employment_status || 'Active',
+        employment_type: emp?.employment_type || null,
       }
     })
 

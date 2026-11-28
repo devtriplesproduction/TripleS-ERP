@@ -48,6 +48,7 @@ import {
   type SendDocumentEmailOptions,
 } from '@/lib/services/accounting-email-service'
 import type { ProjectMilestoneConfig } from '@/types/project-management'
+import { requireAccountingAdmin } from '@/lib/permissions/accounting';
 
 const STORE_PATH = path.join(process.cwd(), 'scratch', 'accounting_store.json')
 
@@ -93,6 +94,10 @@ export async function generateDocumentNumber(
   docType: AccountingDocumentType,
   docDate: string = getTodayIST()
 ): Promise<string> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      throw new Error(__accountingAuth.response.error);
+  }
   const fy = getIndianFinancialYear(docDate)
   let prefix = 'DOC'
   switch (docType) {
@@ -169,6 +174,10 @@ export async function getQuotations(filters?: {
   projectId?: string
   search?: string
 }): Promise<AccountingActionResponse<Quotation[]>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -223,6 +232,10 @@ export async function getQuotations(filters?: {
 }
 
 export async function getQuotationById(id: string): Promise<AccountingActionResponse<Quotation | null>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -236,6 +249,10 @@ export async function getQuotationById(id: string): Promise<AccountingActionResp
 }
 
 export async function createQuotationAction(input: CreateQuotationInput): Promise<AccountingActionResponse<Quotation>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -352,6 +369,10 @@ export async function createQuotationAction(input: CreateQuotationInput): Promis
 }
 
 export async function updateQuotationAction(input: UpdateQuotationInput): Promise<AccountingActionResponse<Quotation>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -466,6 +487,10 @@ export async function updateQuotationStatusAction(
   id: string,
   status: QuotationStatus
 ): Promise<AccountingActionResponse<Quotation>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -488,6 +513,10 @@ export async function updateQuotationStatusAction(
 }
 
 export async function createQuotationVersionAction(id: string): Promise<AccountingActionResponse<Quotation>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -538,6 +567,10 @@ export async function convertQuotationToInvoiceAction(
   quotationId: string,
   invoiceDueDate?: string
 ): Promise<AccountingActionResponse<Invoice>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -618,6 +651,10 @@ export async function convertQuotationToInvoiceAction(
 }
 
 export async function deleteQuotationAction(id: string): Promise<AccountingActionResponse<boolean>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -669,6 +706,10 @@ export async function getInvoices(filters?: {
   type?: InvoiceType
   overdueOnly?: boolean
 }): Promise<AccountingActionResponse<Invoice[]>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -744,6 +785,10 @@ export async function getInvoices(filters?: {
 }
 
 export async function getInvoiceById(id: string): Promise<AccountingActionResponse<Invoice | null>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -757,6 +802,10 @@ export async function getInvoiceById(id: string): Promise<AccountingActionRespon
 }
 
 export async function createInvoiceAction(input: CreateInvoiceInput): Promise<AccountingActionResponse<Invoice>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -917,6 +966,10 @@ export async function createInvoiceAction(input: CreateInvoiceInput): Promise<Ac
  *  Dr/Cr Round-off Account (Expense - 5990): invoice.round_off (if != 0)
  */
 export async function issueInvoiceAction(id: string): Promise<AccountingActionResponse<Invoice>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1065,6 +1118,10 @@ export async function cancelInvoiceAction(
   id: string,
   reason: string
 ): Promise<AccountingActionResponse<Invoice>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1126,6 +1183,10 @@ export async function cancelInvoiceAction(
 }
 
 export async function deleteInvoiceAction(id: string): Promise<AccountingActionResponse<boolean>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1209,6 +1270,10 @@ export async function getPaymentReceipts(filters?: {
   search?: string
   type?: ReceiptType
 }): Promise<AccountingActionResponse<PaymentReceipt[]>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1234,6 +1299,10 @@ export async function getPaymentReceipts(filters?: {
 }
 
 export async function getPaymentReceiptById(id: string): Promise<AccountingActionResponse<PaymentReceipt | null>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1261,6 +1330,10 @@ export async function getPaymentReceiptById(id: string): Promise<AccountingActio
  *  Also creates an accounting_income record linked with invoice_id so bank reconciliation matches seamlessly.
  */
 export async function recordReceiptAction(input: RecordReceiptInput): Promise<AccountingActionResponse<PaymentReceipt>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1531,6 +1604,10 @@ export async function recordReceiptAction(input: RecordReceiptInput): Promise<Ac
 // ==============================================================================
 
 export async function createPaymentVoucherAction(input: CreatePaymentVoucherInput): Promise<AccountingActionResponse<PaymentVoucher>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1570,6 +1647,10 @@ export async function createPaymentVoucherAction(input: CreatePaymentVoucherInpu
 }
 
 export async function createCreditNoteAction(input: CreateCreditNoteInput): Promise<AccountingActionResponse<CreditNote>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1706,6 +1787,10 @@ export async function linkIncomeToInvoiceAction(
   incomeId: string,
   invoiceId: string
 ): Promise<AccountingActionResponse<{ linked: boolean }>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1742,6 +1827,10 @@ export async function sendDocumentEmailAction(
   recipientEmail: string,
   customMessage?: string
 ): Promise<AccountingActionResponse<EmailDispatchResult>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1877,6 +1966,10 @@ export async function syncProjectInvoices(params: {
   deadline?: string | null
   userId: string
 }): Promise<AccountingActionResponse<{ createdInvoiceIds: string[]; warnings: string[] }>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const {
       projectId,

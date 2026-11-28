@@ -14,14 +14,32 @@ import { ImagePlus, Clock, X, Plus, User, Key, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
 import { format } from 'date-fns';
 import { DatePicker } from '@/components/ui/date-picker';
-import { parseHHMM, validateHHMM, formatOfficeHoursAsHHMM, normalizeTrackerToHHMM, minutesToCanonicalDecimalHours } from '@/lib/utils/time';
+import { parseHHMM, validateHHMM, formatOfficeHoursAsHHMM, normalizeTrackerToHHMM, minutesToCanonicalDecimalHours, getDayOfWeek, getWorkPolicy } from '@/lib/utils/time';
 import { toast } from 'sonner';
 
-type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string };
+type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string; employment_type?: string | null };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-export function EODSubmissionForm({ employeeId, canEditDate = false, employees, canManage = false, employeeName = 'Omkar Sawant', employeeStringId = 'EMP-001' }: { employeeId: string, canEditDate?: boolean, employees?: EmployeeOption[], canManage?: boolean, employeeName?: string, employeeStringId?: string }) {
+export function EODSubmissionForm({
+  employeeId,
+  canEditDate = false,
+  employees,
+  canManage = false,
+  employeeName = 'Omkar Sawant',
+  employeeStringId = 'EMP-001',
+  employmentType = null,
+  paidHolidayDates = [],
+}: {
+  employeeId: string,
+  canEditDate?: boolean,
+  employees?: EmployeeOption[],
+  canManage?: boolean,
+  employeeName?: string,
+  employeeStringId?: string,
+  employmentType?: string | null,
+  paidHolidayDates?: string[],
+}) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -441,6 +459,51 @@ export function EODSubmissionForm({ employeeId, canEditDate = false, employees, 
                     const totalMins = parseHHMM(workedHoursInput);
                     if (totalMins === null || totalMins === 0) return null;
 
+                    const activeEmpType =
+                      (employees && employees.find((e) => e.id === selectedEmployeeId)?.employment_type) ??
+                      employmentType;
+                    const policy = getWorkPolicy(activeEmpType);
+                    const isSundayOrHoliday =
+                      getDayOfWeek(reportDate) === 0 || paidHolidayDates.includes(reportDate);
+
+                    if (policy.isPartTime) {
+                      if (isSundayOrHoliday) {
+                        return (
+                          <span
+                            title="100% Comp-Off Credit"
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 whitespace-nowrap shrink-0"
+                          >
+                            Comp-Off
+                          </span>
+                        );
+                      }
+                      if (totalMins < policy.fullDayMinMinutes) {
+                        return (
+                          <span
+                            title="Unpaid Day + Comp-Off Credit (<4h)"
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive whitespace-nowrap shrink-0"
+                          >
+                            Unpaid + CO
+                          </span>
+                        );
+                      }
+                      if (totalMins > policy.fullDayMaxMinutes) {
+                        return (
+                          <span
+                            title="Full Day + Comp-Off Credit (>6h)"
+                            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0"
+                          >
+                            Full Day + CO
+                          </span>
+                        );
+                      }
+                      return (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0">
+                          Full Day
+                        </span>
+                      );
+                    }
+
                     if (totalMins < 240) { // < 4 hours
                       return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Unpaid Leave (&lt;4h)</span>;
                     } else if (totalMins < 480) { // < 8 hours
@@ -485,7 +548,6 @@ export function EODSubmissionForm({ employeeId, canEditDate = false, employees, 
                   label="Location *"
                   buttonClassName="!w-full !h-10 !bg-surface"
                   name="location"
-                  required
                   value={location}
                   onChange={(val) => setLocation(val as 'Office' | 'Field' | 'Work From Home')}
                   options={[

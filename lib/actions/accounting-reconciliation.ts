@@ -29,6 +29,7 @@ import {
   postJournalEntryAction,
   getCompanySettings,
 } from '@/lib/actions/accounting'
+import { requireAccountingAdmin } from '@/lib/permissions/accounting';
 
 function safeRevalidatePath(pathUrl: string, type?: 'page' | 'layout') {
   try {
@@ -217,6 +218,10 @@ export async function parseStatementBuffer(
   lineCount: number
   warnings: string[]
 }> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      throw new Error(__accountingAuth.response.error);
+  }
   const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true })
   const firstSheetName = workbook.SheetNames[0]
   const sheet = workbook.Sheets[firstSheetName]
@@ -412,6 +417,10 @@ export async function parseStatementFileAction(
     isDuplicateFile: boolean
   }>
 > {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const file = formData.get('file') as File
     if (!file) {
@@ -484,6 +493,10 @@ export async function saveBankStatementAction(input: {
     runningBalance?: number | null
   }>
 }): Promise<AccountingActionResponse<BankStatement>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     if (!input.bank_account_id) {
       return { success: false, error: 'Target Bank Account ID is required.' }
@@ -571,6 +584,10 @@ export async function saveBankStatementAction(input: {
 export async function getBankStatementsAction(
   bankAccountId?: string
 ): Promise<AccountingActionResponse<BankStatement[]>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     let list: BankStatement[] = store.bankStatements || []
@@ -590,6 +607,10 @@ export async function getBankStatementsAction(
 export async function getBankStatementByIdAction(
   statementId: string
 ): Promise<AccountingActionResponse<BankStatement | null>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const stmt = (store.bankStatements || []).find((s: BankStatement) => s.id === statementId)
@@ -610,6 +631,10 @@ export async function getBankStatementByIdAction(
 export async function deleteBankStatementAction(
   statementId: string
 ): Promise<AccountingActionResponse<boolean>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     // Verify statement is not in an approved/locked reconciliation
@@ -645,6 +670,10 @@ export async function createReconciliationSessionAction(input: {
   reconciliation_date: string
   notes?: string
 }): Promise<AccountingActionResponse<BankReconciliationSession>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     if (!input.bank_account_id) {
       return { success: false, error: 'Bank account is required to start reconciliation.' }
@@ -757,6 +786,10 @@ export async function getReconciliationSessionAction(
     summary: BRSSummary
   }>
 > {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const session = (store.bankReconciliations || []).find(
@@ -814,6 +847,10 @@ export async function getReconciliationSessionAction(
 export async function getReconciliationSessionsAction(
   bankAccountId?: string
 ): Promise<AccountingActionResponse<BankReconciliationSession[]>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     let list: BankReconciliationSession[] = store.bankReconciliations || []
@@ -847,6 +884,10 @@ export async function getUnreconciledGLTransactionsAction(
     }>
   >
 > {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const targetBank = (store.bankAccounts || []).find((b: BankAccount) => b.id === bankAccountId)
@@ -942,6 +983,10 @@ export async function autoMatchTransactionsAction(
     remainingUnmatched: number
   }>
 > {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const session = (store.bankReconciliations || []).find(
@@ -1105,6 +1150,10 @@ export async function manualMatchTransactionAction(input: {
   matched_amount: number
   notes?: string
 }): Promise<AccountingActionResponse<ReconciliationMatch>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const session = (store.bankReconciliations || []).find(
@@ -1192,6 +1241,10 @@ export async function manualMatchTransactionAction(input: {
 export async function unmatchTransactionAction(
   matchId: string
 ): Promise<AccountingActionResponse<boolean>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const match = (store.reconciliationMatches || []).find(
@@ -1254,6 +1307,10 @@ export async function unmatchTransactionAction(
 export async function createBankAdjustmentEntryAction(
   input: CreateBankAdjustmentInput
 ): Promise<AccountingActionResponse<ReconciliationMatch>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const session = (store.bankReconciliations || []).find(
@@ -1536,6 +1593,10 @@ function calculateBRS(
 export async function calculateBRSSummaryAction(
   sessionId: string
 ): Promise<AccountingActionResponse<BRSSummary>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const session = (store.bankReconciliations || []).find(
@@ -1586,6 +1647,10 @@ export async function updateReconciliationStatusAction(
   newStatus: ReconciliationStatus,
   reopeningReason?: string
 ): Promise<AccountingActionResponse<BankReconciliationSession>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const session = (store.bankReconciliations || []).find(
@@ -1665,6 +1730,10 @@ export async function updateReconciliationStatusAction(
 export async function investigateHistoricalDiscrepancyAction(
   bankAccountId: string
 ): Promise<AccountingActionResponse<HistoricalDiscrepancyInvestigationReport>> {
+  const __accountingAuth = await requireAccountingAdmin();
+  if (!__accountingAuth.authorized) {
+      return __accountingAuth.response;
+  }
   try {
     const store = readStoreData()
     const bank = (store.bankAccounts || []).find((b: BankAccount) => b.id === bankAccountId)

@@ -299,13 +299,29 @@ export async function updateEmployeeData(id: string, data: Partial<Employee>): P
     }
   }
 
-  // Ensure compensation fields align with employment type
+  // Ensure compensation fields & probation rules align with employment type
+  const effectiveEmploymentType = updatePayload.employment_type ?? currentEmployee.employment_type
+  if (updatePayload.employment_status === 'Probation' && effectiveEmploymentType !== 'Full Time') {
+    throw new Error('Probation status is only allowed for Full Time employees.')
+  }
+
   if (updatePayload.employment_type !== undefined) {
     if (updatePayload.employment_type === 'Intern') {
       updatePayload.salary = null
       updatePayload.basic_salary = null
     } else {
       updatePayload.stipend = null
+    }
+
+    if (updatePayload.employment_type !== 'Full Time') {
+      if (currentEmployee.employment_status === 'Probation' && !updatePayload.employment_status) {
+        updatePayload.employment_status = 'Active'
+      }
+      if (currentEmployee.probation_period || currentEmployee.probation_end_date) {
+        updatePayload.probation_period = null
+        updatePayload.probation_start_date = null
+        updatePayload.probation_end_date = null
+      }
     }
   }
 

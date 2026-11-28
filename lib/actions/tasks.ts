@@ -11,10 +11,12 @@ import { validateActiveEmployees } from '@/lib/services/employee-eligibility'
 import {
   DAILY_WORKING_HOURS_LIMIT,
   doesTaskApplyToDate,
+  getDailyWorkingHoursLimit,
   getTargetTaskDates,
   roundHours,
   type MemberAvailabilityInfo,
 } from '@/lib/utils/task-hours'
+import { isPartTimeEmployment } from '@/lib/utils/time'
 
 export interface ChecklistInputItem {
   id?: string
@@ -682,6 +684,46 @@ async function generateTaskId(): Promise<string> {
               }
             }
 
+            async function fetchEmployeeEmploymentTypes(
+              admin: any,
+              userIds: string[]
+            ): Promise<Map<string, string | null>> {
+              const typeByUserId = new Map<string, string | null>()
+              const uniqueIds = Array.from(new Set(userIds.filter(Boolean)))
+              if (uniqueIds.length === 0) return typeByUserId
+
+              const { data: profiles } = await admin
+                .from('profiles')
+                .select('id, employee_id')
+                .in('id', uniqueIds)
+
+              const empNumbers = Array.from(
+                new Set((profiles || []).map((p: any) => p?.employee_id).filter(Boolean))
+              ) as string[]
+
+              const typeByEmpNumber = new Map<string, string | null>()
+              if (empNumbers.length > 0) {
+                const { data: onboardings } = await admin
+                  .from('employee_onboarding')
+                  .select('employee_id_number, employment_type')
+                  .in('employee_id_number', empNumbers)
+
+                for (const ob of onboardings || []) {
+                  if (ob?.employee_id_number) {
+                    typeByEmpNumber.set(ob.employee_id_number, ob.employment_type || null)
+                  }
+                }
+              }
+
+              for (const p of profiles || []) {
+                if (p?.id) {
+                  typeByUserId.set(p.id, p.employee_id ? (typeByEmpNumber.get(p.employee_id) ?? null) : null)
+                }
+              }
+
+              return typeByUserId
+            }
+
             async function computeAssigneesDailyBookedHours(
               admin: any,
               userIds: string[],
@@ -693,14 +735,24 @@ async function generateTaskId(): Promise<string> {
               const targetDates = getTargetTaskDates(startDate, dueDate)
               const result: Record<string, MemberAvailabilityInfo> = {}
 
-              if (uniqueIds.length === 0 || targetDates.length === 0) {
+              if (uniqueIds.length === 0) {
+                return result
+              }
+
+              const empTypeMap = await fetchEmployeeEmploymentTypes(admin, uniqueIds)
+
+              if (targetDates.length === 0) {
                 return result
               }
 
               for (const uid of uniqueIds) {
+                const empType = empTypeMap.get(uid) ?? null
+                const dailyLimit = getDailyWorkingHoursLimit(empType)
                 result[uid] = {
                   bookedHours: 0,
-                  remainingHours: DAILY_WORKING_HOURS_LIMIT,
+                  remainingHours: dailyLimit,
+                  dailyLimitHours: dailyLimit,
+                  employmentType: empType,
                   limitingDate: targetDates[0],
                 }
               }
@@ -749,6 +801,8 @@ async function generateTaskId(): Promise<string> {
                 const userTaskIds = taskIdsByUser.get(uid)
                 if (!userTaskIds || userTaskIds.size === 0) continue
 
+                const empType = empTypeMap.get(uid) ?? null
+                const dailyLimit = getDailyWorkingHoursLimit(empType)
                 let maxBooked = 0
                 let limitingDate = targetDates[0]
 
@@ -770,7 +824,9 @@ async function generateTaskId(): Promise<string> {
 
                 result[uid] = {
                   bookedHours: maxBooked,
-                  remainingHours: Math.max(0, roundHours(DAILY_WORKING_HOURS_LIMIT - maxBooked)),
+                  remainingHours: Math.max(0, roundHours(dailyLimit - maxBooked)),
+                  dailyLimitHours: dailyLimit,
+                  employmentType: empType,
                   limitingDate,
                 }
               }
@@ -865,7 +921,30 @@ async function generateTaskId(): Promise<string> {
                     }
                   }
 
-                  // Server-side daily capacity check (8h/day per assignee on Start Date / Due Date)
+                  // Enforce per-assignee single-task daily limit (6h for Part Time, 8h otherwise)
+                  if (parsedEstimatedHours > 0) {
+                    const empTypeMap = await fetchEmployeeEmploymentTypes(admin, uniqueAssignees)
+                    const partTimeOverIds = uniqueAssignees.filter((uid) => {
+                      const empType = empTypeMap.get(uid)
+                      return isPartTimeEmployment(empType) && parsedEstimatedHours > getDailyWorkingHoursLimit(empType) + 1e-9
+                    })
+                    if (partTimeOverIds.length > 0) {
+                      const { data: profs } = await admin
+                        .from('profiles')
+                        .select('id, first_name, last_name')
+                        .in('id', partTimeOverIds)
+                      const ptNames = (profs || []).map(
+                        (p: any) => `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee'
+                      )
+                      return {
+                        success: false,
+                        statusCode: 400,
+                        error: `Max 6 hours per day for Part Time assignee(s): ${ptNames.join(', ')}.`,
+                      }
+                    }
+                  }
+
+                  // Server-side daily capacity check (6h/day Part Time, 8h/day others on Start Date / Due Date)
                   const targetDates = getTargetTaskDates(input.start_date, input.due_date)
                   if (targetDates.length > 0 && parsedEstimatedHours > 0) {
                     const availability = await computeAssigneesDailyBookedHours(
@@ -1172,6 +1251,101 @@ async function generateTaskId(): Promise<string> {
                   }
                 }
 
+                // Resolve target assignees and validate active status + per-employee daily capacity before persisting edits
+                const uniqueAssignees = input.assignees ? Array.from(new Set(input.assignees)) : null
+                if (uniqueAssignees && uniqueAssignees.length > 0) {
+                  const validation = await validateActiveEmployees(uniqueAssignees, admin)
+                  if (!validation.allActive) {
+                    return {
+                      success: false,
+                      error: `Cannot assign task to inactive or deactivated employee(s): ${validation.inactiveNames.join(', ')}.`,
+                    }
+                  }
+                }
+
+                let targetAssignees = uniqueAssignees
+                const shouldCheckCapacity =
+                  uniqueAssignees !== null ||
+                  input.estimated_hours !== undefined ||
+                  input.start_date !== undefined ||
+                  input.due_date !== undefined
+
+                if (shouldCheckCapacity) {
+                  if (targetAssignees === null) {
+                    const { data: existingAssignees } = await admin
+                      .from('task_assignees')
+                      .select('user_id')
+                      .eq('task_id', input.id)
+                    targetAssignees = Array.from(
+                      new Set((existingAssignees || []).map((a: any) => a?.user_id).filter(Boolean))
+                    )
+                  }
+
+                  const effectiveHours =
+                    input.estimated_hours !== undefined && input.estimated_hours !== null
+                      ? Number(input.estimated_hours)
+                      : Number(existingTask?.estimated_hours ?? 0)
+                  const effectiveStartDate =
+                    input.start_date !== undefined ? input.start_date : existingTask?.start_date
+                  const effectiveDueDate =
+                    input.due_date !== undefined ? input.due_date : existingTask?.due_date
+
+                  if (targetAssignees.length > 0 && effectiveHours > 0) {
+                    const empTypeMap = await fetchEmployeeEmploymentTypes(admin, targetAssignees)
+                    const partTimeOverIds = targetAssignees.filter((uid) => {
+                      const empType = empTypeMap.get(uid)
+                      return isPartTimeEmployment(empType) && effectiveHours > getDailyWorkingHoursLimit(empType) + 1e-9
+                    })
+                    if (partTimeOverIds.length > 0) {
+                      const { data: profs } = await admin
+                        .from('profiles')
+                        .select('id, first_name, last_name')
+                        .in('id', partTimeOverIds)
+                      const ptNames = (profs || []).map(
+                        (p: any) => `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee'
+                      )
+                      return {
+                        success: false,
+                        error: `Max 6 hours per day for Part Time assignee(s): ${ptNames.join(', ')}.`,
+                      }
+                    }
+
+                    const targetDates = getTargetTaskDates(effectiveStartDate, effectiveDueDate)
+                    if (targetDates.length > 0) {
+                      const availability = await computeAssigneesDailyBookedHours(
+                        admin,
+                        targetAssignees,
+                        effectiveStartDate,
+                        effectiveDueDate,
+                        input.id
+                      )
+                      const overloadedIds = targetAssignees.filter((uid) => {
+                        const info = availability[uid]
+                        return info && effectiveHours > info.remainingHours + 1e-9
+                      })
+                      if (overloadedIds.length > 0) {
+                        const { data: profs } = await admin
+                          .from('profiles')
+                          .select('id, first_name, last_name')
+                          .in('id', overloadedIds)
+                        const nameMap = new Map<string, string>()
+                        ;(profs || []).forEach((p: any) => {
+                          nameMap.set(p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee')
+                        })
+                        const details = overloadedIds.map((uid) => {
+                          const name = nameMap.get(uid) || 'Employee'
+                          const rem = availability[uid]?.remainingHours ?? 0
+                          return `${name} (${rem}h left)`
+                        })
+                        return {
+                          success: false,
+                          error: `Estimated hours (${effectiveHours}h) exceed remaining daily capacity for: ${details.join(', ')}.`,
+                        }
+                      }
+                    }
+                  }
+                }
+
                 const updatePayload: Record<string, any> = {}
                 if (input.title !== undefined) updatePayload.title = input.title.trim()
                 if (input.description !== undefined) updatePayload.description = input.description?.trim() || null
@@ -1196,17 +1370,7 @@ async function generateTaskId(): Promise<string> {
                 }
 
                 // Reassign members if assignees array provided
-                if (input.assignees) {
-                  const uniqueAssignees = Array.from(new Set(input.assignees))
-                  if (uniqueAssignees.length > 0) {
-                    const validation = await validateActiveEmployees(uniqueAssignees, admin)
-                    if (!validation.allActive) {
-                      return {
-                        success: false,
-                        error: `Cannot assign task to inactive or deactivated employee(s): ${validation.inactiveNames.join(', ')}.`,
-                      }
-                    }
-                  }
+                if (uniqueAssignees !== null) {
                   await admin.from('task_assignees').delete().eq('task_id', input.id)
                   if (uniqueAssignees.length > 0) {
                     const rows = uniqueAssignees.map(uid => ({

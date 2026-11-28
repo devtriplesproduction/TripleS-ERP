@@ -1,4 +1,5 @@
-import type { AppRole } from '@/config/rbac'
+import { canAccessAccounting, type AppRole } from '@/config/rbac'
+import { isAdminRole } from '@/config/departments'
 import type { AccountingDashboardData } from '@/types/accounting'
 
 export const EMPTY_ACCOUNTING_DATA: AccountingDashboardData = {
@@ -16,9 +17,10 @@ export const EMPTY_ACCOUNTING_DATA: AccountingDashboardData = {
   bankAccounts: [],
 }
 
-export type DashboardView = 'DEVELOPER' | 'CONTENT' | 'ACCOUNTING'
+export type DashboardView = 'ADMIN' | 'DEVELOPER' | 'CONTENT' | 'ACCOUNTING'
 
 export const ALL_DASHBOARD_VIEWS: readonly DashboardView[] = [
+  'ADMIN',
   'DEVELOPER',
   'CONTENT',
   'ACCOUNTING',
@@ -30,6 +32,7 @@ export interface DashboardViewMeta {
 }
 
 export const DASHBOARD_VIEW_META: Record<DashboardView, DashboardViewMeta> = {
+  ADMIN: { id: 'ADMIN', label: 'Admin View' },
   DEVELOPER: { id: 'DEVELOPER', label: 'Developer View' },
   CONTENT: { id: 'CONTENT', label: 'Content Operations' },
   ACCOUNTING: { id: 'ACCOUNTING', label: 'Accounting Module' },
@@ -90,27 +93,27 @@ export const ROLE_DASHBOARD_MAP: Record<string, DashboardAccessRule> = {
 
   // Preserve existing behavior for non-HOD Content department Employees and Managers
   'Employee:content': {
-    allowedViews: ['DEVELOPER', 'CONTENT', 'ACCOUNTING'],
+    allowedViews: ['DEVELOPER', 'CONTENT'],
     defaultView: 'CONTENT',
     showSwitcher: true,
     enforceStrict: false,
   },
   'Manager:content': {
-    allowedViews: ['DEVELOPER', 'CONTENT', 'ACCOUNTING'],
+    allowedViews: ['DEVELOPER', 'CONTENT'],
     defaultView: 'CONTENT',
     showSwitcher: true,
     enforceStrict: false,
   },
 
-  // Base role defaults (preserves existing behavior for Admin, Developer HOD, Accounts HOD, HR, Employees)
+  // Base role defaults (Accounting is Admin-only across the entire ERP)
   Admin: {
-    allowedViews: ['DEVELOPER', 'CONTENT', 'ACCOUNTING'],
-    defaultView: 'DEVELOPER',
+    allowedViews: ['ADMIN', 'DEVELOPER', 'CONTENT', 'ACCOUNTING'],
+    defaultView: 'ADMIN',
     showSwitcher: true,
     enforceStrict: false,
   },
   Manager: {
-    allowedViews: ['DEVELOPER', 'CONTENT', 'ACCOUNTING'],
+    allowedViews: ['DEVELOPER', 'CONTENT'],
     defaultView: 'DEVELOPER',
     showSwitcher: true,
     enforceStrict: false,
@@ -142,7 +145,7 @@ const DEFAULT_FALLBACK_RULE: DashboardAccessRule = {
 export function getDashboardAccessConfig(
   user: DashboardUserContext | null | undefined
 ): ResolvedDashboardAccessConfig {
-  const role = (user?.role || '').trim()
+  const role = isAdminRole(user?.role) ? 'Admin' : (user?.role || '').trim()
   const dept = (user?.department || '').trim().toLowerCase()
   const isHod = Boolean(user?.is_hod)
 
@@ -189,6 +192,7 @@ export function canAccessDashboardView(
   view: DashboardView
 ): boolean {
   if (!user || !user.role) return false
+  if (view === 'ACCOUNTING' && !canAccessAccounting(user)) return false
   const config = getDashboardAccessConfig(user)
   return config.allowedViews.includes(view)
 }
@@ -202,12 +206,15 @@ export function isDashboardViewBlocked(
   view: DashboardView
 ): boolean {
   if (!user || !user.role) return true
+  if (view === 'ACCOUNTING' && !canAccessAccounting(user)) return true
   const config = getDashboardAccessConfig(user)
   if (!config.enforceStrict) return false
   return !config.allowedViews.includes(view)
 }
 
 const VIEW_QUERY_ALIASES: Record<string, DashboardView> = {
+  admin: 'ADMIN',
+  'admin-view': 'ADMIN',
   developer: 'DEVELOPER',
   dev: 'DEVELOPER',
   'developer-view': 'DEVELOPER',

@@ -5,7 +5,7 @@ import { useForm, Controller, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   User, UserPlus, Loader2, Camera, FileText, Trash2, CalendarIcon, CheckCircle2, Circle, Eye,
-  Save, X, MapPin, Phone, Mail, Lock, Copy, Edit2, UploadCloud
+  Save, X, MapPin, Phone, Mail, Edit2, UploadCloud
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -20,8 +20,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DatePicker } from "@/components/ui/date-picker"
-import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { PageHeader } from "@/components/PageHeader"
+import { EmployeeCredentialsModal } from "./employee-credentials-modal"
 import { format } from "date-fns"
 import { useRouter } from "next/navigation"
 import { jsPDF } from "jspdf"
@@ -1239,68 +1239,14 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
                   <div id="review-section" className="space-y-4 flex-1 min-h-0 overflow-y-auto pr-2 custom-scrollbar">
                     {/* Show generated credentials after successful creation */}
                     {generatedCredentials && (
-                      <Dialog open={true}>
-                        <DialogContent showCloseButton={false} className="sm:max-w-[360px] p-0 overflow-hidden border-none bg-transparent shadow-none">
-                          <div className="flex flex-col items-center justify-center p-6 bg-card border border-border rounded-xl w-full shadow-2xl relative overflow-hidden">
-                            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-foreground/20 via-foreground to-foreground/20"></div>
-
-                            <div className="w-24 flex items-center justify-center -mt-2 -mb-2">
-                              <Image src="/logo.png" alt="Logo" width={96} height={96} className="w-full h-auto object-contain scale-110" />
-                            </div>
-
-                            <h2 className="text-xl font-black text-foreground mb-1 tracking-tight">TripleS ERP</h2>
-                            <p className="text-xs text-muted-foreground mb-6 text-center leading-tight">Employee account created<br />successfully</p>
-
-                            <div className="w-full space-y-4 text-left">
-                              <div className="flex flex-col gap-2">
-                                <Label className="text-sm font-medium text-secondary-foreground">Work Email</Label>
-                                <div className="relative group">
-                                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-                                  <Input readOnly value={generatedCredentials.work_email} className="pl-9 bg-muted/30 font-medium h-9 text-xs border-border/60 hover:border-border transition-colors cursor-default focus-visible:ring-0" />
-                                </div>
-                              </div>
-
-                              <div className="flex flex-col gap-2">
-                                <Label className="text-sm font-medium text-secondary-foreground">Password</Label>
-                                <div className="relative group">
-                                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-                                  <Input readOnly value={generatedCredentials.temp_password} className="pl-9 pr-10 bg-muted/30 font-mono h-9 text-xs border-border/60 hover:border-border transition-colors cursor-default focus-visible:ring-0" type="text" />
-                                  <div className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer p-1.5 rounded-md hover:bg-muted" onClick={() => {
-                                    navigator.clipboard.writeText(generatedCredentials.temp_password);
-                                    toast({ title: "Password Copied", description: "Temporary password copied to clipboard." });
-                                  }}>
-                                    <Copy className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground transition-colors" />
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex flex-col gap-2">
-                                <Label className="text-sm font-medium text-secondary-foreground">Employee ID</Label>
-                                <div className="relative group">
-                                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-                                  <Input readOnly value={generatedCredentials.employee_id} className="pl-9 bg-muted/30 font-mono h-9 text-xs border-border/60 hover:border-border transition-colors cursor-default focus-visible:ring-0" />
-                                </div>
-                              </div>
-
-                              <div className="pt-2 flex flex-col gap-2">
-                                <Button type="button" onClick={() => {
-                                  navigator.clipboard.writeText(`Email: ${generatedCredentials.work_email}\nPassword: ${generatedCredentials.temp_password}\nEmployee ID: ${generatedCredentials.employee_id}`);
-                                  toast({ title: "Credentials Copied!", description: "All login details copied to clipboard." });
-                                }} className="w-full bg-foreground text-background hover:bg-foreground/90 font-bold h-9 text-xs shadow-md transition-all active:scale-[0.98]">
-                                  <Copy className="w-3.5 h-3.5 mr-2" /> Copy Login Details
-                                </Button>
-
-                                <Button type="button" onClick={() => {
-                                  if (onClose) onClose()
-                                  else router.push('/employees')
-                                }} className="w-full bg-muted text-foreground hover:bg-muted/80 font-bold h-9 text-xs transition-all active:scale-[0.98]">
-                                  Finish & Close
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        </DialogContent>
-                      </Dialog>
+                      <EmployeeCredentialsModal
+                        credentials={generatedCredentials}
+                        onCopyToast={(title, description) => toast({ title, description })}
+                        onFinishClose={() => {
+                          if (onClose) onClose()
+                          else router.push('/employees')
+                        }}
+                      />
                     )}
 
                     <div className="bg-muted/50 rounded-lg p-3 space-y-3 border border-border">

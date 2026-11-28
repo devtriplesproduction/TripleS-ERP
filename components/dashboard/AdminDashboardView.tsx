@@ -7,23 +7,22 @@ import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 import {
   Activity,
+  AlertTriangle,
   Bell,
+  Building2,
   CheckCircle2,
   ChevronRight,
   Clock,
-  ExternalLink,
-  Eye,
+  FolderKanban,
   FolderPlus,
-  Megaphone,
   Plus,
   Users,
   Zap,
 } from 'lucide-react'
 import { AuthUser } from '@/lib/auth'
 import { Client, Project, Task } from '@/types/project-management'
+import { ContentItem } from '@/types/content-management'
 import { AssignableEmployee } from '@/lib/actions/team'
-import { markAnnouncementAsRead } from '@/lib/actions/announcements'
-import { TopContributorCard } from '@/components/dashboard/TopContributorCard'
 
 const TaskFormModal = dynamic(
   () => import('@/components/tasks/TaskFormModal').then((mod) => mod.TaskFormModal),
@@ -40,13 +39,26 @@ const ProjectModal = dynamic(
   () => import('@/components/projects/ProjectModal').then((mod) => mod.ProjectModal),
   { ssr: false }
 )
+const ClientModal = dynamic(
+  () => import('@/components/clients/ClientModal').then((mod) => mod.ClientModal),
+  { ssr: false }
+)
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { getInitials } from '@/lib/utils/top-contributor'
+
+export interface DashboardTimeTrackingSummary {
+  id: string
+  status: string
+  clockInTime: string
+  clockOutTime: string
+  workedHours: string
+  activeHours: string
+  meetingCount: number
+  totalMeetingHours: string
+}
 
 interface AdminDashboardViewProps {
   user: AuthUser
@@ -58,8 +70,10 @@ interface AdminDashboardViewProps {
   allTasks: Task[]
   assignableEmployees: AssignableEmployee[]
   todayEODs: any[]
+  todayTimeTracking?: DashboardTimeTrackingSummary[]
   topContributorData: any
   clients: Client[]
+  contentItems?: ContentItem[]
 }
 
 const PRIORITY_TEXT_COLORS: Record<string, string> = {
@@ -69,32 +83,27 @@ const PRIORITY_TEXT_COLORS: Record<string, string> = {
   LOW: 'text-muted-foreground',
 }
 
-const ANNOUNCEMENT_PRIORITY_STYLES: Record<string, string> = {
-  urgent: 'bg-destructive/15 text-destructive border-destructive/30',
-  high: 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30',
-  medium: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
-  low: 'bg-secondary text-muted-foreground border-border',
-}
-
 export function AdminDashboardView({
   user,
-  announcements = [],
-  adminAnnouncements = [],
   myProjects = [],
   allProjects = [],
   taskData,
   allTasks = [],
   assignableEmployees = [],
   todayEODs = [],
-  topContributorData,
+  todayTimeTracking = [],
   clients = [],
+  contentItems = [],
 }: AdminDashboardViewProps) {
   const router = useRouter()
 
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false)
+  const [isNewClientOpen, setIsNewClientOpen] = useState(false)
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
-  const [selectedAnnouncement, setSelectedAnnouncement] = useState<any | null>(null)
+  const [middleCardView, setMiddleCardView] = useState<'runway' | 'review'>('runway')
+  const [workloadDeptFilter, setWorkloadDeptFilter] = useState<'DEVELOPMENT' | 'CONTENT'>('DEVELOPMENT')
+  const [eodCardView, setEodCardView] = useState<'eod' | 'tracking'>('eod')
 
   const projectOptions = useMemo(() => {
     const source = allProjects.length > 0 ? allProjects : myProjects
@@ -102,7 +111,6 @@ export function AdminDashboardView({
   }, [allProjects, myProjects])
 
   // KPI metrics
-  const totalHeadcount = assignableEmployees.length
   const activeTasksCount = useMemo(
     () => allTasks.filter((t) => t.status !== 'DONE').length,
     [allTasks]
@@ -111,9 +119,24 @@ export function AdminDashboardView({
     () => allTasks.filter((t) => t.status === 'IN_REVIEW'),
     [allTasks]
   )
+  const contentItemsForReview = useMemo(
+    () => contentItems.filter((c) => (c.status || '').trim().toLowerCase() === 'in review'),
+    [contentItems]
+  )
+  const totalReviewCount = tasksForReview.length + contentItemsForReview.length
 
-  // My Task Runway: combine overdue, today, upcoming, pending (deduplicated, non-DONE)
+  const employeeById = useMemo(() => {
+    const map = new Map<string, AssignableEmployee>()
+    for (const emp of assignableEmployees) {
+      if (emp.id) map.set(emp.id, emp)
+    }
+    return map
+  }, [assignableEmployees])
+
+  // My Task Runway: combine overdue, today, upcoming, pending (deduplicated, non-DONE),
+  // sorted with overdue tasks first, then upcoming tasks by nearest due date.
   const runwayTasks = useMemo(() => {
+    const todayStart = dayjs().startOf('day')
     const buckets: Task[] = [
       ...(taskData?.overdueTasks || []),
       ...(taskData?.todayTasks || []),
@@ -128,16 +151,31 @@ export function AdminDashboardView({
         combined.push(t)
       }
     }
-    if (combined.length > 0) return combined
-    // Fallback to all active tasks if admin has no directly assigned tasks
-    return allTasks.filter((t) => t.status !== 'DONE').slice(0, 12)
-  }, [taskData, allTasks])
 
-  // Announcements: prefer unread/dashboard announcements, fallback to published admin announcements
-  const displayAnnouncements = useMemo(() => {
-    const source = announcements.length > 0 ? announcements : adminAnnouncements
-    return source.slice(0, 3)
-  }, [announcements, adminAnnouncements])
+    const baseList =
+      combined.length > 0
+        ? combined
+        : allTasks.filter((t) => t.status !== 'DONE')
+
+    const isTaskOverdue = (task: Task) =>
+      Boolean(task.is_overdue) ||
+      (Boolean(task.due_date) && dayjs(task.due_date).startOf('day').isBefore(todayStart))
+
+    return [...baseList]
+      .sort((a, b) => {
+        const aOverdue = isTaskOverdue(a)
+        const bOverdue = isTaskOverdue(b)
+        if (aOverdue !== bOverdue) return aOverdue ? -1 : 1
+
+        if (a.due_date && b.due_date) {
+          return new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
+        }
+        if (a.due_date && !b.due_date) return -1
+        if (!a.due_date && b.due_date) return 1
+        return 0
+      })
+      .slice(0, 12)
+  }, [taskData, allTasks])
 
   // EOD Submission Status for today across active employees
   const eodStatusRows = useMemo(() => {
@@ -175,30 +213,146 @@ export function AdminDashboardView({
     [eodStatusRows]
   )
 
-  const handleOpenAnnouncement = async (announcement: any) => {
-    setSelectedAnnouncement(announcement)
-    if (announcement && announcement.isRead === false) {
-      await markAnnouncementAsRead(announcement.id)
-      router.refresh()
+  const timeTrackingRows = useMemo(() => {
+    const trackingByEmployee = new Map<string, DashboardTimeTrackingSummary>()
+    for (const item of todayTimeTracking) {
+      if (item.id) trackingByEmployee.set(item.id, item)
     }
-  }
+
+    return assignableEmployees
+      .map((emp) => {
+        const tracking = trackingByEmployee.get(emp.id)
+        return {
+          ...emp,
+          status: tracking?.status || 'Not Started',
+          clockInTime: tracking?.clockInTime || '--',
+          clockOutTime: tracking?.clockOutTime || '--',
+          workedHours: tracking?.workedHours || '0h 00m',
+          activeHours: tracking?.activeHours || '0h 00m',
+          meetingCount: tracking?.meetingCount ?? 0,
+          totalMeetingHours: tracking?.totalMeetingHours || '0h 00m',
+        }
+      })
+      .sort((a, b) => {
+        const aStarted = a.status !== 'Not Started' ? 0 : 1
+        const bStarted = b.status !== 'Not Started' ? 0 : 1
+        return aStarted - bStarted
+      })
+  }, [assignableEmployees, todayTimeTracking])
+
+  const clockedInTodayCount = useMemo(
+    () => timeTrackingRows.filter((r) => r.status !== 'Not Started').length,
+    [timeTrackingRows]
+  )
+
+  const nearOverdueProjects = useMemo(() => {
+    const source = allProjects.length > 0 ? allProjects : myProjects
+    const todayStart = dayjs().startOf('day')
+
+    return source
+      .filter((p) => {
+        const status = (p.status || '').toUpperCase()
+        if (status === 'COMPLETED' || status === 'CANCELLED') return false
+        if (!p.deadline) return false
+        const diffDays = dayjs(p.deadline).startOf('day').diff(todayStart, 'day')
+        return diffDays <= 7
+      })
+      .map((p) => {
+        const daysRemaining = dayjs(p.deadline!).startOf('day').diff(todayStart, 'day')
+        return {
+          ...p,
+          daysRemaining,
+        }
+      })
+      .sort((a, b) => a.daysRemaining - b.daysRemaining)
+  }, [allProjects, myProjects])
+
+  const projectSummary = useMemo(() => {
+    const source = allProjects.length > 0 ? allProjects : myProjects
+    const startOfMonth = dayjs().startOf('month')
+    const endOfMonth = dayjs().endOf('month')
+
+    let newProjects = 0
+    let activeProjects = 0
+    let completedProjects = 0
+
+    for (const p of source) {
+      if (p.created_at) {
+        const created = dayjs(p.created_at)
+        if (!created.isBefore(startOfMonth) && !created.isAfter(endOfMonth)) {
+          newProjects += 1
+        }
+      }
+      const status = (p.status || '').toUpperCase()
+      if (status === 'IN_PROGRESS' || status === 'PLANNED') {
+        activeProjects += 1
+      } else if (status === 'COMPLETED') {
+        completedProjects += 1
+      }
+    }
+
+    return {
+      newProjects,
+      totalProjects: source.length,
+      activeProjects,
+      completedProjects,
+    }
+  }, [allProjects, myProjects])
+
+  const teamWorkload = useMemo(() => {
+    const projectSource = allProjects.length > 0 ? allProjects : myProjects
+
+    return assignableEmployees
+      .map((member) => {
+        const projectCount = projectSource.filter(
+          (p) =>
+            p.project_manager_id === member.id ||
+            p.members?.some((m) => m.user_id === member.id)
+        ).length
+
+        const devTaskCount = allTasks.filter((t) =>
+          t.assignees?.some((a) => (a.user_id || a.profile?.id) === member.id)
+        ).length
+
+        const contentTaskCount = contentItems.filter(
+          (c) => (c.assigned_to_id || c.owner_id) === member.id
+        ).length
+
+        const taskCount = devTaskCount + contentTaskCount
+        const deptLower = (member.department || '').toLowerCase()
+
+        return {
+          ...member,
+          deptLower,
+          projectCount,
+          devTaskCount,
+          contentTaskCount,
+          taskCount,
+        }
+      })
+      .filter((member) => {
+        if (workloadDeptFilter === 'DEVELOPMENT') {
+          return member.deptLower.includes('dev') || member.devTaskCount > 0
+        }
+        if (workloadDeptFilter === 'CONTENT') {
+          return (
+            member.deptLower.includes('content') ||
+            member.deptLower.includes('marketing') ||
+            member.contentTaskCount > 0
+          )
+        }
+        return true
+      })
+      .sort((a, b) => {
+        if (b.projectCount !== a.projectCount) return b.projectCount - a.projectCount
+        return b.taskCount - a.taskCount
+      })
+  }, [assignableEmployees, allProjects, myProjects, allTasks, contentItems, workloadDeptFilter])
 
   return (
     <div className="space-y-6">
-      {/* 1. 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Link
-          href="/employees"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
-        >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            TOTAL HEADCOUNT
-          </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
-            {totalHeadcount}
-          </p>
-        </Link>
-
+      {/* 1. KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Link
           href="/tasks"
           className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
@@ -216,26 +370,17 @@ export function AdminDashboardView({
           className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
         >
           <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            PENDING APPROVAL
+            PENDING REVIEWS
           </p>
           <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
             {tasksForReview.length}
           </p>
         </Link>
-
-        <div className="rounded-2xl border border-foreground/20 bg-gradient-to-br from-secondary/80 via-card to-card p-5 shadow-xs">
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            AVG TEAM SCORE
-          </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
-            0.0/100
-          </p>
-        </div>
       </div>
 
       {/* 3. Main 3-Column Bento Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT COLUMN: Command Center + Top Contributor */}
+        {/* LEFT COLUMN: Command Center */}
         <div className="lg:col-span-3 space-y-5">
           {/* Command Center */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
@@ -270,6 +415,16 @@ export function AdminDashboardView({
               <Button
                 type="button"
                 variant="outline"
+                onClick={() => setIsNewClientOpen(true)}
+                className="w-full h-10 rounded-xl text-xs font-medium gap-2 bg-card-nested hover:bg-accent"
+              >
+                <Building2 className="w-4 h-4" />
+                <span>Create Client</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => setIsNewProjectOpen(true)}
                 className="w-full h-10 rounded-xl text-xs font-medium gap-2 bg-card-nested hover:bg-accent"
               >
@@ -290,314 +445,731 @@ export function AdminDashboardView({
             </div>
           </div>
 
-          {/* Top Contributor Leaderboard */}
-          {topContributorData && (
-            <TopContributorCard
-              data={topContributorData}
-              className="w-full max-w-none sm:w-full rounded-2xl sm:rounded-2xl"
-            />
-          )}
+          {/* Project Stats */}
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <FolderKanban className="w-4 h-4 text-foreground shrink-0" />
+                <h2 className="text-base font-semibold tracking-tight text-foreground truncate">
+                  Project Stats
+                </h2>
+              </div>
+              <Link
+                href="/projects"
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
+              >
+                View All
+              </Link>
+            </div>
+
+            <div className="space-y-2">
+              <Link
+                href="/projects"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/60 hover:bg-accent/50 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground">New Projects</p>
+                  <p className="text-[10px] text-muted-foreground">This month</p>
+                </div>
+                <span className="text-lg font-bold text-foreground tabular-nums shrink-0">
+                  {projectSummary.newProjects}
+                </span>
+              </Link>
+
+              <Link
+                href="/projects"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/60 hover:bg-accent/50 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground">Total Projects</p>
+                  <p className="text-[10px] text-muted-foreground">All time</p>
+                </div>
+                <span className="text-lg font-bold text-foreground tabular-nums shrink-0">
+                  {projectSummary.totalProjects}
+                </span>
+              </Link>
+
+              <Link
+                href="/projects"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/60 hover:bg-accent/50 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground">Active Projects</p>
+                  <p className="text-[10px] text-muted-foreground">In progress</p>
+                </div>
+                <span className="text-lg font-bold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">
+                  {projectSummary.activeProjects}
+                </span>
+              </Link>
+
+              <Link
+                href="/projects"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/60 hover:bg-accent/50 px-3.5 py-2.5 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-foreground">Completed Projects</p>
+                  <p className="text-[10px] text-muted-foreground">Delivered</p>
+                </div>
+                <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                  {projectSummary.completedProjects}
+                </span>
+              </Link>
+            </div>
+          </div>
         </div>
 
-        {/* MIDDLE COLUMN: My Task Runway + Tasks for Review */}
+        {/* MIDDLE COLUMN: Task Runway / Review Tasks */}
         <div className="lg:col-span-5 space-y-5">
-          {/* My Task Runway */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
                 <Zap className="w-4 h-4 text-foreground shrink-0" />
-                <h2 className="text-base font-semibold tracking-tight text-foreground">
-                  My Task Runway
+                <h2 className="text-base font-semibold tracking-tight text-foreground truncate">
+                  {middleCardView === 'runway' ? 'Task Runway' : 'Task Reviews'}
                 </h2>
               </div>
               <Link
-                href="/my-tasks"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                href={middleCardView === 'runway' ? '/my-tasks' : '/tasks'}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0"
               >
                 View All
               </Link>
             </div>
 
-            {runwayTasks.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border py-8 text-center">
-                <p className="text-xs text-muted-foreground">No active tasks on your runway.</p>
-              </div>
-            ) : (
-              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
-                {runwayTasks.map((task) => {
-                  const isOverdue = Boolean(task.is_overdue)
-                  const priorityColor = PRIORITY_TEXT_COLORS[task.priority] || 'text-muted-foreground'
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/60 border border-border mb-3">
+              <button
+                type="button"
+                onClick={() => setMiddleCardView('runway')}
+                className={cn(
+                  'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
+                  middleCardView === 'runway'
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                Task Runway ({runwayTasks.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setMiddleCardView('review')}
+                className={cn(
+                  'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
+                  middleCardView === 'review'
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                Review Tasks ({totalReviewCount})
+              </button>
+            </div>
 
-                  return (
-                    <button
-                      key={task.id}
-                      type="button"
-                      onClick={() => setSelectedTask(task)}
-                      className={cn(
-                        'w-full text-left rounded-xl border p-3 transition-colors flex items-center justify-between gap-3 cursor-pointer',
-                        isOverdue
-                          ? 'border-destructive/30 bg-destructive/5 hover:bg-destructive/10'
-                          : 'border-border bg-card-nested/60 hover:bg-accent/50'
-                      )}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {isOverdue && (
-                            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-destructive/15 text-destructive border border-destructive/25">
-                              OVERDUE
+            {middleCardView === 'runway' ? (
+              runwayTasks.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border py-8 text-center">
+                  <p className="text-xs text-muted-foreground">No active tasks on your runway.</p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[224px] overflow-y-auto pr-1">
+                  {runwayTasks.map((task) => {
+                    const isOverdue =
+                      Boolean(task.is_overdue) ||
+                      (Boolean(task.due_date) &&
+                        dayjs(task.due_date).startOf('day').isBefore(dayjs().startOf('day')))
+                    const priorityColor = PRIORITY_TEXT_COLORS[task.priority] || 'text-muted-foreground'
+                    const assignees = (task.assignees || []).filter((a) => a?.profile)
+
+                    return (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => setSelectedTask(task)}
+                        className={cn(
+                          'w-full text-left rounded-xl border p-3 transition-colors flex items-center justify-between gap-3 cursor-pointer',
+                          isOverdue
+                            ? 'border-destructive/30 bg-destructive/5 hover:bg-destructive/10'
+                            : 'border-border bg-card-nested/60 hover:bg-accent/50'
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {isOverdue && (
+                              <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-destructive/15 text-destructive border border-destructive/25">
+                                OVERDUE
+                              </span>
+                            )}
+                            <span className="text-sm font-semibold text-foreground truncate">
+                              {task.title}
                             </span>
-                          )}
-                          <span className="text-sm font-semibold text-foreground truncate">
-                            {task.title}
-                          </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
+                            <span className={cn('font-semibold uppercase', priorityColor)}>
+                              {task.priority}
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {task.due_date ? dayjs(task.due_date).format('DD MMM') : 'No due date'}
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
-                          <span className={cn('font-semibold uppercase', priorityColor)}>
-                            {task.priority}
-                          </span>
-                          <span>·</span>
-                          <span>
-                            {task.due_date ? dayjs(task.due_date).format('DD MMM') : 'No due date'}
-                          </span>
-                        </div>
-                      </div>
 
-                      <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                    </button>
-                  )
-                })}
+                        <div className="flex items-center gap-2 shrink-0">
+                          {assignees.length > 0 && (
+                            <div className="flex items-center -space-x-1.5">
+                              {assignees.slice(0, 3).map((assignee) => {
+                                const profile = assignee.profile!
+                                const fullName =
+                                  `${profile.first_name || ''} ${profile.last_name || ''}`.trim() ||
+                                  'Member'
+                                const rawPhoto = (profile as any)?.profile_photo
+                                const photoUrl = rawPhoto ? getProfilePhotoUrl(rawPhoto) : null
+
+                                return (
+                                  <Avatar
+                                    key={assignee.id || assignee.user_id}
+                                    className="h-6 w-6 border border-border ring-2 ring-card"
+                                    title={fullName}
+                                  >
+                                    {photoUrl && (
+                                      <AvatarImage
+                                        src={photoUrl}
+                                        alt={fullName}
+                                        className="object-cover"
+                                      />
+                                    )}
+                                    <AvatarFallback className="text-[9px] font-semibold bg-secondary text-foreground">
+                                      {getInitials(fullName)}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                )
+                              })}
+                              {assignees.length > 3 && (
+                                <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-secondary border border-border ring-2 ring-card text-[9px] font-semibold text-muted-foreground">
+                                  +{assignees.length - 3}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            ) : (
+              <div className="space-y-4 max-h-[480px] overflow-y-auto pr-1">
+                {/* Development Department Reviews */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Development ({tasksForReview.length})
+                    </span>
+                    <Link
+                      href="/tasks"
+                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      Open Tasks
+                    </Link>
+                  </div>
+
+                  {tasksForReview.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border py-5 text-center">
+                      <p className="text-xs text-muted-foreground">
+                        No development tasks awaiting review.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {tasksForReview.map((task) => {
+                        const firstAssignee = task.assignees?.[0]?.profile
+                        const assigneeName = firstAssignee
+                          ? `${firstAssignee.first_name || ''} ${firstAssignee.last_name || ''}`.trim()
+                          : 'Unassigned'
+                        const rawPhoto = (firstAssignee as any)?.profile_photo
+                        const photoUrl = rawPhoto ? getProfilePhotoUrl(rawPhoto) : null
+
+                        return (
+                          <div
+                            key={task.id}
+                            className="rounded-xl border border-border bg-card-nested/50 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Avatar className="h-7 w-7 rounded-lg shrink-0 border border-border">
+                                {photoUrl && (
+                                  <AvatarImage src={photoUrl} alt={assigneeName} className="object-cover" />
+                                )}
+                                <AvatarFallback className="rounded-lg text-[10px] font-semibold bg-secondary text-foreground">
+                                  {getInitials(assigneeName)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">
+                                  {task.title}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  Development · {assigneeName}
+                                </p>
+                              </div>
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedTask(task)}
+                              className="h-7 px-3 rounded-lg text-xs font-semibold shrink-0"
+                            >
+                              Review
+                            </Button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Content Department Reviews */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Content ({contentItemsForReview.length})
+                    </span>
+                    <Link
+                      href="/dashboard?view=content"
+                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      Open Content
+                    </Link>
+                  </div>
+
+                  {contentItemsForReview.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border py-5 text-center">
+                      <p className="text-xs text-muted-foreground">
+                        No content items awaiting review.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {contentItemsForReview.map((item) => {
+                        const memberId = item.assigned_to_id || item.owner_id
+                        const member = memberId ? employeeById.get(memberId) : undefined
+                        const assigneeName =
+                          item.assigned_to_name || item.owner_name || member?.name || 'Unassigned'
+                        const photoUrl = member?.profile_photo || null
+
+                        return (
+                          <div
+                            key={item.id}
+                            className="rounded-xl border border-border bg-card-nested/50 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Avatar className="h-7 w-7 rounded-lg shrink-0 border border-border">
+                                {photoUrl && (
+                                  <AvatarImage src={photoUrl} alt={assigneeName} className="object-cover" />
+                                )}
+                                <AvatarFallback className="rounded-lg text-[10px] font-semibold bg-secondary text-foreground">
+                                  {getInitials(assigneeName)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">
+                                  {item.title}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  Content · {assigneeName}
+                                </p>
+                              </div>
+                            </div>
+
+                            <Link
+                              href="/dashboard?view=content"
+                              className={cn(
+                                buttonVariants({ variant: 'outline', size: 'sm' }),
+                                'h-7 px-3 rounded-lg text-xs font-semibold shrink-0'
+                              )}
+                            >
+                              Review
+                            </Link>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Tasks for Review */}
+          {/* Team Workload (Development + Content) */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold tracking-tight text-foreground">
-                Tasks for Review
-              </h2>
-              <Link
-                href="/tasks"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                View All
-              </Link>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Users className="w-4 h-4 text-foreground shrink-0" />
+                <h2 className="text-base font-semibold tracking-tight text-foreground truncate">
+                  Team Workload
+                </h2>
+              </div>
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0">
+                {teamWorkload.length} Members
+              </span>
             </div>
 
-            {tasksForReview.length === 0 ? (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/60 border border-border mb-3">
+              {(
+                [
+                  { key: 'DEVELOPMENT', label: 'Development' },
+                  { key: 'CONTENT', label: 'Content' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setWorkloadDeptFilter(tab.key)}
+                  className={cn(
+                    'px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate',
+                    workloadDeptFilter === tab.key
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {teamWorkload.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border py-8 text-center">
-                <p className="text-xs text-muted-foreground">No tasks currently awaiting review.</p>
+                <p className="text-xs text-muted-foreground">No team members found.</p>
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {tasksForReview.slice(0, 6).map((task) => {
-                  const firstAssignee = task.assignees?.[0]?.profile
-                  const assigneeName = firstAssignee
-                    ? `${firstAssignee.first_name || ''} ${firstAssignee.last_name || ''}`.trim()
-                    : 'Unassigned'
-                  const rawPhoto = (firstAssignee as any)?.profile_photo
-                  const photoUrl = rawPhoto ? getProfilePhotoUrl(rawPhoto) : null
-
-                  return (
-                    <div
-                      key={task.id}
-                      className="rounded-xl border border-border bg-card-nested/50 px-3.5 py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Avatar className="h-7 w-7 rounded-lg shrink-0 border border-border">
-                          {photoUrl && (
-                            <AvatarImage src={photoUrl} alt={assigneeName} className="object-cover" />
-                          )}
-                          <AvatarFallback className="rounded-lg text-[10px] font-semibold bg-secondary text-foreground">
-                            {getInitials(assigneeName)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="text-sm font-medium text-foreground truncate">
-                          {task.title}
-                        </span>
+              <div className="space-y-2 max-h-[192px] overflow-y-auto pr-1">
+                {teamWorkload.map((member) => (
+                  <div
+                    key={member.id}
+                    className="rounded-xl border border-border bg-card-nested/50 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Avatar className="h-8 w-8 shrink-0 border border-border">
+                        {member.profile_photo && (
+                          <AvatarImage
+                            src={member.profile_photo}
+                            alt={member.name}
+                            className="object-cover"
+                          />
+                        )}
+                        <AvatarFallback className="text-[11px] font-semibold bg-secondary text-foreground">
+                          {getInitials(member.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">
+                          {member.name}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {member.department || member.designation || 'Team Member'}
+                        </p>
                       </div>
-
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelectedTask(task)}
-                        className="h-7 px-3 rounded-lg text-xs font-semibold shrink-0"
-                      >
-                        Review
-                      </Button>
                     </div>
-                  )
-                })}
+
+                    <div className="flex items-center gap-2 shrink-0 text-xs tabular-nums">
+                      <Link
+                        href="/projects"
+                        className="px-2 py-0.5 rounded-md border border-border bg-card hover:bg-accent hover:border-border-strong text-foreground font-semibold transition-colors"
+                      >
+                        {member.projectCount} {member.projectCount === 1 ? 'Project' : 'Projects'}
+                      </Link>
+                      <span className="text-muted-foreground font-medium">
+                        {member.taskCount} {member.taskCount === 1 ? 'Task' : 'Tasks'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Announcements + EOD Submission Status */}
+        {/* RIGHT COLUMN: Projects Near Overdue + EOD Submission Status & Time Tracking */}
         <div className="lg:col-span-4 space-y-5">
-          {/* Announcements */}
+          {/* Projects Near Overdue */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Megaphone className="w-4 h-4 text-foreground shrink-0" />
-                <h2 className="text-base font-semibold tracking-tight text-foreground">
-                  Announcements
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                <h2 className="text-base font-semibold tracking-tight text-foreground truncate">
+                  Near Overdue
                 </h2>
               </div>
               <Link
-                href="/announcements"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-card-nested hover:bg-accent text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <span>View all</span>
-                <ExternalLink className="w-3 h-3" />
-              </Link>
-            </div>
-
-            {displayAnnouncements.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border py-8 text-center">
-                <p className="text-xs text-muted-foreground">No active announcements.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {displayAnnouncements.map((announcement) => {
-                  const priorityKey = (announcement.priority || 'low').toLowerCase()
-                  const priorityBadge =
-                    ANNOUNCEMENT_PRIORITY_STYLES[priorityKey] || ANNOUNCEMENT_PRIORITY_STYLES.low
-
-                  return (
-                    <button
-                      key={announcement.id}
-                      type="button"
-                      onClick={() => handleOpenAnnouncement(announcement)}
-                      className={cn(
-                        'w-full text-left rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 p-3.5 transition-colors cursor-pointer block',
-                        priorityKey === 'urgent' && 'border-l-2 border-l-destructive'
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-foreground line-clamp-2 leading-snug">
-                          {announcement.title}
-                        </h3>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              'text-[10px] uppercase font-bold px-1.5 py-0 rounded border',
-                              priorityBadge
-                            )}
-                          >
-                            {announcement.priority || 'INFO'}
-                          </Badge>
-                          <Eye className="w-3.5 h-3.5 text-muted-foreground" />
-                        </div>
-                      </div>
-                      <p className="text-xs text-muted-foreground line-clamp-1 mt-1.5">
-                        {announcement.message}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground mt-2">
-                        {dayjs(announcement.published_at || announcement.created_at).format('DD MMM')}
-                      </p>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* EOD Submission Status */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-semibold tracking-tight text-foreground">
-                EOD Submission Status
-              </h2>
-              <Link
-                href="/admin-eod"
+                href="/projects"
                 className={cn(
-                  'text-[10px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full border transition-colors',
-                  pendingEodSubmissionCount > 0
-                    ? 'bg-destructive/10 text-destructive border-destructive/25 hover:bg-destructive/20'
+                  'text-[10px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full border transition-colors shrink-0',
+                  nearOverdueProjects.length > 0
+                    ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 hover:bg-amber-500/20'
                     : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
                 )}
               >
-                {pendingEodSubmissionCount} PENDING
+                {nearOverdueProjects.length} AT RISK
               </Link>
             </div>
 
-            {eodStatusRows.length === 0 ? (
+            {nearOverdueProjects.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border py-8 text-center">
+                <p className="text-xs text-muted-foreground">No projects near overdue.</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1">
+                {nearOverdueProjects.map((project) => {
+                  const isOverdue = project.daysRemaining < 0
+                  const isDueToday = project.daysRemaining === 0
+                  const urgencyLabel = isOverdue
+                    ? `${Math.abs(project.daysRemaining)}d overdue`
+                    : isDueToday
+                      ? 'Due today'
+                      : project.daysRemaining === 1
+                        ? 'Due tomorrow'
+                        : `In ${project.daysRemaining}d`
+
+                  return (
+                    <Link
+                      key={project.id}
+                      href="/projects"
+                      className={cn(
+                        'flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors',
+                        isOverdue || isDueToday
+                          ? 'border-destructive/30 bg-destructive/5 hover:bg-destructive/10'
+                          : 'border-border bg-card-nested/50 hover:bg-accent/50'
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-medium text-foreground truncate">
+                          {project.name}
+                        </p>
+                        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground">
+                          <span>{dayjs(project.deadline).format('DD MMM')}</span>
+                          {project.client_name && (
+                            <>
+                              <span>·</span>
+                              <span className="truncate">{project.client_name}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        className={cn(
+                          'text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border shrink-0',
+                          isOverdue || isDueToday
+                            ? 'bg-destructive/15 text-destructive border-destructive/25'
+                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                        )}
+                      >
+                        {urgencyLabel}
+                      </span>
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* EOD Submission Status & Time Tracking */}
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-base font-semibold tracking-tight text-foreground truncate">
+                {eodCardView === 'eod' ? 'EOD Status' : 'Time Tracking'}
+              </h2>
+              <Link
+                href={eodCardView === 'eod' ? '/admin-eod' : '/time-tracking'}
+                className={cn(
+                  'text-[10px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full border transition-colors shrink-0',
+                  eodCardView === 'eod'
+                    ? pendingEodSubmissionCount > 0
+                      ? 'bg-destructive/10 text-destructive border-destructive/25 hover:bg-destructive/20'
+                      : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                    : clockedInTodayCount > 0
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20'
+                      : 'bg-muted text-muted-foreground border-border'
+                )}
+              >
+                {eodCardView === 'eod'
+                  ? `${pendingEodSubmissionCount} PENDING`
+                  : `${clockedInTodayCount} CLOCKED IN`}
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted/60 border border-border mb-3">
+              <button
+                type="button"
+                onClick={() => setEodCardView('eod')}
+                className={cn(
+                  'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
+                  eodCardView === 'eod'
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                EOD Status
+              </button>
+              <button
+                type="button"
+                onClick={() => setEodCardView('tracking')}
+                className={cn(
+                  'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
+                  eodCardView === 'tracking'
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                Time Tracking
+              </button>
+            </div>
+
+            {eodCardView === 'eod' ? (
+              eodStatusRows.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border py-8 text-center">
+                  <p className="text-xs text-muted-foreground">No active employees found.</p>
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                  {eodStatusRows.map((emp) => {
+                    const statusConfig =
+                      emp.state === 'approved'
+                        ? {
+                            label: 'APPROVED',
+                            dot: 'bg-emerald-500',
+                            text: 'text-emerald-600 dark:text-emerald-400',
+                          }
+                        : emp.state === 'pending_review'
+                          ? {
+                              label: 'SUBMITTED · PENDING REVIEW',
+                              dot: 'bg-amber-500',
+                              text: 'text-amber-600 dark:text-amber-400',
+                            }
+                          : emp.state === 'rejected'
+                            ? {
+                                label: 'REJECTED',
+                                dot: 'bg-destructive',
+                                text: 'text-destructive',
+                              }
+                            : {
+                                label: 'PENDING SUBMISSION',
+                                dot: 'bg-destructive',
+                                text: 'text-destructive',
+                              }
+
+                    return (
+                      <Link
+                        key={emp.id}
+                        href="/admin-eod"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <Avatar className="h-8 w-8 shrink-0 border border-border">
+                            {emp.profile_photo && (
+                              <AvatarImage
+                                src={emp.profile_photo}
+                                alt={emp.name}
+                                className="object-cover"
+                              />
+                            )}
+                            <AvatarFallback className="text-[11px] font-semibold bg-secondary text-foreground">
+                              {getInitials(emp.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <p className="text-xs sm:text-sm font-medium text-foreground truncate">
+                              {emp.name}
+                            </p>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', statusConfig.dot)} />
+                              <span
+                                className={cn(
+                                  'text-[10px] font-semibold uppercase tracking-wide truncate',
+                                  statusConfig.text
+                                )}
+                              >
+                                {statusConfig.label}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {emp.state === 'approved' ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        ) : (
+                          <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                        )}
+                      </Link>
+                    )
+                  })}
+                </div>
+              )
+            ) : timeTrackingRows.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border py-8 text-center">
                 <p className="text-xs text-muted-foreground">No active employees found.</p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-[192px] overflow-y-auto pr-1">
-                {eodStatusRows.map((emp) => {
-                  const statusConfig =
-                    emp.state === 'approved'
-                      ? {
-                          label: 'APPROVED',
-                          dot: 'bg-emerald-500',
-                          text: 'text-emerald-600 dark:text-emerald-400',
-                        }
-                      : emp.state === 'pending_review'
-                        ? {
-                            label: 'SUBMITTED · PENDING REVIEW',
-                            dot: 'bg-amber-500',
-                            text: 'text-amber-600 dark:text-amber-400',
-                          }
-                        : emp.state === 'rejected'
-                          ? {
-                              label: 'REJECTED',
-                              dot: 'bg-destructive',
-                              text: 'text-destructive',
-                            }
-                          : {
-                              label: 'PENDING SUBMISSION',
-                              dot: 'bg-destructive',
-                              text: 'text-destructive',
-                            }
+              <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+                {timeTrackingRows.map((emp) => {
+                  const isWorking = emp.status === 'Working' || emp.status === 'In Meeting'
+                  const statusDot =
+                    isWorking
+                      ? 'bg-emerald-500'
+                      : emp.status === 'On Break' || emp.status === 'Idle'
+                        ? 'bg-amber-500'
+                        : emp.status === 'Clocked Out'
+                          ? 'bg-blue-500'
+                          : 'bg-muted-foreground/50'
 
                   return (
                     <Link
                       key={emp.id}
-                      href="/admin-eod"
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
+                      href="/time-tracking"
+                      className="block rounded-xl border border-border bg-card-nested/50 hover:bg-accent/50 px-3 py-2.5 transition-colors"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar className="h-8 w-8 shrink-0 border border-border">
-                          {emp.profile_photo && (
-                            <AvatarImage
-                              src={emp.profile_photo}
-                              alt={emp.name}
-                              className="object-cover"
-                            />
-                          )}
-                          <AvatarFallback className="text-[11px] font-semibold bg-secondary text-foreground">
-                            {getInitials(emp.name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-medium text-foreground truncate">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar className="h-7 w-7 shrink-0 border border-border">
+                            {emp.profile_photo && (
+                              <AvatarImage
+                                src={emp.profile_photo}
+                                alt={emp.name}
+                                className="object-cover"
+                              />
+                            )}
+                            <AvatarFallback className="text-[10px] font-semibold bg-secondary text-foreground">
+                              {getInitials(emp.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <p className="text-xs font-medium text-foreground truncate">
                             {emp.name}
                           </p>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', statusConfig.dot)} />
-                            <span
-                              className={cn(
-                                'text-[10px] font-semibold uppercase tracking-wide truncate',
-                                statusConfig.text
-                              )}
-                            >
-                              {statusConfig.label}
-                            </span>
-                          </div>
                         </div>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">
+                          <span className={cn('w-1.5 h-1.5 rounded-full', statusDot)} />
+                          {emp.status}
+                        </span>
                       </div>
 
-                      {emp.state === 'approved' ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      ) : (
-                        <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
-                      )}
+                      <div className="grid grid-cols-[1.5fr_1fr] gap-2 pt-1.5 border-t border-border/60 text-[10px]">
+                        <div className="min-w-0">
+                          <p className="text-muted-foreground uppercase tracking-wider font-semibold text-[9px]">
+                            In / Out
+                          </p>
+                          <p className="font-sans tabular-nums text-foreground font-medium truncate leading-tight mt-0.5">
+                            {emp.clockInTime} / {emp.clockOutTime}
+                          </p>
+                        </div>
+                        <div className="min-w-0 text-right">
+                          <p className="text-muted-foreground uppercase tracking-wider font-semibold text-[9px]">
+                            Worked
+                          </p>
+                          <p className="font-sans tabular-nums text-foreground font-medium truncate mt-0.5">
+                            {emp.workedHours}
+                          </p>
+                        </div>
+                      </div>
                     </Link>
                   )
                 })}
@@ -618,6 +1190,15 @@ export function AdminDashboardView({
         projects={projectOptions}
         employees={assignableEmployees}
         canManage={true}
+      />
+
+      <ClientModal
+        isOpen={isNewClientOpen}
+        onClose={() => setIsNewClientOpen(false)}
+        onSuccess={() => {
+          setIsNewClientOpen(false)
+          router.refresh()
+        }}
       />
 
       <ProjectModal
@@ -647,53 +1228,6 @@ export function AdminDashboardView({
         employees={assignableEmployees}
         canManage={true}
       />
-
-      {/* Announcement Reader Dialog */}
-      <Dialog
-        open={Boolean(selectedAnnouncement)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedAnnouncement(null)
-        }}
-      >
-        <DialogContent className="sm:max-w-[600px]">
-          {selectedAnnouncement && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="text-xl flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'text-[10px] uppercase font-bold px-2 py-0.5 rounded-md border',
-                        ANNOUNCEMENT_PRIORITY_STYLES[
-                          (selectedAnnouncement.priority || 'low').toLowerCase()
-                        ] || ANNOUNCEMENT_PRIORITY_STYLES.low
-                      )}
-                    >
-                      {selectedAnnouncement.priority}
-                    </Badge>
-                  </div>
-                  <span className="leading-tight">{selectedAnnouncement.title}</span>
-                </DialogTitle>
-                <div className="text-sm text-muted-foreground font-medium pt-1">
-                  By{' '}
-                  <span className="capitalize">
-                    {selectedAnnouncement.created_by_profile?.first_name || 'Admin'}{' '}
-                    {selectedAnnouncement.created_by_profile?.last_name || ''}
-                  </span>{' '}
-                  •{' '}
-                  {dayjs(
-                    selectedAnnouncement.published_at || selectedAnnouncement.created_at
-                  ).format('DD MMM YYYY, h:mm A')}
-                </div>
-              </DialogHeader>
-              <div className="py-4 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
-                {selectedAnnouncement.message}
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

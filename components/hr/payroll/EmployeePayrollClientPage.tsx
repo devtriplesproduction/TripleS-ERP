@@ -23,22 +23,30 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { PageHeader } from '@/components/PageHeader'
 import { MonthYearPicker } from '@/components/common/MonthYearPicker'
-import { getMyMonthlyPayrollAction, getMySalaryHistoryAction } from '@/lib/actions/payroll'
+import {
+  getMyMonthlyPayrollAction,
+  getMySalaryHistoryAction,
+  getEmployeeMonthlyPayrollAction,
+  getSalaryHistoryAction,
+} from '@/lib/actions/payroll'
 import { PayrollResult } from '@/lib/services/payroll.service'
 import { formatDate, formatDateReadable } from '@/lib/utils/date'
 import { getStandardWorkingDaysInMonth } from '@/lib/utils/time'
 import { jsPDF } from 'jspdf'
 
 interface EmployeePayrollClientPageProps {
-  user: {
-    id: string
-    email: string
-    role: string
-    employee_id: string | null
-    employee_name: string | null
+  user?: {
+    id?: string
+    email?: string | null
+    role?: string
+    employee_id?: string | null
+    employee_name?: string | null
     department?: string | null
     designation?: string | null
   }
+  targetEmployeeId?: string
+  embedded?: boolean
+  refreshKey?: number
   month?: number
   year?: number
   onMonthYearChange?: (month: number, year: number) => void
@@ -52,8 +60,11 @@ interface EmployeeInfo {
   department: string | null
   designation: string | null
   joining_date: string | null
+  employment_type?: string | null
+  employment_status?: string | null
   annualPackage: number
   monthlyBasic: number
+  stipend?: number | null
 }
 
 interface SalaryHistoryItem {
@@ -72,6 +83,9 @@ const MONTHS = [
 
 export function EmployeePayrollClientPage({
   user,
+  targetEmployeeId,
+  embedded = false,
+  refreshKey = 0,
   month: controlledMonth,
   year: controlledYear,
   onMonthYearChange,
@@ -101,7 +115,13 @@ export function EmployeePayrollClientPage({
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const dynamicDivisor = getStandardWorkingDaysInMonth(year, month)
-  const standardExpectedHours = payroll?.standardHours || (dynamicDivisor * 8)
+  const resolvedEmploymentType = payroll?.employmentType || employeeInfo?.employment_type || 'Full Time'
+  const isPartTime =
+    resolvedEmploymentType.toLowerCase() === 'part time' ||
+    payroll?.dailyStandardHours === 6
+  const isIntern = resolvedEmploymentType.toLowerCase() === 'intern'
+  const dailyBasisHours = payroll?.dailyStandardHours ?? (isPartTime ? 6 : 8)
+  const standardExpectedHours = payroll?.standardHours || (dynamicDivisor * dailyBasisHours)
 
   const { toast } = useToast()
 
@@ -109,7 +129,9 @@ export function EmployeePayrollClientPage({
     setLoading(true)
     setErrorMessage(null)
     try {
-      const res = await getMyMonthlyPayrollAction(targetYear, targetMonth)
+      const res = targetEmployeeId
+        ? await getEmployeeMonthlyPayrollAction(targetEmployeeId, targetYear, targetMonth)
+        : await getMyMonthlyPayrollAction(targetYear, targetMonth)
       if (res.success) {
         setPayroll(res.data ?? null)
         setIsFinalized(Boolean(res.isFinalized))
@@ -124,12 +146,14 @@ export function EmployeePayrollClientPage({
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [targetEmployeeId])
 
   const fetchHistory = useCallback(async () => {
     setHistoryLoading(true)
     try {
-      const res = await getMySalaryHistoryAction()
+      const res = targetEmployeeId
+        ? await getSalaryHistoryAction(targetEmployeeId)
+        : await getMySalaryHistoryAction()
       if (res.success && res.data) {
         setSalaryHistory(res.data)
       }
@@ -138,15 +162,15 @@ export function EmployeePayrollClientPage({
     } finally {
       setHistoryLoading(false)
     }
-  }, [])
+  }, [targetEmployeeId])
 
   useEffect(() => {
     fetchPayroll(year, month)
-  }, [fetchPayroll, year, month])
+  }, [fetchPayroll, year, month, refreshKey])
 
   useEffect(() => {
     fetchHistory()
-  }, [fetchHistory])
+  }, [fetchHistory, refreshKey])
 
   const handlePrevMonth = () => {
     let newM = month - 1
@@ -183,10 +207,10 @@ export function EmployeePayrollClientPage({
       const mutedColor = [113, 113, 122] // Zinc 500
       const cardBg = [248, 250, 252] // Slate 50
 
-      const empName = employeeInfo?.name || user.employee_name || 'Employee'
-      const empId = employeeInfo?.employee_id_number || user.employee_id || 'N/A'
-      const dept = employeeInfo?.department || user.department || 'N/A'
-      const designation = employeeInfo?.designation || user.designation || 'N/A'
+      const empName = employeeInfo?.name || (!targetEmployeeId ? user?.employee_name : null) || 'Employee'
+      const empId = employeeInfo?.employee_id_number || (!targetEmployeeId ? user?.employee_id : null) || 'N/A'
+      const dept = employeeInfo?.department || (!targetEmployeeId ? user?.department : null) || 'N/A'
+      const designation = employeeInfo?.designation || (!targetEmployeeId ? user?.designation : null) || 'N/A'
       const monthName = MONTHS[month - 1]
 
       // Header Banner
@@ -243,6 +267,12 @@ export function EmployeePayrollClientPage({
       const startY = 76
       const boxWidth = 88
 
+      const formatPdfAmount = (amount: number) =>
+        Number(amount || 0).toLocaleString('en-IN', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+
       // --- Earnings Box ---
       doc.setFillColor(241, 245, 249)
       doc.rect(14, startY, boxWidth, 8, 'F')
@@ -254,8 +284,8 @@ export function EmployeePayrollClientPage({
 
       let ey = startY + 16
       const earningsItems = [
-        ['Monthly Base Pay', (payroll?.salary || employeeInfo?.monthlyBasic || 0).toFixed(2)],
-        ['Overtime Earnings', (payroll?.overtimePay || 0).toFixed(2)]
+        [isIntern ? 'Monthly Stipend' : 'Monthly Base Pay', formatPdfAmount(payroll?.salary || employeeInfo?.monthlyBasic || 0)],
+        ['Overtime Earnings', formatPdfAmount(payroll?.overtimePay || 0)]
       ]
 
       doc.setFont('helvetica', 'normal')
@@ -263,7 +293,7 @@ export function EmployeePayrollClientPage({
       earningsItems.forEach(([label, val]) => {
         doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
         doc.text(label, 18, ey)
-        doc.text(`₹${val}`, 14 + boxWidth - 4, ey, { align: 'right' })
+        doc.text(`Rs. ${val}`, 14 + boxWidth - 4, ey, { align: 'right' })
         ey += 8
       })
 
@@ -272,8 +302,8 @@ export function EmployeePayrollClientPage({
       doc.line(14, startY + 44, 14 + boxWidth, startY + 44)
       doc.setFont('helvetica', 'bold')
       doc.text('Gross Earnings', 18, startY + 50)
-      const grossVal = (payroll?.grossPay || payroll?.salary || employeeInfo?.monthlyBasic || 0).toFixed(2)
-      doc.text(`₹${grossVal}`, 14 + boxWidth - 4, startY + 50, { align: 'right' })
+      const grossVal = formatPdfAmount(payroll?.grossPay || payroll?.salary || employeeInfo?.monthlyBasic || 0)
+      doc.text(`Rs. ${grossVal}`, 14 + boxWidth - 4, startY + 50, { align: 'right' })
 
       // --- Deductions Box ---
       const dx = 108
@@ -289,8 +319,8 @@ export function EmployeePayrollClientPage({
       const attendanceDeduct = payroll?.attendanceDeduction ?? payroll?.unpaidLeaveDeduction ?? 0
       const manualDeduct = payroll?.manualDeductions || 0
       const deductionItems = [
-        ['Attendance Deductions', Number(attendanceDeduct).toFixed(2)],
-        ['Custom / Manual Deductions', Number(manualDeduct).toFixed(2)]
+        ['Attendance Deductions', formatPdfAmount(Number(attendanceDeduct))],
+        ['Custom / Manual Deductions', formatPdfAmount(Number(manualDeduct))]
       ]
 
       doc.setFont('helvetica', 'normal')
@@ -298,7 +328,7 @@ export function EmployeePayrollClientPage({
       deductionItems.forEach(([label, val]) => {
         doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
         doc.text(label, dx + 4, dy)
-        doc.text(`₹${val}`, dx + boxWidth - 4, dy, { align: 'right' })
+        doc.text(`Rs. ${val}`, dx + boxWidth - 4, dy, { align: 'right' })
         dy += 8
       })
 
@@ -307,8 +337,8 @@ export function EmployeePayrollClientPage({
       doc.line(dx, startY + 44, dx + boxWidth, startY + 44)
       doc.setFont('helvetica', 'bold')
       doc.text('Total Deductions', dx + 4, startY + 50)
-      const dedVal = (payroll?.totalDeductions || 0).toFixed(2)
-      doc.text(`₹${dedVal}`, dx + boxWidth - 4, startY + 50, { align: 'right' })
+      const dedVal = formatPdfAmount(payroll?.totalDeductions || 0)
+      doc.text(`Rs. ${dedVal}`, dx + boxWidth - 4, startY + 50, { align: 'right' })
 
       // Outer borders for both boxes
       doc.setDrawColor(203, 213, 225)
@@ -329,10 +359,10 @@ export function EmployeePayrollClientPage({
       doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
       doc.text('NET SALARY PAYABLE:', 20, netY + 13)
 
-      const netVal = (payroll?.netPayable ?? (employeeInfo?.monthlyBasic || 0)).toFixed(2)
+      const netVal = formatPdfAmount(payroll?.netPayable ?? (employeeInfo?.monthlyBasic || 0))
       doc.setFontSize(14)
       doc.setTextColor(accentColor[0], accentColor[1], accentColor[2])
-      doc.text(`INR ₹${netVal}`, 192, netY + 14, { align: 'right' })
+      doc.text(`INR ${netVal}`, 192, netY + 14, { align: 'right' })
 
       // Attendance & Work Hours Summary Box
       const attY = netY + 30
@@ -346,11 +376,11 @@ export function EmployeePayrollClientPage({
       doc.roundedRect(14, attY + 4, 182, 34, 2, 2, 'S')
 
       const attCols = [
-        ['Standard Hrs', `${standardExpectedHours} hrs`],
+        ['Standard Hrs', `${standardExpectedHours} hrs${isPartTime ? ' (6h/d)' : ''}`],
         ['Worked Hrs', `${payroll?.actualWorkedHours || 0} hrs`],
         ['Paid Leaves', `${payroll?.creditedLeaveHours || 0} hrs`],
         ['Paid Holidays', `${payroll?.paidHolidayHours || 0} hrs`],
-        ['Half Days', `${payroll?.daysHalfDay || 0}`],
+        ['Half Days', isPartTime ? 'N/A' : `${payroll?.daysHalfDay || 0}`],
         ['Unpaid Days (<4h)', `${payroll?.daysUnpaidLeaveEod || 0}`],
         ['Absent Days', `${payroll?.daysAbsent || 0}`],
         ['Comp-Off Earned', `${((payroll?.compOffMinutesEarned || 0) / 60).toFixed(1)} hrs`],
@@ -397,40 +427,76 @@ export function EmployeePayrollClientPage({
   const totalDeductions = payroll?.hasPayrollData ? payroll.totalDeductions : 0
   const grossPay = payroll?.hasPayrollData ? payroll.grossPay : monthlySalary
 
+  const actionControls = (
+    <div className="flex items-center gap-2 flex-wrap">
+      {isFinalized && (
+        <Badge variant="outline" className="px-2.5 py-1 text-xs rounded-md border-emerald-500 text-emerald-600 dark:text-emerald-400 gap-1 font-semibold">
+          <Lock className="h-3 w-3" />
+          Finalized Payslip
+        </Badge>
+      )}
+      <MonthYearPicker
+        value={{ month, year }}
+        onChange={({ month: m, year: y }) => updateMonthYear(m, y)}
+      />
+
+      {!embedded && (
+        <Button
+          onClick={handleDownloadPayslip}
+          disabled={loading || isGeneratingPdf}
+          variant="outline"
+          size="sm"
+          className="h-10 px-3 gap-1.5 text-xs font-medium rounded-xl cursor-pointer shadow-xs"
+        >
+          {isGeneratingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+          <span className="hidden sm:inline">Download</span> Payslip
+        </Button>
+      )}
+      {headerExtra}
+    </div>
+  )
+
   return (
     <div className="space-y-6 w-full min-w-0">
-      {/* Page Header with Month Navigator */}
-      <PageHeader
-        title="My Payroll"
-        subtitle="Monthly compensation, deductions, and payslips"
-        icon={CreditCard}
-        actions={
-          <div className="flex items-center gap-2">
-            {isFinalized && (
-              <Badge variant="outline" className="px-2.5 py-1 text-xs rounded-md border-emerald-500 text-emerald-600 dark:text-emerald-400 gap-1 font-semibold">
-                <Lock className="h-3 w-3" />
-                Finalized Payslip
-              </Badge>
-            )}
-            <MonthYearPicker
-              value={{ month, year }}
-              onChange={({ month: m, year: y }) => updateMonthYear(m, y)}
-            />
-
-            <Button
-              onClick={handleDownloadPayslip}
-              disabled={loading || isGeneratingPdf}
-              variant="outline"
-              size="sm"
-              className="h-10 px-3 gap-1.5 text-xs font-medium rounded-xl cursor-pointer shadow-xs"
-            >
-              {isGeneratingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">Download</span> Payslip
-            </Button>
-            {headerExtra}
+      {/* Header: Compact toolbar when embedded inside Employee Details, full PageHeader otherwise */}
+      {embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card/50 border border-border/60 rounded-2xl p-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-xl bg-secondary flex items-center justify-center text-foreground shrink-0">
+              <CreditCard className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-foreground">
+                  {targetEmployeeId ? 'Salary Slip' : 'My Payroll'}
+                </h3>
+                {resolvedEmploymentType && (
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 rounded-sm border-border/80">
+                    {resolvedEmploymentType}{isPartTime ? ' • 6h/day' : ''}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground truncate mt-0.5">
+                {employeeInfo?.name
+                  ? `${employeeInfo.name} • Monthly compensation, deductions, and payslips`
+                  : 'Monthly compensation, deductions, and payslips'}
+              </p>
+            </div>
           </div>
-        }
-      />
+          {actionControls}
+        </div>
+      ) : (
+        <PageHeader
+          title={targetEmployeeId ? 'Salary Slip' : 'My Payroll'}
+          subtitle={
+            targetEmployeeId && employeeInfo?.name
+              ? `${employeeInfo.name} • Monthly compensation, deductions, and payslips`
+              : 'Monthly compensation, deductions, and payslips'
+          }
+          icon={CreditCard}
+          actions={actionControls}
+        />
+      )}
 
       {/* Error Alert */}
       {errorMessage && (
@@ -475,7 +541,7 @@ export function EmployeePayrollClientPage({
         <Card className="bg-card border-border/70 shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Monthly Base
+              {isIntern ? 'Monthly Stipend' : 'Monthly Base'}
             </CardTitle>
             <div className="h-8 w-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
               <CreditCard className="h-4 w-4" />
@@ -490,7 +556,9 @@ export function EmployeePayrollClientPage({
                   ₹{monthlySalary.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  CTC: ₹{Number(basePackage).toLocaleString('en-IN')}/yr
+                  {isIntern
+                    ? 'Fixed monthly stipend'
+                    : `CTC: ₹${Number(basePackage).toLocaleString('en-IN')}/yr`}
                 </p>
               </div>
             )}
@@ -542,7 +610,9 @@ export function EmployeePayrollClientPage({
                   {payroll?.actualWorkedHours || 0} <span className="text-sm font-normal text-muted-foreground">/ {standardExpectedHours} hrs</span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {payroll?.daysHalfDay || 0} half-day(s) logged
+                  {isPartTime
+                    ? `${payroll?.daysFullDay ?? 0} full day(s) logged (${dailyBasisHours}h/day basis)`
+                    : `${payroll?.daysHalfDay || 0} half-day(s) logged`}
                 </p>
               </div>
             )}
@@ -585,7 +655,7 @@ export function EmployeePayrollClientPage({
               </CardHeader>
               <CardContent className="pt-4 space-y-3">
                 <div className="flex justify-between items-center py-1.5 border-b border-border/30 text-sm">
-                  <span className="text-muted-foreground">Monthly Base Salary</span>
+                  <span className="text-muted-foreground">{isIntern ? 'Monthly Stipend' : 'Monthly Base Salary'}</span>
                   <span className="font-semibold text-foreground">
                     ₹{monthlySalary.toFixed(2)}
                   </span>
@@ -679,7 +749,7 @@ export function EmployeePayrollClientPage({
                 <div className="p-3.5 rounded-xl border border-border/40 bg-card/40">
                   <div className="text-xs text-muted-foreground">Standard Expected Hours</div>
                   <div className="text-lg font-bold text-foreground mt-1">{standardExpectedHours} hrs</div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">{payroll?.reconciliation?.divisorDays || dynamicDivisor} days × 8 hours basis</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{payroll?.reconciliation?.divisorDays || dynamicDivisor} days × {dailyBasisHours} hours basis</div>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-border/40 bg-card/40">
@@ -715,16 +785,18 @@ export function EmployeePayrollClientPage({
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-border/40 bg-card/40">
-                  <div className="text-xs text-muted-foreground">Full Days (8h+)</div>
+                  <div className="text-xs text-muted-foreground">{isPartTime ? 'Full Days (4h–6h+)' : 'Full Days (8h+)'}</div>
                   <div className="text-lg font-bold text-emerald-500 mt-1">{payroll?.daysFullDay ?? 0} days</div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">100% daily pay credited</div>
                 </div>
 
-                <div className="p-3.5 rounded-xl border border-border/40 bg-card/40">
-                  <div className="text-xs text-muted-foreground">Half Days (4h – 7h59m)</div>
-                  <div className="text-lg font-bold text-amber-500 mt-1">{payroll?.daysHalfDay || 0} days</div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">50% daily pay proration</div>
-                </div>
+                {!isPartTime && (
+                  <div className="p-3.5 rounded-xl border border-border/40 bg-card/40">
+                    <div className="text-xs text-muted-foreground">Half Days (4h – 7h59m)</div>
+                    <div className="text-lg font-bold text-amber-500 mt-1">{payroll?.daysHalfDay || 0} days</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">50% daily pay proration</div>
+                  </div>
+                )}
 
                 <div className="p-3.5 rounded-xl border border-border/40 bg-card/40">
                   <div className="text-xs text-muted-foreground">Unpaid Leaves / Days (&lt;4h)</div>
@@ -754,46 +826,46 @@ export function EmployeePayrollClientPage({
                       {payroll.dailyBreakdown.length} Days Evaluated
                     </span>
                   </div>
-                  <div className="overflow-x-auto max-h-[360px] overflow-y-auto border border-border/60 rounded-xl">
-                    <table className="w-full text-xs">
-                      <thead className="bg-muted/60 sticky top-0 border-b border-border text-muted-foreground font-semibold">
+                  <div className="overflow-x-auto max-h-[360px] overflow-y-auto border border-border/60 rounded-xl bg-card">
+                    <table className="w-full min-w-[760px] text-xs border-collapse">
+                      <thead className="bg-muted sticky top-0 z-10 border-b border-border text-muted-foreground font-semibold shadow-xs">
                         <tr>
-                          <th className="py-2.5 px-3 text-left">Date</th>
-                          <th className="py-2.5 px-2 text-left">Day</th>
-                          <th className="py-2.5 px-3 text-left">Activity / Classification</th>
-                          <th className="py-2.5 px-2 text-right">Logged</th>
-                          <th className="py-2.5 px-2 text-right">Payable</th>
-                          <th className="py-2.5 px-2 text-right">Pay Frac</th>
-                          <th className="py-2.5 px-2 text-right">Credit (₹)</th>
-                          <th className="py-2.5 px-2 text-right">Deduct (₹)</th>
-                          <th className="py-2.5 px-2 text-right">Comp-Off</th>
+                          <th className="py-2.5 px-3 text-left whitespace-nowrap">Date</th>
+                          <th className="py-2.5 px-2 text-left whitespace-nowrap">Day</th>
+                          <th className="py-2.5 px-3 text-left whitespace-nowrap">Activity / Classification</th>
+                          <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Logged</th>
+                          <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Payable</th>
+                          <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Pay Frac</th>
+                          <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Credit (₹)</th>
+                          <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Deduct (₹)</th>
+                          <th className="py-2.5 px-3 text-right whitespace-nowrap">Comp-Off</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/40">
                         {payroll.dailyBreakdown.map(d => (
                           <tr key={d.date} className="hover:bg-muted/20">
-                            <td className="py-2 px-3 font-mono text-[11px]">{formatDate(d.date)}</td>
-                            <td className="py-2 px-2 text-muted-foreground">{d.dayOfWeek}</td>
-                            <td className="py-2 px-3">
-                              <span className="font-medium text-foreground">{d.activity}</span>
-                              {d.notes && <span className="text-[10px] text-muted-foreground block truncate">{d.notes}</span>}
+                            <td className="py-2 px-3 font-mono text-[11px] whitespace-nowrap">{formatDate(d.date)}</td>
+                            <td className="py-2 px-2 text-muted-foreground whitespace-nowrap">{d.dayOfWeek}</td>
+                            <td className="py-2 px-3 max-w-[260px]">
+                              <span className="font-medium text-foreground block truncate">{d.activity}</span>
+                              {d.notes && <span className="text-[10px] text-muted-foreground block truncate" title={d.notes}>{d.notes}</span>}
                             </td>
-                            <td className="py-2 px-2 text-right font-mono">{d.officeHoursLogged > 0 ? `${d.officeHoursLogged}h` : '-'}</td>
-                            <td className="py-2 px-2 text-right font-mono">{d.payableWorkedHours > 0 ? `${d.payableWorkedHours}h` : '-'}</td>
-                            <td className="py-2 px-2 text-right font-mono font-medium">
+                            <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap">{d.officeHoursLogged > 0 ? `${d.officeHoursLogged}h` : '-'}</td>
+                            <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap">{d.payableWorkedHours > 0 ? `${d.payableWorkedHours}h` : '-'}</td>
+                            <td className="py-2 px-2.5 text-right font-mono font-medium whitespace-nowrap">
                               {d.payableFraction > 0 ? (
                                 <span className="text-emerald-500">{d.payableFraction}</span>
                               ) : (
                                 <span className="text-muted-foreground">0</span>
                               )}
                             </td>
-                            <td className="py-2 px-2 text-right font-mono text-emerald-500 font-medium">
+                            <td className="py-2 px-2.5 text-right font-mono text-emerald-500 font-medium whitespace-nowrap">
                               {d.salaryCredit > 0 ? `₹${d.salaryCredit.toFixed(2)}` : '-'}
                             </td>
-                            <td className="py-2 px-2 text-right font-mono text-rose-500 font-medium">
+                            <td className="py-2 px-2.5 text-right font-mono text-rose-500 font-medium whitespace-nowrap">
                               {d.deductionAmount > 0 ? `-₹${d.deductionAmount.toFixed(2)}` : '-'}
                             </td>
-                            <td className="py-2 px-2 text-right font-mono">
+                            <td className="py-2 px-3 text-right font-mono whitespace-nowrap">
                               {d.compOffMinutesEarned > 0 ? `${d.compOffMinutesEarned}m` : '-'}
                             </td>
                           </tr>
@@ -836,7 +908,7 @@ export function EmployeePayrollClientPage({
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Monthly Basic Compensation</div>
+                  <div className="text-xs text-muted-foreground">{isIntern ? 'Monthly Stipend' : 'Monthly Basic Compensation'}</div>
                   <div className="text-xl font-bold text-foreground mt-1">
                     ₹{Number(monthlySalary).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>

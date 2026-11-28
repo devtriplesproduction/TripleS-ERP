@@ -47,19 +47,19 @@ import {
 } from '@/lib/actions/accounting'
 
 
-// Mock getCurrentUser and Supabase with an Employee role
+// Mock getCurrentUser and Supabase with an Admin role (Accounting is Admin-only)
 vi.mock('@/lib/auth', () => ({
   getCurrentUser: vi.fn().mockResolvedValue({
-    id: 'emp-user-456',
-    email: 'employee@triplesproduction.com',
-    role: 'Employee',
-    employee_id: 'EMP-005',
-    employee_name: 'Staff Employee',
+    id: 'admin-user-001',
+    email: 'admin@triplesproduction.com',
+    role: 'Admin',
+    employee_id: 'EMP-001',
+    employee_name: 'Admin User',
   }),
   requireRole: vi.fn().mockResolvedValue({
-    id: 'emp-user-456',
-    email: 'employee@triplesproduction.com',
-    role: 'Employee',
+    id: 'admin-user-001',
+    email: 'admin@triplesproduction.com',
+    role: 'Admin',
   }),
 }))
 
@@ -615,16 +615,28 @@ describe('Accounting Module - Dashboard Analytics', () => {
   })
 })
 
-describe('Accounting Module - Employee Access & RBAC', () => {
-  it('should grant Employee role permission to access all Accounting routes', async () => {
+describe('Accounting Module - Admin-Only RBAC', () => {
+  it('should restrict Accounting routes exclusively to Admin / Super Admin and block Employee, HODs, HR, and Manager', async () => {
     const { hasRouteAccess } = await import('@/config/rbac')
-    expect(hasRouteAccess('Employee', '/accounting')).toBe(true)
-    expect(hasRouteAccess('Employee', '/accounting/dashboard')).toBe(true)
-    expect(hasRouteAccess('Employee', '/accounting/income')).toBe(true)
-    expect(hasRouteAccess('Employee', '/accounting/expenses')).toBe(true)
-    expect(hasRouteAccess('Employee', '/accounting/ledger')).toBe(true)
-    expect(hasRouteAccess('Employee', '/accounting/bank-accounts')).toBe(true)
-    expect(hasRouteAccess('Employee', '/accounting/company-settings')).toBe(true)
+    const routes = [
+      '/accounting',
+      '/accounting/dashboard',
+      '/accounting/income',
+      '/accounting/expenses',
+      '/accounting/ledger',
+      '/accounting/bank-accounts',
+      '/accounting/company-settings',
+    ]
+
+    for (const route of routes) {
+      expect(hasRouteAccess('Admin', route)).toBe(true)
+      expect(hasRouteAccess('Super Admin', route)).toBe(true)
+      expect(hasRouteAccess('Employee', route)).toBe(false)
+      expect(hasRouteAccess('Employee', route, true, 'Content')).toBe(false)
+      expect(hasRouteAccess('Employee', route, true, 'Development')).toBe(false)
+      expect(hasRouteAccess('HR', route)).toBe(false)
+      expect(hasRouteAccess('Manager', route)).toBe(false)
+    }
   })
 })
 

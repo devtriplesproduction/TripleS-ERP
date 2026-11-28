@@ -7,6 +7,8 @@ import {
   isSunday,
   canonicalOfficeHoursToMinutes,
   getStandardWorkingDaysInMonth,
+  getWorkPolicy,
+  isEmploymentLeavePaid,
 } from '@/lib/utils/time';
 import { calculateMonthlyBasicSalary, resolveSalaryForPeriod, PeriodSalaryResolution } from '@/lib/utils/salary';
 import { SalaryProrationDetail, DayPayrollBreakdown, PayrollReconciliation } from '@/types/payroll';
@@ -20,6 +22,8 @@ export interface PayrollResult {
   department: string;
   designation?: string;
   employeeIdNumber?: string;
+  employmentType?: string;
+  dailyStandardHours?: number;
   salary: number;
   standardHours: number;
   actualWorkedHours: number;
@@ -100,20 +104,7 @@ export interface PayrollResult {
  * - Full-time / regular employees: standard approved leaves (Casual, Sick, Paid) are paid.
  */
 export function isLeavePaid(leave: any, employee?: any): boolean {
-  if (!leave) return false;
-  if (leave.request_type === 'WFH') return false;
-  const lType = (leave.leave_type || '').toLowerCase();
-  if (lType.includes('comp')) return true;
-  if (lType.includes('unpaid')) return false;
-  if (leave.is_paid === false) return false;
-  if (leave.is_paid === true) return true;
-
-  const isIntern = employee?.employment_type?.toLowerCase() === 'intern' ||
-    Boolean(employee?.stipend && (!employee?.basic_salary || Number(employee?.basic_salary) === 0));
-  if (isIntern) {
-    return false;
-  }
-  return true;
+  return isEmploymentLeavePaid(leave, employee);
 }
 
 // ─── Day context for classification ─────────────────────────────────
@@ -154,7 +145,11 @@ interface DayClassification {
  * - Normal 8h: Full Day = 100% daily pay. 0 Comp Off.
  * - Normal >8h: Full Day = 100% daily pay. Extra hours above 8h → Comp Off.
  */
-export function classifyDay(workedMinutes: number, context: DayContext): DayClassification {
+export function classifyDay(
+  workedMinutes: number,
+  context: DayContext,
+  employmentType?: string | null
+): DayClassification {
   const wm = Math.max(0, Math.round(workedMinutes));
 
   if (context === 'sunday') {
@@ -169,12 +164,26 @@ export function classifyDay(workedMinutes: number, context: DayContext): DayClas
 
   if (context === 'paid_holiday') {
     // Paid Holiday: Full daily pay + ALL worked hours → Comp Off.
-    // Employee gets full daily pay whether or not they work.
-    // If they DO work, 100% of worked hours are additional Comp Off without 8h deduction.
     return { payFraction: 1, compOffMinutes: wm, status: 'HOLIDAY' };
   }
 
-  // Normal working day (Mon–Sat)
+  const policy = getWorkPolicy(employmentType);
+
+  if (policy.isPartTime) {
+    // Part Time normal Mon–Sat day:
+    // - <4h (<240m): Unpaid day in payroll, ALL worked minutes → Comp-Off
+    // - 4h..6h (240..360m): Full Day = 100% daily pay, 0 Comp-Off
+    // - >6h (>360m): Full Day = 100% daily pay, excess >6h → Comp-Off
+    if (wm < policy.fullDayMinMinutes) {
+      return { payFraction: 0, compOffMinutes: wm, status: 'UNPAID' };
+    }
+    if (wm <= policy.fullDayMaxMinutes) {
+      return { payFraction: 1, compOffMinutes: 0, status: 'FULL_DAY' };
+    }
+    return { payFraction: 1, compOffMinutes: wm - policy.fullDayMaxMinutes, status: 'FULL_DAY' };
+  }
+
+  // Normal working day (Mon–Sat) for Full Time / Contract / Intern
   if (wm < HALF_DAY_THRESHOLD) {
     // <4h: Unpaid day in payroll. ALL worked hours credited to Comp-Off.
     return { payFraction: 0, compOffMinutes: wm, status: 'UNPAID' };
@@ -393,7 +402,6 @@ export async function calculateMonthlyPayroll(
   const dynamicWorkingDays = getStandardWorkingDaysInMonth(year, month);
   const applicableDivisor = getDivisorForMonth(year, month, divisorMode);
   const STANDARD_WORKING_DAYS = applicableDivisor;
-  const standardHours = STANDARD_WORKING_DAYS * 8;
 
   // 9. Fetch active employee-specific deductions for this month
   const { getDeductionsForMonth } = await import('@/lib/services/payroll-deductions.service');
@@ -404,6 +412,10 @@ export async function calculateMonthlyPayroll(
 
   for (const emp of employees) {
     const candIds = empCandidateIdsMap.get(emp.id) || new Set([emp.id]);
+    const policy = getWorkPolicy(emp.employment_type);
+    const empStandardWorkMinutes = policy.standardMinutes;
+    const empStandardDayHours = policy.standardHours;
+    const standardHours = STANDARD_WORKING_DAYS * empStandardDayHours;
 
     // Resolve salary for this period with mid-month join/exit & hike proration
     const empHistory = salaryHistoryByEmp.get(emp.id) || [];
@@ -519,13 +531,13 @@ export async function calculateMonthlyPayroll(
           daysPaidHolidayWorked++;
         } else {
           payableFraction = 1.0;
-          paidHolidayMinutesNotWorked += STANDARD_WORK_MINUTES;
+          paidHolidayMinutesNotWorked += empStandardWorkMinutes;
           status = 'HOLIDAY';
           notes = 'Paid Holiday: 100% regular daily pay credited.';
         }
       } else if (paidLeave) {
-        if (paidLeave.is_half_day) {
-          creditedLeaveMinutes += STANDARD_WORK_MINUTES / 2;
+        if (paidLeave.is_half_day && policy.halfDaySupported) {
+          creditedLeaveMinutes += empStandardWorkMinutes / 2;
           activity = `Approved Half-Day ${paidLeave.leave_type || paidLeave.request_type}`;
           status = 'HALF_DAY';
           if (eod) {
@@ -563,13 +575,13 @@ export async function calculateMonthlyPayroll(
           }
         } else {
           // Full Day Paid Leave
-          creditedLeaveMinutes += STANDARD_WORK_MINUTES;
+          creditedLeaveMinutes += empStandardWorkMinutes;
           activity = `Approved ${paidLeave.leave_type || paidLeave.request_type}`;
           payableFraction = 1.0;
           status = 'LEAVE';
-          notes = `Approved paid leave credited (8h). Zero deduction.`;
+          notes = `Approved paid leave credited (${empStandardDayHours}h). Zero deduction.`;
           if (paidLeave.leave_type === 'Compensatory Off' || (paidLeave.leave_type || '').toLowerCase().includes('comp')) {
-            notes += ' (8h debited from Comp-Off ledger)';
+            notes += ` (${empStandardDayHours}h debited from Comp-Off ledger)`;
           }
           if (eod) {
             officeHoursLogged = Number(eod.office_hours);
@@ -581,8 +593,8 @@ export async function calculateMonthlyPayroll(
           }
         }
       } else if (unpaidLeave) {
-        if (unpaidLeave.is_half_day) {
-          unpaidLeaveMinutes += STANDARD_WORK_MINUTES / 2;
+        if (unpaidLeave.is_half_day && policy.halfDaySupported) {
+          unpaidLeaveMinutes += empStandardWorkMinutes / 2;
           activity = 'Approved Half-Day Unpaid Leave';
           status = 'HALF_DAY';
           if (eod) {
@@ -613,7 +625,7 @@ export async function calculateMonthlyPayroll(
             notes = `Half-Day Unpaid Leave (0.5 deduction) + unexcused absence (0.5 deduction) = 1.0 day deduction.`;
           }
         } else {
-          const unpMins = STANDARD_WORK_MINUTES;
+          const unpMins = empStandardWorkMinutes;
           unpaidLeaveMinutes += unpMins;
           activity = `Approved ${unpaidLeave.leave_type || 'Unpaid Leave'} (Unpaid)`;
           deductionDays = 1.0;
@@ -634,10 +646,30 @@ export async function calculateMonthlyPayroll(
         totalWorkedMinutes += wMins;
         activity = wfhLeave ? 'Approved EOD (WFH Remote Work)' : 'Approved Office EOD';
         if (wfhLeave) {
-          wfhMinutes += (wfhLeave.is_half_day ? STANDARD_WORK_MINUTES / 2 : STANDARD_WORK_MINUTES);
+          wfhMinutes += ((policy.halfDaySupported && wfhLeave.is_half_day) ? empStandardWorkMinutes / 2 : empStandardWorkMinutes);
         }
 
-        if (wMins < HALF_DAY_THRESHOLD) {
+        if (policy.isPartTime) {
+          if (wMins < policy.fullDayMinMinutes) {
+            status = 'UNPAID';
+            compOff = wMins;
+            compOffMinutesEarned += compOff;
+            deductionDays = 1.0;
+            daysUnpaidLeaveEod++;
+            notes = `<4h shift: Unpaid day in payroll (1.0 day deduction). ${officeHoursLogged}h credited to Comp-Off.`;
+          } else {
+            status = 'FULL_DAY';
+            payableFraction = 1.0;
+            payableDayWorkedHours = empStandardDayHours;
+            payableWorkedMinutes += empStandardWorkMinutes;
+            compOff = Math.max(0, wMins - empStandardWorkMinutes);
+            compOffMinutesEarned += compOff;
+            daysFullDay++;
+            notes = compOff > 0
+              ? `Full-Day shift (${empStandardDayHours}h): 1.0 day pay. ${(compOff / 60).toFixed(2)}h extra to Comp-Off.`
+              : `Full-Day shift (4h–6h): 1.0 day pay (${empStandardDayHours}h). Zero deduction.`;
+          }
+        } else if (wMins < HALF_DAY_THRESHOLD) {
           status = 'UNPAID';
           compOff = wMins;
           compOffMinutesEarned += compOff;
@@ -664,13 +696,14 @@ export async function calculateMonthlyPayroll(
         }
       } else if (wfhLeave) {
         activity = 'Approved WFH (Remote)';
-        const wfhMins = wfhLeave.is_half_day ? STANDARD_WORK_MINUTES / 2 : STANDARD_WORK_MINUTES;
+        const isHalfWfh = policy.halfDaySupported && Boolean(wfhLeave.is_half_day);
+        const wfhMins = isHalfWfh ? empStandardWorkMinutes / 2 : empStandardWorkMinutes;
         wfhMinutes += wfhMins;
-        payableFraction = wfhLeave.is_half_day ? 0.5 : 1.0;
-        payableDayWorkedHours = payableFraction * 8.0;
+        payableFraction = isHalfWfh ? 0.5 : 1.0;
+        payableDayWorkedHours = payableFraction * empStandardDayHours;
         payableWorkedMinutes += wfhMins;
-        status = wfhLeave.is_half_day ? 'HALF_DAY' : 'FULL_DAY';
-        if (wfhLeave.is_half_day) {
+        status = isHalfWfh ? 'HALF_DAY' : 'FULL_DAY';
+        if (isHalfWfh) {
           daysHalfDay++;
           deductionDays = 0.5;
         } else {
@@ -706,7 +739,7 @@ export async function calculateMonthlyPayroll(
     }
 
     // ─── Financial calculation ──────────────────────────────────
-    const unpaidLeaveDaysFromLeaves = unpaidLeaveMinutes / STANDARD_WORK_MINUTES;
+    const unpaidLeaveDaysFromLeaves = unpaidLeaveMinutes / empStandardWorkMinutes;
 
     // Total deducted days and payable days derived strictly from dailyBreakdown to ensure 100% mathematical consistency
     const totalDeductedDays = Math.round(dailyBreakdown.reduce((sum, d) => sum + d.deductionDays, 0) * 10) / 10;
@@ -811,6 +844,8 @@ export async function calculateMonthlyPayroll(
       department: emp.department || 'N/A',
       designation: emp.designation || undefined,
       employeeIdNumber: emp.employee_id_number || undefined,
+      employmentType: emp.employment_type || 'Full Time',
+      dailyStandardHours: empStandardDayHours,
       salary: monthlyPayBase,
       standardHours,
       actualWorkedHours: Math.round(actualWorkedHours * 100) / 100,

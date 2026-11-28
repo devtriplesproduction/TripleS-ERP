@@ -351,7 +351,7 @@ export function NotificationBell() {
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger
-          className="relative p-2 rounded-lg glass text-muted-foreground hover:text-foreground outline-none cursor-pointer"
+          className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer"
           aria-label={isMounted && unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         >
           <Bell className="h-5 w-5" />

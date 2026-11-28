@@ -40,6 +40,7 @@ interface HodDevelopmentDashboardViewProps {
   projects: Project[]
   tasks: Task[]
   employees: AssignableEmployee[]
+  hideHeader?: boolean
 }
 
 type TaskStatusFilter = 'ALL' | 'TODO' | 'IN_PROGRESS' | 'IN_REVIEW' | 'DONE'
@@ -80,6 +81,7 @@ export function HodDevelopmentDashboardView({
   projects = [],
   tasks = [],
   employees = [],
+  hideHeader = false,
 }: HodDevelopmentDashboardViewProps) {
   const router = useRouter()
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null)
@@ -384,10 +386,12 @@ export function HodDevelopmentDashboardView({
   return (
     <div className="space-y-6">
       {/* Welcome Header */}
-      <DashboardWelcomeHeader
-        name={displayName}
-        subtitle="Head of Development | Overview for today"
-      />
+      {!hideHeader && (
+        <DashboardWelcomeHeader
+          name={displayName}
+          subtitle="Head of Development | Overview for today"
+        />
+      )}
 
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

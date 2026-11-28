@@ -4,6 +4,24 @@ import { createClient } from "@/lib/supabase/server"
 import { processLeaveCompOff, getCompOffBalance } from "@/lib/actions/compoff"
 import { guardServerAction, getCurrentUser } from "@/lib/auth"
 import { checkRateLimit } from "@/lib/utils/rate-limiter"
+import { getWorkPolicy, isPartTimeEmployment } from "@/lib/utils/time"
+
+async function resolveEmployeeEmploymentType(supabase: any, employeeId?: string | null): Promise<string | null> {
+  if (!employeeId) return null
+  const { data: byId } = await supabase
+    .from('employee_onboarding')
+    .select('employment_type')
+    .eq('id', employeeId)
+    .maybeSingle()
+  if (byId?.employment_type) return byId.employment_type
+
+  const { data: byNumber } = await supabase
+    .from('employee_onboarding')
+    .select('employment_type')
+    .eq('employee_id_number', employeeId)
+    .maybeSingle()
+  return byNumber?.employment_type || null
+}
 
 /**
  * Resolves the canonical employee_onboarding ID for an authenticated user.
@@ -85,6 +103,11 @@ export async function reviewLeaveAction(leaveId: string, newStatus: string) {
     return { success: false, error: "Cannot review an already cancelled leave request" }
   }
 
+  const employmentType = await resolveEmployeeEmploymentType(supabase, leave.employee_id)
+  if (isPartTimeEmployment(employmentType) && Boolean(leave.is_half_day) && newStatus !== 'Rejected' && newStatus !== 'Cancelled') {
+    return { success: false, error: "Half-day leave or WFH is not available for Part Time employees." }
+  }
+
   // 2. Process Comp Off Deduction if it's a Comp Off leave being approved
   const isCompOffLeave = leave.leave_type === 'Compensatory Off' || (leave.leave_type || '').toLowerCase().includes('comp')
   if (isCompOffLeave) {
@@ -96,7 +119,10 @@ export async function reviewLeaveAction(leaveId: string, newStatus: string) {
     let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
     if (leave.is_half_day) diffDays = 0.5
 
-    await processLeaveCompOff(leaveId, leave.employee_id, diffDays, newStatus)
+    await processLeaveCompOff(leaveId, leave.employee_id, diffDays, newStatus, {
+      isHalfDay: Boolean(leave.is_half_day),
+      employmentType,
+    })
   }
 
   // 3. Update Status
@@ -145,16 +171,24 @@ export async function submitLeaveAction(leaveData: any) {
     leaveData.employee_id = userOnboardingId || user.id
   }
 
+  const employmentType = await resolveEmployeeEmploymentType(supabase, leaveData.employee_id)
+  const policy = getWorkPolicy(employmentType)
+
+  if (!policy.halfDaySupported && Boolean(leaveData.is_half_day)) {
+    return { success: false, error: "Half-day leave or WFH is not available for Part Time employees." }
+  }
+
   if (leaveData.leave_type === 'Compensatory Off' || (leaveData.leave_type || '').toLowerCase().includes('comp')) {
     const balance = await getCompOffBalance(leaveData.employee_id)
     const sDate = new Date(leaveData.start_date)
     const eDate = new Date(leaveData.end_date)
     const diffTime = Math.abs(eDate.getTime() - sDate.getTime())
     let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
-    if (leaveData.is_half_day) diffDays = 0.5
+    if (policy.halfDaySupported && leaveData.is_half_day) diffDays = 0.5
 
-    if (balance < diffDays * 8) {
-      return { success: false, error: "Insufficient Comp Off balance." }
+    const requiredHours = diffDays * policy.compOffDayHours
+    if (balance < requiredHours) {
+      return { success: false, error: `Insufficient Comp Off balance (requires ${requiredHours}h, available ${balance}h).` }
     }
   }
 
@@ -226,13 +260,17 @@ export async function cancelLeaveAction(leaveId: string) {
 
   // If this was an Approved Comp-Off leave, handle reversal of debit
   if (leave.leave_type === 'Compensatory Off') {
+    const employmentType = await resolveEmployeeEmploymentType(supabase, leave.employee_id)
     const startDate = new Date(leave.start_date)
     const endDate = new Date(leave.end_date)
     const diffTime = Math.abs(endDate.getTime() - startDate.getTime())
     let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
     if (leave.is_half_day) diffDays = 0.5
 
-    await processLeaveCompOff(leaveId, leave.employee_id, diffDays, 'Cancelled')
+    await processLeaveCompOff(leaveId, leave.employee_id, diffDays, 'Cancelled', {
+      isHalfDay: Boolean(leave.is_half_day),
+      employmentType,
+    })
   }
 
   const { error: updateError } = await supabase

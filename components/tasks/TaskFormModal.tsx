@@ -14,7 +14,9 @@ import { getProjectMembers } from '@/lib/actions/projects'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import {
   DAILY_WORKING_HOURS_LIMIT,
+  PART_TIME_DAILY_WORKING_HOURS_LIMIT,
   formatRemainingHoursBadge,
+  getDailyWorkingHoursLimit,
   roundHours,
   type MemberAvailabilityInfo,
 } from '@/lib/utils/task-hours'
@@ -154,6 +156,7 @@ export function TaskFormModal({
                 profile_photo: m.profile.profile_photo
                   ? getProfilePhotoUrl(m.profile.profile_photo)
                   : null,
+                employment_type: (m.profile as any).employment_type || null,
               })
             }
           }
@@ -455,12 +458,31 @@ export function TaskFormModal({
 
   const parsedEstimatedHours = estimatedHours.trim() === '' ? 0 : parseFloat(estimatedHours)
   const initialEstimatedHoursStr = taskToEdit?.estimated_hours ? String(taskToEdit.estimated_hours) : ''
+
+  const effectiveDailyHoursLimit = useMemo(() => {
+    let limit = DAILY_WORKING_HOURS_LIMIT
+    for (const uid of selectedAssignees) {
+      const emp =
+        projectEmployees.find((e) => e.id === uid) ||
+        employees.find((e) => e.id === uid)
+      const empType = emp?.employment_type ?? dailyBookedByMember[uid]?.employmentType ?? null
+      const memberLimit = dailyBookedByMember[uid]?.dailyLimitHours ?? getDailyWorkingHoursLimit(empType)
+      if (memberLimit < limit) limit = memberLimit
+    }
+    return limit
+  }, [selectedAssignees, projectEmployees, employees, dailyBookedByMember])
+
+  const dailyLimitErrorMessage =
+    effectiveDailyHoursLimit === PART_TIME_DAILY_WORKING_HOURS_LIMIT
+      ? 'Max 6 hours per day for Part Time employees'
+      : `Max ${effectiveDailyHoursLimit} hours per day`
+
   const isEstimatedHoursOverLimit =
     !isReadOnly &&
     estimatedHours.trim() !== '' &&
     !Number.isNaN(parsedEstimatedHours) &&
-    parsedEstimatedHours > DAILY_WORKING_HOURS_LIMIT &&
-    (!isEditing || estimatedHours !== initialEstimatedHoursStr)
+    parsedEstimatedHours > effectiveDailyHoursLimit &&
+    (!isEditing || estimatedHours !== initialEstimatedHoursStr || effectiveDailyHoursLimit < DAILY_WORKING_HOURS_LIMIT)
 
   const memberAvailability = useMemo<Record<string, MemberAvailabilityInfo> | undefined>(() => {
     if (isReadOnly || (!startDate && !dueDate) || Object.keys(dailyBookedByMember).length === 0) {
@@ -515,7 +537,7 @@ export function TaskFormModal({
         return
       }
       if (isEstimatedHoursOverLimit) {
-        toast.error('Max 8 hours per day')
+        toast.error(dailyLimitErrorMessage)
         return
       }
       if (overLimitAssignees.length > 0 && assigneeLimitWarning) {
@@ -582,7 +604,7 @@ export function TaskFormModal({
 
     if (isEstimatedHoursOverLimit) {
       setCurrentStep(1)
-      toast.error('Max 8 hours per day')
+      toast.error(dailyLimitErrorMessage)
       return
     }
 
@@ -905,8 +927,8 @@ export function TaskFormModal({
                     type="number"
                     step="0.5"
                     min="0"
-                    max={DAILY_WORKING_HOURS_LIMIT}
-                    placeholder="e.g. 8"
+                    max={effectiveDailyHoursLimit}
+                    placeholder={`e.g. ${effectiveDailyHoursLimit}`}
                     value={estimatedHours}
                     onChange={(e) => {
                       const val = e.target.value
@@ -921,7 +943,7 @@ export function TaskFormModal({
                   />
                   {isEstimatedHoursOverLimit && (
                     <p className="text-[11px] font-medium text-destructive leading-tight">
-                      Max 8 hours per day
+                      {dailyLimitErrorMessage}
                     </p>
                   )}
                 </div>

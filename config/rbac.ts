@@ -1,4 +1,5 @@
 import { isDashboardViewBlocked } from '@/config/dashboard'
+import { isAdminRole } from '@/config/departments'
 
 /**
  * Centralized Role-Based Access Control (RBAC) configuration.
@@ -24,7 +25,6 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/attendance',
     '/holidays',
     '/payroll',
-    '/accounting',
     '/dashboard',
     '/rulebook',
     '/announcements',
@@ -78,7 +78,6 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/attendance',
     '/holidays',
     '/payroll',
-    '/accounting',
     '/dashboard',
     '/rulebook',
     '/announcements',
@@ -100,7 +99,6 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/attendance',
     '/holidays',
     '/payroll',
-    '/accounting',
     '/dashboard',
     '/rulebook',
     '/announcements',
@@ -135,6 +133,14 @@ export function canAccessProjectManagement(role?: AppRole | string | null, isHod
 export const PUBLIC_ROUTES = ['/login', '/unauthorized', '/access-disabled']
 
 /**
+ * Centralized Accounting module permission check.
+ * Accounting module (routes, sidebar, dashboard view, APIs/server actions) is Admin / Super Admin only.
+ */
+export function canAccessAccounting(user?: { role?: string | null } | null): boolean {
+  return isAdminRole(user?.role)
+}
+
+/**
  * Check if a given role has permission to access a specific pathname.
  */
 export function hasRouteAccess(
@@ -144,18 +150,17 @@ export function hasRouteAccess(
   department?: string | null,
   userIdentifier?: string | null
 ): boolean {
-  if (!role || !ALL_ROLES.includes(role as AppRole)) return false
+  const effectiveRole = isAdminRole(role) ? 'Admin' : role
+  if (!effectiveRole || !ALL_ROLES.includes(effectiveRole as AppRole)) return false
 
-  // Block Accounting module routes when restricted by dashboard role config (e.g. Content HOD)
+  // Accounting module routes are strictly limited to Admin / Super Admin
   if (pathname === '/accounting' || pathname.startsWith('/accounting/')) {
-    if (isDashboardViewBlocked({ role, is_hod: isHod, department }, 'ACCOUNTING')) {
-      return false
-    }
+    return canAccessAccounting({ role })
   }
 
   // Special Content Management access for Admin, Manager, HODs, and Content department members
   if (pathname.startsWith('/content-management')) {
-    if (role === 'Admin' || role === 'Manager' || isHod) return true
+    if (effectiveRole === 'Admin' || effectiveRole === 'Manager' || isHod) return true
     if (department && department.toLowerCase().trim() === 'content') return true
   }
 
@@ -165,10 +170,10 @@ export function hasRouteAccess(
     pathname.startsWith('/tasks') || 
     pathname.startsWith('/clients')
   ) {
-    if (canAccessProjectManagement(role as AppRole, isHod)) return true
+    if (canAccessProjectManagement(effectiveRole as AppRole, isHod)) return true
   }
 
-  const allowedPrefixes = ROLE_ROUTE_MAP[role as AppRole]
+  const allowedPrefixes = ROLE_ROUTE_MAP[effectiveRole as AppRole]
   if (!allowedPrefixes) return false
   return allowedPrefixes.some(prefix => pathname === prefix || pathname.startsWith(prefix + '/'))
 }

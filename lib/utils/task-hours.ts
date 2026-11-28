@@ -1,8 +1,19 @@
+import { isPartTimeEmployment } from '@/lib/utils/time'
+
 export const DAILY_WORKING_HOURS_LIMIT = 8
+export const PART_TIME_DAILY_WORKING_HOURS_LIMIT = 6
+
+export function getDailyWorkingHoursLimit(employmentType?: string | null): number {
+  return isPartTimeEmployment(employmentType)
+    ? PART_TIME_DAILY_WORKING_HOURS_LIMIT
+    : DAILY_WORKING_HOURS_LIMIT
+}
 
 export interface MemberAvailabilityInfo {
   bookedHours: number
   remainingHours: number
+  dailyLimitHours?: number
+  employmentType?: string | null
   afterTaskRemainingHours?: number
   exceedsLimit?: boolean
   limitingDate?: string

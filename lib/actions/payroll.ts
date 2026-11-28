@@ -108,9 +108,9 @@ export async function getSalaryHistoryAction(employeeId: string) {
       return { success: false, error: 'Unauthorized: Financial data access is restricted to HR and Admin.' }
     }
 
-    const rl = checkRateLimit(`salary-inc:${user.id}`, 10, 60 * 1000)
+    const rl = checkRateLimit(`salary-history-read:${user.id}`, 60, 60 * 1000)
     if (!rl.success) {
-      return { success: false, error: `Too many salary modifications. Please wait ${rl.retryAfterSeconds || 10}s.` }
+      return { success: false, error: `Too many requests. Please wait ${rl.retryAfterSeconds || 10}s.` }
     }
 
     const supabase = await createClient()
@@ -399,7 +399,7 @@ export async function getMyMonthlyPayrollAction(year: number, month: number) {
     if (user.employee_id) {
       const { data } = await supabase
         .from('employee_onboarding')
-        .select('id, employee_id_number, first_name, last_name, department, designation, salary, basic_salary, joining_date, employment_status')
+        .select('id, employee_id_number, first_name, last_name, department, designation, salary, basic_salary, stipend, joining_date, employment_status, employment_type')
         .eq('employee_id_number', user.employee_id)
         .maybeSingle()
       empRecord = data
@@ -408,7 +408,7 @@ export async function getMyMonthlyPayrollAction(year: number, month: number) {
     if (!empRecord) {
       const { data } = await supabase
         .from('employee_onboarding')
-        .select('id, employee_id_number, first_name, last_name, department, designation, salary, basic_salary, joining_date, employment_status')
+        .select('id, employee_id_number, first_name, last_name, department, designation, salary, basic_salary, stipend, joining_date, employment_status, employment_type')
         .or(`auth_user_id.eq.${user.id},email.eq.${user.email}`)
         .maybeSingle()
       empRecord = data
@@ -441,6 +441,11 @@ export async function getMyMonthlyPayrollAction(year: number, month: number) {
       payroll = results && results.length > 0 ? results[0] : null
     }
 
+    const isIntern = empRecord.employment_type?.toLowerCase() === 'intern'
+    const resolvedMonthlyBasic = isIntern
+      ? Number(empRecord.stipend ?? empRecord.basic_salary ?? 0)
+      : Number(empRecord.basic_salary || calculateMonthlyBasicSalary(empRecord.salary || 0))
+
     return {
       success: true,
       data: payroll,
@@ -452,12 +457,105 @@ export async function getMyMonthlyPayrollAction(year: number, month: number) {
         department: empRecord.department || user.department,
         designation: empRecord.designation || user.designation,
         joining_date: empRecord.joining_date,
+        employment_type: empRecord.employment_type || 'Full Time',
+        employment_status: empRecord.employment_status || 'Active',
         annualPackage: empRecord.salary || 0,
-        monthlyBasic: empRecord.basic_salary || calculateMonthlyBasicSalary(empRecord.salary || 0)
+        monthlyBasic: resolvedMonthlyBasic,
+        stipend: empRecord.stipend ?? null,
       }
     }
   } catch (error: any) {
     return { success: false, error: error.message || 'Failed to fetch payroll.' }
+  }
+}
+
+/**
+ * Secure Server Action for Admin / HR to inspect a specific employee's monthly payroll & slip metadata.
+ */
+export async function getEmployeeMonthlyPayrollAction(employeeId: string, year: number, month: number) {
+  try {
+    const user = await getCurrentUser()
+    if (!user || (user.role !== 'Admin' && user.role !== 'HR')) {
+      return { success: false, error: 'Unauthorized: Financial data access is restricted to HR and Admin.' }
+    }
+
+    if (!employeeId || typeof employeeId !== 'string') {
+      return { success: false, error: 'Employee ID is required.' }
+    }
+
+    const supabase = await createClient()
+    const selectFields =
+      'id, employee_id_number, first_name, last_name, department, designation, salary, basic_salary, stipend, joining_date, employment_status, employment_type'
+
+    let empRecord: any = null
+
+    const byIdQuery = supabase
+      .from('employee_onboarding')
+      .select(selectFields)
+      .eq('id', employeeId)
+    const { data: byIdData } = typeof byIdQuery.maybeSingle === 'function'
+      ? await byIdQuery.maybeSingle()
+      : await byIdQuery.single()
+    empRecord = byIdData
+
+    if (!empRecord) {
+      const byNumQuery = supabase
+        .from('employee_onboarding')
+        .select(selectFields)
+        .eq('employee_id_number', employeeId)
+      const { data: byNumData } = typeof byNumQuery.maybeSingle === 'function'
+        ? await byNumQuery.maybeSingle()
+        : await byNumQuery.single()
+      empRecord = byNumData
+    }
+
+    if (!empRecord) {
+      return { success: false, error: 'Employee onboarding record not found.' }
+    }
+
+    const { getFinalizedPayroll, isPayrollFinalized } = await import('@/lib/services/payroll-records.service')
+    const finalized = await isPayrollFinalized(year, month)
+    let payroll: any = null
+    let isFinalized = false
+
+    if (finalized) {
+      const finalizedRecords = await getFinalizedPayroll(year, month, [empRecord.id])
+      if (finalizedRecords && finalizedRecords.length > 0) {
+        payroll = finalizedRecords[0]
+        isFinalized = true
+      }
+    }
+
+    if (!payroll) {
+      const results = await calculateMonthlyPayroll(year, month, [empRecord.id])
+      payroll = results && results.length > 0 ? results[0] : null
+    }
+
+    const isIntern = empRecord.employment_type?.toLowerCase() === 'intern'
+    const resolvedMonthlyBasic = isIntern
+      ? Number(empRecord.stipend ?? empRecord.basic_salary ?? 0)
+      : Number(empRecord.basic_salary || calculateMonthlyBasicSalary(empRecord.salary || 0))
+
+    return {
+      success: true,
+      data: payroll,
+      isFinalized,
+      employee: {
+        id: empRecord.id,
+        employee_id_number: empRecord.employee_id_number,
+        name: `${empRecord.first_name || ''} ${empRecord.last_name || ''}`.trim() || 'Employee',
+        department: empRecord.department || null,
+        designation: empRecord.designation || null,
+        joining_date: empRecord.joining_date || null,
+        employment_type: empRecord.employment_type || 'Full Time',
+        employment_status: empRecord.employment_status || 'Active',
+        annualPackage: empRecord.salary || 0,
+        monthlyBasic: resolvedMonthlyBasic,
+        stipend: empRecord.stipend ?? null,
+      }
+    }
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Failed to fetch employee payroll.' }
   }
 }
 

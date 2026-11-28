@@ -1135,32 +1135,34 @@ export async function createProjectAction(input: CreateProjectInput): Promise<{ 
       },
     })
 
-    // Auto-create Draft invoices for milestones in the same logical transaction
-    const invoiceSyncRes = await syncProjectInvoices({
-      projectId: insertedRow.id,
-      projectName: insertedRow.name,
-      clientId: clientData.id,
-      clientName: clientData.name,
-      allocatedBudget,
-      milestones,
-      startDate: insertedRow.start_date,
-      deadline: insertedRow.deadline,
-      userId: user.id,
-    })
+    // Auto-create Draft invoices for milestones in the same logical transaction (Admin / budget-enabled only)
+    if (canViewProjectBudget(user) && (allocatedBudget !== null || milestones.length > 0)) {
+      const invoiceSyncRes = await syncProjectInvoices({
+        projectId: insertedRow.id,
+        projectName: insertedRow.name,
+        clientId: clientData.id,
+        clientName: clientData.name,
+        allocatedBudget,
+        milestones,
+        startDate: insertedRow.start_date,
+        deadline: insertedRow.deadline,
+        userId: user.id,
+      })
 
-    if (!invoiceSyncRes.success) {
-      // Rollback project creation if invoice generation fails
-      await admin.from('project_activity').delete().eq('project_id', insertedRow.id)
-      await admin.from('project_members').delete().eq('project_id', insertedRow.id)
-      await admin.from('projects').delete().eq('id', insertedRow.id)
-      const budgetsStore = readProjectBudgetsStore()
-      if (budgetsStore[insertedRow.id]) {
-        delete budgetsStore[insertedRow.id]
-        writeProjectBudgetsStore(budgetsStore)
-      }
-      return {
-        success: false,
-        error: invoiceSyncRes.error || 'Failed to create project invoices. Project creation rolled back.',
+      if (!invoiceSyncRes.success) {
+        // Rollback project creation if invoice generation fails
+        await admin.from('project_activity').delete().eq('project_id', insertedRow.id)
+        await admin.from('project_members').delete().eq('project_id', insertedRow.id)
+        await admin.from('projects').delete().eq('id', insertedRow.id)
+        const budgetsStore = readProjectBudgetsStore()
+        if (budgetsStore[insertedRow.id]) {
+          delete budgetsStore[insertedRow.id]
+          writeProjectBudgetsStore(budgetsStore)
+        }
+        return {
+          success: false,
+          error: invoiceSyncRes.error || 'Failed to create project invoices. Project creation rolled back.',
+        }
       }
     }
 
@@ -1453,6 +1455,7 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<{ 
 
     let invoiceWarnings: string[] = []
     if (
+      canViewProjectBudget(user) &&
       (milestones !== undefined || allocatedBudget !== undefined || input.name !== undefined || input.client_id !== undefined || input.deadline !== undefined) &&
       effectiveMilestones &&
       effectiveMilestones.length > 0
@@ -1855,6 +1858,25 @@ export async function getProjectMembers(projectId: string): Promise<{
 
     const profilesList = (members || []).map((m: any) => m.profile).filter(Boolean)
     await attachProfilePhotos(admin, profilesList)
+
+    // Attach employment_type from employee_onboarding (without exposing salary/financial fields)
+    const memberEmpIds = Array.from(
+      new Set(profilesList.map((p: any) => p?.employee_id).filter(Boolean))
+    ) as string[]
+    if (memberEmpIds.length > 0) {
+      const { data: onbTypes } = await admin
+        .from('employee_onboarding')
+        .select('employee_id_number, employment_type')
+        .in('employee_id_number', memberEmpIds)
+      const typeMap = new Map<string, string | null>(
+        (onbTypes || []).map((o: any) => [o.employee_id_number, o.employment_type || null])
+      )
+      for (const p of profilesList as any[]) {
+        if (p?.employee_id) {
+          p.employment_type = typeMap.get(p.employee_id) ?? null
+        }
+      }
+    }
 
     const mappedMembers: ProjectMember[] = (members || []).map((m: any) => ({
       id: m.id,

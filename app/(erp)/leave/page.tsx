@@ -18,23 +18,35 @@ export default async function LeaveManagementPage() {
   const isHR = user.role === 'HR'
   const canApprove = isSuperAdmin || isHR
 
-  // Look up linked employee_onboarding record
+  // Look up linked employee_onboarding record and employment_type
   let employeeId = user.onboarding_id || ''
+  let employmentType: string | null = null
+
+  if (employeeId) {
+    const { data: empRecord } = await supabase
+      .from('employee_onboarding')
+      .select('id, employment_type')
+      .eq('id', employeeId)
+      .maybeSingle()
+    employmentType = empRecord?.employment_type || null
+  }
   if (!employeeId && user.employee_id) {
     const { data: empRecord } = await supabase
       .from('employee_onboarding')
-      .select('id')
+      .select('id, employment_type')
       .eq('employee_id_number', user.employee_id)
       .maybeSingle()
     employeeId = empRecord?.id || ''
+    employmentType = empRecord?.employment_type || null
   }
   if (!employeeId && user.email) {
     const { data: empRecord } = await supabase
       .from('employee_onboarding')
-      .select('id')
+      .select('id, employment_type')
       .eq('email', user.email)
       .maybeSingle()
     employeeId = empRecord?.id || ''
+    employmentType = empRecord?.employment_type || null
   }
 
   // Fetch leaves
@@ -83,6 +95,7 @@ export default async function LeaveManagementPage() {
         compOffBalance={compOffBalance}
         isSuperAdmin={isSuperAdmin}
         currentEmployeeId={employeeId}
+        employmentType={employmentType}
         initialCompOffOverview={compOffOverview}
       />
     </div>

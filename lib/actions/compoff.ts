@@ -1,11 +1,36 @@
 'use server';
 
 import { createAdminClient } from "@/lib/supabase/server";
-import { calculateCompOffMinutes, isSunday, canonicalOfficeHoursToMinutes } from "@/lib/utils/time";
+import { calculateCompOffMinutes, isSunday, canonicalOfficeHoursToMinutes, getWorkPolicy } from "@/lib/utils/time";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfilePhotoUrl } from "@/lib/utils/profile-photos";
 
 const onboardingIdCache = new Map<string, string>();
+
+async function resolveEmploymentTypeByOnboardingId(onboardingId: string, supabase: any): Promise<string | null> {
+  const { data } = await supabase
+    .from('employee_onboarding')
+    .select('employment_type')
+    .eq('id', onboardingId)
+    .maybeSingle();
+  return data?.employment_type || null;
+}
+
+async function batchResolveEmploymentTypes(onboardingIds: string[], supabase: any): Promise<Map<string, string | null>> {
+  const map = new Map<string, string | null>();
+  const uniqueIds = Array.from(new Set(onboardingIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return map;
+
+  const { data } = await supabase
+    .from('employee_onboarding')
+    .select('id, employment_type')
+    .in('id', uniqueIds);
+
+  (data || []).forEach((row: any) => {
+    map.set(row.id, row.employment_type || null);
+  });
+  return map;
+}
 
 async function resolveOnboardingId(id: string, supabase: any) {
   if (onboardingIdCache.has(id)) {
@@ -68,6 +93,7 @@ export async function processEODCompOff(
     reportDate?: string;
     supabaseClient?: any;
     onboardingId?: string;
+    employmentType?: string | null;
     context?: 'normal' | 'sunday' | 'paid_holiday' | 'approved_leave';
   }
 ) {
@@ -137,8 +163,11 @@ export async function processEODCompOff(
     }
 
     // 3. Use centralized classification to determine comp off minutes
+    const employmentType = options?.employmentType !== undefined
+      ? options.employmentType
+      : await resolveEmploymentTypeByOnboardingId(resolvedId, adminSupabase);
     const workedMinutes = canonicalOfficeHoursToMinutes(Number(workedHours));
-    const compOffMinutes = calculateCompOffMinutes(workedMinutes, context, 'Approved');
+    const compOffMinutes = calculateCompOffMinutes(workedMinutes, context, 'Approved', employmentType);
 
     // CRITICAL: Never create negative or zero comp off. Only credit positive amounts exceeding 8h threshold (or non-working days).
     if (compOffMinutes <= 0) return;
@@ -282,13 +311,14 @@ export async function batchProcessEODCompOff(
   const uncreditedItems = approvedItems.filter(e => !creditedSet.has(e.id));
   if (uncreditedItems.length === 0) return { processed: approvedItems.length, credited: 0 };
 
-  // 2. Batch resolve onboarding IDs in ONE round-trip (with admin fallback)
+  // 2. Batch resolve onboarding IDs and employment types
   const uniqueEmployeeIds = Array.from(new Set(uncreditedItems.map(e => e.employee_id)));
   let idMap = await batchResolveOnboardingIds(uniqueEmployeeIds, supabase);
   if (idMap.size < uniqueEmployeeIds.length) {
     const adminIdMap = await batchResolveOnboardingIds(uniqueEmployeeIds, adminSupabase);
     adminIdMap.forEach((v, k) => idMap.set(k, v));
   }
+  const empTypeMap = await batchResolveEmploymentTypes(Array.from(new Set(idMap.values())), adminSupabase);
 
   // 3. Prepare dates, holidays, and leaves
   const allDates = uncreditedItems.map(e => e.report_date).sort();
@@ -344,7 +374,8 @@ export async function batchProcessEODCompOff(
     }
 
     const workedMinutes = canonicalOfficeHoursToMinutes(Number(eod.office_hours));
-    const compOffMinutes = calculateCompOffMinutes(workedMinutes, context, 'Approved');
+    const employmentType = empTypeMap.get(resolvedId) || null;
+    const compOffMinutes = calculateCompOffMinutes(workedMinutes, context, 'Approved', employmentType);
 
     if (compOffMinutes > 0) {
       const creditHours = Math.round((compOffMinutes / 60) * 100) / 100;
@@ -429,7 +460,16 @@ export async function reconcileUncreditedApprovedEODs(employeeIdFilter?: string[
 
 const inFlightLeaveCompOff = new Map<string, Promise<void>>();
 
-export async function processLeaveCompOff(leaveId: string, employeeId: string, durationDays: number, status: string) {
+export async function processLeaveCompOff(
+  leaveId: string,
+  employeeId: string,
+  durationDays: number,
+  status: string,
+  options?: {
+    isHalfDay?: boolean;
+    employmentType?: string | null;
+  }
+) {
   // Deduplicate concurrent calls in-flight for the exact same leave request
   if (inFlightLeaveCompOff.has(leaveId)) {
     await inFlightLeaveCompOff.get(leaveId);
@@ -457,7 +497,18 @@ export async function processLeaveCompOff(leaveId: string, employeeId: string, d
     const netActiveDebit = Math.max(0, Math.round((totalDebited - totalReversed) * 100) / 100);
 
     if (status === 'Approved' || status === 'Approved HR' || status === 'Approved (Auto)' || status.startsWith('Approved')) {
-      const hoursRequired = durationDays * 8;
+      const employmentType = options?.employmentType !== undefined
+        ? options.employmentType
+        : await resolveEmploymentTypeByOnboardingId(resolvedId, supabase);
+      const policy = getWorkPolicy(employmentType);
+
+      if (policy.isPartTime && (options?.isHalfDay || durationDays < 1)) {
+        throw new Error('Half-day Comp-Off leave is not available for Part Time employees.');
+      }
+
+      const hoursRequired = options?.isHalfDay
+        ? policy.compOffDayHours / 2
+        : durationDays * policy.compOffDayHours;
       const hoursToDebit = Math.round((hoursRequired - netActiveDebit) * 100) / 100;
       if (hoursToDebit > 0) {
         await supabase.from('comp_off_ledger').insert({
@@ -496,6 +547,8 @@ export interface EmployeeCompOffSummary {
   department: string;
   job_title: string;
   employment_status?: string;
+  employment_type?: string;
+  compOffDayHours?: number;
   earnedHours: number;
   usedHours: number;
   availableHours: number;
@@ -528,7 +581,7 @@ export async function getCompOffOverview(): Promise<CompOffOverviewData> {
   // 1. Fetch all employees (exclude salary & private info)
   const { data: employeesData, error: empErr } = await supabase
     .from('employee_onboarding')
-    .select('id, first_name, last_name, employee_id_number, department, job_title, profile_photo, employment_status')
+    .select('id, first_name, last_name, employee_id_number, department, job_title, profile_photo, employment_status, employment_type')
     .order('first_name', { ascending: true });
 
   if (empErr) {
@@ -588,7 +641,8 @@ export async function getCompOffOverview(): Promise<CompOffOverviewData> {
     const usedHours = Math.round(Math.max(0, debitHours - reversalHours) * 100) / 100;
     const earned = Math.round(earnedHours * 100) / 100;
     const availableHours = Math.round(Math.max(0, earned - usedHours) * 100) / 100;
-    const availableDays = Math.floor(availableHours / 8);
+    const policy = getWorkPolicy(emp.employment_type);
+    const availableDays = Math.floor(availableHours / policy.compOffDayHours);
     const lastUpdated = entries[0]?.created_at || null;
 
     return {
@@ -600,6 +654,8 @@ export async function getCompOffOverview(): Promise<CompOffOverviewData> {
       department: emp.department || 'General',
       job_title: emp.job_title || 'Employee',
       employment_status: emp.employment_status || 'Active',
+      employment_type: emp.employment_type || 'Full Time',
+      compOffDayHours: policy.compOffDayHours,
       earnedHours: earned,
       usedHours,
       availableHours,
@@ -611,7 +667,9 @@ export async function getCompOffOverview(): Promise<CompOffOverviewData> {
 
   const totalEmployeesWithBalance = employees.filter(e => e.availableHours > 0 || e.ledgerCount > 0).length;
   const totalAvailableHours = Math.round(employees.reduce((sum, e) => sum + e.availableHours, 0) * 100) / 100;
-  const eligibleEmployeesCount = employees.filter(e => e.availableHours >= 8).length;
+  const eligibleEmployeesCount = employees.filter(
+    e => e.availableHours >= getWorkPolicy(e.employment_type).compOffDayHours
+  ).length;
   const pendingCompOffRequestsCount = pendingRequests?.length || 0;
 
   return {
@@ -644,7 +702,7 @@ export async function getEmployeeCompOffDetails(employeeId: string) {
   // 1. Fetch employee info
   const { data: employee, error: empErr } = await supabase
     .from('employee_onboarding')
-    .select('id, first_name, last_name, employee_id_number, profile_photo, employment_status')
+    .select('id, first_name, last_name, employee_id_number, profile_photo, employment_status, employment_type')
     .eq('id', resolvedId)
     .single();
 
@@ -780,7 +838,8 @@ export async function getEmployeeCompOffDetails(employeeId: string) {
   const usedHours = Math.round(Math.max(0, debitHours - reversalHours) * 100) / 100;
   const earned = Math.round(earnedHours * 100) / 100;
   const availableHours = Math.round(Math.max(0, earned - usedHours) * 100) / 100;
-  const availableDays = Math.floor(availableHours / 8);
+  const policy = getWorkPolicy(employee.employment_type);
+  const availableDays = Math.floor(availableHours / policy.compOffDayHours);
 
   return {
     employee: {
@@ -788,12 +847,14 @@ export async function getEmployeeCompOffDetails(employeeId: string) {
       first_name: employee.first_name,
       last_name: employee.last_name || '',
       profile_photo: getProfilePhotoUrl(employee.profile_photo),
+      employment_type: employee.employment_type || 'Full Time',
     },
     balance: {
       earnedHours: earned,
       usedHours,
       availableHours,
       availableDays,
+      compOffDayHours: policy.compOffDayHours,
     },
     entries: enrichedEntries,
   };

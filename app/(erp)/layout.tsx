@@ -7,6 +7,7 @@ import { forbidden } from 'next/navigation'
 import { requireAuth } from '@/lib/auth'
 import { checkEmployeeProjectAccess, checkEmployeeHasTasks } from '@/lib/actions/projects'
 import { isDashboardViewBlocked, parseRequestedDashboardView } from '@/config/dashboard'
+import { canAccessAccounting } from '@/config/rbac'
 
 export default async function ERPLayout({ children }: { children: ReactNode }) {
   const user = await requireAuth()
@@ -26,7 +27,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
     }
 
     if (pathname === '/accounting' || pathname.startsWith('/accounting/')) {
-      if (isDashboardViewBlocked(user, 'ACCOUNTING')) {
+      if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
         forbidden()
       }
     }

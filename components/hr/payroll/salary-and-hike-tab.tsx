@@ -6,18 +6,28 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { DatePicker } from '@/components/ui/date-picker'
-import { IndianRupee, TrendingUp, Calendar, X, Loader2 } from 'lucide-react'
+import { IndianRupee, TrendingUp, Calendar, X, Loader2, FileText } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { addSalaryIncrementAction, getSalaryHistoryAction } from '@/lib/actions/payroll'
+import { EmployeePayrollClientPage } from '@/components/hr/payroll/EmployeePayrollClientPage'
 import { calculateMonthlyBasicSalary, calculateIncrementPercentage, resolveCurrentSalary } from '@/lib/utils/salary'
 import { formatDateReadable } from '@/lib/utils/date'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 
-export function SalaryAndHikeTab({ employee }: { employee: any }) {
+export function SalaryAndHikeTab({
+  employee,
+  defaultView = 'salary-slip',
+}: {
+  employee: any
+  defaultView?: 'salary-slip' | 'give-hike'
+}) {
   const { toast } = useToast()
   const router = useRouter()
-  
+
+  const [activeView, setActiveView] = useState<'salary-slip' | 'give-hike'>(defaultView)
+  const [salaryRefreshKey, setSalaryRefreshKey] = useState(0)
+
   const [salaryHistory, setSalaryHistory] = useState<any[]>([])
   const [isLoadingHistory, setIsLoadingHistory] = useState(false)
   const [showInlineHikeForm, setShowInlineHikeForm] = useState(false)
@@ -76,38 +86,91 @@ export function SalaryAndHikeTab({ employee }: { employee: any }) {
         employee.stipend = newSalaryInput
       }
       fetchSalaryHistory()
+      setSalaryRefreshKey((k) => k + 1)
       router.refresh() // Refreshes server data so parent components update
     } else {
       toast({ title: 'Error', description: res.error, variant: 'destructive' })
     }
   }
 
+  const viewToggle = (
+    <div
+      role="tablist"
+      aria-label="Salary Slip and Give Hike toggle"
+      className="flex p-0.5 sm:p-1 glass rounded-xl shrink-0 h-10 items-center border border-border/60"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeView === 'salary-slip'}
+        className={cn(
+          'px-3 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+          activeView === 'salary-slip'
+            ? 'glass-active font-semibold text-foreground'
+            : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+        )}
+        onClick={() => setActiveView('salary-slip')}
+      >
+        <FileText className="w-3.5 h-3.5" />
+        Salary Slip
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeView === 'give-hike'}
+        className={cn(
+          'px-3 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+          activeView === 'give-hike'
+            ? 'glass-active font-semibold text-foreground'
+            : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+        )}
+        onClick={() => setActiveView('give-hike')}
+      >
+        <TrendingUp className="w-3.5 h-3.5" />
+        Give Hike
+      </button>
+    </div>
+  )
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h4 className="text-sm font-bold text-foreground">Salary & Hike Management</h4>
-          <p className="text-xs text-muted-foreground mt-1">Current compensation and timeline of salary increments</p>
-        </div>
-        <Button
-          onClick={() => {
-            if (!showInlineHikeForm) {
-              setIncrementInput('')
-              setIncrementEffectiveDate('')
-            }
-            setShowInlineHikeForm(!showInlineHikeForm)
-          }}
-          className={cn(
-            "h-9 px-4 rounded-xl text-xs font-bold tracking-wider flex items-center gap-2 transition-all shadow-sm",
-            showInlineHikeForm
-              ? "bg-destructive/10 text-destructive hover:bg-destructive/20 shadow-none"
-              : "bg-foreground text-background hover:bg-foreground/90"
-          )}
-        >
-          {showInlineHikeForm ? <X className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
-          {showInlineHikeForm ? "Cancel Hike" : "Give Hike"}
-        </Button>
-      </div>
+      {activeView === 'salary-slip' ? (
+        <EmployeePayrollClientPage
+          targetEmployeeId={employee.id}
+          embedded
+          refreshKey={salaryRefreshKey}
+          headerExtra={viewToggle}
+        />
+      ) : (
+        <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h4 className="text-sm font-bold text-foreground">Salary &amp; Hike Management</h4>
+              <p className="text-xs text-muted-foreground mt-1">Current compensation and timeline of salary increments</p>
+            </div>
+
+            <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
+              <Button
+                onClick={() => {
+                  if (!showInlineHikeForm) {
+                    setIncrementInput('')
+                    setIncrementEffectiveDate('')
+                  }
+                  setShowInlineHikeForm(!showInlineHikeForm)
+                }}
+                className={cn(
+                  "h-9 px-4 rounded-xl text-xs font-bold tracking-wider flex items-center gap-2 transition-all shadow-sm cursor-pointer",
+                  showInlineHikeForm
+                    ? "bg-destructive/10 text-destructive hover:bg-destructive/20 shadow-none"
+                    : "bg-foreground text-background hover:bg-foreground/90"
+                )}
+              >
+                {showInlineHikeForm ? <X className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
+                {showInlineHikeForm ? "Cancel Hike" : "Give Hike"}
+              </Button>
+              {viewToggle}
+            </div>
+          </div>
 
       {showInlineHikeForm ? (
         <div className="p-6 bg-card border border-border rounded-2xl animate-in fade-in slide-in-from-top-4 duration-300">
@@ -259,6 +322,8 @@ export function SalaryAndHikeTab({ employee }: { employee: any }) {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   )
 }

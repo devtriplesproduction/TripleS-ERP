@@ -237,9 +237,9 @@ export function PayrollClientPage({
     const exportRows = payrollResults.filter((r: any) => r.hasPayrollData !== false);
     if (exportRows.length === 0) return;
     const headers = [
-      'Employee Name', 'Department', 'Monthly Base (₹)', 'Divisor Days', 'Daily Rate (₹)',
+      'Employee Name', 'Employment Type', 'Department', 'Monthly Base (₹)', 'Divisor Days', 'Daily Rate (₹)',
       'Scheduled Days', 'Payable Days', 'Deducted Days', 'Standard Hrs',
-      'Worked Hrs', 'Credited Leave Hrs', 'Paid Holiday Hrs', 'Full Days (8h+)', 'Half Days',
+      'Worked Hrs', 'Credited Leave Hrs', 'Paid Holiday Hrs', 'Full Days', 'Half Days',
       'Unpaid Days (<4h)', 'Absent Days', 'Comp-Off Earned (mins)', 'Attendance Deduction (₹)',
       'Custom Deductions (₹)', 'Total Deductions (₹)', 'Gross Pay (₹)', 'Net Payable (₹)', 'Status',
       'Offboarded / Exit Date'
@@ -253,9 +253,11 @@ export function PayrollClientPage({
       const offboardedNote = r.isOffboarded
         ? (r.deactivatedAt ? `Offboarded (${r.deactivatedAt})` : 'Offboarded')
         : '';
+      const isPartTime = (r.employmentType || '').toLowerCase() === 'part time' || r.dailyStandardHours === 6;
 
       return [
         `"${r.name || ''}"`,
+        `"${r.employmentType || 'Full Time'}"`,
         `"${r.department || ''}"`,
         r.salary || 0,
         r.reconciliation?.divisorDays || currentDivisor,
@@ -268,7 +270,7 @@ export function PayrollClientPage({
         r.creditedLeaveHours || 0,
         r.paidHolidayHours || 0,
         r.daysFullDay || 0,
-        r.daysHalfDay || 0,
+        isPartTime ? 'N/A' : (r.daysHalfDay || 0),
         r.daysUnpaidLeaveEod || 0,
         r.daysAbsent || 0,
         r.compOffMinutesEarned || 0,
@@ -566,6 +568,11 @@ export function PayrollClientPage({
                         <td className="px-5 py-4 font-medium">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-semibold text-foreground">{res.name}</span>
+                            {((res.employmentType || '').toLowerCase() === 'part time' || res.dailyStandardHours === 6) && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 rounded-sm text-violet-600 dark:text-violet-400 border-violet-500/40 bg-violet-500/10">
+                                Part Time
+                              </Badge>
+                            )}
                             {res.isLocked && (
                               <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
                             )}
@@ -594,7 +601,13 @@ export function PayrollClientPage({
                         <td className="px-4 py-4 text-right text-muted-foreground">
                           {res.hasPayrollData ? `${res.creditedLeaveHours}h` : '—'}
                         </td>
-                        <td className="px-4 py-4 text-right font-medium">{res.hasPayrollData ? res.daysHalfDay : '—'}</td>
+                        <td className="px-4 py-4 text-right font-medium">
+                          {!res.hasPayrollData
+                            ? '—'
+                            : ((res.employmentType || '').toLowerCase() === 'part time' || res.dailyStandardHours === 6)
+                              ? 'N/A'
+                              : res.daysHalfDay}
+                        </td>
                         <td className="px-4 py-4 text-right font-medium text-foreground whitespace-nowrap">
                           {res.hasMissingSalary ? (
                             <span className="text-xs text-rose-500 font-normal">Not Set</span>
@@ -681,7 +694,13 @@ export function PayrollClientPage({
                       </div>
                       <div>
                         <span className="text-muted-foreground">Half Days: </span>
-                        <span className="font-medium text-foreground">{res.hasPayrollData ? res.daysHalfDay : '—'}</span>
+                        <span className="font-medium text-foreground">
+                          {!res.hasPayrollData
+                            ? '—'
+                            : ((res.employmentType || '').toLowerCase() === 'part time' || res.dailyStandardHours === 6)
+                              ? 'N/A'
+                              : res.daysHalfDay}
+                        </span>
                       </div>
                       <div>
                         <span className="text-muted-foreground">Unpaid (&lt;4h): </span>

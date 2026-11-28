@@ -241,7 +241,7 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       expect(cfg.showSwitcher).toBe(false)
     })
 
-    it('preserves existing behavior for Admin, Developer HOD, Accounts HOD, HR, Manager, and non-HOD Content Employee', () => {
+    it('allows ACCOUNTING only for Admin while restricting Developer HOD, Accounts HOD, HR, Manager, and non-HOD Content Employee from ACCOUNTING', () => {
       const adminCfg = getDashboardAccessConfig(adminUser)
       expect(adminCfg.allowedViews).toEqual(['DEVELOPER', 'CONTENT', 'ACCOUNTING'])
       expect(adminCfg.defaultView).toBe('DEVELOPER')
@@ -253,38 +253,39 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       expect(devHodCfg.defaultView).toBe('DEVELOPER')
       expect(devHodCfg.showSwitcher).toBe(false)
       expect(isDashboardViewBlocked(devHodUser, 'DEVELOPER')).toBe(false)
-      expect(isDashboardViewBlocked(devHodUser, 'ACCOUNTING')).toBe(false)
+      expect(isDashboardViewBlocked(devHodUser, 'ACCOUNTING')).toBe(true)
 
       const accHodCfg = getDashboardAccessConfig(accountsHodUser)
       expect(accHodCfg.defaultView).toBe('DEVELOPER')
-      expect(isDashboardViewBlocked(accountsHodUser, 'ACCOUNTING')).toBe(false)
+      expect(isDashboardViewBlocked(accountsHodUser, 'ACCOUNTING')).toBe(true)
 
       const hrCfg = getDashboardAccessConfig({ role: 'HR', is_hod: false, department: 'Management' })
       expect(hrCfg.defaultView).toBe('DEVELOPER')
       expect(hrCfg.showSwitcher).toBe(false)
-      expect(isDashboardViewBlocked({ role: 'HR' }, 'ACCOUNTING')).toBe(false)
+      expect(isDashboardViewBlocked({ role: 'HR' }, 'ACCOUNTING')).toBe(true)
 
       const contentEmpCfg = getDashboardAccessConfig(contentEmployeeNonHod)
-      expect(contentEmpCfg.allowedViews).toEqual(['DEVELOPER', 'CONTENT', 'ACCOUNTING'])
+      expect(contentEmpCfg.allowedViews).toEqual(['DEVELOPER', 'CONTENT'])
       expect(contentEmpCfg.defaultView).toBe('CONTENT')
       expect(contentEmpCfg.showSwitcher).toBe(true)
+      expect(isDashboardViewBlocked(contentEmployeeNonHod, 'ACCOUNTING')).toBe(true)
     })
 
-    it('allows new departments to be added declaratively to ROLE_DASHBOARD_MAP', () => {
+    it('allows new departments to be added declaratively to ROLE_DASHBOARD_MAP while keeping ACCOUNTING Admin-only', () => {
       ROLE_DASHBOARD_MAP['Employee:HOD:sales'] = {
-        allowedViews: ['ACCOUNTING'],
-        defaultView: 'ACCOUNTING',
+        allowedViews: ['CONTENT'],
+        defaultView: 'CONTENT',
       }
       try {
         const salesHod = { role: 'Employee', is_hod: true, department: 'Sales' }
         const cfg = getDashboardAccessConfig(salesHod)
-        expect(cfg.allowedViews).toEqual(['ACCOUNTING'])
-        expect(cfg.defaultView).toBe('ACCOUNTING')
+        expect(cfg.allowedViews).toEqual(['CONTENT'])
+        expect(cfg.defaultView).toBe('CONTENT')
         expect(cfg.showSwitcher).toBe(false)
         expect(cfg.enforceStrict).toBe(true)
         expect(isDashboardViewBlocked(salesHod, 'DEVELOPER')).toBe(true)
-        expect(isDashboardViewBlocked(salesHod, 'CONTENT')).toBe(true)
-        expect(isDashboardViewBlocked(salesHod, 'ACCOUNTING')).toBe(false)
+        expect(isDashboardViewBlocked(salesHod, 'CONTENT')).toBe(false)
+        expect(isDashboardViewBlocked(salesHod, 'ACCOUNTING')).toBe(true)
       } finally {
         delete ROLE_DASHBOARD_MAP['Employee:HOD:sales']
       }
@@ -308,11 +309,14 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       expect(hasRouteAccess('Employee', '/content-management', true, 'Content')).toBe(true)
     })
 
-    it('preserves /accounting route access for Admin, Dev HOD, Accounts HOD, and regular Employee', () => {
+    it('allows /accounting route access ONLY for Admin / Super Admin and blocks Dev HOD, Accounts HOD, HR, Manager, and regular Employee', () => {
       expect(hasRouteAccess('Admin', '/accounting/dashboard', false, 'Management')).toBe(true)
-      expect(hasRouteAccess('Employee', '/accounting/dashboard', true, 'Development')).toBe(true)
-      expect(hasRouteAccess('Employee', '/accounting/dashboard', true, 'Accounts')).toBe(true)
-      expect(hasRouteAccess('Employee', '/accounting/dashboard')).toBe(true)
+      expect(hasRouteAccess('Super Admin', '/accounting/dashboard', false, 'Management')).toBe(true)
+      expect(hasRouteAccess('Employee', '/accounting/dashboard', true, 'Development')).toBe(false)
+      expect(hasRouteAccess('Employee', '/accounting/dashboard', true, 'Accounts')).toBe(false)
+      expect(hasRouteAccess('Employee', '/accounting/dashboard')).toBe(false)
+      expect(hasRouteAccess('HR', '/accounting/dashboard')).toBe(false)
+      expect(hasRouteAccess('Manager', '/accounting/dashboard')).toBe(false)
     })
   })
 
@@ -340,7 +344,7 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       expect(resTabAcc.status).toBe(403)
     })
 
-    it('GET /api/dashboard allows Admin and Dev HOD to access their permitted views', async () => {
+    it('GET /api/dashboard allows Admin to access ACCOUNTING while blocking Dev HOD from ACCOUNTING (403)', async () => {
       const { GET } = await import('@/app/api/dashboard/route')
 
       mockCurrentUser = adminUser
@@ -352,9 +356,11 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       mockCurrentUser = devHodUser
       const devRes = await GET(new NextRequest('http://localhost:3000/api/dashboard?view=DEVELOPER'))
       expect(devRes.status).toBe(200)
+      const devAccRes = await GET(new NextRequest('http://localhost:3000/api/dashboard?view=ACCOUNTING'))
+      expect(devAccRes.status).toBe(403)
     })
 
-    it('getAccountingDashboardData returns 403 error for Content HOD while allowing Admin & Accounts HOD', async () => {
+    it('getAccountingDashboardData returns 403 error for Content HOD and Accounts HOD while allowing Admin', async () => {
       const { getAccountingDashboardData } = await import('@/lib/actions/accounting')
 
       mockCurrentUser = contentHodUser
@@ -364,8 +370,9 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       expect(blocked.error).toContain('Forbidden')
 
       mockCurrentUser = accountsHodUser
-      const allowedAccHod = await getAccountingDashboardData()
-      expect(allowedAccHod.success).toBe(true)
+      const blockedAccHod = await getAccountingDashboardData()
+      expect(blockedAccHod.success).toBe(false)
+      expect(blockedAccHod.status).toBe(403)
 
       mockCurrentUser = adminUser
       const allowedAdmin = await getAccountingDashboardData()

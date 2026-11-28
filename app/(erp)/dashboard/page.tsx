@@ -7,6 +7,7 @@ import {
   isDashboardViewBlocked,
   parseRequestedDashboardView,
 } from '@/config/dashboard'
+import { canAccessAccounting } from '@/config/rbac'
 import { getDashboardAnnouncements, getAnnouncements } from '@/lib/actions/announcements'
 import { getMyTasks, getTasks } from '@/lib/actions/tasks'
 import { getMyProjects, getProjects } from '@/lib/actions/projects'
@@ -15,6 +16,7 @@ import { getAccountingDashboardData } from '@/lib/actions/accounting'
 import { getClients } from '@/lib/actions/clients'
 import { getAssignableEmployees } from '@/lib/actions/team'
 import { getAllEODs, getEODHistory, getEODStreak } from '@/lib/actions/eod'
+import { getTimeTrackingDashboardData } from '@/lib/actions/time-tracking'
 import { getEmployees } from '@/lib/actions/onboarding'
 import { getHolidaysAction } from '@/actions/holiday.actions'
 import { createClient } from '@/lib/supabase/server'
@@ -51,7 +53,7 @@ export default async function DashboardPage({
   const isContentHod = Boolean(user.is_hod && user.department?.toLowerCase() === 'content')
   const isContentDept = Boolean(user.department?.toLowerCase() === 'content')
   const canFetchDeveloper = !isDashboardViewBlocked(user, 'DEVELOPER')
-  const canFetchAccounting = !isDashboardViewBlocked(user, 'ACCOUNTING')
+  const canFetchAccounting = canAccessAccounting(user) && !isDashboardViewBlocked(user, 'ACCOUNTING')
   const canAccessContent =
     canAccessDashboardView(user, 'CONTENT') &&
     (isAdmin || user.role === 'Manager' || isContentHod || isContentDept)
@@ -82,6 +84,7 @@ export default async function DashboardPage({
     hrLeavesRes,
     myEodHistoryRes,
     myEodStreakRes,
+    todayTimeTrackingRes,
   ] = await Promise.all([
     canFetchDeveloper ? getDashboardAnnouncements() : Promise.resolve({ announcements: [] }),
     canFetchDeveloper ? getMyTasks() : Promise.resolve({ success: false, data: null }),
@@ -114,6 +117,9 @@ export default async function DashboardPage({
       : Promise.resolve({ data: [] }),
     isNormalEmployee ? getEODHistory(user.id).catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
     isNormalEmployee ? getEODStreak(user.id).catch(() => ({ success: false, streak: 0 })) : Promise.resolve({ success: false, streak: 0 }),
+    canFetchDeveloper && isAdmin
+      ? getTimeTrackingDashboardData({ date: todayIST }).catch(() => ({ success: false, employees: [] }))
+      : Promise.resolve({ success: false, employees: [] }),
   ])
 
   const { announcements } = announcementsRes
@@ -133,6 +139,17 @@ export default async function DashboardPage({
     name: c.name,
   }))
 
+  const todayTimeTracking = (todayTimeTrackingRes?.employees || []).map((emp: any) => ({
+    id: emp.id,
+    status: emp.status || 'Not Started',
+    clockInTime: emp.clockInTime || '--',
+    clockOutTime: emp.clockOutTime || '--',
+    workedHours: emp.workedHours || '0h 00m',
+    activeHours: emp.activeHours || '0h 00m',
+    meetingCount: Number(emp.meetingCount || 0),
+    totalMeetingHours: emp.totalMeetingHours || '0h 00m',
+  }))
+
   return (
     <UnifiedDashboardView
       user={user}
@@ -144,6 +161,7 @@ export default async function DashboardPage({
       allTasks={allTasksRes?.data || []}
       assignableEmployees={assignableEmployeesRes?.data || []}
       todayEODs={todayEODsRes?.data || []}
+      todayTimeTracking={todayTimeTracking}
       topContributorData={topContributorData}
       accountingData={accountingData}
       clients={clients}

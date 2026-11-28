@@ -194,7 +194,7 @@ export function GlobalSearch() {
       {/* Mobile search trigger button */}
       <button
         type="button"
-        className="md:hidden flex w-11 h-11 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground glass shrink-0 cursor-pointer"
+        className="md:hidden flex w-11 h-11 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer"
         onClick={() => setOpen(true)}
         aria-label="Search"
       >
@@ -207,7 +207,7 @@ export function GlobalSearch() {
       >
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
         <div
-          className="w-full glass pl-10 pr-12 rounded-lg h-9 text-sm flex items-center text-muted-foreground hover:text-foreground overflow-hidden"
+          className="w-full bg-muted/50 border border-border/70 hover:bg-muted/80 hover:border-border transition-colors pl-10 pr-12 rounded-lg h-9 text-sm flex items-center text-muted-foreground hover:text-foreground overflow-hidden"
         >
           <span className="truncate">Search employees, tasks, documents...</span>
         </div>

@@ -74,8 +74,8 @@ No finalized payroll snapshots could be read from Supabase because the table doe
 - Any `salary_history` rows with `previous_salary = 0` or NULL fall back to current `defaultSalary` for dates prior to the earliest `effective_date`.
 - `__tests__/october-2026-payroll-verification.test.ts` asserts a fixed employee count (`toHaveLength(9)`), which failed against live data because live headcount evaluated for Oct 2026 is `8`.
 
----
 
+---
 ## Recommended Actions
 
 1. Apply `supabase/migrations/20261102000000_complete_payroll_system.sql` and `supabase/migrations/20261128000000_add_created_by_to_salary_history.sql` in live Supabase so finalized payroll runs and `created_by` audit trails work end-to-end.

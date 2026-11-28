@@ -1070,7 +1070,9 @@ export function EmployeeDetailsClient({
               { value: 'professional-info', label: 'Professional', fullLabel: 'Professional Info', icon: Briefcase },
               { value: 'documents', label: 'Documents', fullLabel: 'Documents', icon: FileText },
               { value: 'attendance', label: 'Attendance', fullLabel: 'Attendance', icon: Calendar },
-              { value: 'salary-and-hike', label: 'Salary Slip', fullLabel: 'Salary Slip', icon: CreditCard },
+              ...(isAdminOrHr
+                ? [{ value: 'salary-and-hike', label: 'Salary Slip', fullLabel: 'Salary Slip', icon: CreditCard }]
+                : []),
               { value: 'onboarding', label: 'Onboarding', fullLabel: 'Onboarding', icon: Users },
               { value: 'performance', label: 'Performance', fullLabel: 'Performance', icon: BarChart3 },
               { value: 'activity', label: 'Activity', fullLabel: 'Activity', icon: Bell },
@@ -1732,12 +1734,33 @@ export function EmployeeDetailsClient({
                       {isEditingProfessional ? (
                         <Select
                           value={professionalForm.employment_type || undefined}
-                          onValueChange={v => {
+                          onValueChange={async v => {
+                            const nextType = (v || '') as string
                             setProfessionalForm(p => ({
                               ...p,
-                              employment_type: (v || '') as string,
-                              ...(v === 'Intern' ? { salary: '' } : { stipend: '' })
+                              employment_type: nextType,
+                              ...(nextType === 'Intern' ? { salary: '' } : { stipend: '' })
                             }))
+                            if (nextType === 'Part Time' && employee.employment_type !== 'Part Time' && employee.id) {
+                              try {
+                                const sb = createClient()
+                                const { count } = await sb
+                                  .from('leave_requests')
+                                  .select('id', { count: 'exact', head: true })
+                                  .eq('employee_id', employee.id)
+                                  .eq('is_half_day', true)
+                                  .in('status', ['Pending', 'Pending HR', 'Pending Admin'])
+                                if ((count ?? 0) > 0) {
+                                  toast({
+                                    title: 'Pending Half-Day Requests Detected',
+                                    description: `This employee has ${count} pending half-day leave/WFH request(s). Half-day requests are disabled for Part Time employees; please review or convert them to Full Day.`,
+                                    variant: 'destructive',
+                                  })
+                                }
+                              } catch {
+                                // Non-blocking pre-check
+                              }
+                            }
                           }}
                         >
                           <SelectTrigger className="h-8 bg-transparent border-border text-xs">
@@ -1897,7 +1920,7 @@ export function EmployeeDetailsClient({
                   <CalendarDays className="w-5 h-5 text-indigo-400" />
                   Important Dates
                 </div>
-                {isAdminOrHr && !isEditingProbation && (
+                {isAdminOrHr && !isEditingProbation && employee.employment_type === 'Full Time' && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -1908,7 +1931,7 @@ export function EmployeeDetailsClient({
                     Edit Details
                   </Button>
                 )}
-                {isAdminOrHr && isEditingProbation && (
+                {isAdminOrHr && isEditingProbation && employee.employment_type === 'Full Time' && (
                   <div className="flex items-center gap-2">
                     <Button
                       variant="ghost"
@@ -1935,6 +1958,13 @@ export function EmployeeDetailsClient({
                   </div>
                 )}
               </div>
+
+              {employee.employment_type && employee.employment_type !== 'Full Time' && (
+                <div className="mb-4 flex items-center gap-2 p-2.5 rounded-xl bg-muted/40 border border-border/50 text-xs text-muted-foreground">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>Probation tracking is only available for Full Time employees ({employee.employment_type} employees have Probation disabled).</span>
+                </div>
+              )}
 
               {isEditingProbation && !employee.joining_date && (
                 <div className="mb-4 flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs">
@@ -2076,10 +2106,12 @@ export function EmployeeDetailsClient({
           </div>
         </TabsContent>
 
-        {/* ============ SALARY & HIKE TAB ============ */}
-        <TabsContent value="salary-and-hike" className="m-0">
-          <SalaryAndHikeTab employee={employee} />
-        </TabsContent>
+        {/* ============ SALARY & HIKE TAB (Admin / HR only) ============ */}
+        {isAdminOrHr && (
+          <TabsContent value="salary-and-hike" className="m-0">
+            <SalaryAndHikeTab employee={employee} />
+          </TabsContent>
+        )}
 
         {/* ============ ATTENDANCE TAB ============ */}
         <TabsContent value="attendance" className="m-0">

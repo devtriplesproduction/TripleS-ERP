@@ -21,6 +21,89 @@ export const STANDARD_WORK_MINUTES = 480;
 /** Standard working day in hours (display only) */
 export const STANDARD_WORK_HOURS = 8;
 
+/** Part-Time standard working day in minutes (6 hours) */
+export const PART_TIME_WORK_MINUTES = 360;
+
+/** Part-Time standard working day in hours (6 hours) */
+export const PART_TIME_WORK_HOURS = 6;
+
+export interface WorkPolicy {
+  employmentType: string;
+  isPartTime: boolean;
+  standardMinutes: number;
+  standardHours: number;
+  fullDayMinMinutes: number;
+  fullDayMaxMinutes: number;
+  halfDaySupported: boolean;
+  compOffDayHours: number;
+  creditShortShiftBelowMin: boolean;
+  paidLeaveEnabled: boolean;
+}
+
+export function isPartTimeEmployment(employmentType?: string | null): boolean {
+  return (employmentType || '').trim().toLowerCase() === 'part time';
+}
+
+/**
+ * Centralized employment work-policy resolver.
+ * Keeps Full Time / Contract / Intern behavior unchanged while enforcing Part-Time rules.
+ */
+export function getWorkPolicy(employmentType?: string | null): WorkPolicy {
+  const normalized = (employmentType || '').trim();
+  const lower = normalized.toLowerCase();
+
+  if (lower === 'part time') {
+    return {
+      employmentType: 'Part Time',
+      isPartTime: true,
+      standardMinutes: PART_TIME_WORK_MINUTES,
+      standardHours: PART_TIME_WORK_HOURS,
+      fullDayMinMinutes: HALF_DAY_THRESHOLD, // 240 mins (4h)
+      fullDayMaxMinutes: PART_TIME_WORK_MINUTES, // 360 mins (6h)
+      halfDaySupported: false,
+      compOffDayHours: PART_TIME_WORK_HOURS,
+      creditShortShiftBelowMin: true,
+      paidLeaveEnabled: true,
+    };
+  }
+
+  return {
+    employmentType: normalized || 'Full Time',
+    isPartTime: false,
+    standardMinutes: STANDARD_WORK_MINUTES,
+    standardHours: STANDARD_WORK_HOURS,
+    fullDayMinMinutes: STANDARD_WORK_MINUTES,
+    fullDayMaxMinutes: STANDARD_WORK_MINUTES,
+    halfDaySupported: true,
+    compOffDayHours: STANDARD_WORK_HOURS,
+    creditShortShiftBelowMin: false,
+    paidLeaveEnabled: lower !== 'intern',
+  };
+}
+
+/**
+ * Shared paid-leave policy evaluator across LeaveForm, leave actions, and Payroll.
+ */
+export function isEmploymentLeavePaid(
+  leave: { request_type?: string | null; leave_type?: string | null; is_paid?: boolean | null } | null | undefined,
+  employee?: { employment_type?: string | null; stipend?: number | string | null; basic_salary?: number | string | null } | null
+): boolean {
+  if (!leave) return false;
+  if (leave.request_type === 'WFH') return false;
+  const lType = (leave.leave_type || '').toLowerCase();
+  if (lType.includes('comp')) return true;
+  if (lType.includes('unpaid')) return false;
+  if (leave.is_paid === false) return false;
+  if (leave.is_paid === true) return true;
+
+  const isInternByComp = Boolean(employee?.stipend && (!employee?.basic_salary || Number(employee?.basic_salary) === 0));
+  if (isInternByComp && (employee?.employment_type || '').trim().toLowerCase() !== 'part time') {
+    return false;
+  }
+
+  return getWorkPolicy(employee?.employment_type).paidLeaveEnabled;
+}
+
 // ─── Conversion ──────────────────────────────────────────────────────
 
 /** Convert hours + minutes to total minutes. Normalizes overflow (e.g. 1h 75m → 135 min). */
@@ -315,10 +398,11 @@ export function formatWorkedTime(totalMinutes: number): string {
 }
 
 /** Format total minutes with days: "1d 2h 30m" */
-export function formatWorkedTimeLong(totalMinutes: number): string {
+export function formatWorkedTimeLong(totalMinutes: number, employmentType?: string | null): string {
+  const dayMinutes = getWorkPolicy(employmentType).standardMinutes;
   const m = Math.abs(Math.round(totalMinutes));
-  const days = Math.floor(m / (STANDARD_WORK_MINUTES));
-  const remaining = m % STANDARD_WORK_MINUTES;
+  const days = Math.floor(m / dayMinutes);
+  const remaining = m % dayMinutes;
   const hours = Math.floor(remaining / 60);
   const minutes = remaining % 60;
   const sign = totalMinutes < 0 ? '-' : '';
@@ -333,19 +417,23 @@ export function formatWorkedTimeLong(totalMinutes: number): string {
 
 // ─── Comp Off Conversion ────────────────────────────────────────────
 
-/** Convert total minutes to comp-off days + remainder. 480 minutes = 1 day. */
-export function minutesToCompOffDays(totalMinutes: number): { days: number; hours: number; minutes: number } {
+/** Convert total minutes to comp-off days + remainder. 360m = 1 day for Part Time, 480m otherwise. */
+export function minutesToCompOffDays(
+  totalMinutes: number,
+  employmentType?: string | null
+): { days: number; hours: number; minutes: number } {
+  const dayMinutes = getWorkPolicy(employmentType).standardMinutes;
   const m = Math.round(Math.max(0, totalMinutes));
-  const days = Math.floor(m / STANDARD_WORK_MINUTES);
-  const remaining = m % STANDARD_WORK_MINUTES;
+  const days = Math.floor(m / dayMinutes);
+  const remaining = m % dayMinutes;
   const hours = Math.floor(remaining / 60);
   const minutes = remaining % 60;
   return { days, hours, minutes };
 }
 
 /** Format comp-off balance as human string: "1 day 2h 30m", "4h 00m", "0h 00m" */
-export function formatCompOffBalance(totalMinutes: number): string {
-  const { days, hours, minutes } = minutesToCompOffDays(totalMinutes);
+export function formatCompOffBalance(totalMinutes: number, employmentType?: string | null): string {
+  const { days, hours, minutes } = minutesToCompOffDays(totalMinutes, employmentType);
   const parts: string[] = [];
   if (days > 0) parts.push(`${days} day${days > 1 ? 's' : ''}`);
   if (hours > 0 || days > 0) parts.push(`${hours}h`);
@@ -517,8 +605,13 @@ export type WorkDayContext = 'normal' | 'sunday' | 'paid_holiday' | 'approved_le
  * - Paid Holiday: ALL worked time is extra
  * - Approved Leave day with EOD: ALL worked time is extra
  */
-export function calculateExtraMinutes(workedMinutes: number, context: WorkDayContext): number {
+export function calculateExtraMinutes(
+  workedMinutes: number,
+  context: WorkDayContext,
+  employmentType?: string | null
+): number {
   if (workedMinutes <= 0) return 0;
+  const policy = getWorkPolicy(employmentType);
 
   switch (context) {
     case 'sunday':
@@ -527,7 +620,7 @@ export function calculateExtraMinutes(workedMinutes: number, context: WorkDayCon
       return workedMinutes; // ALL time is extra
     case 'normal':
     default:
-      return Math.max(0, workedMinutes - STANDARD_WORK_MINUTES);
+      return Math.max(0, workedMinutes - policy.standardMinutes);
   }
 }
 
@@ -535,10 +628,15 @@ export function calculateExtraMinutes(workedMinutes: number, context: WorkDayCon
  * Calculate short-fall minutes on a normal working day.
  * Only applicable for normal Mon-Sat working days.
  */
-export function calculateShortMinutes(workedMinutes: number, context: WorkDayContext): number {
+export function calculateShortMinutes(
+  workedMinutes: number,
+  context: WorkDayContext,
+  employmentType?: string | null
+): number {
   if (context !== 'normal') return 0;
-  if (workedMinutes >= STANDARD_WORK_MINUTES) return 0;
-  return STANDARD_WORK_MINUTES - workedMinutes;
+  const policy = getWorkPolicy(employmentType);
+  if (workedMinutes >= policy.standardMinutes) return 0;
+  return policy.standardMinutes - workedMinutes;
 }
 
 /**
@@ -580,21 +678,32 @@ export interface WorkDayClassification {
 }
 
 /**
- * Classify a work day based on approved EOD worked minutes and context.
+ * Classify a work day based on approved EOD worked minutes, context, and employment type.
  *
- * Priority:
- * A. Sunday / Paid Holiday / Approved Comp Off Leave + EOD → ALL worked → Comp Off
- * B. Normal <4h → Unpaid Leave, ALL worked → Comp Off, day excluded from payroll
+ * Full Time / Contract / Intern Priority:
+ * A. Sunday / Paid Holiday / Approved Leave + EOD → ALL worked → Comp Off
+ * B. Normal <4h → Unpaid Leave, 0 Comp Off, excluded from payroll
  * C. Normal ≥4h & <8h → Half Day, 0 Comp Off
  * D. Normal =8h → Full Day, 0 Comp Off
  * E. Normal >8h → Full Day, extra → Comp Off
  *
+ * Part Time Priority:
+ * A. Sunday / Paid Holiday / Approved Leave + EOD → ALL worked → Comp Off
+ * B. Normal <4h (<240m) → Unpaid Leave, ALL worked → Comp Off, excluded from payroll
+ * C. Normal 4h–6h (240m–360m inclusive) → Full Day, 0 Comp Off
+ * D. Normal >6h (>360m) → Full Day, (worked - 360) → Comp Off
+ *
  * CRITICAL: Comp Off can NEVER be negative. No subtraction, no deduction from
  * missing hours, no negative balance calculations.
  */
-export function classifyWorkDay(workedMinutes: number, context: WorkDayContext): WorkDayClassification {
+export function classifyWorkDay(
+  workedMinutes: number,
+  context: WorkDayContext,
+  employmentType?: string | null
+): WorkDayClassification {
   // Ensure non-negative
   const wm = Math.max(0, Math.round(workedMinutes));
+  const policy = getWorkPolicy(employmentType);
 
   // Sunday, Paid Holiday, or Approved Leave: ALL worked time → Comp Off
   if (context === 'sunday' || context === 'paid_holiday' || context === 'approved_leave') {
@@ -609,7 +718,44 @@ export function classifyWorkDay(workedMinutes: number, context: WorkDayContext):
     };
   }
 
-  // Normal working day (Mon-Sat)
+  // Part-Time normal working day (Mon-Sat): Full-day only (4h-6h), no Half Day
+  if (policy.isPartTime) {
+    if (wm < policy.fullDayMinMinutes) {
+      // < 4h: Unpaid Day in payroll AND all worked minutes credited to Comp-Off
+      return {
+        context,
+        workedMinutes: wm,
+        payrollStatus: 'UNPAID_LEAVE',
+        isPayableDay: false,
+        compOffMinutes: wm,
+        attendanceStatus: 'Unpaid Leave',
+      };
+    }
+
+    if (wm <= policy.fullDayMaxMinutes) {
+      // 4h to 6h inclusive: Full Day, 0 Comp-Off
+      return {
+        context,
+        workedMinutes: wm,
+        payrollStatus: 'FULL_DAY',
+        isPayableDay: true,
+        compOffMinutes: 0,
+        attendanceStatus: 'Present',
+      };
+    }
+
+    // > 6h: Full Day + excess minutes above 6h -> Comp-Off
+    return {
+      context,
+      workedMinutes: wm,
+      payrollStatus: 'FULL_DAY',
+      isPayableDay: true,
+      compOffMinutes: wm - policy.fullDayMaxMinutes,
+      attendanceStatus: 'Present',
+    };
+  }
+
+  // Default (Full Time / Contract / Intern) normal working day (Mon-Sat)
   if (wm < HALF_DAY_THRESHOLD) {
     // Case A: Less than 4 hours → Unpaid Leave with 0 Comp-Off credit
     return {
@@ -666,11 +812,12 @@ export function classifyWorkDay(workedMinutes: number, context: WorkDayContext):
 export function calculateCompOffMinutes(
   workedMinutes: number,
   context: WorkDayContext,
-  eodStatus: string
+  eodStatus: string,
+  employmentType?: string | null
 ): number {
   if (eodStatus !== 'Approved') return 0;
   if (workedMinutes <= 0) return 0;
-  return classifyWorkDay(workedMinutes, context).compOffMinutes;
+  return classifyWorkDay(workedMinutes, context, employmentType).compOffMinutes;
 }
 
 /**
@@ -680,7 +827,8 @@ export function calculateCompOffMinutes(
 export function determineAttendanceStatus(
   workedMinutes: number,
   context: WorkDayContext,
-  eodStatus: string
+  eodStatus: string,
+  employmentType?: string | null
 ): string {
   if (context === 'sunday' || context === 'paid_holiday') {
     if (eodStatus === 'Approved' && workedMinutes > 0) return 'Holiday Work';
@@ -689,5 +837,5 @@ export function determineAttendanceStatus(
   if (eodStatus === 'Pending') return 'Pending';
   if (eodStatus === 'Rejected') return 'Absent';
   if (eodStatus !== 'Approved') return 'Absent';
-  return classifyWorkDay(workedMinutes, context).attendanceStatus;
+  return classifyWorkDay(workedMinutes, context, employmentType).attendanceStatus;
 }

@@ -13,7 +13,31 @@
  */
 
 import { createAdminClient } from '@/lib/supabase/server';
-import { calculateCompOffMinutes, isSunday, canonicalOfficeHoursToMinutes } from '@/lib/utils/time';
+import { calculateCompOffMinutes, isSunday, canonicalOfficeHoursToMinutes, getWorkPolicy } from '@/lib/utils/time';
+
+async function resolveEmployeeEmploymentType(employeeId: string, supabase: any): Promise<string | null> {
+  const { data: ob } = await supabase
+    .from('employee_onboarding')
+    .select('employment_type')
+    .eq('id', employeeId)
+    .maybeSingle();
+  if (ob?.employment_type) return ob.employment_type;
+
+  const { data: prof } = await supabase
+    .from('profiles')
+    .select('employee_id')
+    .eq('id', employeeId)
+    .maybeSingle();
+  if (prof?.employee_id) {
+    const { data: obByNum } = await supabase
+      .from('employee_onboarding')
+      .select('employment_type')
+      .eq('employee_id_number', prof.employee_id)
+      .maybeSingle();
+    if (obByNum?.employment_type) return obByNum.employment_type;
+  }
+  return null;
+}
 
 export interface CompOffTransaction {
   id: string;
@@ -94,6 +118,7 @@ export async function processEODCompOffCredit(
   options?: {
     reportDate?: string;
     context?: 'normal' | 'sunday' | 'paid_holiday' | 'approved_leave';
+    employmentType?: string | null;
     supabaseClient?: any;
   }
 ): Promise<{ credited: boolean; hours: number }> {
@@ -120,13 +145,17 @@ export async function processEODCompOffCredit(
       return { credited: false, hours: Number(existing.hours) || 0 };
     }
 
-    // 2. Determine report date & context
+    // 2. Determine report date, employmentType & context
     let reportDate = options?.reportDate || '';
     if (!reportDate) {
       const { data: eod } = await supabase.from('eod_reports').select('report_date').eq('id', eodId).maybeSingle();
       if (!eod || !eod.report_date) return { credited: false, hours: 0 };
       reportDate = eod.report_date;
     }
+
+    const employmentType = options?.employmentType !== undefined
+      ? options.employmentType
+      : await resolveEmployeeEmploymentType(employeeId, supabase);
 
     let context: 'normal' | 'sunday' | 'paid_holiday' | 'approved_leave' = options?.context || 'normal';
     if (!options?.context) {
@@ -153,7 +182,7 @@ export async function processEODCompOffCredit(
 
     // 3. Compute eligible overtime/Sunday minutes using canonical business rules
     const workedMinutes = canonicalOfficeHoursToMinutes(Number(workedHours));
-    const compOffMinutes = calculateCompOffMinutes(workedMinutes, context, 'Approved');
+    const compOffMinutes = calculateCompOffMinutes(workedMinutes, context, 'Approved', employmentType);
     if (compOffMinutes <= 0) return { credited: false, hours: 0 };
 
     const creditHours = Math.round((compOffMinutes / 60) * 100) / 100;
@@ -201,6 +230,7 @@ export async function processLeaveCompOffDebit(
   status: string,
   options?: {
     isHalfDay?: boolean;
+    employmentType?: string | null;
     supabaseClient?: any;
   }
 ): Promise<CompOffDebitResult> {
@@ -232,7 +262,18 @@ export async function processLeaveCompOffDebit(
     const isCancelledOrRejected = status === 'Rejected' || status === 'Cancelled';
 
     if (isApproved) {
-      const hoursRequired = options?.isHalfDay ? 4 : durationDays * 8;
+      const employmentType = options?.employmentType !== undefined
+        ? options.employmentType
+        : await resolveEmployeeEmploymentType(employeeId, supabase);
+      const policy = getWorkPolicy(employmentType);
+
+      if (policy.isPartTime && options?.isHalfDay) {
+        throw new Error('Half-day Comp-Off leave is not available for Part Time employees.');
+      }
+
+      const hoursRequired = options?.isHalfDay
+        ? policy.compOffDayHours / 2
+        : durationDays * policy.compOffDayHours;
       const hoursToDebit = Math.round((hoursRequired - netActiveDebit) * 100) / 100;
       if (hoursToDebit <= 0) {
         return { processed: false, type: 'NONE', hours: 0 };

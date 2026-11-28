@@ -2,19 +2,19 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import * as XLSX from 'xlsx'
 import crypto from 'crypto'
 
-// Mock getCurrentUser and Supabase for tests running outside Next.js request scope
+// Mock getCurrentUser and Supabase for tests running outside Next.js request scope (Accounting is Admin-only)
 vi.mock('@/lib/auth', () => ({
   getCurrentUser: vi.fn().mockResolvedValue({
-    id: 'emp-user-456',
-    email: 'employee@triplesproduction.com',
-    role: 'Employee',
-    employee_id: 'EMP-005',
-    employee_name: 'Staff Employee',
+    id: 'admin-user-001',
+    email: 'admin@triplesproduction.com',
+    role: 'Admin',
+    employee_id: 'EMP-001',
+    employee_name: 'Admin User',
   }),
   requireRole: vi.fn().mockResolvedValue({
-    id: 'emp-user-456',
-    email: 'employee@triplesproduction.com',
-    role: 'Employee',
+    id: 'admin-user-001',
+    email: 'admin@triplesproduction.com',
+    role: 'Admin',
   }),
 }))
 

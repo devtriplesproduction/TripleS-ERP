@@ -26,6 +26,7 @@ export interface AssignablePerson {
   designation?: string | null
   profile_photo?: string | null
   employment_status?: string | null
+  employment_type?: string | null
   first_name?: string | null
   last_name?: string | null
   email?: string | null
@@ -608,9 +609,16 @@ export function AssigneeSelector({
                                 </AvatarFallback>
                               </Avatar>
                               <div className="min-w-0">
-                                <p className="font-semibold text-foreground text-xs truncate leading-tight">
-                                  {emp.name}
-                                </p>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <p className="font-semibold text-foreground text-xs truncate leading-tight">
+                                    {emp.name}
+                                  </p>
+                                  {((emp.employment_type || '').toLowerCase() === 'part time' || avail?.dailyLimitHours === 6) && (
+                                    <span className="text-[9px] font-semibold px-1 py-0 rounded bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20 shrink-0">
+                                      6h limit
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">
                                   {emp.designation || emp.department || 'Team Member'}
                                 </p>

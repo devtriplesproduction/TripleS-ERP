@@ -67,7 +67,7 @@ export function Header({ user }: HeaderProps) {
         <button
           type="button"
           onClick={toggleSidebar}
-          className="md:hidden w-11 h-11 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground glass shrink-0 cursor-pointer"
+          className="md:hidden w-11 h-11 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer"
           aria-label="Open navigation menu"
         >
           <Menu className="h-5 w-5" />
@@ -79,7 +79,7 @@ export function Header({ user }: HeaderProps) {
               <button
                 type="button"
                 onClick={toggleCollapse}
-                className="hidden md:flex w-9 h-9 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground glass shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                className="hidden md:flex w-9 h-9 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
                 aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
                 aria-expanded={!isCollapsed}
               />
@@ -134,7 +134,7 @@ export function Header({ user }: HeaderProps) {
           <form action={logoutAction} className="flex items-center">
             <button
               type="submit"
-              className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground glass cursor-pointer"
+              className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
               title="Sign out"
               aria-label="Sign out"
             >
