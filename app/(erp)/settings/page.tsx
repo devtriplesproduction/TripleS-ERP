@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { UserChangePasswordButton } from '@/components/settings/UserChangePasswordModal'
 import { UserProfileIdCardButton } from '@/components/id-card/UserProfileIdCardButton'
-import { Settings, User, Briefcase, Mail, Building, Key, Download, ExternalLink, Clock, CreditCard } from 'lucide-react'
+import { TimeTrackerDownloadButtons } from '@/components/settings/TimeTrackerDownloadButtons'
+import { Settings, User, Briefcase, Mail, Building, Key, Clock, CreditCard } from 'lucide-react'
 
 export const metadata: Metadata = {
   title: 'Settings & Profile | TripleS ERP',
@@ -103,31 +104,11 @@ export default async function SettingsPage() {
                 Time Tracker
               </CardTitle>
               <CardDescription>
-                Download the TripleS desktop application for employee work and session tracking.
+                Windows (.exe) &amp; macOS (.dmg) • v1.0.2
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <a
-                href="https://triples-time-tracker.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-3 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 transition-all group"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                    <Download className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                      Download Time Tracker
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Windows & Desktop Releases
-                    </p>
-                  </div>
-                </div>
-                <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0 ml-2" />
-              </a>
+              <TimeTrackerDownloadButtons />
             </CardContent>
           </Card>
 
