@@ -625,7 +625,7 @@ export function AdminDashboardView({
                 </div>
               )
             ) : (
-              <div className="space-y-4 max-h-[480px] overflow-y-auto pr-1">
+              <div className="space-y-4 max-h-[224px] overflow-y-auto pr-1">
                 {/* Development Department Reviews */}
                 <div>
                   <div className="flex items-center justify-between mb-2">

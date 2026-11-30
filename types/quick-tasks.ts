@@ -18,6 +18,7 @@ export interface QuickTask {
   due_date?: string | null
   priority: QuickTaskPriority
   status: QuickTaskStatus
+  order_index?: number | null
   completed_at?: string | null
   completed_by?: string | null
   created_at: string

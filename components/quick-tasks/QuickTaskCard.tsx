@@ -10,6 +10,7 @@ import {
   Pencil,
   Trash2,
   Ban,
+  GripVertical,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -32,6 +33,13 @@ interface QuickTaskCardProps {
   onDeleteTask?: (task: QuickTask) => void
   onCancelTask?: (task: QuickTask) => void
   isCompact?: boolean
+  draggable?: boolean
+  isDragging?: boolean
+  isDragOver?: boolean
+  onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void
+  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void
+  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void
+  onDragEnd?: (e: React.DragEvent<HTMLDivElement>) => void
 }
 
 export function QuickTaskCard({
@@ -43,6 +51,13 @@ export function QuickTaskCard({
   onDeleteTask,
   onCancelTask,
   isCompact = false,
+  draggable = false,
+  isDragging = false,
+  isDragOver = false,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
 }: QuickTaskCardProps) {
   const [isUpdating, setIsUpdating] = useState(false)
 
@@ -79,14 +94,29 @@ export function QuickTaskCard({
 
   return (
     <div
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
       className={`group relative rounded-xl border transition-all duration-200 select-none ${isCompleted
           ? 'bg-muted/20 border-border/40 opacity-80'
           : isCancelled
             ? 'bg-muted/10 border-border/30 opacity-60'
             : 'bg-card border-border/70 hover:border-foreground/30 hover:shadow-xs'
-        } ${isCompact ? 'p-3' : 'p-3.5'}`}
+        } ${isCompact ? 'p-3' : 'p-3.5'} ${isDragging ? 'opacity-50 scale-[0.99]' : ''} ${
+          isDragOver ? 'ring-2 ring-primary/60 border-primary/60' : ''
+        }`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5">
+        {draggable && (
+          <div
+            className="shrink-0 mt-1 text-muted-foreground/50 group-hover:text-muted-foreground cursor-grab active:cursor-grabbing"
+            title="Drag to reorder"
+          >
+            <GripVertical className="w-3.5 h-3.5" />
+          </div>
+        )}
         {/* Checkbox / Toggle Complete button */}
         <button
           type="button"

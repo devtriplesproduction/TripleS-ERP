@@ -72,6 +72,50 @@ function writeFallbackTasks(tasks: QuickTask[]): void {
   }
 }
 
+const ORDER_STORE_FILE = 'quick_tasks_order.json'
+
+function getOrderStorePath(): string {
+  return path.join(/*turbopackIgnore: true*/ FALLBACK_DIR, ORDER_STORE_FILE)
+}
+
+function readOrderFallback(userId: string): Record<string, number> {
+  try {
+    ensureStoreDir()
+    const storePath = getOrderStorePath()
+    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
+      return {}
+    }
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
+    const all = JSON.parse(raw) as Record<string, Record<string, number>>
+    return all[userId] || {}
+  } catch {
+    return {}
+  }
+}
+
+function writeOrderFallback(userId: string, orderedIds: string[]): void {
+  try {
+    ensureStoreDir()
+    const storePath = getOrderStorePath()
+    let all: Record<string, Record<string, number>> = {}
+    if (fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
+      try {
+        all = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')) || {}
+      } catch {
+        all = {}
+      }
+    }
+    const userMap: Record<string, number> = {}
+    orderedIds.forEach((id, idx) => {
+      userMap[id] = idx
+    })
+    all[userId] = userMap
+    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(all, null, 2), 'utf-8')
+  } catch (err) {
+    console.error('[QuickTasks] Failed to write order fallback store:', err)
+  }
+}
+
 // Probe Supabase quick_tasks table; only allow local file fallback in non-production dev/test when explicitly needed
 let isQuickTasksTableAvailable: boolean | null = null
 let lastQuickTasksProbeTime = 0
@@ -107,6 +151,24 @@ function setQuickTasksTableUnavailable() {
 
 function setQuickTasksTableAvailable() {
   isQuickTasksTableAvailable = true
+}
+
+function sortQuickTasks(list: QuickTask[]): QuickTask[] {
+  return [...list].sort((a, b) => {
+    if (a.status === 'Pending' && b.status !== 'Pending') return -1
+    if (a.status !== 'Pending' && b.status === 'Pending') return 1
+
+    const aHasOrder = typeof a.order_index === 'number' && !Number.isNaN(a.order_index)
+    const bHasOrder = typeof b.order_index === 'number' && !Number.isNaN(b.order_index)
+
+    if (aHasOrder && bHasOrder && a.order_index !== b.order_index) {
+      return (a.order_index as number) - (b.order_index as number)
+    }
+    if (!aHasOrder && bHasOrder) return -1
+    if (aHasOrder && !bHasOrder) return 1
+
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
 }
 
 function getFallbackScopedTasks(user: any, isAdmin: boolean, options?: QuickTaskFilterOptions): QuickTask[] {
@@ -151,13 +213,7 @@ function getFallbackScopedTasks(user: any, isAdmin: boolean, options?: QuickTask
     )
   }
 
-  scoped.sort((a, b) => {
-    if (a.status === 'Pending' && b.status !== 'Pending') return -1
-    if (a.status !== 'Pending' && b.status === 'Pending') return 1
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  })
-
-  return scoped
+  return sortQuickTasks(scoped)
 }
 
 function getFallbackBadgeState(user: any): QuickTasksBadgeState {
@@ -445,14 +501,19 @@ export async function getQuickTasksAction(
       enrichedTasks = enrichedTasks.filter((t) => !t.is_personal)
     }
 
-    // Sort: Pending first, then newest
-    enrichedTasks.sort((a, b) => {
-      if (a.status === 'Pending' && b.status !== 'Pending') return -1
-      if (a.status !== 'Pending' && b.status === 'Pending') return 1
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })
+    // Overlay fallback order_index if DB table does not yet have order_index column
+    const fallbackOrder = readOrderFallback(user.id)
+    if (Object.keys(fallbackOrder).length > 0) {
+      enrichedTasks = enrichedTasks.map((t) =>
+        typeof t.order_index === 'number'
+          ? t
+          : fallbackOrder[t.id] !== undefined
+            ? { ...t, order_index: fallbackOrder[t.id] }
+            : t
+      )
+    }
 
-    return { success: true, data: enrichedTasks }
+    return { success: true, data: sortQuickTasks(enrichedTasks) }
   } catch (err: any) {
     console.error('[QuickTasks] getQuickTasksAction error:', err)
     return { success: false, error: err.message || 'Failed to load quick tasks' }
@@ -1125,6 +1186,79 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
     } catch {
       return { pendingCount: 0, hasUnreadAssignment: false, unreadAssignmentCount: 0 }
     }
+  }
+}
+
+/**
+ * Persist custom drag-and-drop order for Quick Tasks.
+ */
+export async function reorderQuickTasksAction(
+  orderedIds: string[]
+): Promise<QuickTasksActionResponse<void>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const cleanIds = Array.from(new Set((orderedIds || []).filter((id) => typeof id === 'string' && id.trim() !== '')))
+    if (cleanIds.length === 0) {
+      return { success: true }
+    }
+
+    const orderMap = new Map<string, number>()
+    cleanIds.forEach((id, index) => orderMap.set(id, index))
+
+    if (!shouldProbeQuickTasksTable()) {
+      const allTasks = readFallbackTasks()
+      const updated = allTasks.map((t) =>
+        orderMap.has(t.id) ? { ...t, order_index: orderMap.get(t.id)! } : t
+      )
+      writeFallbackTasks(updated)
+      safeRevalidatePath('/quick-tasks')
+      return { success: true }
+    }
+
+    const supabase = await createClient()
+    const results = await Promise.all(
+      cleanIds.map((id, index) =>
+        supabase
+          .from('quick_tasks')
+          .update({ order_index: index })
+          .eq('id', id)
+      )
+    )
+
+    const firstError = results.find((r) => r.error)?.error
+    if (firstError) {
+      if (
+        firstError.code === 'PGRST204' ||
+        firstError.code === '42703' ||
+        firstError.code === 'PGRST205'
+      ) {
+        if (firstError.code === 'PGRST205' && shouldAllowLocalFallback()) {
+          setQuickTasksTableUnavailable()
+          const allTasks = readFallbackTasks()
+          const updated = allTasks.map((t) =>
+            orderMap.has(t.id) ? { ...t, order_index: orderMap.get(t.id)! } : t
+          )
+          writeFallbackTasks(updated)
+        } else {
+          // Schema does not yet have order_index column: persist order per-user in fallback order store
+          writeOrderFallback(user.id, cleanIds)
+        }
+        safeRevalidatePath('/quick-tasks')
+        return { success: true }
+      }
+      return { success: false, error: firstError.message }
+    }
+
+    setQuickTasksTableAvailable()
+    safeRevalidatePath('/quick-tasks')
+    return { success: true }
+  } catch (err: any) {
+    console.error('[QuickTasks] reorderQuickTasksAction error:', err)
+    return { success: false, error: err?.message || 'Failed to save task order' }
   }
 }
 

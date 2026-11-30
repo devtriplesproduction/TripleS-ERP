@@ -44,7 +44,7 @@ export function EODSubmissionForm({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const [location, setLocation] = useState<'Office' | 'Field'>('Office');
+  const [location, setLocation] = useState<'Office' | 'Field' | 'Work From Home'>('Office');
   const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const router = useRouter();
@@ -505,11 +505,18 @@ export function EODSubmissionForm({
                     }
 
                     if (totalMins < 240) { // < 4 hours
-                      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">Unpaid Leave (&lt;4h)</span>;
+                      return (
+                        <span
+                          title="Unpaid Leave (<4h)"
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive/10 text-destructive whitespace-nowrap shrink-0"
+                        >
+                          Unpaid (&lt;4h)
+                        </span>
+                      );
                     } else if (totalMins < 480) { // < 8 hours
-                      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">Half Day</span>;
+                      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 whitespace-nowrap shrink-0">Half Day</span>;
                     } else {
-                      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Full Day</span>;
+                      return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 whitespace-nowrap shrink-0">Full Day</span>;
                     }
                   })()}
                 </div>

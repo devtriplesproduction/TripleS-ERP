@@ -25,7 +25,7 @@ const eodSubmitSchema = z.object({
   job_card_numbers: z.string().optional(),
   tomorrows_plan: z.string().min(1, "Tomorrow's plan is required"),
   role_context: z.enum(['Employee', 'HR']).default('Employee'),
-}).refine(data => data.location === 'Office' || (data.location === 'Field' && data.photo_url), {
+}).refine(data => data.location !== 'Field' || Boolean(data.photo_url), {
   message: "Field photo is required when location is Field",
   path: ['photo_url']
 });

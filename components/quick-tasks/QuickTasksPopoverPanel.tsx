@@ -38,6 +38,7 @@ import {
   cancelQuickTaskAction,
   deleteQuickTaskAction,
   markQuickTasksSeenAction,
+  reorderQuickTasksAction,
 } from '@/lib/actions/quick-tasks'
 import { AssignableEmployee, getAssignableEmployees } from '@/lib/actions/team'
 import { TaskAssigneeSelector } from '@/components/tasks/TaskAssigneeSelector'
@@ -95,6 +96,8 @@ export function QuickTasksPopoverPanel({
 
   // Edit Modal State
   const [editingTask, setEditingTask] = useState<QuickTask | null>(null)
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null)
+  const [dragOverTaskId, setDragOverTaskId] = useState<string | null>(null)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const inlineDescriptionRef = useRef<HTMLTextAreaElement>(null)
@@ -396,6 +399,41 @@ export function QuickTasksPopoverPanel({
 
     return result
   }, [tasks, activeTab, selectedAssigneeId, isAdmin, searchQuery, user.id])
+
+  const handleDropReorder = async (targetTaskId: string) => {
+    const sourceId = draggedTaskId
+    setDraggedTaskId(null)
+    setDragOverTaskId(null)
+    if (!sourceId || sourceId === targetTaskId) return
+
+    const visibleIds = displayedTasks.map((t) => t.id)
+    const fromIdx = visibleIds.indexOf(sourceId)
+    const toIdx = visibleIds.indexOf(targetTaskId)
+    if (fromIdx === -1 || toIdx === -1) return
+
+    const reorderedVisible = [...displayedTasks]
+    const [moved] = reorderedVisible.splice(fromIdx, 1)
+    reorderedVisible.splice(toIdx, 0, moved)
+
+    const visibleSet = new Set(visibleIds)
+    let cursor = 0
+    const nextTasks = tasks
+      .map((t) => (visibleSet.has(t.id) ? reorderedVisible[cursor++] : t))
+      .map((t, idx) => ({ ...t, order_index: idx }))
+
+    setTasks(nextTasks)
+    cachedTasks = nextTasks
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(nextTasks))
+      } catch {}
+    }
+
+    const res = await reorderQuickTasksAction(nextTasks.map((t) => t.id))
+    if (!res.success) {
+      toast.error(res.error || 'Failed to save task order')
+    }
+  }
 
   return (
     <>
@@ -752,6 +790,29 @@ export function QuickTasksPopoverPanel({
                   onDeleteTask={handleDeleteTask}
                   onCancelTask={handleCancelTask}
                   isCompact
+                  draggable
+                  isDragging={draggedTaskId === task.id}
+                  isDragOver={dragOverTaskId === task.id && draggedTaskId !== task.id}
+                  onDragStart={(e) => {
+                    setDraggedTaskId(task.id)
+                    e.dataTransfer.effectAllowed = 'move'
+                    e.dataTransfer.setData('text/plain', task.id)
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    e.dataTransfer.dropEffect = 'move'
+                    if (dragOverTaskId !== task.id) {
+                      setDragOverTaskId(task.id)
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    handleDropReorder(task.id)
+                  }}
+                  onDragEnd={() => {
+                    setDraggedTaskId(null)
+                    setDragOverTaskId(null)
+                  }}
                 />
               ))}
             </div>

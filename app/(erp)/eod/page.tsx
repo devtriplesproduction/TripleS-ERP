@@ -111,7 +111,7 @@ export default async function EODPage({ searchParams }: PageProps) {
     const [{ data: emps }, { data: obList }] = await Promise.all([
       adminSupa
         .from('profiles')
-        .select('id, first_name, last_name, employee_id, deactivated_at')
+        .select('id, first_name, last_name, employee_id, deactivated_at, is_active')
         .neq('role', 'SUPER_ADMIN')
         .neq('role', 'Admin')
         .neq('first_name', 'admin'),
@@ -121,9 +121,14 @@ export default async function EODPage({ searchParams }: PageProps) {
     ])
 
     const offboardingDateByEmpNum = new Map<string, string | null>()
+    const inactiveEmpNums = new Set<string>()
     ;(obList || []).forEach((o: any) => {
       if (o.employee_id_number) {
         offboardingDateByEmpNum.set(o.employee_id_number, extractOffboardingDate(o))
+        const st = (o.employment_status || '').trim().toLowerCase()
+        if (st === 'inactive' || st === 'terminated' || st === 'offboarded' || st === 'resigned') {
+          inactiveEmpNums.add(o.employee_id_number)
+        }
       }
     })
 
@@ -156,10 +161,12 @@ export default async function EODPage({ searchParams }: PageProps) {
       return true
     })
 
-    const empIdsWithReports = new Set(allEODs.map((r) => r.employee_id))
     allEmployees = candidateEmployees.filter((emp: any) => {
-      const isOffboarded = Boolean(empOffboardDateByProfileId.get(emp.id)) || emp?.is_active === false
-      return !isOffboarded || empIdsWithReports.has(emp.id)
+      const isOffboarded =
+        Boolean(empOffboardDateByProfileId.get(emp.id)) ||
+        emp?.is_active === false ||
+        Boolean(emp?.employee_id && inactiveEmpNums.has(emp.employee_id))
+      return !isOffboarded
     })
 
     const todayStr2 = new Intl.DateTimeFormat('en-CA', {

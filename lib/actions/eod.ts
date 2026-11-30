@@ -863,7 +863,7 @@ export async function updateEOD(payload: {
   report_date: string;
   tasks_accomplished: string;
   office_hours: number;
-  location: "Office" | "Field";
+  location: "Office" | "Field" | "Work From Home";
   blockers?: string;
   photo_url?: string;
   job_card_numbers?: string;
