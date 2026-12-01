@@ -1,0 +1,165 @@
+'use client'
+
+import React, { useState } from 'react'
+import { AlarmClock, Calendar, CheckCheck, Clock, Loader2, Repeat } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import type { Reminder } from '@/types/reminders'
+import { formatDateReadable } from '@/lib/utils/date'
+import { formatTime12h } from './DateTimePicker24h'
+
+interface ReminderTriggerPopupProps {
+  dueReminders: Reminder[]
+  isOpen: boolean
+  onClose: () => void
+  onAcknowledge: (reminder: Reminder) => Promise<void>
+  onSnooze: (reminder: Reminder, minutes: number) => Promise<void>
+  onCompleteAll: (reminder: Reminder) => Promise<void>
+}
+
+export function ReminderTriggerPopup({
+  dueReminders,
+  isOpen,
+  onClose,
+  onAcknowledge,
+  onSnooze,
+  onCompleteAll,
+}: ReminderTriggerPopupProps) {
+  const [isBusy, setIsBusy] = useState(false)
+
+  const current = dueReminders[0]
+  if (!current) return null
+
+  const occurrenceNumber = Math.min(current.triggered_count + 1, current.total_count)
+  const isFinalOccurrence = occurrenceNumber >= current.total_count
+
+  const handleAction = async (fn: () => Promise<void>) => {
+    setIsBusy(true)
+    try {
+      await fn()
+    } finally {
+      setIsBusy(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isBusy) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-[420px] rounded-2xl border border-border/80 shadow-2xl"
+        data-testid="reminder-trigger-popup"
+      >
+        <DialogHeader className="space-y-3 text-left">
+          <div className="flex items-center justify-between gap-2 pr-8">
+            <div className="inline-flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 ring-1 ring-red-500/30">
+                <AlarmClock className="h-4 w-4 animate-bounce" />
+              </span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                Reminder Triggered
+              </span>
+            </div>
+
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+              <Repeat className="h-3 w-3" />
+              {occurrenceNumber} of {current.total_count}
+            </span>
+          </div>
+
+          <DialogTitle className="text-lg font-semibold leading-snug text-foreground break-words">
+            {current.subject}
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            Scheduled reminder notification
+          </DialogDescription>
+        </DialogHeader>
+
+        {/* Details Body */}
+        <div className="space-y-4 pt-1">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/60 text-foreground font-medium">
+              <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+              {formatDateReadable(current.remind_date)}
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/60 text-foreground font-medium">
+              <Clock className="w-3.5 h-3.5 text-muted-foreground" />
+              {formatTime12h(current.remind_time)}
+            </span>
+            {dueReminders.length > 1 && (
+              <span className="ml-auto text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                +{dueReminders.length - 1} more due
+              </span>
+            )}
+          </div>
+
+          {!isFinalOccurrence && (
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Clicking <strong className="text-foreground">Got it</strong> will schedule reminder{' '}
+              <strong className="text-foreground">
+                {occurrenceNumber + 1} of {current.total_count}
+              </strong>{' '}
+              in {current.interval_minutes} minute{current.interval_minutes === 1 ? '' : 's'}.
+            </p>
+          )}
+
+          {/* Action Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-border/50">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => handleAction(() => onSnooze(current, 5))}
+              className="h-9 px-3 text-xs rounded-lg cursor-pointer"
+            >
+              Snooze 5m
+            </Button>
+
+            {!isFinalOccurrence && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isBusy}
+                onClick={() => handleAction(() => onCompleteAll(current))}
+                className="h-9 px-3 text-xs rounded-lg cursor-pointer gap-1.5"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                <span>Stop & Complete</span>
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => handleAction(() => onAcknowledge(current))}
+              className="h-9 px-4 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer gap-1.5"
+            >
+              {isBusy ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Updating...</span>
+                </>
+              ) : (
+                <span>{isFinalOccurrence ? 'Got it (Done)' : 'Got it'}</span>
+              )}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

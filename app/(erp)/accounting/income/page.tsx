@@ -1,48 +1,34 @@
 import { Metadata } from 'next'
+import { format, startOfMonth, endOfMonth } from 'date-fns'
 import { requireRole } from '@/lib/auth'
-import { getIncomeRecords, getRetainerContracts, getBankAccounts } from '@/lib/actions/accounting'
+import { getIncomeRecords } from '@/lib/actions/accounting'
 import { getClients } from '@/lib/actions/clients'
-import { IncomeList } from '@/components/accounting/IncomeList'
+import { LedgerlyIncomeView } from '@/components/accounting/ledgerly/LedgerlyIncomeView'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Income & Retainers | TripleS ERP',
-  description: 'Manage incoming client payments, customer billings, and recurring retainers',
+  title: 'Income | TripleS ERP',
+  description: 'Manage revenue streams and income entries',
 }
 
-export default async function IncomePage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ tab?: string }>
-}) {
+export default async function AccountingIncomePage() {
   await requireRole('/accounting')
 
-  const resolvedParams = searchParams ? await searchParams : {}
-  const activeTabParam = resolvedParams?.tab === 'recurring' ? 'recurring' : 'direct'
+  const now = new Date()
+  const startDate = format(startOfMonth(now), 'yyyy-MM-dd')
+  const endDate = format(endOfMonth(now), 'yyyy-MM-dd')
 
-  const [incomeRes, retainersRes, banksRes, clientsRes] = await Promise.all([
-    getIncomeRecords(),
-    getRetainerContracts(),
-    getBankAccounts(),
-    getClients(),
+  const [incomeRes, clientsRes] = await Promise.all([
+    getIncomeRecords({ startDate, endDate }),
+    getClients().catch(() => ({ success: false, data: [] })),
   ])
 
   const initialIncome = incomeRes.data || []
-  const initialRetainers = retainersRes.data || []
-  const bankAccounts = banksRes.data || []
-  const existingClients = (clientsRes.data || []).map((c) => ({
+  const clients = (clientsRes.data || []).map((c: any) => ({
     id: c.id,
     name: c.name,
   }))
 
-  return (
-    <IncomeList
-      initialIncome={initialIncome}
-      initialRetainers={initialRetainers}
-      bankAccounts={bankAccounts}
-      existingClients={existingClients}
-      defaultTab={activeTabParam}
-    />
-  )
+  return <LedgerlyIncomeView initialIncome={initialIncome} clients={clients} />
 }

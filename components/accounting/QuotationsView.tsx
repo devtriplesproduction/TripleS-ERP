@@ -26,7 +26,6 @@ import { Badge } from '@/components/ui/badge'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateQuotationModal } from './CreateQuotationModal'
 import {
   updateQuotationStatusAction,
@@ -260,9 +259,6 @@ export function QuotationsView({
 
   return (
     <div className="space-y-6">
-      {/* Navigation Tabs */}
-      <AccountingNavTabs />
-
       {/* Header & New Action */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
         <div>
@@ -561,7 +557,7 @@ export function QuotationsView({
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <div className="mt-5 flex items-center justify-center gap-2 pt-3 border-t border-border">
               <Button variant="outline" size="sm" onClick={() => setEmailModalDoc(null)}>
                 Cancel
               </Button>

@@ -12,6 +12,7 @@ import { useSidebar } from './sidebar-context'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { GlobalSearch } from '@/components/global-search/global-search'
 import { NotesNavbarTrigger } from '@/components/notes/NotesNavbarTrigger'
+import { RemindersNavbarTrigger } from '@/components/reminders/RemindersNavbarTrigger'
 import { QuickTasksNavbarTrigger } from '@/components/quick-tasks/QuickTasksNavbarTrigger'
 import { NavbarIdBadgeTrigger } from '@/components/id-card/NavbarIdBadgeTrigger'
 import { createClient } from '@/lib/supabase/client'
@@ -99,8 +100,10 @@ export function Header({ user }: HeaderProps) {
         <GlobalSearch />
       </div>
       
-      {/* Right side: Tasks, Notes, Theme toggle, Notifications, Profile, Signout */}
+      {/* Right side: Reminders, Tasks, Notes, Theme toggle, Notifications, Profile, Signout */}
       <div className="flex items-center gap-1 sm:gap-3 lg:gap-4 shrink-0">
+        <RemindersNavbarTrigger user={user} />
+
         <QuickTasksNavbarTrigger user={user} />
 
         <NotesNavbarTrigger />

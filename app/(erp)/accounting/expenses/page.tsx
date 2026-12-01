@@ -1,41 +1,25 @@
 import { Metadata } from 'next'
+import { format, startOfMonth, endOfMonth } from 'date-fns'
 import { requireRole } from '@/lib/auth'
-import { getExpenseRecords, getRecurringExpenses, getBankAccounts } from '@/lib/actions/accounting'
-import { ExpenseList } from '@/components/accounting/ExpenseList'
+import { getExpenseRecords } from '@/lib/actions/accounting'
+import { LedgerlyExpensesView } from '@/components/accounting/ledgerly/LedgerlyExpensesView'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Expenses & Subscriptions | TripleS ERP',
-  description: 'Manage business expenditures, vendor disbursements, and recurring overheads',
+  title: 'Expenses | TripleS ERP',
+  description: 'Track operational costs and expenses',
 }
 
-export default async function ExpensesPage({
-  searchParams,
-}: {
-  searchParams?: Promise<{ tab?: string }>
-}) {
+export default async function AccountingExpensesPage() {
   await requireRole('/accounting')
 
-  const resolvedParams = searchParams ? await searchParams : {}
-  const activeTabParam = resolvedParams?.tab === 'recurring' ? 'recurring' : 'direct'
+  const now = new Date()
+  const startDate = format(startOfMonth(now), 'yyyy-MM-dd')
+  const endDate = format(endOfMonth(now), 'yyyy-MM-dd')
 
-  const [expensesRes, recurringRes, banksRes] = await Promise.all([
-    getExpenseRecords(),
-    getRecurringExpenses(),
-    getBankAccounts(),
-  ])
-
+  const expensesRes = await getExpenseRecords({ startDate, endDate })
   const initialExpenses = expensesRes.data || []
-  const initialRules = recurringRes.data || []
-  const bankAccounts = banksRes.data || []
 
-  return (
-    <ExpenseList
-      initialExpenses={initialExpenses}
-      initialRules={initialRules}
-      bankAccounts={bankAccounts}
-      defaultTab={activeTabParam}
-    />
-  )
+  return <LedgerlyExpensesView initialExpenses={initialExpenses} />
 }

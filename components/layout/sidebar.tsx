@@ -81,9 +81,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     { label: 'Invoices', href: '/accounting/invoices', icon: <FileText className="h-4 w-4 shrink-0" /> },
     { label: 'Income', href: '/accounting/income', icon: <ArrowDownLeft className="h-4 w-4 shrink-0" /> },
     { label: 'Expenses', href: '/accounting/expenses', icon: <ArrowUpRight className="h-4 w-4 shrink-0" /> },
-    { label: 'Reports', href: '/accounting/reports', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
-    { label: 'Bank Accounts', href: '/accounting/bank-accounts', icon: <Building2 className="h-4 w-4 shrink-0" /> },
-    { label: 'Company Settings', href: '/accounting/company-settings', icon: <Settings className="h-4 w-4 shrink-0" /> },
+    { label: 'Services', href: '/accounting/services', icon: <Briefcase className="h-4 w-4 shrink-0" /> },
   ]
 
   const accountingNavItem: NavItem = {

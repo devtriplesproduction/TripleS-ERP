@@ -28,7 +28,6 @@ import { useUrlPagination } from '@/hooks/useUrlPagination'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { getTodayIST } from '@/lib/utils/date'
-import { AccountingNavTabs } from './AccountingNavTabs'
 import { CreateInvoiceModal } from './CreateInvoiceModal'
 import { RecordPaymentModal } from './RecordPaymentModal'
 import { ReceiptsTable } from './ReceiptsTable'
@@ -346,9 +345,6 @@ export function InvoicesView({
 
   return (
     <div className="space-y-6">
-      {/* Navigation Tabs */}
-      <AccountingNavTabs />
-
       {/* Header & Create Action */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
         <div>
@@ -711,7 +707,7 @@ export function InvoicesView({
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <div className="mt-5 flex items-center justify-center gap-2 pt-3 border-t border-border">
               <Button variant="outline" size="sm" onClick={() => setEmailModalDoc(null)}>
                 Cancel
               </Button>

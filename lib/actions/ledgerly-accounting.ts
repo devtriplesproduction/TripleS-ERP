@@ -1,0 +1,610 @@
+'use server'
+
+import { addDays, eachMonthOfInterval, endOfMonth, format, startOfDay, startOfMonth, subMonths } from 'date-fns'
+import fs from 'fs'
+import path from 'path'
+import { revalidatePath } from 'next/cache'
+import { requireAccountingAdmin } from '@/lib/permissions/accounting'
+import {
+  ALL_CONTENT_SERVICES,
+  ALL_DEVELOPMENT_SERVICES,
+  ALL_PROJECT_SERVICES,
+} from '@/lib/constants/project-services'
+import {
+  getIncomeRecords,
+  getExpenseRecords,
+  getReceivables,
+  markReceivablePaidAction,
+  updateExpenseAction,
+} from '@/lib/actions/accounting'
+import { getInvoices } from '@/lib/actions/accounting-documents'
+import { getClients } from '@/lib/actions/clients'
+
+export interface LedgerlyForecastPoint {
+  name: string
+  income: number
+  expense: number
+}
+
+export interface LedgerlyBarPoint {
+  name: string
+  income: number
+  expense: number
+}
+
+export interface LedgerlyScheduleItem {
+  id: string
+  title: string
+  subtitle: string
+  amount: number
+  due: string
+  rawDate: string
+  status: string
+  type: 'receivable' | 'payable'
+  source: 'receivable' | 'invoice' | 'expense'
+}
+
+export interface LedgerlyRecentTx {
+  id: string
+  name: string
+  type: string
+  amount: number
+  date: string
+  direction: 'inbound' | 'outbound'
+}
+
+export interface LedgerlyDashboardPayload {
+  financials: {
+    revenue: number
+    expenses: number
+    netProfit: number
+    margin: number
+  }
+  performanceTrend: LedgerlyBarPoint[]
+  receivables: LedgerlyScheduleItem[]
+  payables: LedgerlyScheduleItem[]
+  recentTransactions: LedgerlyRecentTx[]
+  clients: Array<{ id: string; name: string }>
+}
+
+function toSafeDate(dateStr?: string | null): Date | null {
+  if (!dateStr) return null
+  const d = new Date(dateStr)
+  return isNaN(d.getTime()) ? null : d
+}
+
+export async function getLedgerlyDashboardPayloadAction(): Promise<{
+  success: boolean
+  data?: LedgerlyDashboardPayload
+  error?: string
+}> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const [incomeRes, expensesRes, invoicesRes, receivablesRes, clientsRes] = await Promise.all([
+      getIncomeRecords(),
+      getExpenseRecords(),
+      getInvoices(),
+      getReceivables(),
+      getClients().catch(() => ({ success: false, data: [] })),
+    ])
+
+    const incomeList = incomeRes.data || []
+    const expenseList = expensesRes.data || []
+    const invoiceList = invoicesRes.data || []
+    const receivableList = receivablesRes.data || []
+
+    // 1. KPI Financials (Cash Basis: all received income vs paid expenses)
+    const revenue = incomeList.reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
+    const expenses = expenseList
+      .filter((e) => !e.cheque_status || e.cheque_status === 'Cleared' || e.payment_method !== 'Cheque')
+      .reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
+    const netProfit = revenue - expenses
+    const margin = revenue > 0 ? (netProfit / revenue) * 100 : 0
+
+    // 2. Performance Trend (Last 12 Months)
+    const today = new Date()
+    const start12 = startOfMonth(subMonths(today, 11))
+    const end12 = endOfMonth(today)
+    const monthlyMap = new Map<string, { income: number; expense: number }>()
+
+    const months = eachMonthOfInterval({ start: start12, end: end12 })
+    months.forEach((m) => {
+      monthlyMap.set(format(m, 'MMM yyyy'), { income: 0, expense: 0 })
+    })
+
+    incomeList.forEach((item) => {
+      const d = toSafeDate(item.income_date)
+      if (!d) return
+      const key = format(d, 'MMM yyyy')
+      if (monthlyMap.has(key)) {
+        const cur = monthlyMap.get(key)!
+        monthlyMap.set(key, { ...cur, income: cur.income + Number(item.total_amount ?? item.amount ?? 0) })
+      }
+    })
+
+    expenseList.forEach((item) => {
+      const d = toSafeDate(item.expense_date)
+      if (!d) return
+      const key = format(d, 'MMM yyyy')
+      if (monthlyMap.has(key)) {
+        const cur = monthlyMap.get(key)!
+        monthlyMap.set(key, { ...cur, expense: cur.expense + Number(item.total_amount ?? item.amount ?? 0) })
+      }
+    })
+
+    const performanceTrend: LedgerlyBarPoint[] = Array.from(monthlyMap.entries()).map(([name, values]) => ({
+      name,
+      income: values.income,
+      expense: values.expense,
+    }))
+
+    // 3. Financial Schedule (Receivables & Payables)
+    const todayStr = format(today, 'yyyy-MM-dd')
+
+    const scheduleReceivables: LedgerlyScheduleItem[] = []
+    receivableList
+      .filter((r) => r.status !== 'Received')
+      .forEach((r) => {
+        const rawDate = r.expected_date || todayStr
+        scheduleReceivables.push({
+          id: r.id,
+          title: r.client_name || 'Client',
+          subtitle: r.project_plan || r.notes || 'Receivable',
+          amount: Number(r.amount || 0),
+          due: toSafeDate(rawDate)?.toLocaleDateString() || rawDate,
+          rawDate,
+          status: r.status || 'PENDING',
+          type: 'receivable',
+          source: 'receivable',
+        })
+      })
+
+    invoiceList
+      .filter((inv) => inv.status !== 'PAID' && inv.status !== 'CANCELLED' && Number(inv.amount_due) > 0)
+      .forEach((inv) => {
+        const rawDate = inv.due_date || inv.invoice_date || todayStr
+        scheduleReceivables.push({
+          id: inv.id,
+          title: inv.client_name || 'Client',
+          subtitle: `${inv.invoice_number} • ${inv.project_name || 'Invoice'}`,
+          amount: Number(inv.amount_due || inv.grand_total || 0),
+          due: toSafeDate(rawDate)?.toLocaleDateString() || rawDate,
+          rawDate,
+          status: inv.status === 'OVERDUE' ? 'OVERDUE' : 'EXPECTED',
+          type: 'receivable',
+          source: 'invoice',
+        })
+      })
+
+    scheduleReceivables.sort((a, b) => a.rawDate.localeCompare(b.rawDate))
+
+    const schedulePayables: LedgerlyScheduleItem[] = expenseList
+      .filter((e) => (e.due_date && e.due_date >= todayStr) || e.expense_date > todayStr || e.cheque_status === 'Pending')
+      .map((e) => {
+        const rawDate = e.due_date || e.expense_date
+        return {
+          id: e.id,
+          title: e.vendor_payee || e.description || 'Unknown Vendor',
+          subtitle: e.category || 'Expense',
+          amount: Number(e.total_amount ?? e.amount ?? 0),
+          due: toSafeDate(rawDate)?.toLocaleDateString() || rawDate,
+          rawDate,
+          status: e.cheque_status === 'Pending' ? 'PENDING' : 'SCHEDULED',
+          type: 'payable' as const,
+          source: 'expense' as const,
+        }
+      })
+      .sort((a, b) => a.rawDate.localeCompare(b.rawDate))
+      .slice(0, 50)
+
+    // 4. Recent Transactions (Past/Received Income + Paid Expenses)
+    const formattedIncome: LedgerlyRecentTx[] = incomeList
+      .filter((i) => i.income_date <= todayStr)
+      .slice(0, 25)
+      .map((i) => ({
+        id: i.id,
+        name: i.customer_name || i.description || i.category || 'Income',
+        type: 'Income',
+        amount: Number(i.total_amount ?? i.amount ?? 0),
+        date: i.income_date,
+        direction: 'inbound',
+      }))
+
+    const formattedExpenses: LedgerlyRecentTx[] = expenseList
+      .filter((e) => e.expense_date <= todayStr)
+      .slice(0, 25)
+      .map((e) => ({
+        id: e.id,
+        name: e.vendor_payee || e.description || e.category || 'Expense',
+        type: 'Expense',
+        amount: Number(e.total_amount ?? e.amount ?? 0),
+        date: e.expense_date,
+        direction: 'outbound',
+      }))
+
+    const recentTransactions = [...formattedIncome, ...formattedExpenses]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 50)
+
+    const clients = (clientsRes.data || []).map((c: any) => ({
+      id: c.id,
+      name: c.name,
+    }))
+
+    return {
+      success: true,
+      data: {
+        financials: { revenue, expenses, netProfit, margin },
+        performanceTrend,
+        receivables: scheduleReceivables.slice(0, 50),
+        payables: schedulePayables,
+        recentTransactions,
+        clients,
+      },
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load dashboard data' }
+  }
+}
+
+export async function getLedgerlyForecastAction(daysInput = 30): Promise<{
+  success: boolean
+  data?: LedgerlyForecastPoint[]
+  error?: string
+}> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const days = [30, 60, 90].includes(daysInput) ? daysInput : 30
+    const today = startOfDay(new Date())
+    const horizon = addDays(today, days)
+    const startStr = format(today, 'yyyy-MM-dd')
+    const endStr = format(horizon, 'yyyy-MM-dd')
+
+    const [receivablesRes, invoicesRes, expensesRes] = await Promise.all([
+      getReceivables(),
+      getInvoices(),
+      getExpenseRecords({ startDate: startStr, endDate: endStr }),
+    ])
+
+    const expectedInItems: Array<{ date: string; amount: number }> = []
+
+    ;(receivablesRes.data || [])
+      .filter((r) => r.status !== 'Received')
+      .forEach((r) => {
+        const d = r.expected_date
+        if (d && d >= startStr && d <= endStr) {
+          expectedInItems.push({ date: d, amount: Number(r.amount || 0) })
+        }
+      })
+
+    ;(invoicesRes.data || [])
+      .filter((inv) => inv.status !== 'PAID' && inv.status !== 'CANCELLED' && Number(inv.amount_due) > 0)
+      .forEach((inv) => {
+        const d = inv.due_date || inv.invoice_date
+        if (d && d >= startStr && d <= endStr) {
+          expectedInItems.push({ date: d, amount: Number(inv.amount_due || inv.grand_total || 0) })
+        }
+      })
+
+    const expectedOutItems: Array<{ date: string; amount: number }> = (expensesRes.data || []).map((e) => ({
+      date: e.due_date || e.expense_date,
+      amount: Number(e.total_amount ?? e.amount ?? 0),
+    }))
+
+    const NUM_POINTS = 10
+    const intervalDays = Math.ceil(days / NUM_POINTS)
+    const chartData: LedgerlyForecastPoint[] = []
+
+    for (let i = 0; i < NUM_POINTS; i++) {
+      const intervalStart = addDays(today, i * intervalDays)
+      const intervalEnd = addDays(today, Math.min((i + 1) * intervalDays, days))
+      const label =
+        i === 0
+          ? 'Today'
+          : i === NUM_POINTS - 1
+            ? format(intervalEnd, 'MMM dd')
+            : format(intervalStart, 'MMM dd')
+
+      const intervalIncome = expectedInItems
+        .filter((item) => {
+          const d = toSafeDate(item.date)
+          return d && d >= intervalStart && d <= intervalEnd
+        })
+        .reduce((sum, item) => sum + item.amount, 0)
+
+      const intervalExpense = expectedOutItems
+        .filter((item) => {
+          const d = toSafeDate(item.date)
+          return d && d >= intervalStart && d <= intervalEnd
+        })
+        .reduce((sum, item) => sum + item.amount, 0)
+
+      chartData.push({
+        name: label,
+        income: intervalIncome,
+        expense: intervalExpense,
+      })
+    }
+
+    return { success: true, data: chartData }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to compute forecast' }
+  }
+}
+
+export async function getLedgerlyPerformanceTrendAction(fromStr?: string, toStr?: string): Promise<{
+  success: boolean
+  data?: LedgerlyBarPoint[]
+  error?: string
+}> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const today = new Date()
+    const startDate = fromStr ? toSafeDate(fromStr) || startOfMonth(subMonths(today, 11)) : startOfMonth(subMonths(today, 11))
+    const endDate = toStr ? toSafeDate(toStr) || endOfMonth(today) : endOfMonth(today)
+
+    const sStr = format(startDate, 'yyyy-MM-dd')
+    const eStr = format(endDate, 'yyyy-MM-dd')
+
+    const [incomeRes, expensesRes] = await Promise.all([
+      getIncomeRecords({ startDate: sStr, endDate: eStr }),
+      getExpenseRecords({ startDate: sStr, endDate: eStr }),
+    ])
+
+    const monthlyMap = new Map<string, { income: number; expense: number }>()
+    try {
+      const months = eachMonthOfInterval({ start: startDate, end: endDate })
+      months.forEach((m) => {
+        monthlyMap.set(format(m, 'MMM yyyy'), { income: 0, expense: 0 })
+      })
+    } catch {
+      monthlyMap.set(format(startDate, 'MMM yyyy'), { income: 0, expense: 0 })
+    }
+
+    ;(incomeRes.data || []).forEach((item) => {
+      const d = toSafeDate(item.income_date)
+      if (!d) return
+      const key = format(d, 'MMM yyyy')
+      if (monthlyMap.has(key)) {
+        const cur = monthlyMap.get(key)!
+        monthlyMap.set(key, { ...cur, income: cur.income + Number(item.total_amount ?? item.amount ?? 0) })
+      }
+    })
+
+    ;(expensesRes.data || []).forEach((item) => {
+      const d = toSafeDate(item.expense_date)
+      if (!d) return
+      const key = format(d, 'MMM yyyy')
+      if (monthlyMap.has(key)) {
+        const cur = monthlyMap.get(key)!
+        monthlyMap.set(key, { ...cur, expense: cur.expense + Number(item.total_amount ?? item.amount ?? 0) })
+      }
+    })
+
+    const data: LedgerlyBarPoint[] = Array.from(monthlyMap.entries()).map(([name, values]) => ({
+      name,
+      income: values.income,
+      expense: values.expense,
+    }))
+
+    return { success: true, data }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load performance trend' }
+  }
+}
+
+export async function markScheduleItemDoneAction(item: {
+  id: string
+  type: 'receivable' | 'payable'
+  source: 'receivable' | 'invoice' | 'expense'
+}): Promise<{ success: boolean; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  if (item.type === 'receivable' && item.source === 'receivable') {
+    const res = await markReceivablePaidAction(item.id)
+    return { success: res.success, error: res.error }
+  }
+
+  if (item.type === 'payable' && item.source === 'expense') {
+    const res = await updateExpenseAction({
+      id: item.id,
+      cheque_status: 'Cleared',
+      payment_date: format(new Date(), 'yyyy-MM-dd'),
+    })
+    return { success: res.success, error: res.error }
+  }
+
+  return { success: false, error: 'Please record invoice payments from the Invoices tab.' }
+}
+
+
+export type LedgerlyServiceStatus = 'Active' | 'Inactive' | 'Archived'
+
+export interface LedgerlyServiceItem {
+  id: string
+  name: string
+  department?: string
+  status: LedgerlyServiceStatus
+  created_at: string
+  updated_at: string
+}
+
+export interface LedgerlyServiceStats {
+  income: number
+  clients: number
+}
+
+const SERVICES_STORE_PATH = path.join(process.cwd(), 'scratch', 'accounting-services.json')
+const CONTENT_SERVICE_SET = new Set(ALL_CONTENT_SERVICES.map((s) => s.toLowerCase()))
+const DEV_SERVICE_SET = new Set(ALL_DEVELOPMENT_SERVICES.map((s) => s.toLowerCase()))
+
+function inferServiceDepartment(name: string): string {
+  const lower = (name || '').trim().toLowerCase()
+  if (CONTENT_SERVICE_SET.has(lower)) return 'Content'
+  if (DEV_SERVICE_SET.has(lower)) return 'Development'
+  return 'Management'
+}
+
+function readServicesStore(): LedgerlyServiceItem[] {
+  try {
+    if (fs.existsSync(SERVICES_STORE_PATH)) {
+      const raw = fs.readFileSync(SERVICES_STORE_PATH, 'utf-8')
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => ({
+          ...item,
+          department: item.department || inferServiceDepartment(item.name),
+        }))
+      }
+    }
+  } catch {
+    // Fallback to seeding
+  }
+
+  const now = new Date().toISOString()
+  const seeded: LedgerlyServiceItem[] = ALL_PROJECT_SERVICES.map((name, idx) => ({
+    id: `svc-${idx + 1}`,
+    name,
+    department: inferServiceDepartment(name),
+    status: 'Active',
+    created_at: now,
+    updated_at: now,
+  }))
+  writeServicesStore(seeded)
+  return seeded
+}
+
+function writeServicesStore(items: LedgerlyServiceItem[]) {
+  const dir = path.dirname(SERVICES_STORE_PATH)
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true })
+  }
+  fs.writeFileSync(SERVICES_STORE_PATH, JSON.stringify(items, null, 2), 'utf-8')
+}
+
+export async function getLedgerlyServicesAction(): Promise<{
+  success: boolean
+  data?: {
+    services: LedgerlyServiceItem[]
+    stats: Record<string, LedgerlyServiceStats>
+  }
+  error?: string
+}> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const services = readServicesStore().sort((a, b) => a.name.localeCompare(b.name))
+    const incomeRes = await getIncomeRecords()
+    const incomeList = incomeRes.data || []
+
+    const agg: Record<string, { income: number; clients: Set<string> }> = {}
+    services.forEach((s) => {
+      agg[s.name.toLowerCase()] = { income: 0, clients: new Set() }
+    })
+
+    incomeList.forEach((item) => {
+      const key = (item.category || '').trim().toLowerCase()
+      if (!key) return
+      if (!agg[key]) {
+        agg[key] = { income: 0, clients: new Set() }
+      }
+      agg[key].income += Number(item.total_amount ?? item.amount ?? 0)
+      const clientKey = (item.client_id || item.customer_name || '').trim().toLowerCase()
+      if (clientKey && clientKey !== 'unknown') {
+        agg[key].clients.add(clientKey)
+      }
+    })
+
+    const stats: Record<string, LedgerlyServiceStats> = {}
+    services.forEach((s) => {
+      const entry = agg[s.name.toLowerCase()]
+      stats[s.id] = {
+        income: entry?.income || 0,
+        clients: entry?.clients.size || 0,
+      }
+    })
+
+    return { success: true, data: { services, stats } }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load services' }
+  }
+}
+
+export async function upsertLedgerlyServiceAction(input: {
+  id?: string | null
+  name: string
+  department?: string
+  status: LedgerlyServiceStatus
+}): Promise<{ success: boolean; data?: LedgerlyServiceItem; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  const trimmedName = (input.name || '').trim()
+  if (!trimmedName) {
+    return { success: false, error: 'Service name is required' }
+  }
+
+  const resolvedDepartment = (input.department || '').trim() || inferServiceDepartment(trimmedName)
+
+  const services = readServicesStore()
+  const duplicate = services.find(
+    (s) => s.name.toLowerCase() === trimmedName.toLowerCase() && s.id !== input.id
+  )
+  if (duplicate) {
+    return { success: false, error: `Service "${duplicate.name}" already exists` }
+  }
+
+  const now = new Date().toISOString()
+  let saved: LedgerlyServiceItem
+
+  if (input.id) {
+    const idx = services.findIndex((s) => s.id === input.id)
+    if (idx === -1) {
+      return { success: false, error: 'Service not found' }
+    }
+    saved = {
+      ...services[idx],
+      name: trimmedName,
+      department: resolvedDepartment,
+      status: input.status || 'Active',
+      updated_at: now,
+    }
+    services[idx] = saved
+  } else {
+    saved = {
+      id: `svc-${Date.now()}`,
+      name: trimmedName,
+      department: resolvedDepartment,
+      status: input.status || 'Active',
+      created_at: now,
+      updated_at: now,
+    }
+    services.push(saved)
+  }
+
+  writeServicesStore(services)
+  revalidatePath('/accounting/services')
+  revalidatePath('/accounting/dashboard')
+  revalidatePath('/accounting/income')
+  return { success: true, data: saved }
+}
