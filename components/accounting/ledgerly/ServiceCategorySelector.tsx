@@ -1,179 +1,151 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
+import { Check, ChevronsUpDown, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  ALL_CONTENT_SERVICES,
-  ALL_DEVELOPMENT_SERVICES,
-} from '@/lib/constants/project-services'
-import {
-  getLedgerlyServicesAction,
-  type LedgerlyServiceItem,
-} from '@/lib/actions/ledgerly-accounting'
-
-const DEPARTMENTS = ['Content', 'Development', 'Management'] as const
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CONTENT_SERVICES, ALL_DEVELOPMENT_SERVICES } from '@/lib/constants/project-services'
+import { getLedgerlyServicesAction, type LedgerlyServiceItem } from '@/lib/actions/ledgerly-accounting'
 
 interface ServiceCategorySelectorProps {
   value: string
   onChange: (value: string) => void
   className?: string
-  showLabels?: boolean
 }
 
 export function ServiceCategorySelector({
   value,
   onChange,
   className,
-  showLabels = false,
 }: ServiceCategorySelectorProps) {
-  const [services, setServices] = useState<LedgerlyServiceItem[] | null>(null)
-
-  const loadServices = async () => {
-    const res = await getLedgerlyServicesAction()
-    if (!res.success || !res.data) return
-    setServices(res.data.services.filter((s) => s.status === 'Active'))
-  }
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [dynamicServices, setDynamicServices] = useState<LedgerlyServiceItem[] | null>(null)
+  const [department, setDepartment] = useState<'Content' | 'Development'>('Content')
 
   useEffect(() => {
-    loadServices()
-  }, [])
-
-  const departmentGroups = useMemo(() => {
-    if (services === null) {
-      return [
-        { label: 'Content', options: [...ALL_CONTENT_SERVICES] },
-        { label: 'Development', options: [...ALL_DEVELOPMENT_SERVICES] },
-        { label: 'Management', options: [] as string[] },
-      ]
-    }
-
-    const byDept: Record<string, string[]> = {
-      Content: [],
-      Development: [],
-      Management: [],
-    }
-
-    services.forEach((s) => {
-      const dept = (s.department || '').trim() || 'Management'
-      if (!byDept[dept]) byDept[dept] = []
-      byDept[dept].push(s.name)
+    let active = true
+    getLedgerlyServicesAction().then((res) => {
+      if (active && res.success && res.data) {
+        setDynamicServices(res.data.services.filter((s) => s.status === 'Active'))
+      }
     })
+    return () => {
+      active = false
+    }
+  }, [open])
 
-    const extraDepts = Object.keys(byDept)
-      .filter((d) => !DEPARTMENTS.includes(d as (typeof DEPARTMENTS)[number]))
-      .sort((a, b) => a.localeCompare(b))
+  const { contentServices, devServices } = useMemo(() => {
+    if (dynamicServices && dynamicServices.length > 0) {
+      return {
+        contentServices: dynamicServices.filter((s) => s.department === 'Content').map((s) => s.name),
+        devServices: dynamicServices.filter((s) => s.department === 'Development').map((s) => s.name),
+      }
+    }
+    return {
+      contentServices: [...CONTENT_SERVICES] as string[],
+      devServices: [...ALL_DEVELOPMENT_SERVICES] as string[],
+    }
+  }, [dynamicServices])
 
-    return [...DEPARTMENTS, ...extraDepts].map((dept) => ({
-      label: dept,
-      options: byDept[dept] || [],
-    }))
-  }, [services])
-
-  const inferredDepartment = useMemo(() => {
-    if (!value) return 'Content'
-    const lower = value.toLowerCase()
-    const match = departmentGroups.find((g) =>
-      g.options.some((opt) => opt.toLowerCase() === lower)
-    )
-    return match ? match.label : 'Content'
-  }, [value, departmentGroups])
-
-  const [selectedDepartment, setSelectedDepartment] = useState<string>(inferredDepartment)
-
+  // Sync department when editing an existing value
   useEffect(() => {
     if (!value) return
-    const currentGroup = departmentGroups.find((g) => g.label === selectedDepartment)
-    const isAlreadyInSelected = currentGroup?.options.some(
-      (opt) => opt.toLowerCase() === value.toLowerCase()
-    )
-    if (!isAlreadyInSelected) {
-      setSelectedDepartment(inferredDepartment)
+    const lower = value.toLowerCase()
+    if (devServices.some((s) => s.toLowerCase() === lower)) {
+      setDepartment('Development')
+    } else if (contentServices.some((s) => s.toLowerCase() === lower)) {
+      setDepartment('Content')
     }
-  }, [value, inferredDepartment, departmentGroups, selectedDepartment])
+  }, [value, contentServices, devServices])
 
-  const currentOptions = useMemo(() => {
-    return departmentGroups.find((g) => g.label === selectedDepartment)?.options || []
-  }, [departmentGroups, selectedDepartment])
+  const activeDeptServices = department === 'Content' ? contentServices : devServices
+  const q = search.trim().toLowerCase()
+  const filteredServices = useMemo(
+    () => activeDeptServices.filter((s) => s.toLowerCase().includes(q)),
+    [activeDeptServices, q]
+  )
 
-  const handleDepartmentChange = (newDept: string | null) => {
-    if (!newDept) return
-    setSelectedDepartment(newDept)
-    const opts = departmentGroups.find((g) => g.label === newDept)?.options || []
-    if (opts.length > 0 && !opts.includes(value)) {
-      onChange(opts[0])
-    } else if (opts.length === 0) {
+  const handleDepartmentChange = (nextDept: string | null) => {
+    if (nextDept !== 'Content' && nextDept !== 'Development') return
+    setDepartment(nextDept)
+    const nextList = nextDept === 'Content' ? contentServices : devServices
+    if (nextList.length > 0 && !nextList.some((s) => s.toLowerCase() === value.toLowerCase())) {
+      onChange(nextList[0])
+    } else if (nextList.length === 0) {
       onChange('')
     }
   }
 
   return (
-    <div className={cn('grid grid-cols-2 gap-3 w-full', className)}>
-      <div className="space-y-1.5">
-        {showLabels && (
-          <Label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Department
-          </Label>
-        )}
-        <Select
-          value={selectedDepartment}
-          onValueChange={handleDepartmentChange}
-          onOpenChange={(isOpen) => {
-            if (isOpen) loadServices()
-          }}
-        >
-          <SelectTrigger className="bg-muted/40 border-border h-10 text-foreground w-full focus:ring-ring/20">
-            <SelectValue placeholder="Select department">{selectedDepartment}</SelectValue>
+    <div className={cn('grid grid-cols-2 gap-4', className)}>
+      <div className="grid gap-1.5">
+        <Label className="text-xs font-medium text-muted-foreground">Department</Label>
+        <Select value={department} onValueChange={handleDepartmentChange}>
+          <SelectTrigger className="w-full">
+            <SelectValue>{department}</SelectValue>
           </SelectTrigger>
-          <SelectContent className="bg-popover border-border text-popover-foreground z-[220]">
-            {departmentGroups.map((group) => (
-              <SelectItem key={group.label} value={group.label}>
-                {group.label}
-              </SelectItem>
-            ))}
+          <SelectContent className="z-[200]">
+            <SelectItem value="Content">Content</SelectItem>
+            <SelectItem value="Development">Development</SelectItem>
           </SelectContent>
         </Select>
       </div>
 
-      <div className="space-y-1.5">
-        {showLabels && (
-          <Label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            Service
-          </Label>
-        )}
-        <Select
-          value={value}
-          onValueChange={(val) => val && onChange(val)}
-          onOpenChange={(isOpen) => {
-            if (isOpen) loadServices()
-          }}
-        >
-          <SelectTrigger className="bg-muted/40 border-border h-10 text-foreground w-full focus:ring-ring/20">
-            <SelectValue placeholder="Select service">
+      <div className="grid gap-1.5">
+        <Label className="text-xs font-medium text-muted-foreground">Service</Label>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            type="button"
+            className="flex h-10 w-full items-center justify-between rounded-lg border border-input bg-input-bg px-3 py-2 text-sm text-foreground outline-none transition-colors hover:border-input-hover focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            <span className={cn('truncate text-left', !value && 'text-muted-foreground')}>
               {value || 'Select service'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent className="bg-popover border-border text-popover-foreground z-[220] max-h-[260px]">
-            {currentOptions.length === 0 ? (
-              <div className="px-3 py-2 text-xs text-muted-foreground">
-                No services in {selectedDepartment}
-              </div>
-            ) : (
-              currentOptions.map((service) => (
-                <SelectItem key={service} value={service}>
-                  {service}
-                </SelectItem>
-              ))
-            )}
-          </SelectContent>
-        </Select>
+            </span>
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
+          </PopoverTrigger>
+
+          <PopoverContent className="w-[var(--anchor-width)] min-w-[220px] p-0 z-[220]" align="start">
+            <div className="flex items-center border-b border-border px-3 py-2">
+              <Search className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={`Search ${department.toLowerCase()} service...`}
+                className="h-8 border-0 bg-transparent p-0 text-sm focus-visible:ring-0"
+                autoFocus
+              />
+            </div>
+
+            <div className="max-h-[240px] overflow-y-auto p-1.5 space-y-1">
+              {filteredServices.length === 0 ? (
+                <div className="py-6 text-center text-xs text-muted-foreground">No service found.</div>
+              ) : (
+                filteredServices.map((service) => (
+                  <button
+                    type="button"
+                    key={service}
+                    onClick={() => {
+                      onChange(service)
+                      setOpen(false)
+                      setSearch('')
+                    }}
+                    className={cn(
+                      'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted/60',
+                      value === service && 'bg-muted font-medium text-primary'
+                    )}
+                  >
+                    <span className="truncate">{service}</span>
+                    {value === service && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                  </button>
+                ))
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   )

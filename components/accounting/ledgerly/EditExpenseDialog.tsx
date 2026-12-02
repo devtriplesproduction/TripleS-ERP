@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -129,24 +129,22 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-card border-border text-foreground sm:max-w-[425px] p-0 sm:p-0 gap-0 outline-none">
-        <DialogHeader className="p-6 pb-2 sm:pb-2 space-y-1 bg-transparent">
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
           <DialogTitle>Edit Expense</DialogTitle>
         </DialogHeader>
 
-        <div className="grid gap-5 px-6 py-2">
-          <div className="grid gap-2">
-            <Label className="text-muted-foreground text-xs">Category</Label>
+        <div className="grid gap-4 py-2">
+          <div className="grid gap-1.5">
+            <Label className="text-xs text-muted-foreground">Category</Label>
             <Select
               value={formData.category}
               onValueChange={(val) => val && setFormData({ ...formData, category: val })}
             >
-              <SelectTrigger className="bg-muted/40 border-border h-11 text-foreground w-full">
-                <SelectValue>
-                  {EXPENSE_CATEGORIES.find((o) => o.value === formData.category)?.label || formData.category}
-                </SelectValue>
+              <SelectTrigger className="w-full">
+                <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-popover border-border text-popover-foreground z-[200]">
+              <SelectContent className="z-[200]">
                 {EXPENSE_CATEGORIES.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>
                     {opt.label}
@@ -157,34 +155,33 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
           </div>
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label>Amount</Label>
+            <div className="grid gap-1.5">
+              <Label className="text-xs text-muted-foreground">Amount</Label>
               <div className="relative">
                 <IndianRupee size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="number"
-                  className="bg-muted/40 border-border pl-9 h-11 text-foreground focus-visible:ring-1 focus-visible:ring-ring/30"
+                  className="pl-9"
                   value={formData.amount}
                   onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
                   placeholder="0.00"
                 />
               </div>
             </div>
-            <div className="grid gap-2">
-              <Label>Date</Label>
+            <div className="grid gap-1.5">
+              <Label className="text-xs text-muted-foreground">Date</Label>
               <DatePicker
                 value={formData.date}
                 onChange={(d) => d && setFormData({ ...formData, date: d })}
-                className="bg-muted/40 border-border h-11 text-foreground"
+                className="h-10"
                 contentClassName="z-[220]"
               />
             </div>
           </div>
 
-          <div className="grid gap-2">
-            <Label>Merchant</Label>
+          <div className="grid gap-1.5">
+            <Label className="text-xs text-muted-foreground">Merchant</Label>
             <Input
-              className="bg-muted/40 border-border h-11 text-foreground focus-visible:ring-1 focus-visible:ring-ring/30"
               value={formData.vendor}
               onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
               placeholder="E.g. AWS, Office Rent"
@@ -192,33 +189,22 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
           </div>
         </div>
 
-        <div className="flex justify-center items-center px-6 py-5 border-t border-border mt-2 gap-3">
+        <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
           <Button
             type="button"
-            variant="outline"
+            variant="destructive"
             onClick={() => setConfirmDeleteOpen(true)}
             disabled={isSubmitting}
-            className="h-10 px-5 rounded-lg border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 font-medium"
           >
-            <Trash2 size={15} className="mr-1.5" /> Delete
+            <Trash2 size={15} /> Delete
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            className="h-10 px-6 rounded-lg border-border bg-muted/40 text-foreground hover:bg-muted font-medium"
-          >
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            onClick={handleSave}
-            disabled={isSubmitting}
-            className="h-10 px-7 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm"
-          >
+          <Button type="button" onClick={handleSave} disabled={isSubmitting}>
             {isSubmitting ? 'Saving...' : 'Save Changes'}
           </Button>
-        </div>
+        </DialogFooter>
       </DialogContent>
       <ConfirmModal
         open={confirmDeleteOpen}

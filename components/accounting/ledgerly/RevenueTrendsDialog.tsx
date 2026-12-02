@@ -13,16 +13,16 @@ interface RevenueTrendsDialogProps {
 export function RevenueTrendsDialog({ open, onOpenChange, dateRange }: RevenueTrendsDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-card border-border text-foreground sm:max-w-[800px] p-0 sm:p-0 gap-0 outline-none">
-        <DialogHeader className="p-6 pb-2 sm:pb-2 space-y-1 bg-transparent">
-          <DialogTitle className="flex items-center gap-2 text-foreground">
-            <BarChart3 className="text-foreground" size={20} />
+      <DialogContent className="sm:max-w-[800px]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <BarChart3 className="text-primary" size={18} />
             Revenue Trends
           </DialogTitle>
           <p className="text-xs text-muted-foreground">Income vs Expenses for selected period</p>
         </DialogHeader>
 
-        <div className="p-6 h-[400px] w-full">
+        <div className="pt-2 h-[360px] w-full">
           <IncomeExpenseBarChart from={dateRange.from} to={dateRange.to} />
         </div>
       </DialogContent>

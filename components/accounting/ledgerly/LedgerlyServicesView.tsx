@@ -1,11 +1,13 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
-import { Plus, Check, MoreHorizontal } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { Plus, Check, MoreHorizontal, Briefcase } from 'lucide-react'
 import { toast } from 'sonner'
+import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -23,20 +25,19 @@ interface LedgerlyServicesViewProps {
   initialStats: Record<string, LedgerlyServiceStats>
 }
 
-const SERVICE_DEPARTMENTS = ['Content', 'Development', 'Management'] as const
-
 export function LedgerlyServicesView({
   initialServices,
   initialStats,
 }: LedgerlyServicesViewProps) {
   const [services, setServices] = useState<LedgerlyServiceItem[]>(initialServices)
   const [serviceStats, setServiceStats] = useState<Record<string, LedgerlyServiceStats>>(initialStats)
+  const [departmentFilter, setDepartmentFilter] = useState<'all' | 'Content' | 'Development'>('all')
   const [isAddServiceOpen, setIsAddServiceOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [newService, setNewService] = useState<{
     name: string
-    department: string
+    department: 'Content' | 'Development'
     status: LedgerlyServiceStatus
   }>({
     name: '',
@@ -46,27 +47,6 @@ export function LedgerlyServicesView({
   const [isEditing, setIsEditing] = useState(false)
   const [currentServiceId, setCurrentServiceId] = useState<string | null>(null)
   const [validationError, setValidationError] = useState('')
-
-  const groupedServices = useMemo(() => {
-    const groups: Record<string, LedgerlyServiceItem[]> = {}
-    services.forEach((service) => {
-      const dept = (service.department || '').trim() || 'Management'
-      if (!groups[dept]) groups[dept] = []
-      groups[dept].push(service)
-    })
-
-    const orderedKeys = [
-      ...SERVICE_DEPARTMENTS.filter((d) => groups[d]?.length),
-      ...Object.keys(groups)
-        .filter((d) => !SERVICE_DEPARTMENTS.includes(d as (typeof SERVICE_DEPARTMENTS)[number]))
-        .sort((a, b) => a.localeCompare(b)),
-    ]
-
-    return orderedKeys.map((dept) => ({
-      department: dept,
-      items: groups[dept],
-    }))
-  }, [services])
 
   const fetchServices = async () => {
     setIsLoading(true)
@@ -117,209 +97,221 @@ export function LedgerlyServicesView({
     }
   }
 
+  const departmentServices = useMemo(() => {
+    const onlyDept = services.filter(
+      (s) => s.department === 'Content' || s.department === 'Development'
+    )
+    if (departmentFilter === 'all') return onlyDept
+    return onlyDept.filter((s) => s.department === departmentFilter)
+  }, [services, departmentFilter])
+
+  const contentCount = services.filter((s) => s.department === 'Content').length
+  const devCount = services.filter((s) => s.department === 'Development').length
+
   return (
-    <div className="min-h-screen bg-transparent text-foreground font-sans">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="text-[28px] font-semibold tracking-tight text-foreground">Services</h1>
-          <p className="text-muted-foreground mt-1 text-[13px]">
-            Manage your service offerings and pricing models.
-          </p>
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Services"
+        subtitle="Manage your department-wise service offerings and lifetime revenue."
+        icon={Briefcase}
+        actions={
+          <div className="flex items-center gap-2">
+            <Select
+              value={departmentFilter}
+              onValueChange={(val) =>
+                val && setDepartmentFilter(val as 'all' | 'Content' | 'Development')
+              }
+            >
+              <SelectTrigger className="w-[170px] !h-9 text-xs font-medium">
+                <SelectValue>
+                  {departmentFilter === 'all'
+                    ? `All (${contentCount + devCount})`
+                    : departmentFilter === 'Content'
+                      ? `Content (${contentCount})`
+                      : `Development (${devCount})`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent className="z-[200]">
+                <SelectItem value="all">All ({contentCount + devCount})</SelectItem>
+                <SelectItem value="Content">Content ({contentCount})</SelectItem>
+                <SelectItem value="Development">Development ({devCount})</SelectItem>
+              </SelectContent>
+            </Select>
 
-        <div className="flex items-center gap-4">
-          <Button
-            type="button"
-            onClick={() => {
-              setIsEditing(false)
-              setCurrentServiceId(null)
-              setNewService({ name: '', department: 'Content', status: 'Active' })
-              setValidationError('')
-              setIsAddServiceOpen(true)
-            }}
-            className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm px-5 font-semibold text-[13px]"
-          >
-            <Plus size={18} className="mr-2" /> Add Service
-          </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setIsEditing(false)
+                setCurrentServiceId(null)
+                setNewService({
+                  name: '',
+                  department: departmentFilter === 'Development' ? 'Development' : 'Content',
+                  status: 'Active',
+                })
+                setValidationError('')
+                setIsAddServiceOpen(true)
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              Add Service
+            </Button>
+          </div>
+        }
+      />
 
-          <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
-            <DialogContent className="bg-card border-border text-foreground sm:max-w-[500px] p-5 sm:p-6 gap-0">
-              <DialogHeader className="pb-3 sm:pb-4 border-b border-border bg-transparent">
-                <DialogTitle className="text-foreground">
-                  {isEditing ? 'Edit Service' : 'Add Service Category'}
-                </DialogTitle>
-                <p className="text-xs text-muted-foreground mt-1.5">
-                  Create a main service category that your business offers (e.g., Graphic Design, Video Production, Social Media Management)
-                </p>
-              </DialogHeader>
+      <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{isEditing ? 'Edit Service' : 'Add Service Category'}</DialogTitle>
+            <p className="text-xs text-muted-foreground">
+              Add a department-wise service category (Content or Development) for income entries and reports.
+            </p>
+          </DialogHeader>
 
-              <form onSubmit={handleSaveService} className="grid gap-4 pt-4">
-                <div className="space-y-2">
-                  <Label htmlFor="service-name" className="text-sm font-medium text-foreground">
-                    Service Name *
-                  </Label>
-                  <Input
-                    id="service-name"
-                    value={newService.name}
-                    onChange={(e) => {
-                      setNewService({ ...newService, name: e.target.value })
-                      setValidationError('')
-                    }}
-                    placeholder="e.g., Social Media Management, Video Production"
-                    className="bg-muted/40 border-border text-foreground h-10"
-                    required
-                    autoFocus
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    This will appear in income entry forms and reports
-                  </p>
-                </div>
+          <form onSubmit={handleSaveService} className="grid gap-4 pt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="service-dept" className="text-xs font-medium text-muted-foreground">
+                Department *
+              </Label>
+              <Select
+                value={newService.department}
+                onValueChange={(val) =>
+                  val && setNewService({ ...newService, department: val as 'Content' | 'Development' })
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="z-[200]">
+                  <SelectItem value="Content">Content</SelectItem>
+                  <SelectItem value="Development">Development</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="service-department" className="text-sm font-medium text-foreground">
-                      Department
-                    </Label>
-                    <Select
-                      value={newService.department}
-                      onValueChange={(val) =>
-                        val && setNewService({ ...newService, department: val })
-                      }
-                    >
-                      <SelectTrigger className="bg-muted/40 border-border text-foreground h-10 w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover border-border text-popover-foreground z-[200]">
-                        {SERVICE_DEPARTMENTS.map((dept) => (
-                          <SelectItem key={dept} value={dept}>
-                            {dept}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="service-name" className="text-xs font-medium text-muted-foreground">
+                Service Name *
+              </Label>
+              <Input
+                id="service-name"
+                value={newService.name}
+                onChange={(e) => {
+                  setNewService({ ...newService, name: e.target.value })
+                  setValidationError('')
+                }}
+                placeholder="e.g., Social Media Management, E-commerce Website"
+                required
+                autoFocus
+              />
+              <p className="text-xs text-muted-foreground">
+                This will appear in income entry forms and reports
+              </p>
+            </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="service-status" className="text-sm font-medium text-foreground">
-                      Status
-                    </Label>
-                    <Select
-                      value={newService.status}
-                      onValueChange={(val) =>
-                        val && setNewService({ ...newService, status: val as LedgerlyServiceStatus })
-                      }
-                    >
-                      <SelectTrigger className="bg-muted/40 border-border text-foreground h-10 w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover border-border text-popover-foreground z-[200]">
-                        <SelectItem value="Active">Active</SelectItem>
-                        <SelectItem value="Inactive">Inactive</SelectItem>
-                        <SelectItem value="Archived">Archived</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="service-status" className="text-xs font-medium text-muted-foreground">
+                Status
+              </Label>
+              <Select
+                value={newService.status}
+                onValueChange={(val) =>
+                  val && setNewService({ ...newService, status: val as LedgerlyServiceStatus })
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="z-[200]">
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="Inactive">Inactive</SelectItem>
+                  <SelectItem value="Archived">Archived</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-                {validationError && (
-                  <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3">
-                    <p className="text-sm text-red-600 dark:text-red-400">{validationError}</p>
-                  </div>
-                )}
+            {validationError && (
+              <div className="bg-destructive/10 border border-destructive/20 rounded-lg px-4 py-3">
+                <p className="text-sm text-destructive">{validationError}</p>
+              </div>
+            )}
 
-                <div className="flex items-center justify-center gap-3 pt-4 border-t border-border">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setIsAddServiceOpen(false)
-                      setNewService({ name: '', department: 'Content', status: 'Active' })
-                      setValidationError('')
-                    }}
-                    className="h-10 px-6 rounded-lg border-border bg-muted/40 text-foreground hover:bg-muted font-medium"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="h-10 px-7 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm"
-                  >
-                    {isSubmitting ? 'Saving...' : isEditing ? 'Update Service' : 'Create Service'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-      </div>
+            <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsAddServiceOpen(false)
+                  setNewService({ name: '', department: 'Content', status: 'Active' })
+                  setValidationError('')
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Saving...' : isEditing ? 'Update Service' : 'Create Service'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-      <div className="rounded-3xl border border-border bg-card overflow-hidden shadow-sm dark:shadow-xl">
+      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
         <Table>
           <TableHeader>
             <TableRow className="border-border">
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground pl-6 h-12">
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground pl-6">
                 Service Category
               </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground h-12">
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Department
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Lifetime Income
               </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground h-12">
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Total Clients
               </TableHead>
-              <TableHead className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground h-12">
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Status
               </TableHead>
-              <TableHead className="text-right text-[11px] font-bold uppercase tracking-wider text-muted-foreground pr-6 h-12" />
+              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground pr-6" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   Loading services...
                 </TableCell>
               </TableRow>
-            ) : services.length === 0 ? (
+            ) : departmentServices.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                  No services found.
+                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  No department services found.
                 </TableCell>
               </TableRow>
             ) : (
-              groupedServices.map(({ department, items }) => (
-                <Fragment key={department}>
-                  <TableRow className="bg-muted/30 border-border pointer-events-none">
-                    <TableCell colSpan={5} className="py-2.5 pl-6">
-                      <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground bg-muted px-2.5 py-0.5 rounded-md border border-border">
-                          {department} ({items.length})
-                        </span>
-                        <div className="h-px flex-1 bg-gradient-to-r from-border to-transparent" />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                  {items.map((service) => (
-                    <ServiceRow
-                      key={service.id}
-                      name={service.name}
-                      status={service.status}
-                      totalIncome={serviceStats[service.id]?.income || 0}
-                      totalClients={serviceStats[service.id]?.clients || 0}
-                      onEdit={() => {
-                        setNewService({
-                          name: service.name,
-                          department: service.department || 'Management',
-                          status: service.status,
-                        })
-                        setCurrentServiceId(service.id)
-                        setIsEditing(true)
-                        setValidationError('')
-                        setIsAddServiceOpen(true)
-                      }}
-                    />
-                  ))}
-                </Fragment>
+              departmentServices.map((service) => (
+                <ServiceRow
+                  key={service.id}
+                  name={service.name}
+                  department={service.department || 'Content'}
+                  status={service.status}
+                  totalIncome={serviceStats[service.id]?.income || 0}
+                  totalClients={serviceStats[service.id]?.clients || 0}
+                  onEdit={() => {
+                    setNewService({
+                      name: service.name,
+                      department: service.department === 'Development' ? 'Development' : 'Content',
+                      status: service.status,
+                    })
+                    setCurrentServiceId(service.id)
+                    setIsEditing(true)
+                    setValidationError('')
+                    setIsAddServiceOpen(true)
+                  }}
+                />
               ))
             )}
           </TableBody>
@@ -331,26 +323,33 @@ export function LedgerlyServicesView({
 
 function ServiceRow({
   name,
+  department,
   status,
   totalIncome,
   totalClients,
   onEdit,
 }: {
   name: string
+  department: string
   status: string
   totalIncome: number
   totalClients: number
   onEdit: () => void
 }) {
   return (
-    <TableRow className="border-border hover:bg-muted/40 group transition-colors">
-      <TableCell className="font-medium text-foreground pl-6 py-4 text-[13px]">{name}</TableCell>
+    <TableRow className="border-border hover:bg-muted/30 transition-colors">
+      <TableCell className="font-medium text-foreground pl-6 py-3.5 text-sm">{name}</TableCell>
       <TableCell>
-        <span className="font-mono text-[13px] text-emerald-600 dark:text-emerald-400 font-medium">
+        <Badge variant="outline" className="text-[10px] font-semibold">
+          {department}
+        </Badge>
+      </TableCell>
+      <TableCell>
+        <span className="font-mono text-sm text-emerald-600 dark:text-emerald-400 font-semibold">
           {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(totalIncome)}
         </span>
       </TableCell>
-      <TableCell className="text-[13px] text-muted-foreground">
+      <TableCell className="text-sm text-muted-foreground">
         <div className="flex items-center gap-1.5">
           <div className="h-5 w-5 rounded-full bg-muted flex items-center justify-center border border-border">
             <span className="text-[10px] font-bold text-foreground">{totalClients}</span>
@@ -361,7 +360,7 @@ function ServiceRow({
       <TableCell>
         <span
           className={cn(
-            'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border',
+            'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border',
             status === 'Active'
               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
               : status === 'Inactive'
@@ -373,13 +372,7 @@ function ServiceRow({
         </span>
       </TableCell>
       <TableCell className="text-right pr-6">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-          onClick={onEdit}
-        >
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onEdit}>
           <MoreHorizontal size={16} />
         </Button>
       </TableCell>

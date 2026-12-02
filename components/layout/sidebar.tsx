@@ -77,11 +77,15 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
 
   const accountingChildren: NavItem[] = [
     { label: 'Dashboard', href: '/accounting/dashboard', icon: <LayoutDashboard className="h-4 w-4 shrink-0" /> },
-    { label: 'Quotations', href: '/accounting/quotations', icon: <FileEdit className="h-4 w-4 shrink-0" /> },
-    { label: 'Invoices', href: '/accounting/invoices', icon: <FileText className="h-4 w-4 shrink-0" /> },
+    { label: 'Services', href: '/accounting/services', icon: <Briefcase className="h-4 w-4 shrink-0" /> },
     { label: 'Income', href: '/accounting/income', icon: <ArrowDownLeft className="h-4 w-4 shrink-0" /> },
     { label: 'Expenses', href: '/accounting/expenses', icon: <ArrowUpRight className="h-4 w-4 shrink-0" /> },
-    { label: 'Services', href: '/accounting/services', icon: <Briefcase className="h-4 w-4 shrink-0" /> },
+    { label: 'Invoices', href: '/accounting/invoices', icon: <FileText className="h-4 w-4 shrink-0" /> },
+    { label: 'Quotations', href: '/accounting/quotations', icon: <FileEdit className="h-4 w-4 shrink-0" /> },
+    { label: 'Recurring Income', href: '/accounting/recurring', icon: <Calendar className="h-4 w-4 shrink-0" /> },
+    { label: 'Recurring Expenses', href: '/accounting/recurring-expenses', icon: <CreditCard className="h-4 w-4 shrink-0" /> },
+    { label: 'Receivables', href: '/accounting/receivables', icon: <Receipt className="h-4 w-4 shrink-0" /> },
+    { label: 'Reports', href: '/accounting/reports', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
   ]
 
   const accountingNavItem: NavItem = {

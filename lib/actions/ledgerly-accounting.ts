@@ -14,7 +14,12 @@ import {
   getIncomeRecords,
   getExpenseRecords,
   getReceivables,
+  getRetainerContracts,
+  getRecurringExpenses,
+  createIncomeAction,
   markReceivablePaidAction,
+  toggleReceivableHoldAction,
+  extendReceivableDateAction,
   updateExpenseAction,
 } from '@/lib/actions/accounting'
 import { getInvoices } from '@/lib/actions/accounting-documents'
@@ -268,36 +273,67 @@ export async function getLedgerlyForecastAction(daysInput = 30): Promise<{
     const startStr = format(today, 'yyyy-MM-dd')
     const endStr = format(horizon, 'yyyy-MM-dd')
 
-    const [receivablesRes, invoicesRes, expensesRes] = await Promise.all([
+    const [receivablesRes, invoicesRes, expensesRes, retainersRes, recurringExpRes] = await Promise.all([
       getReceivables(),
       getInvoices(),
       getExpenseRecords({ startDate: startStr, endDate: endStr }),
+      getRetainerContracts(),
+      getRecurringExpenses(),
     ])
 
     const expectedInItems: Array<{ date: string; amount: number }> = []
 
-    ;(receivablesRes.data || [])
-      .filter((r) => r.status !== 'Received')
-      .forEach((r) => {
-        const d = r.expected_date
-        if (d && d >= startStr && d <= endStr) {
-          expectedInItems.push({ date: d, amount: Number(r.amount || 0) })
-        }
-      })
+      ; (receivablesRes.data || [])
+        .filter((r) => r.status !== 'Received')
+        .forEach((r) => {
+          const d = r.expected_date
+          if (d && d >= startStr && d <= endStr) {
+            expectedInItems.push({ date: d, amount: Number(r.amount || 0) })
+          }
+        })
 
-    ;(invoicesRes.data || [])
-      .filter((inv) => inv.status !== 'PAID' && inv.status !== 'CANCELLED' && Number(inv.amount_due) > 0)
-      .forEach((inv) => {
-        const d = inv.due_date || inv.invoice_date
-        if (d && d >= startStr && d <= endStr) {
-          expectedInItems.push({ date: d, amount: Number(inv.amount_due || inv.grand_total || 0) })
-        }
-      })
+      ; (invoicesRes.data || [])
+        .filter((inv) => inv.status !== 'PAID' && inv.status !== 'CANCELLED' && Number(inv.amount_due) > 0)
+        .forEach((inv) => {
+          const d = inv.due_date || inv.invoice_date
+          if (d && d >= startStr && d <= endStr) {
+            expectedInItems.push({ date: d, amount: Number(inv.amount_due || inv.grand_total || 0) })
+          }
+        })
+
+      // Include active Retainer Contracts expected monthly billing in forecast horizon
+      ; (retainersRes.data || [])
+        .filter((c) => c.status === 'Active' && Number(c.monthly_price) > 0)
+        .forEach((c) => {
+          const start = toSafeDate(c.start_date) || today
+          const billingDay = start.getDate()
+          for (let mOffset = 0; mOffset <= Math.ceil(days / 28); mOffset++) {
+            const candidate = new Date(today.getFullYear(), today.getMonth() + mOffset, billingDay)
+            const candStr = format(candidate, 'yyyy-MM-dd')
+            if (candStr >= startStr && candStr <= endStr && candStr >= c.start_date) {
+              expectedInItems.push({ date: candStr, amount: Number(c.monthly_price) })
+            }
+          }
+        })
 
     const expectedOutItems: Array<{ date: string; amount: number }> = (expensesRes.data || []).map((e) => ({
       date: e.due_date || e.expense_date,
       amount: Number(e.total_amount ?? e.amount ?? 0),
     }))
+
+      // Include active Recurring Expense Rules in forecast horizon
+      ; (recurringExpRes.data || [])
+        .filter((r) => r.status === 'Active' && Number(r.monthly_amount) > 0)
+        .forEach((r) => {
+          const dueDay = Math.min(Math.max(1, Number(r.due_day_of_month) || 1), 28)
+          for (let mOffset = 0; mOffset <= Math.ceil(days / 28); mOffset++) {
+            const candidate = new Date(today.getFullYear(), today.getMonth() + mOffset, dueDay)
+            const candStr = format(candidate, 'yyyy-MM-dd')
+            if (candStr >= startStr && candStr <= endStr && candStr >= (r.first_payment_date || startStr)) {
+              expectedOutItems.push({ date: candStr, amount: Number(r.monthly_amount) })
+            }
+          }
+        })
 
     const NUM_POINTS = 10
     const intervalDays = Math.ceil(days / NUM_POINTS)
@@ -373,7 +409,7 @@ export async function getLedgerlyPerformanceTrendAction(fromStr?: string, toStr?
       monthlyMap.set(format(startDate, 'MMM yyyy'), { income: 0, expense: 0 })
     }
 
-    ;(incomeRes.data || []).forEach((item) => {
+    ; (incomeRes.data || []).forEach((item) => {
       const d = toSafeDate(item.income_date)
       if (!d) return
       const key = format(d, 'MMM yyyy')
@@ -383,15 +419,15 @@ export async function getLedgerlyPerformanceTrendAction(fromStr?: string, toStr?
       }
     })
 
-    ;(expensesRes.data || []).forEach((item) => {
-      const d = toSafeDate(item.expense_date)
-      if (!d) return
-      const key = format(d, 'MMM yyyy')
-      if (monthlyMap.has(key)) {
-        const cur = monthlyMap.get(key)!
-        monthlyMap.set(key, { ...cur, expense: cur.expense + Number(item.total_amount ?? item.amount ?? 0) })
-      }
-    })
+      ; (expensesRes.data || []).forEach((item) => {
+        const d = toSafeDate(item.expense_date)
+        if (!d) return
+        const key = format(d, 'MMM yyyy')
+        if (monthlyMap.has(key)) {
+          const cur = monthlyMap.get(key)!
+          monthlyMap.set(key, { ...cur, expense: cur.expense + Number(item.total_amount ?? item.amount ?? 0) })
+        }
+      })
 
     const data: LedgerlyBarPoint[] = Array.from(monthlyMap.entries()).map(([name, values]) => ({
       name,
@@ -457,7 +493,7 @@ function inferServiceDepartment(name: string): string {
   const lower = (name || '').trim().toLowerCase()
   if (CONTENT_SERVICE_SET.has(lower)) return 'Content'
   if (DEV_SERVICE_SET.has(lower)) return 'Development'
-  return 'Management'
+  return ''
 }
 
 function readServicesStore(): LedgerlyServiceItem[] {
@@ -466,10 +502,12 @@ function readServicesStore(): LedgerlyServiceItem[] {
       const raw = fs.readFileSync(SERVICES_STORE_PATH, 'utf-8')
       const parsed = JSON.parse(raw)
       if (Array.isArray(parsed)) {
-        return parsed.map((item) => ({
-          ...item,
-          department: item.department || inferServiceDepartment(item.name),
-        }))
+        return parsed
+          .map((item) => ({
+            ...item,
+            department: item.department || inferServiceDepartment(item.name),
+          }))
+          .filter((item) => item.department === 'Content' || item.department === 'Development')
       }
     }
   } catch {
@@ -564,7 +602,10 @@ export async function upsertLedgerlyServiceAction(input: {
     return { success: false, error: 'Service name is required' }
   }
 
-  const resolvedDepartment = (input.department || '').trim() || inferServiceDepartment(trimmedName)
+  const resolvedDepartment =
+    input.department === 'Content' || input.department === 'Development'
+      ? input.department
+      : inferServiceDepartment(trimmedName) || 'Content'
 
   const services = readServicesStore()
   const duplicate = services.find(
@@ -607,4 +648,247 @@ export async function upsertLedgerlyServiceAction(input: {
   revalidatePath('/accounting/dashboard')
   revalidatePath('/accounting/income')
   return { success: true, data: saved }
+}
+
+
+export interface LedgerlyReportPayload {
+  expenseData: Array<{ name: string; value: number; color: string }>
+  profitData: Array<{ name: string; profit: number }>
+  rawIncome: Array<{
+    id: string
+    amount: number
+    date: string
+    status: 'RECEIVED' | 'PENDING' | 'OVERDUE'
+    category: string
+    client_name: string
+  }>
+  rawExpenses: Array<{
+    id: string
+    amount: number
+    category: string
+    date: string
+    status: 'PAID' | 'PENDING'
+  }>
+  totalLiquidity: number
+}
+
+export async function getLedgerlyReportsDataAction(
+  range: '12m' | '6m' | '3m' | 'ytd' = '12m'
+): Promise<{ success: boolean; data?: LedgerlyReportPayload; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const today = new Date()
+    let reportStart = format(startOfMonth(subMonths(today, 11)), 'yyyy-MM-dd')
+    const reportEnd = format(endOfMonth(today), 'yyyy-MM-dd')
+
+    if (range === '6m') {
+      reportStart = format(startOfMonth(subMonths(today, 5)), 'yyyy-MM-dd')
+    } else if (range === '3m') {
+      reportStart = format(startOfMonth(subMonths(today, 2)), 'yyyy-MM-dd')
+    } else if (range === 'ytd') {
+      reportStart = format(startOfMonth(new Date(today.getFullYear(), 0, 1)), 'yyyy-MM-dd')
+    }
+
+    const [allIncomeRes, allExpensesRes, receivablesRes, invoicesRes] = await Promise.all([
+      getIncomeRecords(),
+      getExpenseRecords(),
+      getReceivables(),
+      getInvoices(),
+    ])
+
+    const allIncome = allIncomeRes.data || []
+    const allExpenses = allExpensesRes.data || []
+    const receivables = receivablesRes.data || []
+    const invoices = invoicesRes.data || []
+
+    // All-time liquidity (Received Income - Paid Expenses)
+    const totalInc = allIncome
+      .filter((i) => i.cheque_status !== 'Pending')
+      .reduce((sum, i) => sum + Number(i.total_amount ?? i.amount ?? 0), 0)
+    const totalExp = allExpenses
+      .filter((e) => e.cheque_status !== 'Pending')
+      .reduce((sum, e) => sum + Number(e.total_amount ?? e.amount ?? 0), 0)
+    const totalLiquidity = totalInc - totalExp
+
+    // Filter to selected period
+    const periodExpenses = allExpenses
+      .filter((e) => e.expense_date >= reportStart && e.expense_date <= reportEnd)
+      .map((e) => ({
+        id: e.id,
+        amount: Number(e.total_amount ?? e.amount ?? 0),
+        category: e.category || 'Uncategorized',
+        date: e.expense_date,
+        status: (e.cheque_status === 'Pending' ? 'PENDING' : 'PAID') as 'PAID' | 'PENDING',
+      }))
+
+    const periodIncome: LedgerlyReportPayload['rawIncome'] = allIncome
+      .filter((i) => i.income_date >= reportStart && i.income_date <= reportEnd)
+      .map((i) => ({
+        id: i.id,
+        amount: Number(i.total_amount ?? i.amount ?? 0),
+        date: i.income_date,
+        status: (i.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED') as 'RECEIVED' | 'PENDING' | 'OVERDUE',
+        category: i.category || 'General',
+        client_name: i.customer_name || 'General',
+      }))
+
+    // Include outstanding/overdue receivables and open invoices for Collection Status chart
+    receivables
+      .filter((r) => r.status !== 'Received' && r.expected_date >= reportStart && r.expected_date <= reportEnd)
+      .forEach((r) => {
+        periodIncome.push({
+          id: `rec-${r.id}`,
+          amount: Number(r.amount || 0),
+          date: r.expected_date,
+          status: r.status === 'Overdue' ? 'OVERDUE' : 'PENDING',
+          category: 'Receivable',
+          client_name: r.client_name || 'General',
+        })
+      })
+
+    invoices
+      .filter(
+        (inv) =>
+          inv.status !== 'PAID' &&
+          inv.status !== 'CANCELLED' &&
+          Number(inv.amount_due) > 0 &&
+          (inv.due_date || inv.invoice_date) >= reportStart &&
+          (inv.due_date || inv.invoice_date) <= reportEnd
+      )
+      .forEach((inv) => {
+        periodIncome.push({
+          id: `inv-${inv.id}`,
+          amount: Number(inv.amount_due || inv.grand_total || 0),
+          date: inv.due_date || inv.invoice_date,
+          status: inv.status === 'OVERDUE' ? 'OVERDUE' : 'PENDING',
+          category: 'Invoice',
+          client_name: inv.client_name || 'General',
+        })
+      })
+
+    // Expense Pie Chart
+    const categoryMap: Record<string, number> = {}
+    periodExpenses.forEach((exp) => {
+      categoryMap[exp.category] = (categoryMap[exp.category] || 0) + exp.amount
+    })
+    const COLORS = ['var(--foreground)', '#71717a', '#a1a1aa', '#52525b', '#d4d4d8', '#3f3f46']
+    const expenseData = Object.entries(categoryMap)
+      .map(([name, value], index) => ({
+        name,
+        value,
+        color: COLORS[index % COLORS.length],
+      }))
+      .sort((a, b) => b.value - a.value)
+
+    // Net Profit Line Chart (Monthly realized profit)
+    const monthlyStats: Record<string, { income: number; expense: number }> = {}
+    const monthsOrder = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+    periodIncome.forEach((inc) => {
+      if (inc.status !== 'RECEIVED') return
+      const d = toSafeDate(inc.date)
+      if (!d) return
+      const m = format(d, 'MMM')
+      if (!monthlyStats[m]) monthlyStats[m] = { income: 0, expense: 0 }
+      monthlyStats[m].income += inc.amount
+    })
+
+    periodExpenses.forEach((exp) => {
+      if (exp.status !== 'PAID') return
+      const d = toSafeDate(exp.date)
+      if (!d) return
+      const m = format(d, 'MMM')
+      if (!monthlyStats[m]) monthlyStats[m] = { income: 0, expense: 0 }
+      monthlyStats[m].expense += exp.amount
+    })
+
+    const profitData = monthsOrder
+      .filter((m) => monthlyStats[m] !== undefined)
+      .map((m) => ({
+        name: m,
+        profit: (monthlyStats[m]?.income || 0) - (monthlyStats[m]?.expense || 0),
+      }))
+
+    return {
+      success: true,
+      data: {
+        expenseData,
+        profitData,
+        rawIncome: periodIncome,
+        rawExpenses: periodExpenses,
+        totalLiquidity,
+      },
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load reports data' }
+  }
+}
+
+export async function resolveLedgerlyReceivableAction(input: {
+  id: string
+  action: 'received' | 'new_date'
+  newDate?: string
+  clientId?: string | null
+  clientName?: string
+  amount?: number
+  description?: string
+}): Promise<{ success: boolean; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  if (input.action === 'received') {
+    const paidRes = await markReceivablePaidAction(input.id)
+    if (!paidRes.success) return { success: false, error: paidRes.error }
+
+    if (input.amount && input.amount > 0) {
+      await createIncomeAction({
+        income_date: format(new Date(), 'yyyy-MM-dd'),
+        client_id: input.clientId || null,
+        customer_name: input.clientName || 'Client',
+        description: input.description || 'Receivable realized',
+        category: 'Retainer Services',
+        amount: input.amount,
+        payment_method: 'Bank Transfer',
+        cheque_status: 'Cleared',
+      })
+    }
+
+    revalidatePath('/accounting/receivables')
+    revalidatePath('/accounting/income')
+    revalidatePath('/accounting/dashboard')
+    return { success: true }
+  }
+
+  if (input.action === 'new_date' && input.newDate) {
+    const extRes = await extendReceivableDateAction(input.id, input.newDate)
+    if (!extRes.success) return { success: false, error: extRes.error }
+    const holdRes = await toggleReceivableHoldAction(input.id)
+    if (!holdRes.success) return { success: false, error: holdRes.error }
+    revalidatePath('/accounting/receivables')
+    return { success: true }
+  }
+
+  return { success: false, error: 'Invalid resolve action' }
+}
+
+export async function putLedgerlyReceivableOnHoldAction(input: {
+  id: string
+  reason: string
+  note?: string
+  holdWith?: string
+}): Promise<{ success: boolean; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  const res = await toggleReceivableHoldAction(input.id)
+  revalidatePath('/accounting/receivables')
+  return { success: res.success, error: res.error }
 }

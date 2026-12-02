@@ -6,7 +6,6 @@ import { format, startOfMonth, endOfMonth, subMonths, getYear, getMonth } from '
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { cn } from '@/lib/utils'
 
 const MONTHS = [
   'January',
@@ -138,49 +137,40 @@ export function MonthFilter() {
     !!from && !!to && new Date(from).getFullYear() <= 2000 && new Date(to).getFullYear() >= 2099
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex items-center bg-card border border-border h-10 rounded-xl px-1">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center bg-muted/40 border border-border h-9 rounded-lg px-1">
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="h-8 w-8 bg-transparent hover:bg-muted text-muted-foreground hover:text-foreground rounded-lg border-0 shadow-none"
+          size="icon-xs"
           onClick={handlePrev}
         >
-          <ChevronLeft size={16} />
+          <ChevronLeft size={14} />
         </Button>
 
         <div className="flex items-center px-1 gap-1">
           <Select value={selectedMonth.toString()} onValueChange={handleMonthChange}>
-            <SelectTrigger className="!border-0 !bg-transparent !shadow-none !backdrop-blur-none h-8 text-sm font-semibold text-foreground focus-visible:ring-0 px-2 min-w-[100px] hover:!bg-muted rounded-lg">
+            <SelectTrigger className="!border-0 !bg-transparent !shadow-none !backdrop-blur-none h-7 text-xs font-semibold text-foreground focus-visible:ring-0 px-2 min-w-[95px]">
               <SelectValue>{MONTHS[selectedMonth]}</SelectValue>
             </SelectTrigger>
-            <SelectContent className="bg-popover border-border text-popover-foreground max-h-[300px] z-[100]">
+            <SelectContent className="max-h-[300px] z-[100]">
               {MONTHS.map((month, index) => (
-                <SelectItem
-                  key={index}
-                  value={index.toString()}
-                  className="cursor-pointer"
-                >
+                <SelectItem key={index} value={index.toString()}>
                   {month}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
-          <div className="w-px h-4 bg-border mx-1" />
+          <div className="w-px h-4 bg-border mx-0.5" />
 
           <Select value={selectedYear.toString()} onValueChange={handleYearChange}>
-            <SelectTrigger className="!border-0 !bg-transparent !shadow-none !backdrop-blur-none h-8 text-sm font-semibold text-foreground focus-visible:ring-0 px-2 min-w-[70px] hover:!bg-muted rounded-lg">
+            <SelectTrigger className="!border-0 !bg-transparent !shadow-none !backdrop-blur-none h-7 text-xs font-semibold text-foreground focus-visible:ring-0 px-2 min-w-[65px]">
               <SelectValue>{selectedYear}</SelectValue>
             </SelectTrigger>
-            <SelectContent className="bg-popover border-border text-popover-foreground z-[100]">
+            <SelectContent className="z-[100]">
               {availableYears.map((year) => (
-                <SelectItem
-                  key={year}
-                  value={year.toString()}
-                  className="cursor-pointer"
-                >
+                <SelectItem key={year} value={year.toString()}>
                   {year}
                 </SelectItem>
               ))}
@@ -191,56 +181,35 @@ export function MonthFilter() {
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="h-8 w-8 bg-transparent hover:bg-muted text-muted-foreground hover:text-foreground rounded-lg border-0 shadow-none"
+          size="icon-xs"
           onClick={handleNext}
         >
-          <ChevronRight size={16} />
+          <ChevronRight size={14} />
         </Button>
       </div>
 
-      <div className="hidden lg:flex items-center gap-2 bg-card border border-border p-1 rounded-xl h-10">
+      <div className="hidden lg:flex items-center gap-1 bg-muted/40 border border-border p-1 rounded-lg h-9">
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
+          variant={isThisMonth && !isLifetime ? 'default' : 'ghost'}
+          size="xs"
           onClick={() => handleQuickRange('this')}
-          className={cn(
-            'h-8 px-3 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all',
-            isThisMonth && !isLifetime
-              ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          )}
         >
           This Month
         </Button>
-        <div className="w-px h-4 bg-border" />
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
+          variant={isLastMonth && !isLifetime ? 'default' : 'ghost'}
+          size="xs"
           onClick={() => handleQuickRange('last')}
-          className={cn(
-            'h-8 px-3 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all',
-            isLastMonth && !isLifetime
-              ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          )}
         >
           Last Month
         </Button>
-        <div className="w-px h-4 bg-border" />
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
+          variant={isLifetime ? 'default' : 'ghost'}
+          size="xs"
           onClick={handleLifetime}
-          className={cn(
-            'h-8 px-3 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-all',
-            isLifetime
-              ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90'
-              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-          )}
         >
           All Time
         </Button>

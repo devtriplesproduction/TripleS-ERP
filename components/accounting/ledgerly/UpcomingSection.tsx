@@ -2,6 +2,8 @@
 
 import { ArrowUpRight, ArrowDownLeft } from 'lucide-react'
 import { format } from 'date-fns'
+import { cn } from '@/lib/utils'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { LedgerlyRecentTx } from '@/lib/actions/ledgerly-accounting'
 
 interface UpcomingSectionProps {
@@ -10,23 +12,23 @@ interface UpcomingSectionProps {
 
 export function UpcomingSection({ transactions }: UpcomingSectionProps) {
   return (
-    <div className="flex flex-col h-full w-full">
-      <div className="flex justify-between items-center mb-4 px-6 pt-6 sticky top-0 z-10 bg-card">
-        <h2 className="text-[18px] font-medium text-foreground">Recent Transactions</h2>
-      </div>
+    <Card className="flex flex-col h-full w-full bg-card border border-border rounded-xl overflow-hidden shadow-xs">
+      <CardHeader className="px-5 py-4 border-b border-border">
+        <CardTitle className="text-base font-semibold text-foreground">Recent Transactions</CardTitle>
+      </CardHeader>
 
-      <div className="flex-1 overflow-y-auto space-y-0 text-foreground max-h-[350px]">
+      <CardContent className="flex-1 overflow-y-auto p-0 max-h-[350px]">
         {transactions.length === 0 ? (
-          <div className="text-muted-foreground text-sm p-4 text-center">No recent transactions.</div>
+          <div className="text-muted-foreground text-sm p-6 text-center">No recent transactions.</div>
         ) : (
-          <div className="space-y-1">
+          <div className="divide-y divide-border">
             {transactions.map((t, i) => (
               <TransactionItem key={`${t.id}-${i}`} transaction={t} />
             ))}
           </div>
         )}
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -36,29 +38,30 @@ function TransactionItem({ transaction }: { transaction: LedgerlyRecentTx }) {
   const dateLabel = isNaN(dateObj.getTime()) ? transaction.date : format(dateObj, 'MMM dd')
 
   return (
-    <div className="group flex items-center justify-between p-4 hover:bg-muted/50 transition-all cursor-default border-b border-border last:border-0 border-l-2 border-l-transparent hover:border-l-primary">
-      <div className="flex items-center gap-4">
-        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center border border-border transition-colors">
+    <div className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="h-9 w-9 rounded-lg bg-muted/60 flex items-center justify-center border border-border shrink-0">
           {isInbound ? (
-            <ArrowDownLeft className="text-emerald-600 dark:text-emerald-400" size={18} />
+            <ArrowDownLeft className="text-emerald-500" size={16} />
           ) : (
-            <ArrowUpRight className="text-muted-foreground" size={18} />
+            <ArrowUpRight className="text-rose-500" size={16} />
           )}
         </div>
 
-        <div>
-          <p className="text-[14px] font-medium text-foreground mb-0.5">{transaction.name}</p>
-          <p className="text-[12px] text-muted-foreground">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground truncate">{transaction.name}</p>
+          <p className="text-xs text-muted-foreground">
             {dateLabel} • {transaction.type}
           </p>
         </div>
       </div>
 
-      <div className="text-right">
+      <div className="text-right shrink-0 ml-3">
         <span
-          className={`text-[14px] font-medium tracking-tight ${
+          className={cn(
+            'text-sm font-semibold font-mono',
             isInbound ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'
-          }`}
+          )}
         >
           {isInbound ? '+' : '-'}₹{Number(transaction.amount || 0).toLocaleString('en-IN')}
         </span>

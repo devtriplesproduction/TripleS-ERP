@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { ArrowUpRight, ArrowDownLeft, CheckCircle2, Circle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { toast } from 'sonner'
 import {
@@ -49,56 +51,46 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
   }
 
   return (
-    <div className="flex flex-col h-full w-full bg-card border border-border rounded-3xl overflow-hidden shadow-sm dark:shadow-2xl">
-      <div className="p-6 pb-4 border-b border-border flex flex-col gap-4">
-        <div className="flex justify-between items-center">
-          <h2 className="text-[18px] font-semibold text-foreground">Financial Schedule</h2>
-        </div>
+    <Card className="flex flex-col h-full w-full bg-card border border-border rounded-xl overflow-hidden shadow-xs">
+      <CardHeader className="px-5 py-4 border-b border-border space-y-3">
+        <CardTitle className="text-base font-semibold text-foreground">Financial Schedule</CardTitle>
 
-        <div className="grid grid-cols-2 p-1 bg-muted rounded-xl border border-border">
-          <button
+        <div className="grid grid-cols-2 gap-1 p-1 bg-muted/50 rounded-lg border border-border">
+          <Button
             type="button"
+            size="sm"
+            variant={isReceiving ? 'default' : 'ghost'}
             onClick={() => setActiveTab('receivables')}
-            className={cn(
-              'py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-2',
-              isReceiving ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-            )}
+            className="w-full"
           >
-            <ArrowDownLeft size={14} />
+            <ArrowDownLeft className="h-3.5 w-3.5" />
             Receivables
             {receivables.length > 0 && (
-              <span className={cn(
-                'ml-1 px-1.5 py-0.5 text-[10px] rounded-full',
-                isReceiving ? 'bg-primary-foreground/15 text-primary-foreground' : 'bg-background text-foreground'
-              )}>
+              <span className="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-black/20">
                 {receivables.length}
               </span>
             )}
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            size="sm"
+            variant={!isReceiving ? 'default' : 'ghost'}
             onClick={() => setActiveTab('payables')}
-            className={cn(
-              'py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-2',
-              !isReceiving ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-            )}
+            className="w-full"
           >
-            <ArrowUpRight size={14} />
+            <ArrowUpRight className="h-3.5 w-3.5" />
             Payables
             {payables.length > 0 && (
-              <span className={cn(
-                'ml-1 px-1.5 py-0.5 text-[10px] rounded-full',
-                !isReceiving ? 'bg-primary-foreground/15 text-primary-foreground' : 'bg-background text-foreground'
-              )}>
+              <span className="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-black/20">
                 {payables.length}
               </span>
             )}
-          </button>
+          </Button>
         </div>
-      </div>
+      </CardHeader>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-2 max-h-[350px]">
+      <CardContent className="flex-1 overflow-y-auto p-3 space-y-2 max-h-[350px]">
         {activeList.length === 0 ? (
           <div className="text-muted-foreground text-xs text-center py-8">
             No upcoming {activeTab} found.
@@ -107,39 +99,35 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
           activeList.map((item) => (
             <div
               key={`${item.source}-${item.id}`}
-              className="group flex items-center justify-between p-3.5 rounded-2xl bg-muted/40 border border-border hover:bg-muted/80 transition-all"
+              className="group flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border hover:bg-muted/40 transition-colors"
             >
-              <div className="flex items-center gap-3.5">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   disabled={busyId === item.id}
                   onClick={() => setConfirmItem(item)}
-                  className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                  className="text-muted-foreground hover:text-primary transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
                   title={isReceiving ? 'Mark as Received' : 'Mark as Paid'}
                 >
                   {busyId === item.id ? (
-                    <CheckCircle2 size={18} className="text-foreground animate-pulse" />
+                    <CheckCircle2 size={18} className="text-primary animate-pulse" />
                   ) : (
                     <Circle size={18} />
                   )}
                 </button>
 
-                <div>
-                  <p className="text-[13px] font-medium text-foreground transition-colors">
-                    {item.title}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground flex items-center gap-2">
-                    <span>{item.subtitle}</span>
-                    <span>•</span>
-                    <span>Due {item.due}</span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">{item.title}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {item.subtitle} • Due {item.due}
                   </p>
                 </div>
               </div>
 
-              <div className="text-right">
+              <div className="text-right shrink-0 ml-3">
                 <p
                   className={cn(
-                    'text-[13px] font-bold mb-1',
+                    'text-sm font-semibold font-mono mb-1',
                     isReceiving ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground'
                   )}
                 >
@@ -148,12 +136,12 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
                 <Badge
                   variant="outline"
                   className={cn(
-                    'text-[9px] h-4 px-1.5 border-0 uppercase tracking-wider font-bold',
+                    'text-[10px] uppercase tracking-wider font-semibold',
                     item.status === 'OVERDUE'
-                      ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                      ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
                       : item.status === 'PENDING' || item.status === 'DELAYED'
-                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                        : 'bg-muted text-muted-foreground'
+                        ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                        : 'text-muted-foreground border-border'
                   )}
                 >
                   {item.status}
@@ -162,7 +150,7 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
             </div>
           ))
         )}
-      </div>
+      </CardContent>
 
       <ConfirmModal
         open={!!confirmItem}
@@ -180,6 +168,6 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
         onConfirm={handleCheck}
         isLoading={!!busyId}
       />
-    </div>
+    </Card>
   )
 }
