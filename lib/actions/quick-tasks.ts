@@ -11,8 +11,11 @@ import type {
   QuickTasksActionResponse,
   AssignableUser,
   QuickTasksBadgeState,
+  SyncedQuickTaskForEOD,
+  CompleteAndMoveQuickTaskResult,
 } from '@/types/quick-tasks'
 import { validateActiveEmployees } from '@/lib/services/employee-eligibility'
+import { getTodayISTDateString, normalizeQuickTaskForEOD } from '@/lib/utils/eod-quick-tasks'
 import fs from 'fs'
 import path from 'path'
 
@@ -69,6 +72,44 @@ function writeFallbackTasks(tasks: QuickTask[]): void {
     fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(tasks, null, 2), 'utf-8')
   } catch (err) {
     console.error('[QuickTasks] Failed to write fallback store:', err)
+  }
+}
+
+function getEodSyncedStorePath(): string {
+  const customEodPath = process.env.EOD_SYNCED_TASKS_STORE_PATH
+  if (customEodPath) {
+    return path.join(/*turbopackIgnore: true*/ FALLBACK_DIR, path.basename(customEodPath))
+  }
+  const baseFile = getFallbackStoreFileName()
+  if (baseFile === DEFAULT_STORE_FILE) {
+    return path.join(/*turbopackIgnore: true*/ FALLBACK_DIR, 'eod_completed_quick_tasks_store.json')
+  }
+  const parsed = path.parse(baseFile)
+  return path.join(/*turbopackIgnore: true*/ FALLBACK_DIR, `${parsed.name}.eod_synced${parsed.ext || '.json'}`)
+}
+
+function readEodSyncedFallback(): SyncedQuickTaskForEOD[] {
+  try {
+    ensureStoreDir()
+    const storePath = getEodSyncedStorePath()
+    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
+      return []
+    }
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
+    return JSON.parse(raw) as SyncedQuickTaskForEOD[]
+  } catch (err) {
+    console.error('[QuickTasks] Failed to read EOD synced fallback store:', err)
+    return []
+  }
+}
+
+function writeEodSyncedFallback(entries: SyncedQuickTaskForEOD[]): void {
+  try {
+    ensureStoreDir()
+    const storePath = getEodSyncedStorePath()
+    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(entries, null, 2), 'utf-8')
+  } catch (err) {
+    console.error('[QuickTasks] Failed to write EOD synced fallback store:', err)
   }
 }
 
@@ -219,6 +260,7 @@ function getFallbackScopedTasks(user: any, isAdmin: boolean, options?: QuickTask
 function getFallbackBadgeState(user: any): QuickTasksBadgeState {
   const allTasks = readFallbackTasks()
   const pending = allTasks.filter((t) => {
+    if (t.eod_synced_at) return false
     if (t.status !== 'Pending') return false
     const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
     if (user.role !== 'Admin') {
@@ -231,6 +273,7 @@ function getFallbackBadgeState(user: any): QuickTasksBadgeState {
   })
 
   const unreadAssigned = allTasks.filter((t) => {
+    if (t.eod_synced_at) return false
     if (t.status !== 'Pending') return false
     const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
     const isUnread = t.is_read === false || (t.is_read === undefined && !isPersonal && t.assigned_by !== user.id)
@@ -818,7 +861,18 @@ export async function updateQuickTaskAction(
     if (rawDesc !== undefined) updatePayload.description = rawDesc
     if (input.due_date !== undefined) updatePayload.due_date = input.due_date || null
     if (input.priority !== undefined) updatePayload.priority = input.priority
-    if (input.status !== undefined) updatePayload.status = input.status
+    if (input.status !== undefined) {
+      updatePayload.status = input.status
+      if (input.status === 'Pending') {
+        updatePayload.completed_at = null
+        updatePayload.completed_by = null
+        updatePayload.eod_synced_at = null
+        updatePayload.eod_report_date = null
+      } else if (input.status === 'Completed') {
+        updatePayload.completed_at = nowIso
+        updatePayload.completed_by = user.id
+      }
+    }
 
     let updateQuery = supabase.from('quick_tasks').update(updatePayload).eq('id', taskId)
 
@@ -1103,6 +1157,9 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
       .from('quick_tasks')
       .select('id', { count: 'exact' })
       .eq('status', 'Pending')
+    if (typeof (pendingQuery as any).is === 'function') {
+      pendingQuery = (pendingQuery as any).is('eod_synced_at', null)
+    }
 
     if (user.role !== 'Admin') {
       // Non-admin: pending tasks assigned to them (personal + assigned)
@@ -1113,7 +1170,7 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
     }
 
     // Unread assignment query (only newly assigned tasks by others that are unread & pending)
-    const unreadQuery = supabase
+    let unreadQuery = supabase
       .from('quick_tasks')
       .select('id', { count: 'exact' })
       .eq('assigned_to', user.id)
@@ -1121,6 +1178,9 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
       .or('is_personal.is.false,is_personal.is.null')
       .eq('is_read', false)
       .eq('status', 'Pending')
+    if (typeof (unreadQuery as any).is === 'function') {
+      unreadQuery = (unreadQuery as any).is('eod_synced_at', null)
+    }
 
     const [pendingRes, unreadRes] = await Promise.all([pendingQuery, unreadQuery])
 
@@ -1159,30 +1219,7 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
     try {
       const user = await getCurrentUser()
       if (!user) return { pendingCount: 0, hasUnreadAssignment: false, unreadAssignmentCount: 0 }
-      const allTasks = readFallbackTasks()
-      const pending = allTasks.filter((t) => {
-        if (t.status !== 'Pending') return false
-        const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
-        if (user.role !== 'Admin') return t.assigned_to === user.id
-        if (isPersonal) return t.assigned_to === user.id
-        return true
-      })
-      const unreadAssigned = allTasks.filter((t) => {
-        if (t.status !== 'Pending') return false
-        const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
-        const isUnread = t.is_read === false || (t.is_read === undefined && !isPersonal && t.assigned_by !== user.id)
-        return (
-          t.assigned_to === user.id &&
-          t.assigned_by !== user.id &&
-          !isPersonal &&
-          isUnread
-        )
-      })
-      return {
-        pendingCount: pending.length,
-        hasUnreadAssignment: unreadAssigned.length > 0,
-        unreadAssignmentCount: unreadAssigned.length,
-      }
+      return getFallbackBadgeState(user)
     } catch {
       return { pendingCount: 0, hasUnreadAssignment: false, unreadAssignmentCount: 0 }
     }
@@ -1261,4 +1298,441 @@ export async function reorderQuickTasksAction(
     return { success: false, error: err?.message || 'Failed to save task order' }
   }
 }
+
+function completeAndMoveFallbackTask(
+  taskId: string,
+  user: { id: string; role: string; employee_name?: string | null },
+  nowIso: string,
+  reportDate: string
+): QuickTasksActionResponse<CompleteAndMoveQuickTaskResult> {
+  const isAdmin = user.role === 'Admin'
+  const allTasks = readFallbackTasks()
+  const idx = allTasks.findIndex((t) => t.id === taskId)
+  if (idx === -1) {
+    return { success: false, error: 'Task not found' }
+  }
+
+  const task = allTasks[idx]
+  const isPersonal = Boolean(task.is_personal || task.assigned_by === task.assigned_to)
+
+  if (!isAdmin && task.assigned_to !== user.id) {
+    return { success: false, error: 'Unauthorized: You can only complete tasks assigned to you' }
+  }
+  if (isAdmin && isPersonal && task.assigned_to !== user.id) {
+    return { success: false, error: 'Unauthorized: Personal tasks are private to their owner' }
+  }
+  if (task.status === 'Cancelled') {
+    return { success: false, error: 'Cancelled tasks cannot be completed' }
+  }
+
+  const taskText = normalizeQuickTaskForEOD(task.description, task.title)
+  if (!taskText) {
+    return { success: false, error: 'Task has no text to sync to EOD' }
+  }
+
+  const updatedTask: QuickTask = {
+    ...task,
+    status: 'Completed',
+    completed_at: nowIso,
+    completed_by: user.id,
+    completed_by_name: user.employee_name || 'You',
+    eod_synced_at: nowIso,
+    eod_report_date: reportDate,
+    updated_at: nowIso,
+  }
+
+  allTasks[idx] = updatedTask
+  writeFallbackTasks(allTasks)
+
+  const existingSynced = readEodSyncedFallback()
+  const alreadyIdx = existingSynced.findIndex((e) => e.quick_task_id === taskId)
+  const syncEntry: SyncedQuickTaskForEOD = {
+    id: alreadyIdx !== -1 ? existingSynced[alreadyIdx].id : `sync-${taskId}`,
+    employee_id: task.assigned_to,
+    quick_task_id: taskId,
+    task_text: taskText,
+    report_date: reportDate,
+    consumed_in_eod: false,
+    completed_by: user.id,
+    created_at: nowIso,
+  }
+
+  if (alreadyIdx !== -1) {
+    existingSynced[alreadyIdx] = syncEntry
+  } else {
+    existingSynced.push(syncEntry)
+  }
+  writeEodSyncedFallback(existingSynced)
+
+  safeRevalidatePath('/quick-tasks')
+  safeRevalidatePath('/eod')
+  safeRevalidatePath('/')
+
+  return {
+    success: true,
+    data: {
+      taskId,
+      employeeId: task.assigned_to,
+      reportDate,
+      taskText,
+      task: updatedTask,
+    },
+  }
+}
+
+/**
+ * Complete a Quick Task, transfer it to `assigned_to`'s Today EOD handoff (IST date),
+ * and hide/remove it from active Quick Tasks lists & badge counts.
+ */
+export async function completeAndMoveQuickTaskToEODAction(
+  taskId: string
+): Promise<QuickTasksActionResponse<CompleteAndMoveQuickTaskResult>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const nowIso = new Date().toISOString()
+    const reportDate = getTodayISTDateString()
+
+    if (!shouldProbeQuickTasksTable()) {
+      return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+    }
+
+    const supabase = await createClient()
+    const isAdmin = user.role === 'Admin'
+
+    const { data: existingTask, error: fetchError } = await supabase
+      .from('quick_tasks')
+      .select('*')
+      .eq('id', taskId)
+      .single()
+
+    if (fetchError) {
+      if (
+        (fetchError.code === 'PGRST205' || fetchError.code === '42703' || fetchError.code === 'PGRST204') &&
+        shouldAllowLocalFallback()
+      ) {
+        setQuickTasksTableUnavailable()
+        return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+      }
+      return { success: false, error: fetchError.message || 'Task not found' }
+    }
+
+    if (!existingTask) {
+      return { success: false, error: 'Task not found' }
+    }
+
+    const isPersonal = Boolean(existingTask.is_personal || existingTask.assigned_by === existingTask.assigned_to)
+    if (!isAdmin && existingTask.assigned_to !== user.id) {
+      return { success: false, error: 'Unauthorized: You can only complete tasks assigned to you' }
+    }
+    if (isAdmin && isPersonal && existingTask.assigned_to !== user.id) {
+      return { success: false, error: 'Unauthorized: Personal tasks are private to their owner' }
+    }
+    if (existingTask.status === 'Cancelled') {
+      return { success: false, error: 'Cancelled tasks cannot be completed' }
+    }
+
+    const taskText = normalizeQuickTaskForEOD(existingTask.description, existingTask.title)
+    if (!taskText) {
+      return { success: false, error: 'Task has no text to sync to EOD' }
+    }
+
+    const targetEmployeeId = existingTask.assigned_to
+
+    const { data: updatedTask, error: updateError } = await supabase
+      .from('quick_tasks')
+      .update({
+        status: 'Completed',
+        completed_at: nowIso,
+        completed_by: user.id,
+        eod_synced_at: nowIso,
+        eod_report_date: reportDate,
+        updated_at: nowIso,
+      })
+      .eq('id', taskId)
+      .select()
+      .single()
+
+    if (updateError) {
+      if (
+        (updateError.code === 'PGRST205' || updateError.code === '42703' || updateError.code === 'PGRST204') &&
+        shouldAllowLocalFallback()
+      ) {
+        setQuickTasksTableUnavailable()
+        return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+      }
+      return { success: false, error: updateError.message }
+    }
+
+    const { data: existingSync, error: syncCheckError } = await supabase
+      .from('eod_completed_quick_tasks')
+      .select('id')
+      .eq('quick_task_id', taskId)
+      .maybeSingle()
+
+    if (syncCheckError) {
+      if (
+        (syncCheckError.code === 'PGRST205' || syncCheckError.code === '42703' || syncCheckError.code === 'PGRST204') &&
+        shouldAllowLocalFallback()
+      ) {
+        setQuickTasksTableUnavailable()
+        return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+      }
+      return { success: false, error: syncCheckError.message }
+    }
+
+    const syncPayload = {
+      employee_id: targetEmployeeId,
+      quick_task_id: taskId,
+      task_text: taskText,
+      report_date: reportDate,
+      consumed_in_eod: false,
+      completed_by: user.id,
+    }
+
+    const { error: syncError } = existingSync?.id
+      ? await supabase
+          .from('eod_completed_quick_tasks')
+          .update(syncPayload)
+          .eq('id', existingSync.id)
+      : await supabase
+          .from('eod_completed_quick_tasks')
+          .insert(syncPayload)
+
+    if (syncError) {
+      if (
+        (syncError.code === 'PGRST205' || syncError.code === '42703' || syncError.code === 'PGRST204') &&
+        shouldAllowLocalFallback()
+      ) {
+        setQuickTasksTableUnavailable()
+        return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+      }
+      return { success: false, error: syncError.message }
+    }
+
+    setQuickTasksTableAvailable()
+    safeRevalidatePath('/quick-tasks')
+    safeRevalidatePath('/eod')
+    safeRevalidatePath('/')
+
+    return {
+      success: true,
+      data: {
+        taskId,
+        employeeId: targetEmployeeId,
+        reportDate,
+        taskText,
+        task: updatedTask,
+      },
+    }
+  } catch (err: any) {
+    console.error('[QuickTasks] completeAndMoveQuickTaskToEODAction error:', err)
+    return { success: false, error: err?.message || 'Failed to complete and sync task to EOD' }
+  }
+}
+
+/**
+ * Fetch completed Quick Tasks synced for a specific employee and report date (default: today IST).
+ * Strictly scoped: employees can only read their own synced tasks; Admin/HR can read for proxy EODs.
+ */
+export async function getTodaySyncedQuickTasksForEODAction(
+  employeeId?: string,
+  reportDate?: string,
+  options?: { includeConsumed?: boolean }
+): Promise<QuickTasksActionResponse<SyncedQuickTaskForEOD[]>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const targetEmployeeId = employeeId || user.id
+    const targetDate = reportDate || getTodayISTDateString()
+    const canManage = user.role === 'Admin' || user.role === 'HR'
+
+    if (targetEmployeeId !== user.id && !canManage) {
+      return { success: false, error: 'Unauthorized: Cannot read synced tasks for another employee' }
+    }
+
+    const getFallbackEntries = () => {
+      const entries = readEodSyncedFallback()
+        .filter((e) => {
+          if (e.employee_id !== targetEmployeeId || e.report_date !== targetDate) return false
+          if (!options?.includeConsumed && e.consumed_in_eod) return false
+          return true
+        })
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+      return entries
+    }
+
+    if (!shouldProbeQuickTasksTable()) {
+      return { success: true, data: getFallbackEntries() }
+    }
+
+    const supabase = await createClient()
+    let query = supabase
+      .from('eod_completed_quick_tasks')
+      .select('id, employee_id, quick_task_id, task_text, report_date, consumed_in_eod, completed_by, created_at')
+      .eq('employee_id', targetEmployeeId)
+      .eq('report_date', targetDate)
+
+    if (!options?.includeConsumed) {
+      query = query.eq('consumed_in_eod', false)
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: true })
+
+    if (error) {
+      if (
+        (error.code === 'PGRST205' || error.code === '42703' || error.code === 'PGRST204') &&
+        shouldAllowLocalFallback()
+      ) {
+        setQuickTasksTableUnavailable()
+        return { success: true, data: getFallbackEntries() }
+      }
+      return { success: false, error: error.message }
+    }
+
+    return { success: true, data: (data || []) as SyncedQuickTaskForEOD[] }
+  } catch (err: any) {
+    console.error('[QuickTasks] getTodaySyncedQuickTasksForEODAction error:', err)
+    return { success: false, error: err?.message || 'Failed to load synced EOD tasks' }
+  }
+}
+
+/**
+ * Permanently delete all Completed Quick Tasks within the current user's permitted scope.
+ * - Non-Admin: permanently deletes their own completed personal tasks.
+ * - Admin: permanently deletes their own completed tasks and completed assigned (non-personal) tasks.
+ */
+export async function clearCompletedQuickTasksAction(
+  assigneeId?: string
+): Promise<QuickTasksActionResponse<{ deletedCount: number; deletedIds: string[] }>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const isAdmin = user.role === 'Admin'
+
+    const clearFallback = () => {
+      const allTasks = readFallbackTasks()
+      const deletedIds: string[] = []
+      const remaining = allTasks.filter((t) => {
+        if (t.status !== 'Completed') return true
+        const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
+
+        let canClear = false
+        if (!isAdmin) {
+          canClear = t.assigned_to === user.id && isPersonal
+        } else if (assigneeId === 'PERSONAL') {
+          canClear = t.assigned_to === user.id && isPersonal
+        } else if (assigneeId && assigneeId !== 'ALL') {
+          canClear = t.assigned_to === assigneeId && !isPersonal
+        } else {
+          canClear = t.assigned_to === user.id || !isPersonal
+        }
+
+        if (canClear) {
+          deletedIds.push(t.id)
+          return false
+        }
+        return true
+      })
+
+      if (deletedIds.length > 0) {
+        writeFallbackTasks(remaining)
+      }
+      safeRevalidatePath('/quick-tasks')
+      safeRevalidatePath('/')
+      return { success: true, data: { deletedCount: deletedIds.length, deletedIds } }
+    }
+
+    if (!shouldProbeQuickTasksTable()) {
+      return clearFallback()
+    }
+
+    const supabase = await createClient()
+    let query = supabase
+      .from('quick_tasks')
+      .delete()
+      .eq('status', 'Completed')
+
+    if (!isAdmin) {
+      query = query.eq('assigned_to', user.id).eq('is_personal', true)
+    } else if (assigneeId === 'PERSONAL') {
+      query = query.eq('assigned_to', user.id).eq('is_personal', true)
+    } else if (assigneeId && assigneeId !== 'ALL') {
+      query = query.eq('assigned_to', assigneeId).or('is_personal.is.false,is_personal.is.null')
+    } else {
+      query = query.or(`assigned_to.eq.${user.id},and(is_personal.is.false),and(is_personal.is.null)`)
+    }
+
+    const { data, error } = await query.select('id')
+
+    if (error) {
+      if ((error.code === 'PGRST205' || error.code === '42703') && shouldAllowLocalFallback()) {
+        setQuickTasksTableUnavailable()
+        return clearFallback()
+      }
+      return { success: false, error: error.message }
+    }
+
+    const deletedIds = (data || []).map((row: { id: string }) => row.id)
+    safeRevalidatePath('/quick-tasks')
+    safeRevalidatePath('/')
+
+    return {
+      success: true,
+      data: {
+        deletedCount: deletedIds.length,
+        deletedIds,
+      },
+    }
+  } catch (err: any) {
+    console.error('[QuickTasks] clearCompletedQuickTasksAction error:', err)
+    return { success: false, error: err?.message || 'Failed to clear completed tasks' }
+  }
+}
+
+/**
+ * Mark synced Quick Tasks as consumed once persisted into `eod_reports.tasks_accomplished`.
+ */
+export async function markSyncedQuickTasksConsumedForEOD(
+  employeeId: string,
+  reportDate: string,
+  supabaseClient?: any
+): Promise<void> {
+  try {
+    const entries = readEodSyncedFallback()
+    let changed = false
+    const next = entries.map((e) => {
+      if (e.employee_id === employeeId && e.report_date === reportDate && !e.consumed_in_eod) {
+        changed = true
+        return { ...e, consumed_in_eod: true }
+      }
+      return e
+    })
+    if (changed) {
+      writeEodSyncedFallback(next)
+    }
+
+    if (!shouldProbeQuickTasksTable()) return
+
+    const supabase = supabaseClient || (await createClient())
+    await supabase
+      .from('eod_completed_quick_tasks')
+      .update({ consumed_in_eod: true })
+      .eq('employee_id', employeeId)
+      .eq('report_date', reportDate)
+      .eq('consumed_in_eod', false)
+  } catch (err) {
+    console.error('[QuickTasks] markSyncedQuickTasksConsumedForEOD error:', err)
+  }
+}
+
 

@@ -219,10 +219,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
   const [expandedCardIds, setExpandedCardIds] = useState<Record<string, boolean>>({})
 
   const toggleExpand = (ruleId: string) => {
-    setExpandedCardIds(prev => ({
-      ...prev,
-      [ruleId]: !prev[ruleId]
-    }))
+    setExpandedCardIds(prev => (prev[ruleId] ? {} : { [ruleId]: true }))
   }
 
   const getAck = (ruleId: string, version: string | number) => {

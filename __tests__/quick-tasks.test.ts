@@ -9,6 +9,7 @@ import {
   getQuickTasksBadgeCountAction,
   markQuickTasksSeenAction,
   getAssignableUsersAction,
+  clearCompletedQuickTasksAction,
 } from '@/lib/actions/quick-tasks'
 import { getUserNotificationsAction } from '@/actions/notifications.actions'
 import { hasRouteAccess, ROLE_ROUTE_MAP } from '@/config/rbac'
@@ -478,5 +479,42 @@ describe('Quick Tasks (Personal & Casual Task Assignment)', () => {
     expect(res.success).toBe(false)
     expect(res.error).toContain('Cannot assign Quick Task to inactive or deactivated user(s)')
     expect(res.error).toContain('Suraj Mane')
+  })
+
+  it('14. Permanently clears completed Quick Tasks while keeping pending tasks and respecting user isolation', async () => {
+    // HR creates 2 personal tasks (1 completed, 1 pending)
+    mockCurrentUser.mockResolvedValue(hrUser)
+    const hrDone = await createQuickTasksAction({ description: 'HR Completed Task' })
+    const hrPending = await createQuickTasksAction({ description: 'HR Pending Task' })
+    await markQuickTaskCompleteAction(hrDone.data![0].id, true)
+
+    // Admin creates 2 personal tasks (both completed)
+    mockCurrentUser.mockResolvedValue(adminUser)
+    const adminDone1 = await createQuickTasksAction({ description: 'Admin Completed 1' })
+    const adminDone2 = await createQuickTasksAction({ description: 'Admin Completed 2' })
+    await markQuickTaskCompleteAction(adminDone1.data![0].id, true)
+    await markQuickTaskCompleteAction(adminDone2.data![0].id, true)
+
+    // Admin clears completed tasks -> deletes Admin's 2 completed tasks, does NOT touch HR's private completed task
+    const adminClear = await clearCompletedQuickTasksAction()
+    expect(adminClear.success).toBe(true)
+    expect(adminClear.data?.deletedCount).toBe(2)
+
+    const adminRemaining = await getQuickTasksAction({ status: 'All' })
+    expect(adminRemaining.data?.length).toBe(0)
+
+    // HR still has both their completed and pending tasks
+    mockCurrentUser.mockResolvedValue(hrUser)
+    const hrBeforeClear = await getQuickTasksAction({ status: 'All' })
+    expect(hrBeforeClear.data?.length).toBe(2)
+
+    // HR clears completed tasks -> deletes only HR's completed task, keeps HR's pending task
+    const hrClear = await clearCompletedQuickTasksAction()
+    expect(hrClear.success).toBe(true)
+    expect(hrClear.data?.deletedCount).toBe(1)
+
+    const hrAfterClear = await getQuickTasksAction({ status: 'All' })
+    expect(hrAfterClear.data?.length).toBe(1)
+    expect(hrAfterClear.data![0].id).toBe(hrPending.data![0].id)
   })
 })

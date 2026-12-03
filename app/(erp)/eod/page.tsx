@@ -16,6 +16,8 @@ import { RecentEODLogs } from "@/components/eod/RecentEODLogs"
 import { BranchSelectorClient } from "@/components/eod/BranchSelectorClient"
 import { EodTabsClient } from "@/components/eod/EodTabsClient"
 import { requireRole } from '@/lib/auth'
+import { getTodaySyncedQuickTasksForEODAction } from '@/lib/actions/quick-tasks'
+import { getTodayISTDateString } from '@/lib/utils/eod-quick-tasks'
 
 interface PageProps {
   searchParams?: Promise<{ tab?: string; branch?: string }>
@@ -66,31 +68,30 @@ export default async function EODPage({ searchParams }: PageProps) {
   let todayReportsCount = 0
   let paidHolidayDates: string[] = []
   let todaySummaryExtraMinutes = 0
+  let initialSyncedQuickTasks: string[] = []
 
   // 1. Fetch data for Submit view (Employee, Manager, or HR on submit tab)
   if (activeTab === 'submit') {
     const roleCtx = authUser.role === 'HR' ? 'HR' : 'Employee'
     const targetUserId = authUser.id
-    const [{ data: h }, { count: approvedCount }, { data: holidayRows }] = await Promise.all([
+    const todayStr = getTodayISTDateString()
+    const [{ data: h }, { count: approvedCount }, { data: holidayRows }, syncedRes] = await Promise.all([
       getEODHistory(targetUserId, roleCtx),
       getApprovedEODCount(targetUserId, roleCtx),
       supabase
         .from('holidays')
         .select('date, holiday_type')
         .eq('holiday_type', 'Paid Holiday'),
+      getTodaySyncedQuickTasksForEODAction(targetUserId, todayStr),
     ])
     history = (h || []) as EODReport[]
     approvedEodsCount = approvedCount || 0
     paidHolidayDates = (holidayRows || []).map((row: any) => row.date).filter(Boolean)
+    initialSyncedQuickTasks =
+      syncedRes?.success && Array.isArray(syncedRes.data)
+        ? syncedRes.data.map((t) => t.task_text).filter(Boolean)
+        : []
 
-    const getISTDateString = () =>
-      new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Kolkata',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(new Date())
-    const todayStr = getISTDateString()
     todayEOD = history.find((report) => report.report_date === todayStr)
 
     tasksCompleted = todayEOD ? countTasks(todayEOD.tasks_accomplished) : 0
@@ -251,6 +252,7 @@ export default async function EODPage({ searchParams }: PageProps) {
               employeeStringId={user.employee_id_number || authUser.employee_id || ''}
               employmentType={user.employment_type || null}
               paidHolidayDates={paidHolidayDates}
+              initialSyncedQuickTasks={initialSyncedQuickTasks}
             />
           </div>
 

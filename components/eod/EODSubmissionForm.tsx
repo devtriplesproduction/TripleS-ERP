@@ -15,6 +15,8 @@ import Image from 'next/image';
 import { format } from 'date-fns';
 import { DatePicker } from '@/components/ui/date-picker';
 import { parseHHMM, validateHHMM, formatOfficeHoursAsHHMM, normalizeTrackerToHHMM, minutesToCanonicalDecimalHours, getDayOfWeek, getWorkPolicy } from '@/lib/utils/time';
+import { getTodaySyncedQuickTasksForEODAction } from '@/lib/actions/quick-tasks';
+import { getTodayISTDateString, mergeSyncedQuickTasksIntoEODText } from '@/lib/utils/eod-quick-tasks';
 import { toast } from 'sonner';
 
 type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string; employment_type?: string | null };
@@ -30,6 +32,7 @@ export function EODSubmissionForm({
   employeeStringId = 'EMP-001',
   employmentType = null,
   paidHolidayDates = [],
+  initialSyncedQuickTasks = [],
 }: {
   employeeId: string,
   canEditDate?: boolean,
@@ -39,6 +42,7 @@ export function EODSubmissionForm({
   employeeStringId?: string,
   employmentType?: string | null,
   paidHolidayDates?: string[],
+  initialSyncedQuickTasks?: string[],
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -49,14 +53,15 @@ export function EODSubmissionForm({
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const router = useRouter();
   const supabase = createClient();
-  const getISTDateString = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const todayDate = getISTDateString();
+  const todayDate = getTodayISTDateString();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>(employeeId);
   useEffect(() => { setSelectedEmployeeId(employeeId); }, [employeeId]);
   const [reportDate, setReportDate] = useState<string>(todayDate);
   const [isUpdate, setIsUpdate] = useState(false);
   const [fetching, setFetching] = useState(false);
-  const [tasksAccomplished, setTasksAccomplished] = useState('');
+  const [tasksAccomplished, setTasksAccomplished] = useState(() =>
+    mergeSyncedQuickTasksIntoEODText('', initialSyncedQuickTasks || [])
+  );
 
   useEffect(() => {
     const tasksCompleted = tasksAccomplished
@@ -182,10 +187,19 @@ export function EODSubmissionForm({
       setError('');
       setSuccess('');
       const roleContext = (canManage && selectedEmployeeId === employeeId) ? 'HR' : 'Employee';
-      const res = await fetchEODAction(selectedEmployeeId, reportDate, roleContext);
+      const [res, syncedRes] = await Promise.all([
+        fetchEODAction(selectedEmployeeId, reportDate, roleContext),
+        getTodaySyncedQuickTasksForEODAction(selectedEmployeeId, reportDate),
+      ]);
+      const syncedLines =
+        syncedRes?.success && Array.isArray(syncedRes.data)
+          ? syncedRes.data.map((t) => t.task_text).filter(Boolean)
+          : [];
       if (res.success && 'data' in res && res.data) {
         setIsUpdate(true);
-        setTasksAccomplished(res.data.tasks_accomplished);
+        setTasksAccomplished(
+          mergeSyncedQuickTasksIntoEODText(res.data.tasks_accomplished || '', syncedLines)
+        );
 
         setWorkedHoursInput(formatOfficeHoursAsHHMM(Number(res.data.office_hours)));
         setLocation(res.data.location as 'Office' | 'Field' | 'Work From Home');
@@ -199,7 +213,7 @@ export function EODSubmissionForm({
         setFile(null);
       } else {
         setIsUpdate(false);
-        setTasksAccomplished('');
+        setTasksAccomplished(mergeSyncedQuickTasksIntoEODText('', syncedLines));
         setLocation('Office');
         setBlockers('');
         setJobCardNumbers([]);
@@ -213,6 +227,54 @@ export function EODSubmissionForm({
     }
     fetchExisting();
   }, [selectedEmployeeId, reportDate, canManage]);
+
+  // Sync completed Quick Tasks on mount / employee / date change for non-manager form
+  useEffect(() => {
+    if (canManage || !selectedEmployeeId || !reportDate) return;
+    let cancelled = false;
+    getTodaySyncedQuickTasksForEODAction(selectedEmployeeId, reportDate).then((res) => {
+      if (cancelled || !res?.success || !Array.isArray(res.data) || res.data.length === 0) return;
+      const lines = res.data.map((t) => t.task_text).filter(Boolean);
+      if (lines.length === 0) return;
+      setTasksAccomplished((prev) => mergeSyncedQuickTasksIntoEODText(prev, lines));
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEmployeeId, reportDate, canManage]);
+
+  // Live-sync when a Quick Task is completed in the popover, full view, or another tab
+  useEffect(() => {
+    const applySyncedTask = (detail?: { employeeId?: string; reportDate?: string; taskText?: string }) => {
+      if (!detail?.taskText) return;
+      if (detail.employeeId !== selectedEmployeeId || detail.reportDate !== reportDate) return;
+      setTasksAccomplished((prev) => mergeSyncedQuickTasksIntoEODText(prev, [detail.taskText!]));
+    };
+
+    const handleCustomSync = (event: Event) => {
+      const customEvent = event as CustomEvent<{ employeeId?: string; reportDate?: string; taskText?: string }>;
+      applySyncedTask(customEvent.detail);
+    };
+
+    window.addEventListener('erp-eod-quick-tasks-synced', handleCustomSync);
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel('erp-notifications-channel');
+      bc.onmessage = (msg) => {
+        if (msg.data?.type === 'EOD_QUICK_TASK_SYNCED') {
+          applySyncedTask(msg.data);
+        }
+      };
+    } catch {
+      // ignore
+    }
+
+    return () => {
+      window.removeEventListener('erp-eod-quick-tasks-synced', handleCustomSync);
+      if (bc) bc.close();
+    };
+  }, [selectedEmployeeId, reportDate]);
 
   useEffect(() => {
     let url: string | null = null;

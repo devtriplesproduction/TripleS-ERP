@@ -73,9 +73,9 @@ export function QuickTaskCard({
   // - Admin can complete assigned tasks (but not others' personal tasks)
   const canComplete = (isOwner || (isAdmin && !isPersonal)) && !isCancelled
 
-  // - Owners can edit/delete their own personal tasks
-  // - Admin can edit/delete assigned tasks or admin's own tasks
-  const canEdit = isPersonal ? isOwner : isAdmin
+  // - Owners can edit their own pending personal tasks; Admin can edit pending assigned tasks
+  // - Completed tasks cannot be edited
+  const canEdit = !isCompleted && (isPersonal ? isOwner : isAdmin)
   const canDelete = isPersonal ? isOwner : isAdmin
 
   const handleToggle = async (e: React.MouseEvent) => {
@@ -127,7 +127,9 @@ export function QuickTaskCard({
               ? 'Only assigned user or owner can mark this completed'
               : isCompleted
                 ? 'Mark as pending'
-                : 'Mark as completed'
+                : isAdmin && isOwner
+                  ? 'Mark as completed'
+                  : "Mark completed & add to today's EOD"
           }
           className={`shrink-0 mt-0.5 rounded-lg flex items-center justify-center transition-all ${isCompact ? 'w-5 h-5' : 'w-5.5 h-5.5'
             } ${isCompleted

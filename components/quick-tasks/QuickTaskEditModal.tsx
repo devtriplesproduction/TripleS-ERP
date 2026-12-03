@@ -21,7 +21,6 @@ import {
 } from 'lucide-react'
 import type {
   QuickTask,
-  QuickTaskStatus,
   UpdateQuickTaskInput,
 } from '@/types/quick-tasks'
 import {
@@ -48,7 +47,6 @@ export function QuickTaskEditModal({
   currentUserId,
 }: QuickTaskEditModalProps) {
   const [description, setDescription] = useState('')
-  const [status, setStatus] = useState<QuickTaskStatus>('Pending')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
@@ -56,7 +54,6 @@ export function QuickTaskEditModal({
   useEffect(() => {
     if (task && isOpen) {
       setDescription(task.description || task.title || '')
-      setStatus(task.status || 'Pending')
     }
   }, [task, isOpen])
 
@@ -78,7 +75,6 @@ export function QuickTaskEditModal({
       const input: UpdateQuickTaskInput = {
         description: trimmed,
         title: trimmed.split('\n')[0].slice(0, 100),
-        status,
       }
 
       const res = await updateQuickTaskAction(task.id, input)
@@ -126,9 +122,12 @@ export function QuickTaskEditModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[420px] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none">
+      <DialogContent
+        overlayClassName="z-[100]"
+        className="sm:max-w-[420px] z-[100] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none"
+      >
         <DialogHeader className="p-0 border-b border-border/50 pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pr-10 gap-2">
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <span className="p-1 rounded-md bg-muted text-foreground">
                 <Pencil className="w-4 h-4" />
@@ -168,27 +167,6 @@ export function QuickTaskEditModal({
               required
               autoFocus
             />
-          </div>
-
-          {/* Status selector */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-semibold text-foreground">Status</Label>
-            <div className="grid grid-cols-2 gap-1.5 bg-muted/30 p-1 rounded-lg border border-border">
-              {(['Pending', 'Completed'] as QuickTaskStatus[]).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setStatus(s)}
-                  className={`py-1 text-center text-xs font-medium rounded-md transition-all cursor-pointer ${
-                    status === s
-                      ? 'bg-foreground text-background shadow-xs font-semibold'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
           </div>
 
           <DialogFooter className="p-0 pt-3 border-t border-border/40 flex items-center justify-between sm:justify-between w-full">

@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import { processEODCompOff, batchProcessEODCompOff } from "./compoff";
 import { queueEodActivity } from "@/lib/services/audit-queue.service";
 import { createConcurrencyLimiter, withRetry } from "@/lib/services/job-queue.service";
+import { markSyncedQuickTasksConsumedForEOD } from "./quick-tasks";
 
 export type EODReport = any;
 
@@ -144,6 +145,8 @@ export async function submitEOD(payload: Omit<EODReport, 'id' | 'status' | 'subm
           supabaseClient: supabase
         });
       }
+
+      await markSyncedQuickTasksConsumedForEOD(payload.employee_id, payload.report_date, supabase);
       
       return { success: true, data: eodId };
     } catch (error: any) {
@@ -934,6 +937,8 @@ export async function updateEOD(payload: {
       payload.employee_id,
       { report_date: payload.report_date, location: payload.location } as any
     );
+
+    await markSyncedQuickTasksConsumedForEOD(payload.employee_id, payload.report_date, supabase);
 
     return { success: true, data: eodId };
   } catch (error) {

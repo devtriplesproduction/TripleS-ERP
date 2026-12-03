@@ -15,6 +15,7 @@ import {
   User,
   Users,
   Check,
+  Trash2,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -35,10 +36,12 @@ import {
   getQuickTasksAction,
   createQuickTasksAction,
   markQuickTaskCompleteAction,
+  completeAndMoveQuickTaskToEODAction,
   cancelQuickTaskAction,
   deleteQuickTaskAction,
   markQuickTasksSeenAction,
   reorderQuickTasksAction,
+  clearCompletedQuickTasksAction,
 } from '@/lib/actions/quick-tasks'
 import { AssignableEmployee, getAssignableEmployees } from '@/lib/actions/team'
 import { TaskAssigneeSelector } from '@/components/tasks/TaskAssigneeSelector'
@@ -98,12 +101,17 @@ export function QuickTasksPopoverPanel({
   const [editingTask, setEditingTask] = useState<QuickTask | null>(null)
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null)
   const [dragOverTaskId, setDragOverTaskId] = useState<string | null>(null)
+  const [confirmClearCompleted, setConfirmClearCompleted] = useState(false)
+  const [isClearingCompleted, setIsClearingCompleted] = useState(false)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const inlineDescriptionRef = useRef<HTMLTextAreaElement>(null)
+  const pendingRemovedIdsRef = useRef<Set<string>>(new Set())
+  const latestLoadSeqRef = useRef(0)
 
   // Load tasks
   const loadTasks = useCallback(async (isSilent = false) => {
+    const seq = ++latestLoadSeqRef.current
     if (!isSilent && !cachedTasks) {
       setIsLoading(true)
     }
@@ -112,12 +120,14 @@ export function QuickTasksPopoverPanel({
         status: 'All', // Fetch all so tabs can switch instantly without network delay
         assigneeId: selectedAssigneeId !== 'ALL' ? selectedAssigneeId : undefined,
       })
+      if (seq !== latestLoadSeqRef.current) return
       if (res.success && res.data) {
-        setTasks(res.data)
-        cachedTasks = res.data
+        const filtered = res.data.filter((t) => !pendingRemovedIdsRef.current.has(t.id))
+        setTasks(filtered)
+        cachedTasks = filtered
         if (typeof window !== 'undefined') {
           try {
-            sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(res.data))
+            sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(filtered))
           } catch {}
         }
       } else {
@@ -126,7 +136,9 @@ export function QuickTasksPopoverPanel({
     } catch (err) {
       console.error('[QuickTasksPopoverPanel] Error loading tasks:', err)
     } finally {
-      setIsLoading(false)
+      if (seq === latestLoadSeqRef.current) {
+        setIsLoading(false)
+      }
     }
   }, [selectedAssigneeId])
 
@@ -200,9 +212,77 @@ export function QuickTasksPopoverPanel({
   // Toggle Complete handler
   const handleToggleComplete = async (task: QuickTask) => {
     const nextCompleted = task.status !== 'Completed'
-    const nowIso = new Date().toISOString()
+    const previousTasks = tasks
+    const shouldSyncToEOD = nextCompleted && !(isAdmin && task.assigned_to === user.id)
 
-    // Optimistic update
+    if (shouldSyncToEOD) {
+      const nowIso = new Date().toISOString()
+      // Optimistically mark Completed (moves out of Pending, stays in Completed tab)
+      setTasks((prev) => {
+        const next = prev.map((t) =>
+          t.id === task.id
+            ? {
+                ...t,
+                status: 'Completed' as QuickTaskStatus,
+                completed_at: nowIso,
+                completed_by: user.id,
+                completed_by_name: user.employee_name || 'You',
+                eod_synced_at: nowIso,
+              }
+            : t
+        )
+        cachedTasks = next
+        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+        return next
+      })
+
+      try {
+        const res = await completeAndMoveQuickTaskToEODAction(task.id)
+        if (res.success && res.data) {
+          toast.success(
+            isAdmin && task.assigned_to !== user.id
+              ? `Task completed and added to ${task.assigned_to_name || 'employee'}'s Today's EOD`
+              : "Task completed and added to Today's EOD"
+          )
+          window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
+          window.dispatchEvent(new CustomEvent('erp-notification-update'))
+          window.dispatchEvent(
+            new CustomEvent('erp-eod-quick-tasks-synced', {
+              detail: {
+                employeeId: res.data.employeeId,
+                reportDate: res.data.reportDate,
+                taskText: res.data.taskText,
+              },
+            })
+          )
+          try {
+            const bc = new BroadcastChannel('erp-notifications-channel')
+            bc.postMessage({ type: 'QUICK_TASK_UPDATED' })
+            bc.postMessage({
+              type: 'EOD_QUICK_TASK_SYNCED',
+              employeeId: res.data.employeeId,
+              reportDate: res.data.reportDate,
+              taskText: res.data.taskText,
+            })
+            bc.close()
+          } catch {}
+        } else {
+          setTasks(previousTasks)
+          cachedTasks = previousTasks
+          try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+          toast.error(res.error || 'Failed to complete task')
+        }
+      } catch {
+        setTasks(previousTasks)
+        cachedTasks = previousTasks
+        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+        toast.error('Network error updating task')
+      }
+      return
+    }
+
+    // Standard complete/uncomplete (Admin own task or marking pending)
+    const nowIso = new Date().toISOString()
     setTasks((prev) => {
       const next = prev.map((t) =>
         t.id === task.id
@@ -232,12 +312,16 @@ export function QuickTasksPopoverPanel({
           bc.close()
         } catch {}
       } else {
+        setTasks(previousTasks)
+        cachedTasks = previousTasks
+        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
         toast.error(res.error || 'Failed to update task')
-        loadTasks(true)
       }
     } catch {
+      setTasks(previousTasks)
+      cachedTasks = previousTasks
+      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
       toast.error('Network error updating task')
-      loadTasks(true)
     }
   }
 
@@ -284,6 +368,66 @@ export function QuickTasksPopoverPanel({
     } catch {
       toast.error('Error deleting task')
       loadTasks(true)
+    }
+  }
+
+  // Permanently clear all completed tasks
+  const handleClearCompleted = async () => {
+    if (isClearingCompleted) return
+    setIsClearingCompleted(true)
+    const previousTasks = tasks
+    const targetAssignee = isAdmin ? selectedAssigneeId : undefined
+    const completedIds = tasks
+      .filter((t) => {
+        if (t.status !== 'Completed') return false
+        const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
+        if (!isAdmin) return t.assigned_to === user.id && isPersonal
+        if (targetAssignee === 'PERSONAL') return t.assigned_to === user.id && isPersonal
+        if (targetAssignee && targetAssignee !== 'ALL') return t.assigned_to === targetAssignee && !isPersonal
+        return t.assigned_to === user.id || !isPersonal
+      })
+      .map((t) => t.id)
+
+    completedIds.forEach((id) => pendingRemovedIdsRef.current.add(id))
+    const completedSet = new Set(completedIds)
+    setTasks((prev) => {
+      const next = prev.filter((t) => !completedSet.has(t.id))
+      cachedTasks = next
+      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+      return next
+    })
+    setConfirmClearCompleted(false)
+
+    try {
+      const res = await clearCompletedQuickTasksAction(targetAssignee)
+      if (res.success && res.data) {
+        toast.success(
+          res.data.deletedCount > 0
+            ? `Permanently cleared ${res.data.deletedCount} completed task${res.data.deletedCount === 1 ? '' : 's'}`
+            : 'No completed tasks to clear'
+        )
+        window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
+        window.dispatchEvent(new CustomEvent('erp-notification-update'))
+        try {
+          const bc = new BroadcastChannel('erp-notifications-channel')
+          bc.postMessage({ type: 'QUICK_TASK_UPDATED' })
+          bc.close()
+        } catch {}
+      } else {
+        completedIds.forEach((id) => pendingRemovedIdsRef.current.delete(id))
+        setTasks(previousTasks)
+        cachedTasks = previousTasks
+        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+        toast.error(res.error || 'Failed to clear completed tasks')
+      }
+    } catch {
+      completedIds.forEach((id) => pendingRemovedIdsRef.current.delete(id))
+      setTasks(previousTasks)
+      cachedTasks = previousTasks
+      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+      toast.error('Network error clearing completed tasks')
+    } finally {
+      setIsClearingCompleted(false)
     }
   }
 
@@ -651,6 +795,44 @@ export function QuickTasksPopoverPanel({
             >
               Clear filter
             </button>
+          </div>
+        )}
+
+        {/* Clear Completed bar when viewing Completed tab */}
+        {activeTab === 'Completed' && completedCount > 0 && (
+          <div className="px-3 py-1.5 bg-muted/20 border-b border-border/30 flex items-center justify-between text-[11px] shrink-0">
+            <span className="text-muted-foreground">
+              {completedCount} completed task{completedCount === 1 ? '' : 's'}
+            </span>
+            {confirmClearCompleted ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleClearCompleted}
+                  disabled={isClearingCompleted}
+                  className="text-destructive font-semibold hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  {isClearingCompleted ? 'Clearing...' : 'Confirm permanent clear'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearCompleted(false)}
+                  disabled={isClearingCompleted}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClearCompleted(true)}
+                className="inline-flex items-center gap-1 text-destructive hover:underline font-medium cursor-pointer"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Clear completed</span>
+              </button>
+            )}
           </div>
         )}
 
