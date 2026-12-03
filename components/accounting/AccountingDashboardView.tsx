@@ -907,7 +907,7 @@ export function AccountingDashboardView({
             </div>
 
             {/* Projected Summary KPIs for the chosen horizon */}
-            <div className="grid grid-cols-3 gap-2 pt-0.5 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-0.5 w-full">
               <div className="bg-muted/30 border border-border/60 rounded-lg p-2.5">
                 <span className="text-[11px] font-medium text-muted-foreground block truncate">Projected Inflow</span>
                 <span className="text-xs sm:text-sm font-bold font-mono text-foreground mt-0.5 block truncate">

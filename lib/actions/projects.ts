@@ -18,6 +18,11 @@ import {
   type ProjectBudgetData,
 } from '@/lib/utils/project-budgets-store'
 import { syncProjectInvoices } from '@/lib/actions/accounting-documents'
+import {
+  isProjectsBudgetSchemaError,
+  markProjectsBudgetColumnsMissing,
+  shouldSkipProjectsBudgetColumns,
+} from '@/lib/utils/projects-schema-cache'
 
 export type { ProjectBudgetData }
 
@@ -1059,7 +1064,7 @@ export async function createProjectAction(input: CreateProjectInput): Promise<{ 
       created_by: user.id,
     }
 
-    if (allocatedBudget !== null || milestones.length > 0) {
+    if ((allocatedBudget !== null || milestones.length > 0) && !shouldSkipProjectsBudgetColumns()) {
       insertPayload.allocated_budget = allocatedBudget
       insertPayload.budget_currency = budgetCurrency
       insertPayload.budget_breakdown = budgetBreakdown
@@ -1074,7 +1079,8 @@ export async function createProjectAction(input: CreateProjectInput): Promise<{ 
       .single()
 
     if (insertErr) {
-      if (insertErr.code === '42703' || insertErr.message?.includes('allocated_budget') || insertErr.message?.includes('milestones')) {
+      if (isProjectsBudgetSchemaError(insertErr)) {
+        markProjectsBudgetColumnsMissing()
         delete insertPayload.allocated_budget
         delete insertPayload.budget_currency
         delete insertPayload.budget_breakdown
@@ -1332,10 +1338,12 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<{ 
     if (resolvedManagerId !== undefined) updatePayload.project_manager_id = resolvedManagerId || null
     if (input.objective !== undefined) updatePayload.objective = input.objective?.trim() || null
     if (input.notes !== undefined) updatePayload.notes = input.notes?.trim() || null
-    if (allocatedBudget !== undefined) updatePayload.allocated_budget = allocatedBudget
-    if (budgetCurrency !== undefined) updatePayload.budget_currency = budgetCurrency
-    if (budgetBreakdown !== undefined) updatePayload.budget_breakdown = budgetBreakdown
-    if (milestones !== undefined) updatePayload.milestones = milestones
+    if (!shouldSkipProjectsBudgetColumns()) {
+      if (allocatedBudget !== undefined) updatePayload.allocated_budget = allocatedBudget
+      if (budgetCurrency !== undefined) updatePayload.budget_currency = budgetCurrency
+      if (budgetBreakdown !== undefined) updatePayload.budget_breakdown = budgetBreakdown
+      if (milestones !== undefined) updatePayload.milestones = milestones
+    }
 
     let updatedRow: any = null
     const { data: updated, error: updateErr } = await admin
@@ -1346,7 +1354,8 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<{ 
       .single()
 
     if (updateErr) {
-      if (updateErr.code === '42703' || updateErr.message?.includes('allocated_budget') || updateErr.message?.includes('milestones')) {
+      if (isProjectsBudgetSchemaError(updateErr)) {
+        markProjectsBudgetColumnsMissing()
         delete updatePayload.allocated_budget
         delete updatePayload.budget_currency
         delete updatePayload.budget_breakdown

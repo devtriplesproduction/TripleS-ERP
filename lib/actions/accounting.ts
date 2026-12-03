@@ -7,6 +7,11 @@ import { revalidatePath } from 'next/cache'
 import fs from 'fs'
 import path from 'path'
 import { getProjectBudget } from '@/lib/utils/project-budgets-store'
+import {
+  isProjectsBudgetSchemaError,
+  markProjectsBudgetColumnsMissing,
+  shouldSkipProjectsBudgetColumns,
+} from '@/lib/utils/projects-schema-cache'
 import { getTodayIST } from '@/lib/utils/date'
 import {
   TAX_RATES,
@@ -7217,14 +7222,16 @@ export async function getProjectFinancialSummaryAction(
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
 
-    // Try Supabase RPC first
-    if (shouldTrySupabase('accounting_expenses')) {
+    // Try Supabase RPC first (skip if we recently saw 42703 on projects.allocated_budget)
+    if (shouldTrySupabase('accounting_expenses') && !shouldSkipProjectsBudgetColumns()) {
       try {
         const admin = await createAdminClient()
         const { data, error } = await admin.rpc('project_financial_summary', {
           p_project_id: projectId,
         })
-        if (!error && data && data.allocated_budget > 0) {
+        if (error && isProjectsBudgetSchemaError(error)) {
+          markProjectsBudgetColumnsMissing()
+        } else if (!error && data && data.allocated_budget > 0) {
           return { success: true, data: data as ProjectFinancialSummary }
         }
       } catch {
@@ -7237,19 +7244,23 @@ export async function getProjectFinancialSummaryAction(
     // Fetch allocated budget from project store or Supabase
     let allocatedBudget = 0
     let budgetCurrency = 'INR'
-    try {
-      const admin = await createAdminClient()
-      const { data: projData } = await admin
-        .from('projects')
-        .select('name, allocated_budget, budget_currency')
-        .eq('id', projectId)
-        .single()
-      if (projData && projData.allocated_budget) {
-        allocatedBudget = Number(projData.allocated_budget || 0)
-        budgetCurrency = projData.budget_currency || 'INR'
+    if (!shouldSkipProjectsBudgetColumns()) {
+      try {
+        const admin = await createAdminClient()
+        const { data: projData, error: projErr } = await admin
+          .from('projects')
+          .select('name, allocated_budget, budget_currency')
+          .eq('id', projectId)
+          .single()
+        if (projErr && isProjectsBudgetSchemaError(projErr)) {
+          markProjectsBudgetColumnsMissing()
+        } else if (projData && projData.allocated_budget) {
+          allocatedBudget = Number(projData.allocated_budget || 0)
+          budgetCurrency = projData.budget_currency || 'INR'
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
 
     if (!allocatedBudget) {

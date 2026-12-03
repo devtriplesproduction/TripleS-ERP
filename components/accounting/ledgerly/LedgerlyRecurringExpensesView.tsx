@@ -300,7 +300,7 @@ export function LedgerlyRecurringExpensesView({
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveRule} className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Internal Name</Label>
                 <Input
@@ -320,7 +320,7 @@ export function LedgerlyRecurringExpensesView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Monthly Amount</Label>
                 <div className="relative">
@@ -344,7 +344,7 @@ export function LedgerlyRecurringExpensesView({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Start Month</Label>
                 <DatePicker

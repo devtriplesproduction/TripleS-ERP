@@ -459,7 +459,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
               onChange={(val) => setFormData({ ...formData, category: val })}
             />
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <Label className="text-xs text-muted-foreground">Amount</Label>
                 <div className="relative">
@@ -493,7 +493,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <Label className="text-xs text-muted-foreground">Payment Via</Label>
                 <Select

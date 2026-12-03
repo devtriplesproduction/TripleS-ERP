@@ -468,7 +468,8 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
             )}
 
             {/* Monday - Sunday Calendar Grid */}
-            <div className="border border-border/40 dark:border-zinc-800/80 rounded-xl overflow-hidden bg-card/20">
+            <div className="border border-border/40 dark:border-zinc-800/80 rounded-xl overflow-x-auto bg-card/20">
+              <div className="min-w-[540px]">
               {/* Weekday Header */}
               <div className="grid grid-cols-7 border-b border-border/40 dark:border-zinc-800/80 bg-muted/20 dark:bg-zinc-900/40">
                 {WEEKDAYS.map((day, idx) => (
@@ -578,6 +579,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                     </div>
                   )
                 })}
+              </div>
               </div>
             </div>
           </div>

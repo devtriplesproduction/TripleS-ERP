@@ -289,7 +289,8 @@ export function ContentCalendarView({
       {/* 1. MONTHLY VIEW                                           */}
       {/* ========================================================= */}
       {mode === 'MONTH' && (
-        <div className="bg-card border border-border/80 rounded-xl overflow-hidden shadow-xs">
+        <div className="bg-card border border-border/80 rounded-xl overflow-x-auto shadow-xs">
+          <div className="min-w-[640px]">
           {/* Day of Week Headers */}
           <div className="grid grid-cols-7 border-b border-border bg-muted/30 text-center text-xs font-bold text-muted-foreground py-2.5">
             <span>Mon</span>
@@ -415,6 +416,7 @@ export function ContentCalendarView({
                 </div>
               )
             })}
+          </div>
           </div>
         </div>
       )}

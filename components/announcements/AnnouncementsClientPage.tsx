@@ -72,6 +72,7 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
   const [search, setSearch] = useState('')
   const [priorityFilter, setPriorityFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [summaryFilter, setSummaryFilter] = useState<'total' | 'active' | 'inactive' | 'urgent'>('total')
 
   // Modals
   const [isOpen, setIsOpen] = useState(false)
@@ -115,7 +116,15 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
           : statusFilter === 'active' 
             ? a.status === 'published' 
             : a.status !== 'published'
-        return matchSearch && matchPriority && matchStatus
+        const matchSummary =
+          summaryFilter === 'total'
+            ? true
+            : summaryFilter === 'active'
+              ? a.status === 'published'
+              : summaryFilter === 'inactive'
+                ? a.status !== 'published'
+                : a.priority === 'urgent' && a.status === 'published'
+        return matchSearch && matchPriority && matchStatus && matchSummary
       })
       .sort((a, b) => {
         const aActive = a.status === 'published' ? 1 : 0
@@ -136,7 +145,7 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
         const bDate = new Date(b.published_at || b.created_at).getTime()
         return bDate - aDate
       })
-  }, [announcements, search, priorityFilter, statusFilter])
+  }, [announcements, search, priorityFilter, statusFilter, summaryFilter])
 
   const resetForm = () => {
     setFormData({
@@ -303,23 +312,19 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
             buttonClassName="glass capitalize h-10 min-h-10 text-xs sm:text-sm rounded-lg"
           />
 
-          {/* Same Sized Stat Boxes (Total, Active, Inactive, Urgent) */}
-          <div className="w-[100px] min-w-[100px] max-w-[100px] h-10 flex items-center justify-between px-3 rounded-lg glass-card text-xs shrink-0">
-            <span className="text-muted-foreground font-medium">Total</span>
-            <span className="font-bold text-foreground">{stats.total}</span>
-          </div>
-          <div className="w-[100px] min-w-[100px] max-w-[100px] h-10 flex items-center justify-between px-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-xs shrink-0 shadow-2xs">
-            <span className="text-emerald-700 dark:text-emerald-400 font-medium">Active</span>
-            <span className="font-bold text-emerald-700 dark:text-emerald-400">{stats.active}</span>
-          </div>
-          <div className="w-[100px] min-w-[100px] max-w-[100px] h-10 flex items-center justify-between px-3 rounded-lg glass-card text-xs shrink-0">
-            <span className="text-muted-foreground font-medium">Inactive</span>
-            <span className="font-bold text-foreground">{stats.inactive}</span>
-          </div>
-          <div className="w-[100px] min-w-[100px] max-w-[100px] h-10 flex items-center justify-between px-3 rounded-lg border border-red-500/20 bg-red-500/10 text-xs shrink-0 shadow-2xs">
-            <span className="text-red-700 dark:text-red-400 font-medium">Urgent</span>
-            <span className="font-bold text-red-700 dark:text-red-400">{stats.urgent}</span>
-          </div>
+          {/* Combined Summary Dropdown (Total, Active, Inactive, Urgent) */}
+          <Dropdown
+            value={summaryFilter}
+            onChange={(v) => setSummaryFilter(v as 'total' | 'active' | 'inactive' | 'urgent')}
+            options={[
+              { value: 'total', label: `Total (${stats.total})` },
+              { value: 'active', label: `Active (${stats.active})` },
+              { value: 'inactive', label: `Inactive (${stats.inactive})` },
+              { value: 'urgent', label: `Urgent (${stats.urgent})` },
+            ]}
+            className="w-[140px] h-10 space-y-0 shrink-0 flex items-center"
+            buttonClassName="glass h-10 min-h-10 text-xs sm:text-sm rounded-lg"
+          />
         </div>
       </div>
 

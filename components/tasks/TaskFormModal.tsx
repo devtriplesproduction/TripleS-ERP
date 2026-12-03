@@ -714,7 +714,7 @@ export function TaskFormModal({
                   />
 
                   {taskToEdit ? (
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <Dropdown
                         id="task-priority"
                         label="Priority"

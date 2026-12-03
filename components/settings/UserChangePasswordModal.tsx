@@ -149,7 +149,7 @@ export function UserChangePasswordModal({
         if (!open) handleClose()
       }}
     >
-      <DialogContent className="sm:max-w-[650px] w-full">
+      <DialogContent className="w-[95vw] sm:max-w-[650px] sm:w-full">
         <DialogHeader className="pb-1 sm:pb-2">
           <DialogTitle>Change Password</DialogTitle>
         </DialogHeader>

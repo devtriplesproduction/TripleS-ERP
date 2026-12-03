@@ -822,7 +822,7 @@ export function HodDevelopmentDashboardView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-3xl w-full h-[85vh] flex flex-col p-0 overflow-hidden gap-0">
+        <DialogContent className="w-[95vw] sm:max-w-3xl sm:w-full h-[85vh] flex flex-col p-0 overflow-hidden gap-0">
           {workloadMember && (
             <>
               <DialogHeader className="px-5 py-4 border-b border-border shrink-0 space-y-2.5">
@@ -960,7 +960,7 @@ export function HodDevelopmentDashboardView({
           }
         }}
       >
-        <DialogContent className="sm:max-w-3xl w-full h-[85vh] flex flex-col p-0 overflow-hidden gap-0">
+        <DialogContent className="w-[95vw] sm:max-w-3xl sm:w-full h-[85vh] flex flex-col p-0 overflow-hidden gap-0">
           {reviewMember && (
             <>
               <DialogHeader className="px-5 py-4 border-b border-border shrink-0 space-y-3">

@@ -3138,7 +3138,7 @@ export function ContentManagementView({
                       <Progress value={proj.progressPercent} className="h-2 rounded-full bg-muted" />
 
                       {/* 4 Mini Deliverable Pills */}
-                      <div className="grid grid-cols-4 gap-1.5 pt-2 text-center select-none">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-2 text-center select-none">
                         <div className="p-1.5 rounded-lg bg-muted/40 border border-border/50">
                           <span className="text-[10px] text-muted-foreground block font-medium">Total</span>
                           <span className="text-xs font-bold font-mono text-foreground">{proj.totalTasks}</span>

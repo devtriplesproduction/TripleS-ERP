@@ -81,7 +81,7 @@ export function PageHeader({
           <div
             suppressHydrationWarning
             className={cn(
-              "w-14 h-14 rounded-2xl glass-card flex items-center justify-center shrink-0",
+              "w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl glass-card flex items-center justify-center shrink-0",
               containerClassName
             )}
           >
@@ -89,7 +89,7 @@ export function PageHeader({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-tight truncate font-sans">
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight line-clamp-2 sm:truncate font-sans">
             {title}
           </h1>
           {subtitle && (

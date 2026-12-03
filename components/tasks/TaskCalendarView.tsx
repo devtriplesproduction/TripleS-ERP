@@ -73,7 +73,7 @@ export function TaskCalendarView({ tasks, onTaskClick }: TaskCalendarViewProps) 
   return (
     <div className="w-full bg-card border border-border/80 rounded-xl overflow-hidden shadow-xs flex flex-col">
       {/* Calendar Header Navigation */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-border/80 bg-background/50">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border/80 bg-background/50">
         <div className="flex items-center gap-2">
           <h2 className="text-sm sm:text-base font-semibold text-foreground">
             {currentDate.format('MMMM YYYY')}
@@ -113,19 +113,20 @@ export function TaskCalendarView({ tasks, onTaskClick }: TaskCalendarViewProps) 
         </div>
       </div>
 
-      {/* Weekday Labels */}
-      <div className="grid grid-cols-7 border-b border-border/80 bg-secondary/30 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground py-2.5">
-        <div>Mon</div>
-        <div>Tue</div>
-        <div>Wed</div>
-        <div>Thu</div>
-        <div>Fri</div>
-        <div>Sat</div>
-        <div>Sun</div>
-      </div>
+      {/* Weekday Labels & 42-Cell Month Grid */}
+      <div className="overflow-x-auto">
+        <div className="min-w-[640px]">
+          <div className="grid grid-cols-7 border-b border-border/80 bg-secondary/30 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground py-2.5">
+            <div>Mon</div>
+            <div>Tue</div>
+            <div>Wed</div>
+            <div>Thu</div>
+            <div>Fri</div>
+            <div>Sat</div>
+            <div>Sun</div>
+          </div>
 
-      {/* 42-Cell Month Grid */}
-      <div className="grid grid-cols-7 divide-x divide-y divide-border/60 min-h-[500px]">
+          <div className="grid grid-cols-7 divide-x divide-y divide-border/60 min-h-[500px]">
         {calendarCells.map((cell, idx) => {
           const visibleTasks = cell.tasks.slice(0, 3)
           const remainingCount = cell.tasks.length - 3
@@ -188,6 +189,8 @@ export function TaskCalendarView({ tasks, onTaskClick }: TaskCalendarViewProps) 
             </div>
           )
         })}
+          </div>
+        </div>
       </div>
     </div>
   )

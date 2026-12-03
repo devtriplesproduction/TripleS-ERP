@@ -184,7 +184,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           </DialogHeader>
 
           <form onSubmit={handleAddTransaction} className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="type" className="text-xs font-medium text-muted-foreground">
                   Nature
@@ -269,7 +269,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">
                     Category
@@ -294,7 +294,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="method" className="text-xs font-medium text-muted-foreground">
                   Payment Via

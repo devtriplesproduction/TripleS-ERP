@@ -247,7 +247,7 @@ export function LedgerlyRecurringIncomeView({
               onChange={(val) => setFormData({ ...formData, service: val })}
             />
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <Label className="text-xs text-muted-foreground">Monthly Price</Label>
                 <div className="relative">

@@ -81,7 +81,7 @@ export function ServiceCategorySelector({
   }
 
   return (
-    <div className={cn('grid grid-cols-2 gap-4', className)}>
+    <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-4', className)}>
       <div className="grid gap-1.5">
         <Label className="text-xs font-medium text-muted-foreground">Department</Label>
         <Select value={department} onValueChange={handleDepartmentChange}>
