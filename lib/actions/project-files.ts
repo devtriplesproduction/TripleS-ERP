@@ -60,10 +60,10 @@ export async function uploadProjectFileAction(projectId: string, formData: FormD
     const file = formData.get('file') as File
     if (!file) return { success: false, error: 'No file provided' }
 
-    // Validate size (e.g. max 50MB)
-    const MAX_SIZE = 50 * 1024 * 1024
+    // Validate size (max 5MB)
+    const MAX_SIZE = 5 * 1024 * 1024
     if (file.size > MAX_SIZE) {
-      return { success: false, error: 'File size exceeds 50MB limit' }
+      return { success: false, error: 'File size exceeds 5MB limit' }
     }
 
     // Validate type (block executables)
@@ -353,9 +353,9 @@ export async function updateProjectFileAction(
     }
 
     if (file && file.size > 0) {
-      const MAX_SIZE = 50 * 1024 * 1024
+      const MAX_SIZE = 5 * 1024 * 1024
       if (file.size > MAX_SIZE) {
-        return { success: false, error: 'File size exceeds 50MB limit' }
+        return { success: false, error: 'File size exceeds 5MB limit' }
       }
 
       const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1']

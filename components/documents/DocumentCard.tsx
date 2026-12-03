@@ -97,8 +97,8 @@ export function DocumentCard({
   onEdit,
   onSaveEdit,
   accept = '.pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip',
-  maxSizeBytes = 10 * 1024 * 1024,
-  maxSizeLabel = '10MB',
+  maxSizeBytes = 5 * 1024 * 1024,
+  maxSizeLabel = '5MB',
   className,
 }: DocumentCardProps) {
   const [isEditing, setIsEditing] = useState(false)

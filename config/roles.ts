@@ -50,7 +50,8 @@ export const DESIGNATIONS: Record<string, { id: string; name: string }[]> = {
   'General Management': [
     { id: 'HR', name: 'HR' },
     { id: 'Accountant', name: 'Accountant' },
-    { id: 'Sales Executive', name: 'Sales Executive' }
+    { id: 'Sales Executive', name: 'Sales Executive' },
+    { id: 'Business Developer', name: 'Business Developer' }
   ]
 }
 

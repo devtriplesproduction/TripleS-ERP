@@ -419,9 +419,9 @@ export async function uploadContentAttachment(
     const file = formData.get('file') as File
     if (!file) return { success: false, error: 'No file selected for upload' }
 
-    const MAX_FILE_SIZE = 25 * 1024 * 1024
+    const MAX_FILE_SIZE = 5 * 1024 * 1024
     if (file.size > MAX_FILE_SIZE) {
-      return { success: false, error: 'File exceeds maximum allowed size of 25MB.' }
+      return { success: false, error: 'File exceeds maximum allowed size of 5MB.' }
     }
 
     const fileName = file.name

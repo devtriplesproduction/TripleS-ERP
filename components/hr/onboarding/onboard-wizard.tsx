@@ -397,8 +397,8 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
   const addFiles = (files: File[]) => {
     if (!files || files.length === 0) return
     files.forEach((file: File, index: number) => {
-      if (file.size > 10 * 1024 * 1024) {
-        toast({ title: "File too large", description: `"${file.name}" exceeds 10MB limit.`, variant: "destructive" })
+      if (file.size > 5 * 1024 * 1024) {
+        toast({ title: "File too large", description: `"${file.name}" exceeds 5MB limit.`, variant: "destructive" })
         return
       }
       const fileId = `file-${Date.now()}-${index}`
@@ -1217,7 +1217,7 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
                       <p className="text-sm font-medium text-foreground">
                         {isDraggingDocs ? "Drop documents here to upload" : "Click to upload or drag & drop documents"}
                       </p>
-                      <p className="text-xs text-muted-foreground mt-1">PDF, DOCX, PNG, JPG, ZIP up to 10MB</p>
+                      <p className="text-xs text-muted-foreground mt-1">PDF, DOCX, PNG, JPG, ZIP up to 5MB</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-4">
                       {uploadedFiles.map(f => (

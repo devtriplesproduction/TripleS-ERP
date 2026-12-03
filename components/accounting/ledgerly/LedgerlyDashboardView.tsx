@@ -31,11 +31,12 @@ import type { PaymentMethod } from '@/types/accounting'
 interface LedgerlyDashboardViewProps {
   initialData: LedgerlyDashboardPayload
   userName?: string
+  hideHeader?: boolean
 }
 
 const RESET_CATEGORY = CONTENT_SERVICES[0] as string
 
-export function LedgerlyDashboardView({ initialData, userName }: LedgerlyDashboardViewProps) {
+export function LedgerlyDashboardView({ initialData, userName, hideHeader = false }: LedgerlyDashboardViewProps) {
   const [payload, setPayload] = useState<LedgerlyDashboardPayload>(initialData)
   const [isAddTransactionOpen, setIsAddTransactionOpen] = useState(false)
   const [greeting, setGreeting] = useState('')
@@ -147,21 +148,30 @@ export function LedgerlyDashboardView({ initialData, userName }: LedgerlyDashboa
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={greeting ? `${greeting}, ${userName || 'Founder'}.` : 'Accounting Dashboard'}
-        subtitle={
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <CalendarIcon className="h-3.5 w-3.5 text-primary" />
-            <span>Today • {currentDate || '...'}</span>
-          </span>
-        }
-        actions={
+      {hideHeader ? (
+        <div className="flex justify-end">
           <Button type="button" onClick={() => setIsAddTransactionOpen(true)}>
             <Plus className="h-4 w-4" />
             Add Transaction
           </Button>
-        }
-      />
+        </div>
+      ) : (
+        <PageHeader
+          title={greeting ? `${greeting}, ${userName || 'Founder'}.` : 'Accounting Dashboard'}
+          subtitle={
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <CalendarIcon className="h-3.5 w-3.5 text-primary" />
+              <span>Today • {currentDate || '...'}</span>
+            </span>
+          }
+          actions={
+            <Button type="button" onClick={() => setIsAddTransactionOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Add Transaction
+            </Button>
+          }
+        />
+      )}
 
       <Dialog open={isAddTransactionOpen} onOpenChange={setIsAddTransactionOpen}>
         <DialogContent className="sm:max-w-[500px]">

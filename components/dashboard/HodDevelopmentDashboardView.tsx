@@ -78,12 +78,26 @@ const PROJECT_STATUS_STYLES: Record<string, string> = {
 
 export function HodDevelopmentDashboardView({
   user,
-  projects = [],
-  tasks = [],
+  projects: rawProjects = [],
+  tasks: rawTasks = [],
   employees = [],
   hideHeader = false,
 }: HodDevelopmentDashboardViewProps) {
   const router = useRouter()
+
+  // Strictly scope Developer Dashboard to Development department projects & their tasks
+  const projects = useMemo(
+    () => rawProjects.filter((p) => (p.department || '').trim().toLowerCase() === 'development'),
+    [rawProjects]
+  )
+
+  const tasks = useMemo(() => {
+    const devProjectIds = new Set(projects.map((p) => p.id))
+    return rawTasks.filter((t) => {
+      const pid = t.project_id || (t as any).project?.id
+      return Boolean(pid && devProjectIds.has(pid))
+    })
+  }, [rawTasks, projects])
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(null)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [workloadMember, setWorkloadMember] = useState<AssignableEmployee | null>(null)
@@ -596,7 +610,7 @@ export function HodDevelopmentDashboardView({
               <p className="text-xs text-muted-foreground">No development team members found.</p>
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[196px] overflow-y-auto pr-1">
               {teamWorkload.map((member) => (
                 <div
                   key={member.id}
@@ -670,7 +684,7 @@ export function HodDevelopmentDashboardView({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-[176px] overflow-y-auto pr-1">
               {leaderboard.map((entry) => (
                 <button
                   key={entry.id}
@@ -737,8 +751,8 @@ export function HodDevelopmentDashboardView({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
-              {tasksForReview.slice(0, 6).map((task) => {
+            <div className="space-y-2.5 max-h-[176px] overflow-y-auto pr-1">
+              {tasksForReview.map((task) => {
                 const firstAssignee = task.assignees?.[0]?.profile
                 const assigneeName = firstAssignee
                   ? `${firstAssignee.first_name || ''} ${firstAssignee.last_name || ''}`.trim()

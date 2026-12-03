@@ -13,6 +13,7 @@ import {
 import { canAccessAccounting } from '@/config/rbac'
 import { Project, Task } from '@/types/project-management'
 import { AccountingDashboardData } from '@/types/accounting'
+import type { LedgerlyDashboardPayload } from '@/lib/actions/ledgerly-accounting'
 import { PageHeader } from '@/components/PageHeader'
 import { DashboardAnnouncementReader } from '@/components/announcements/DashboardAnnouncementReader'
 import { DashboardMyTasks } from '@/components/dashboard/DashboardMyTasks'
@@ -41,10 +42,10 @@ const ContentManagementView = dynamic(
   }
 )
 
-const AccountingDashboardView = dynamic(
+const LedgerlyDashboardView = dynamic(
   () =>
-    import('@/components/accounting/AccountingDashboardView').then(
-      (mod) => mod.AccountingDashboardView
+    import('@/components/accounting/ledgerly/LedgerlyDashboardView').then(
+      (mod) => mod.LedgerlyDashboardView
     ),
   {
     loading: () => (
@@ -59,6 +60,15 @@ const AccountingDashboardView = dynamic(
     ),
   }
 )
+
+const EMPTY_LEDGERLY_ACCOUNTING_DATA: LedgerlyDashboardPayload = {
+  financials: { revenue: 0, expenses: 0, netProfit: 0, margin: 0 },
+  performanceTrend: [],
+  receivables: [],
+  payables: [],
+  recentTransactions: [],
+  clients: [],
+}
 import { Client } from '@/types/project-management'
 import { ContentItem, ContentType } from '@/types/content-management'
 import { AssignableEmployee } from '@/lib/actions/team'
@@ -92,6 +102,7 @@ interface UnifiedDashboardViewProps {
   todayTimeTracking?: DashboardTimeTrackingSummary[]
   topContributorData: any
   accountingData: AccountingDashboardData
+  ledgerlyAccountingData?: LedgerlyDashboardPayload
   clients?: Client[]
   existingClients: { id: string; name: string }[]
   contentItems?: ContentItem[]
@@ -129,6 +140,7 @@ export function UnifiedDashboardView({
   todayTimeTracking = [],
   topContributorData,
   accountingData,
+  ledgerlyAccountingData,
   clients = [],
   existingClients = [],
   contentItems = [],
@@ -335,9 +347,9 @@ export function UnifiedDashboardView({
       {/* 3. ACCOUNTING & FINANCIAL DASHBOARD */}
       {canAccessAccounting(user) && effectiveAllowedViews.includes('ACCOUNTING') && activeDashboardTab === 'ACCOUNTING' && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          <AccountingDashboardView
-            data={accountingData}
-            existingClients={existingClients}
+          <LedgerlyDashboardView
+            initialData={ledgerlyAccountingData || EMPTY_LEDGERLY_ACCOUNTING_DATA}
+            userName={displayName}
             hideHeader={isAdmin}
           />
         </div>

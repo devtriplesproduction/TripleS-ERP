@@ -32,8 +32,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatCurrency, cn, formatDateReadable } from '@/lib/utils'
-import { ExpenseModal } from '@/components/accounting/ExpenseModal'
-import { IncomeModal } from '@/components/accounting/IncomeModal'
+import { ProjectExpenseDialog } from '@/components/accounting/ledgerly/ProjectExpenseDialog'
+import { ProjectIncomeDialog } from '@/components/accounting/ledgerly/ProjectIncomeDialog'
 import {
   TrendingUp,
   TrendingDown,
@@ -250,53 +250,58 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
       )}
 
       {/* 2. FINANCIAL KPI CARDS GRID */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {/* Allocated Budget */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Allocated Budget</span>
-              <Layers className="w-4 h-4 text-primary" />
+              <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                <Layers className="w-3.5 h-3.5 text-primary" />
+              </div>
             </div>
             <div className="text-xl font-bold font-mono text-foreground tracking-tight">
               {formatCurrency(allocated, 0)}
             </div>
-            <p className="text-[11px] text-muted-foreground">Baseline approved contract</p>
           </CardContent>
         </Card>
 
         {/* Actual Expenses */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Actual Expenses</span>
-              <ArrowUpRight className="w-4 h-4 text-red-500" />
+              <div className="w-7 h-7 rounded-lg bg-red-500/10 flex items-center justify-center shrink-0">
+                <ArrowUpRight className="w-3.5 h-3.5 text-red-500" />
+              </div>
             </div>
-            <div className="text-xl font-bold font-mono text-foreground tracking-tight">
-              {formatCurrency(totalExp, 0)}
-            </div>
-            <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-all',
-                  utilizationPct >= 100 ? 'bg-destructive' : utilizationPct >= 80 ? 'bg-amber-500' : 'bg-primary'
-                )}
-                style={{ width: `${Math.min(100, utilizationPct)}%` }}
-              />
+            <div className="space-y-1.5">
+              <div className="text-xl font-bold font-mono text-foreground tracking-tight">
+                {formatCurrency(totalExp, 0)}
+              </div>
+              <div className="w-full bg-muted/60 h-1.5 rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all',
+                    utilizationPct >= 100 ? 'bg-destructive' : utilizationPct >= 80 ? 'bg-amber-500' : 'bg-primary'
+                  )}
+                  style={{ width: `${Math.min(100, utilizationPct)}%` }}
+                />
+              </div>
             </div>
           </CardContent>
         </Card>
 
         {/* Budget Remaining */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Budget Remaining</span>
               <Badge
                 variant="outline"
                 className={cn(
-                  'text-[10px] px-1.5 py-0 font-bold',
-                  remainingBudget >= 0 ? 'text-emerald-500 border-emerald-500/30' : 'text-destructive border-destructive/30'
+                  'text-[10px] px-2 py-0.5 font-semibold shrink-0',
+                  remainingBudget >= 0 ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30' : 'bg-destructive/10 text-destructive border-destructive/30'
                 )}
               >
                 {utilizationPct}% Used
@@ -310,61 +315,63 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
             >
               {formatCurrency(remainingBudget, 0)}
             </div>
-            <p className="text-[11px] text-muted-foreground">Available spend quota</p>
           </CardContent>
         </Card>
 
         {/* Total Invoiced */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Total Invoiced</span>
-              <Receipt className="w-4 h-4 text-blue-500" />
+              <div className="w-7 h-7 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
+                <Receipt className="w-3.5 h-3.5 text-blue-500" />
+              </div>
             </div>
             <div className="text-xl font-bold font-mono text-foreground tracking-tight">
               {formatCurrency(summary?.total_invoiced || 0, 0)}
             </div>
-            <p className="text-[11px] text-muted-foreground">{income.length} billing claims</p>
           </CardContent>
         </Card>
 
         {/* Total Received */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Revenue Received</span>
-              <ArrowDownLeft className="w-4 h-4 text-emerald-500" />
+              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
+                <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-500" />
+              </div>
             </div>
             <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 tracking-tight">
               {formatCurrency(summary?.total_received || 0, 0)}
             </div>
-            <p className="text-[11px] text-muted-foreground">Cleared into bank accounts</p>
           </CardContent>
         </Card>
 
         {/* Outstanding Receivable */}
-        <Card className="border-border bg-card shadow-xs">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Outstanding Due</span>
-              <Clock className="w-4 h-4 text-amber-500" />
+              <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
+                <Clock className="w-3.5 h-3.5 text-amber-500" />
+              </div>
             </div>
             <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 tracking-tight">
               {formatCurrency(summary?.outstanding_receivable || 0, 0)}
             </div>
-            <p className="text-[11px] text-muted-foreground">Pending client collection</p>
           </CardContent>
         </Card>
 
         {/* Net Profit & Margin % */}
-        <Card className="border-border bg-card shadow-xs sm:col-span-2">
-          <CardContent className="p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold">
+        <Card className="border-border bg-card shadow-xs py-0 sm:col-span-2">
+          <CardContent className="px-4 py-3.5 h-full flex flex-col justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
               <span>Project Net Profit & Operating Margin</span>
               <Badge
                 variant="outline"
                 className={cn(
-                  'text-[10px] font-bold px-2 py-0 border',
+                  'text-[10px] font-semibold px-2 py-0.5 border shrink-0',
                   (summary?.net_profit || 0) >= 0
                     ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
                     : 'bg-destructive/10 text-destructive border-destructive/30'
@@ -375,16 +382,12 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
             </div>
             <div
               className={cn(
-                'text-2xl font-bold font-mono tracking-tight',
+                'text-xl sm:text-2xl font-bold font-mono tracking-tight',
                 (summary?.net_profit || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
               )}
             >
               {formatCurrency(summary?.net_profit || 0, 0)}
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Revenue Received ({formatCurrency(summary?.total_received || 0, 0)}) less Direct Project Expenses (
-              {formatCurrency(totalExp, 0)})
-            </p>
           </CardContent>
         </Card>
       </div>
@@ -450,43 +453,52 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
 
       {/* 4. TABS FOR TRANSACTIONS & MILESTONES */}
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-3">
-          {/* Sub-Tabs */}
-          <div className="flex items-center gap-2">
-            <Button
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          {/* Sub-Tabs Segmented Control */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+            <button
               type="button"
-              variant={activeSubTab === 'expenses' ? 'default' : 'outline'}
-              size="sm"
               onClick={() => setActiveSubTab('expenses')}
-              className="rounded-lg h-9 px-3.5 text-xs font-semibold"
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                activeSubTab === 'expenses'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
-              <ArrowUpRight className="w-3.5 h-3.5 mr-1 text-red-400" />
-              Project Expenses ({expenses.length})
-            </Button>
-            <Button
+              <ArrowUpRight className="w-3.5 h-3.5 text-red-400" />
+              Expenses ({expenses.length})
+            </button>
+            <button
               type="button"
-              variant={activeSubTab === 'income' ? 'default' : 'outline'}
-              size="sm"
               onClick={() => setActiveSubTab('income')}
-              className="rounded-lg h-9 px-3.5 text-xs font-semibold"
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                activeSubTab === 'income'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
-              <ArrowDownLeft className="w-3.5 h-3.5 mr-1 text-emerald-400" />
-              Project Invoices & Revenue ({income.length})
-            </Button>
-            <Button
+              <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-400" />
+              Income ({income.length})
+            </button>
+            <button
               type="button"
-              variant={activeSubTab === 'milestones' ? 'default' : 'outline'}
-              size="sm"
               onClick={() => setActiveSubTab('milestones')}
-              className="rounded-lg h-9 px-3.5 text-xs font-semibold"
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
+                activeSubTab === 'milestones'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
-              <Milestone className="w-3.5 h-3.5 mr-1 text-blue-400" />
-              Milestone Billing ({milestonesWithBilling.length})
-            </Button>
+              <Milestone className="w-3.5 h-3.5 text-blue-400" />
+              Milestones ({milestonesWithBilling.length})
+            </button>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto">
             {activeSubTab !== 'milestones' && (
               <Input
                 placeholder={`Search ${activeSubTab}...`}
@@ -503,7 +515,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
                 setExpenseToEdit(null)
                 setIsExpenseModalOpen(true)
               }}
-              className="rounded-lg h-9 text-xs font-semibold text-red-500 border-red-500/30 hover:bg-red-500/10"
+              className="rounded-lg h-9 px-3 text-xs font-semibold text-red-500 border-red-500/30 hover:bg-red-500/10 shrink-0"
             >
               <Plus className="w-3.5 h-3.5 mr-1" /> Add Expense
             </Button>
@@ -515,7 +527,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
                 setIncomeToEdit(null)
                 setIsIncomeModalOpen(true)
               }}
-              className="rounded-lg h-9 text-xs font-semibold text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/10"
+              className="rounded-lg h-9 px-3 text-xs font-semibold text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/10 shrink-0"
             >
               <Plus className="w-3.5 h-3.5 mr-1" /> Add Income
             </Button>
@@ -524,7 +536,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
 
         {/* TAB 1: EXPENSES TABLE */}
         {activeSubTab === 'expenses' && (
-          <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
+          <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden py-0">
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
@@ -592,7 +604,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
 
         {/* TAB 2: INCOME TABLE */}
         {activeSubTab === 'income' && (
-          <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
+          <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden py-0">
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
@@ -658,7 +670,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
 
         {/* TAB 3: MILESTONE BILLING LINKAGE */}
         {activeSubTab === 'milestones' && (
-          <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
+          <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden py-0">
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
@@ -739,7 +751,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
 
       {/* MODALS */}
       {isExpenseModalOpen && (
-        <ExpenseModal
+        <ProjectExpenseDialog
           isOpen={isExpenseModalOpen}
           onClose={() => {
             setIsExpenseModalOpen(false)
@@ -748,14 +760,14 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
           onSuccess={() => {
             loadFinancialData()
           }}
+          projectId={project.id}
+          projectName={project.name}
           expenseToEdit={expenseToEdit}
-          bankAccounts={bankAccounts}
-          initialProjectId={project.id}
         />
       )}
 
       {isIncomeModalOpen && (
-        <IncomeModal
+        <ProjectIncomeDialog
           isOpen={isIncomeModalOpen}
           onClose={() => {
             setIsIncomeModalOpen(false)
@@ -764,9 +776,12 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
           onSuccess={() => {
             loadFinancialData()
           }}
+          projectId={project.id}
+          projectName={project.name}
+          clientId={project.client_id}
+          clientName={project.client_name}
+          defaultService={project.services?.[0]}
           incomeToEdit={incomeToEdit}
-          bankAccounts={bankAccounts}
-          initialProjectId={project.id}
         />
       )}
     </div>

@@ -267,8 +267,8 @@ export function ProjectFilesTab({
         isUploading={uploading}
         isLoading={loading}
         accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg,.webp,.zip"
-        maxSizeBytes={50 * 1024 * 1024}
-        maxSizeLabel="50MB"
+        maxSizeBytes={5 * 1024 * 1024}
+        maxSizeLabel="5MB"
         canUpload={canUpload}
         canDelete={canDelete}
         uploadButtonText="Upload File"

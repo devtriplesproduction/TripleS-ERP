@@ -576,8 +576,8 @@ export function EmployeeDetailsClient({
       const newDocs: any[] = []
 
       for (const file of files) {
-        if (file.size > 10 * 1024 * 1024) {
-          throw new Error(`"${file.name}" exceeds the 10MB file size limit.`)
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error(`"${file.name}" exceeds the 5MB file size limit.`)
         }
 
         const formData = new FormData()
@@ -713,8 +713,8 @@ export function EmployeeDetailsClient({
         : { ...targetDoc }
 
       if (file) {
-        if (file.size > 10 * 1024 * 1024) {
-          throw new Error(`"${file.name}" exceeds the 10MB file size limit.`)
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error(`"${file.name}" exceeds the 5MB file size limit.`)
         }
         const formData = new FormData()
         formData.append('file', file)
@@ -1610,43 +1610,6 @@ export function EmployeeDetailsClient({
                     <Briefcase className="w-4 h-4 text-purple-500 dark:text-purple-400" />
                     <h4 className="font-semibold text-sm">Employment Details</h4>
                   </div>
-                  {isAdminOrHr && !isEditingProfessional && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setIsEditingProfessional(true)}
-                      className="h-8 px-3 rounded-xl border-border/60 hover:bg-muted/60 text-xs font-medium gap-1.5 cursor-pointer"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                      Edit Details
-                    </Button>
-                  )}
-                  {isAdminOrHr && isEditingProfessional && (
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleCancelProfessional}
-                        disabled={isSavingProfessional}
-                        className="h-8 px-3 rounded-full text-xs hover:bg-muted/50 cursor-pointer"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={handleSaveProfessional}
-                        disabled={isSavingProfessional}
-                        className="h-8 px-3.5 rounded-full bg-foreground text-background hover:bg-foreground/90 text-xs font-medium cursor-pointer"
-                      >
-                        {isSavingProfessional ? (
-                          <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                        )}
-                        Save
-                      </Button>
-                    </div>
-                  )}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {renderEditableCard(<Hash className="w-4 h-4 text-muted-foreground" />, 'Employee ID', professionalForm.employee_id_number, isEditingProfessional, 'employee_id_number', professionalForm, setProfessionalForm, 'text', 'purple')}
@@ -1660,8 +1623,8 @@ export function EmployeeDetailsClient({
                       <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider leading-none mb-0.5">Department</span>
                       {isEditingProfessional ? (
                         <Select
-                          value={professionalForm.department || undefined}
-                          onValueChange={v => setProfessionalForm(p => ({ ...p, department: v as string, division: '', designation: '' }))}
+                          value={professionalForm.department || ''}
+                          onValueChange={v => setProfessionalForm(p => ({ ...p, department: (v || '') as string, division: '', designation: '' }))}
                         >
                           <SelectTrigger className="h-8 bg-transparent border-border text-xs"><SelectValue placeholder="Select Department" /></SelectTrigger>
                           <SelectContent>
@@ -1684,8 +1647,8 @@ export function EmployeeDetailsClient({
                       <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider leading-none mb-0.5">Division</span>
                       {isEditingProfessional ? (
                         <Select
-                          value={professionalForm.division || undefined}
-                          onValueChange={v => setProfessionalForm(p => ({ ...p, division: v as string, designation: '' }))}
+                          value={professionalForm.division || ''}
+                          onValueChange={v => setProfessionalForm(p => ({ ...p, division: (v || '') as string, designation: '' }))}
                           disabled={!professionalForm.department}
                         >
                           <SelectTrigger className="h-8 bg-transparent border-border text-xs"><SelectValue placeholder="Select Division" /></SelectTrigger>
@@ -1709,8 +1672,8 @@ export function EmployeeDetailsClient({
                       <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider leading-none mb-0.5">Designation</span>
                       {isEditingProfessional ? (
                         <Select
-                          value={professionalForm.designation || undefined}
-                          onValueChange={v => setProfessionalForm(p => ({ ...p, designation: v as string, job_title: v as string }))}
+                          value={professionalForm.designation || ''}
+                          onValueChange={v => setProfessionalForm(p => ({ ...p, designation: (v || '') as string, job_title: (v || '') as string }))}
                           disabled={!professionalForm.division}
                         >
                           <SelectTrigger className="h-8 bg-transparent border-border text-xs"><SelectValue placeholder="Select Designation" /></SelectTrigger>
@@ -1733,7 +1696,7 @@ export function EmployeeDetailsClient({
                       <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider leading-none mb-0.5">Employment Type</span>
                       {isEditingProfessional ? (
                         <Select
-                          value={professionalForm.employment_type || undefined}
+                          value={professionalForm.employment_type || ''}
                           onValueChange={async v => {
                             const nextType = (v || '') as string
                             setProfessionalForm(p => ({
@@ -1824,34 +1787,6 @@ export function EmployeeDetailsClient({
                   {renderEditableCard(<MapPin className="w-4 h-4" />, 'Work Location', professionalForm.work_location, isEditingProfessional, 'work_location', professionalForm, setProfessionalForm, 'text', 'amber')}
                 </div>
               </div>
-
-              {/* Bottom Actions if editing */}
-              {isAdminOrHr && isEditingProfessional && (
-                <div className="flex justify-end gap-2 pt-4 border-t border-border/20">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleCancelProfessional}
-                    disabled={isSavingProfessional}
-                    className="h-8 px-3 rounded-full text-xs hover:bg-muted/50 cursor-pointer"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleSaveProfessional}
-                    disabled={isSavingProfessional}
-                    className="h-8 px-3.5 rounded-full bg-foreground text-background hover:bg-foreground/90 text-xs font-medium cursor-pointer"
-                  >
-                    {isSavingProfessional ? (
-                      <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                    )}
-                    Save
-                  </Button>
-                </div>
-              )}
             </div>
           </div>
         </TabsContent>
@@ -1880,8 +1815,8 @@ export function EmployeeDetailsClient({
             onDelete={(_, idx) => handleDeleteDocument(idx)}
             isUploading={isUploadingDoc}
             accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip"
-            maxSizeBytes={10 * 1024 * 1024}
-            maxSizeLabel="10MB"
+            maxSizeBytes={5 * 1024 * 1024}
+            maxSizeLabel="5MB"
             uploadButtonText="Upload"
           />
         </TabsContent>

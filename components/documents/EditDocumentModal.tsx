@@ -89,8 +89,8 @@ export function EditDocumentModal({
   index,
   onSave,
   isSaving = false,
-  maxSizeBytes = 10 * 1024 * 1024,
-  maxSizeLabel = '10MB',
+  maxSizeBytes = 5 * 1024 * 1024,
+  maxSizeLabel = '5MB',
   accept = '.pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.zip',
 }: EditDocumentModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)

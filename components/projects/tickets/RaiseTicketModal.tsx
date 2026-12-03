@@ -100,8 +100,8 @@ export function RaiseTicketModal({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
-      if (file.size > 50 * 1024 * 1024) {
-        toast.error('File size cannot exceed 50MB')
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('File size cannot exceed 5MB')
         return
       }
       setSelectedFile(file)
@@ -327,7 +327,7 @@ export function RaiseTicketModal({
                     Click to select file or drag & drop
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">
-                    Images, PDF, Documents (Max 50MB)
+                    Images, PDF, Documents (Max 5MB)
                   </p>
                 </div>
                 <input

@@ -15,13 +15,16 @@ import {
   Laptop,
   Globe,
   Monitor,
-  Code2
+  Code2,
+  Users,
+  ChevronDown
 } from 'lucide-react'
 import type { ScreenshotItem } from '@/lib/actions/time-tracking'
 import { ScreenshotLightboxModal } from './ScreenshotLightboxModal'
 import { Pagination } from '@/components/ui/pagination'
 import { useUrlPagination } from '@/hooks/useUrlPagination'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -327,6 +330,20 @@ export function EmployeeScreenshotsGallery({
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [isIdleOnly, setIsIdleOnly] = useState<boolean>(false)
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc')
+  const [empDropdownOpen, setEmpDropdownOpen] = useState<boolean>(false)
+  const [empSearch, setEmpSearch] = useState<string>('')
+
+  const filteredAvailableEmployees = useMemo(() => {
+    if (!availableEmployees) return []
+    const q = empSearch.toLowerCase().trim()
+    if (!q) return availableEmployees
+    return availableEmployees.filter((e) => e.name.toLowerCase().includes(q))
+  }, [availableEmployees, empSearch])
+
+  const selectedEmployeeLabel = useMemo(() => {
+    if (!selectedEmployeeId || selectedEmployeeId === 'All') return 'All Users'
+    return availableEmployees?.find((e) => e.id === selectedEmployeeId)?.name || 'All Users'
+  }, [availableEmployees, selectedEmployeeId])
 
   // Selection state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -754,6 +771,97 @@ export function EmployeeScreenshotsGallery({
               className="h-8 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition-colors shadow-2xs"
             />
           </div>
+
+          {/* Searchable User Filter Dropdown */}
+          {availableEmployees && availableEmployees.length > 0 && onEmployeeChange && (
+            <Popover
+              open={empDropdownOpen}
+              onOpenChange={(open) => {
+                setEmpDropdownOpen(open)
+                if (!open) setEmpSearch('')
+              }}
+            >
+              <PopoverTrigger className="h-8 px-2.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground flex items-center gap-2 transition-colors shadow-2xs cursor-pointer max-w-[200px]">
+                <Users className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="truncate">{selectedEmployeeLabel}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0 ml-auto" />
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-64 p-2 gap-2 rounded-xl border border-border bg-card shadow-lg z-[140]">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search user..."
+                    value={empSearch}
+                    onChange={(e) => setEmpSearch(e.target.value)}
+                    autoFocus
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-border bg-muted/30 text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground/40 transition-colors"
+                  />
+                </div>
+                <div className="space-y-0.5 max-h-60 overflow-y-auto pr-0.5">
+                  {(!empSearch.trim() || 'all users'.includes(empSearch.toLowerCase().trim())) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onEmployeeChange('All')
+                        setCurrentPage(1)
+                        setSelectedIds(new Set())
+                        setEmpDropdownOpen(false)
+                        setEmpSearch('')
+                      }}
+                      className={cn(
+                        "w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-left rounded-lg transition-colors cursor-pointer",
+                        (!selectedEmployeeId || selectedEmployeeId === 'All')
+                          ? "bg-accent text-accent-foreground font-semibold"
+                          : "text-foreground hover:bg-muted/60"
+                      )}
+                    >
+                      <span>All Users</span>
+                      <Check className={cn("h-3.5 w-3.5 shrink-0", (!selectedEmployeeId || selectedEmployeeId === 'All') ? "opacity-100" : "opacity-0")} />
+                    </button>
+                  )}
+                  {filteredAvailableEmployees.length > 0 ? (
+                    filteredAvailableEmployees.map((emp) => {
+                      const isSelected = emp.id === selectedEmployeeId
+                      return (
+                        <button
+                          key={emp.id}
+                          type="button"
+                          onClick={() => {
+                            onEmployeeChange(emp.id)
+                            setCurrentPage(1)
+                            setSelectedIds(new Set())
+                            setEmpDropdownOpen(false)
+                            setEmpSearch('')
+                          }}
+                          className={cn(
+                            "w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-left rounded-lg transition-colors cursor-pointer",
+                            isSelected
+                              ? "bg-accent text-accent-foreground font-semibold"
+                              : "text-foreground hover:bg-muted/60"
+                          )}
+                        >
+                          <span className="truncate">{emp.name}</span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {typeof emp.count === 'number' && (
+                              <span className="text-[10px] text-muted-foreground tabular-nums">
+                                {emp.count}
+                              </span>
+                            )}
+                            <Check className={cn("h-3.5 w-3.5 shrink-0", isSelected ? "opacity-100" : "opacity-0")} />
+                          </div>
+                        </button>
+                      )
+                    })
+                  ) : (
+                    <div className="py-4 text-center text-xs text-muted-foreground">
+                      No users found
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
 
           {/* Idle Screenshots Toggle Switch */}
           <div className="flex items-center gap-2">

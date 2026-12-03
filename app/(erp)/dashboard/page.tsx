@@ -13,6 +13,7 @@ import { getMyTasks, getTasks } from '@/lib/actions/tasks'
 import { getMyProjects, getProjects } from '@/lib/actions/projects'
 import { getTopContributorData } from '@/lib/actions/top-contributor'
 import { getAccountingDashboardData } from '@/lib/actions/accounting'
+import { getLedgerlyDashboardPayloadAction } from '@/lib/actions/ledgerly-accounting'
 import { getClients } from '@/lib/actions/clients'
 import { getAssignableEmployees } from '@/lib/actions/team'
 import { getAllEODs, getEODHistory, getEODStreak } from '@/lib/actions/eod'
@@ -85,6 +86,7 @@ export default async function DashboardPage({
     myEodHistoryRes,
     myEodStreakRes,
     todayTimeTrackingRes,
+    ledgerlyAccountingRes,
   ] = await Promise.all([
     canFetchDeveloper ? getDashboardAnnouncements() : Promise.resolve({ announcements: [] }),
     canFetchDeveloper ? getMyTasks() : Promise.resolve({ success: false, data: null }),
@@ -120,6 +122,9 @@ export default async function DashboardPage({
     canFetchDeveloper && isAdmin
       ? getTimeTrackingDashboardData({ date: todayIST }).catch(() => ({ success: false, employees: [] }))
       : Promise.resolve({ success: false, employees: [] }),
+    canFetchAccounting
+      ? getLedgerlyDashboardPayloadAction().catch(() => ({ success: false, data: undefined }))
+      : Promise.resolve({ success: false, data: undefined }),
   ])
 
   const { announcements } = announcementsRes
@@ -133,6 +138,16 @@ export default async function DashboardPage({
   const clients = clientsRes?.data || []
 
   const accountingData = canFetchAccounting && accountingRes?.data ? accountingRes.data : EMPTY_ACCOUNTING_DATA
+  const ledgerlyAccountingData = canFetchAccounting && ledgerlyAccountingRes?.data
+    ? ledgerlyAccountingRes.data
+    : {
+        financials: { revenue: 0, expenses: 0, netProfit: 0, margin: 0 },
+        performanceTrend: [],
+        receivables: [],
+        payables: [],
+        recentTransactions: [],
+        clients: [],
+      }
 
   const existingClients = clients.map((c: any) => ({
     id: c.id,
@@ -164,6 +179,7 @@ export default async function DashboardPage({
       todayTimeTracking={todayTimeTracking}
       topContributorData={topContributorData}
       accountingData={accountingData}
+      ledgerlyAccountingData={ledgerlyAccountingData}
       clients={clients}
       existingClients={existingClients}
       contentItems={contentItemsRes?.data || []}

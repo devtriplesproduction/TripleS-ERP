@@ -110,15 +110,39 @@ export function AdminDashboardView({
     return source.map((p) => ({ id: p.id, name: p.name }))
   }, [allProjects, myProjects])
 
+  const projectDeptById = useMemo(() => {
+    const map = new Map<string, string>()
+    const source = allProjects.length > 0 ? allProjects : myProjects
+    for (const p of source) {
+      if (p.id && p.department) {
+        map.set(p.id, p.department.trim().toLowerCase())
+      }
+    }
+    return map
+  }, [allProjects, myProjects])
+
+  const isContentTask = (task: Task) => {
+    const pid = task.project_id || (task as any).project?.id
+    const dept =
+      (pid ? projectDeptById.get(pid) : undefined) ||
+      ((task as any).project?.department || '').trim().toLowerCase()
+    return dept.includes('content') || dept.includes('marketing')
+  }
+
   const tasksForReview = useMemo(
-    () => allTasks.filter((t) => t.status === 'IN_REVIEW'),
-    [allTasks]
+    () => allTasks.filter((t) => t.status === 'IN_REVIEW' && !isContentTask(t)),
+    [allTasks, projectDeptById]
+  )
+  const contentTasksForReview = useMemo(
+    () => allTasks.filter((t) => t.status === 'IN_REVIEW' && isContentTask(t)),
+    [allTasks, projectDeptById]
   )
   const contentItemsForReview = useMemo(
     () => contentItems.filter((c) => (c.status || '').trim().toLowerCase() === 'in review'),
     [contentItems]
   )
-  const totalReviewCount = tasksForReview.length + contentItemsForReview.length
+  const totalReviewCount =
+    tasksForReview.length + contentTasksForReview.length + contentItemsForReview.length
 
   const employeeById = useMemo(() => {
     const map = new Map<string, AssignableEmployee>()
@@ -305,13 +329,21 @@ export function AdminDashboardView({
             p.members?.some((m) => m.user_id === member.id)
         ).length
 
-        const devTaskCount = allTasks.filter((t) =>
-          t.assignees?.some((a) => (a.user_id || a.profile?.id) === member.id)
+        const devTaskCount = allTasks.filter(
+          (t) =>
+            !isContentTask(t) &&
+            t.assignees?.some((a) => (a.user_id || a.profile?.id) === member.id)
         ).length
 
-        const contentTaskCount = contentItems.filter(
-          (c) => (c.assigned_to_id || c.owner_id) === member.id
+        const contentBoardTaskCount = allTasks.filter(
+          (t) =>
+            isContentTask(t) &&
+            t.assignees?.some((a) => (a.user_id || a.profile?.id) === member.id)
         ).length
+
+        const contentTaskCount =
+          contentBoardTaskCount +
+          contentItems.filter((c) => (c.assigned_to_id || c.owner_id) === member.id).length
 
         const taskCount = devTaskCount + contentTaskCount
         const deptLower = (member.department || '').toLowerCase()
@@ -700,7 +732,7 @@ export function AdminDashboardView({
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Content ({contentItemsForReview.length})
+                      Content ({contentTasksForReview.length + contentItemsForReview.length})
                     </span>
                     <Link
                       href="/dashboard?view=content"
@@ -710,7 +742,7 @@ export function AdminDashboardView({
                     </Link>
                   </div>
 
-                  {contentItemsForReview.length === 0 ? (
+                  {contentTasksForReview.length === 0 && contentItemsForReview.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-border py-5 text-center">
                       <p className="text-xs text-muted-foreground">
                         No content items awaiting review.
@@ -718,6 +750,50 @@ export function AdminDashboardView({
                     </div>
                   ) : (
                     <div className="space-y-2">
+                      {contentTasksForReview.map((task) => {
+                        const firstAssignee = task.assignees?.[0]?.profile
+                        const assigneeName = firstAssignee
+                          ? `${firstAssignee.first_name || ''} ${firstAssignee.last_name || ''}`.trim()
+                          : 'Unassigned'
+                        const rawPhoto = (firstAssignee as any)?.profile_photo
+                        const photoUrl = rawPhoto ? getProfilePhotoUrl(rawPhoto) : null
+
+                        return (
+                          <div
+                            key={task.id}
+                            className="rounded-xl border border-border bg-card-nested/50 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Avatar className="h-7 w-7 rounded-lg shrink-0 border border-border">
+                                {photoUrl && (
+                                  <AvatarImage src={photoUrl} alt={assigneeName} className="object-cover" />
+                                )}
+                                <AvatarFallback className="rounded-lg text-[10px] font-semibold bg-secondary text-foreground">
+                                  {getInitials(assigneeName)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">
+                                  {task.title}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  Content · {assigneeName}
+                                </p>
+                              </div>
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedTask(task)}
+                              className="h-7 px-3 rounded-lg text-xs font-semibold shrink-0"
+                            >
+                              Review
+                            </Button>
+                          </div>
+                        )
+                      })}
                       {contentItemsForReview.map((item) => {
                         const memberId = item.assigned_to_id || item.owner_id
                         const member = memberId ? employeeById.get(memberId) : undefined

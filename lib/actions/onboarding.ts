@@ -625,8 +625,8 @@ export async function uploadEmployeeFileAction(formData: FormData) {
     const file = formData.get('file') as File
     if (!file) return { success: false, error: 'No file provided' }
 
-    if (file.size > 10 * 1024 * 1024) {
-      return { success: false, error: 'File size exceeds 10MB limit' }
+    if (file.size > 5 * 1024 * 1024) {
+      return { success: false, error: 'File size exceeds 5MB limit' }
     }
 
     const fileExt = file.name.split('.').pop()

@@ -2936,11 +2936,11 @@ export async function uploadAccountingAttachmentAction(formData: FormData): Prom
       return { success: false, error: 'Invalid file MIME type. Only PDF, PNG, and JPG/JPEG files are allowed.' }
     }
 
-    // File size validation: 10MB
-    const MAX_SIZE = 10 * 1024 * 1024 // 10MB
+    // File size validation: 5MB
+    const MAX_SIZE = 5 * 1024 * 1024 // 5MB
     if (file.size > MAX_SIZE) {
       const sizeMb = (file.size / (1024 * 1024)).toFixed(2)
-      return { success: false, error: `File size exceeds 10MB limit (selected: ${sizeMb} MB).` }
+      return { success: false, error: `File size exceeds 5MB limit (selected: ${sizeMb} MB).` }
     }
 
     const sanitizedBase = originalName
