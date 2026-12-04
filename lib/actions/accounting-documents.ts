@@ -12,6 +12,11 @@ import {
   calculateDocumentTotals,
   roundPaise,
 } from '@/lib/utils/gst-calculator'
+import {
+  ACCOUNTING_STORE_PATH,
+  readAccountingStoreRaw,
+  writeAccountingStoreRaw,
+} from '@/lib/utils/accounting-store'
 import type {
   AccountingDocumentType,
   Quotation,
@@ -50,25 +55,15 @@ import {
 import type { ProjectMilestoneConfig } from '@/types/project-management'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting';
 
-const STORE_PATH = path.join(process.cwd(), 'scratch', 'accounting_store.json')
+const STORE_PATH = ACCOUNTING_STORE_PATH
 
 function readStoreFile(): any {
-  try {
-    if (!fs.existsSync(STORE_PATH)) return {}
-    const raw = fs.readFileSync(STORE_PATH, 'utf-8')
-    return JSON.parse(raw)
-  } catch (err) {
-    console.error('[AccountingDocumentsStore] Read error:', err)
-    return {}
-  }
+  const parsed = readAccountingStoreRaw<any>(STORE_PATH)
+  return parsed ?? {}
 }
 
 function writeStoreFile(store: any): void {
-  try {
-    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf-8')
-  } catch (err) {
-    console.error('[AccountingDocumentsStore] Write error:', err)
-  }
+  writeAccountingStoreRaw(store, STORE_PATH, true)
 }
 
 /**
@@ -182,33 +177,35 @@ export async function getQuotations(filters?: {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
 
-    // 1. Try Supabase
-    try {
-      const admin = await createAdminClient()
-      if (admin) {
-        let query = admin
-          .from('accounting_quotations')
-          .select('*, items:accounting_quotation_items(*)')
-          .order('created_at', { ascending: false })
+    // 1. Try Supabase only when fallback store is explicitly disabled
+    if (process.env.USE_ACCOUNTING_FALLBACK_STORE === 'false') {
+      try {
+        const admin = await createAdminClient()
+        if (admin) {
+          let query = admin
+            .from('accounting_quotations')
+            .select('*, items:accounting_quotation_items(*)')
+            .order('created_at', { ascending: false })
 
-        if (filters?.status) query = query.eq('status', filters.status)
-        if (filters?.clientId) query = query.eq('client_id', filters.clientId)
-        if (filters?.projectId) query = query.eq('project_id', filters.projectId)
+          if (filters?.status) query = query.eq('status', filters.status)
+          if (filters?.clientId) query = query.eq('client_id', filters.clientId)
+          if (filters?.projectId) query = query.eq('project_id', filters.projectId)
 
-        const { data, error } = await query
-        if (!error && data) {
-          let list = data as unknown as Quotation[]
-          if (filters?.search) {
-            const q = filters.search.toLowerCase()
-            list = list.filter((item) =>
-              item.quotation_number.toLowerCase().includes(q) ||
-              item.client_name.toLowerCase().includes(q)
-            )
+          const { data, error } = await query
+          if (!error && data) {
+            let list = data as unknown as Quotation[]
+            if (filters?.search) {
+              const q = filters.search.toLowerCase()
+              list = list.filter((item) =>
+                item.quotation_number.toLowerCase().includes(q) ||
+                item.client_name.toLowerCase().includes(q)
+              )
+            }
+            return { success: true, data: list }
           }
-          return { success: true, data: list }
         }
-      }
-    } catch { }
+      } catch { }
+    }
 
     // 2. Fallback to local store
     const store = readStoreFile()
@@ -1100,15 +1097,22 @@ export async function issueInvoiceAction(id: string): Promise<AccountingActionRe
 
     const journalEntryId = jeRes.success && jeRes.data ? jeRes.data.id : null
 
-    invoice.invoice_number = invoiceNumber
-    invoice.status = 'ISSUED'
-    invoice.journal_entry_id = journalEntryId
-    invoice.updated_at = new Date().toISOString()
+    // Re-read fresh store so documentSeries & journalEntries written above are preserved
+    const freshStore = readStoreFile()
+    const freshInvoice = (freshStore.invoices || []).find((inv: Invoice) => inv.id === id)
+    if (!freshInvoice) {
+      return { success: false, error: 'Invoice not found' }
+    }
 
-    writeStoreFile(store)
+    freshInvoice.invoice_number = invoiceNumber
+    freshInvoice.status = 'ISSUED'
+    freshInvoice.journal_entry_id = journalEntryId
+    freshInvoice.updated_at = new Date().toISOString()
+
+    writeStoreFile(freshStore)
     safeRevalidatePaths()
 
-    return { success: true, data: invoice }
+    return { success: true, data: freshInvoice }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to issue invoice' }
   }
@@ -1169,14 +1173,21 @@ export async function cancelInvoiceAction(
       }
     }
 
-    invoice.status = 'CANCELLED'
-    invoice.notes = invoice.notes ? `${invoice.notes}\nCancelled: ${reason}` : `Cancelled: ${reason}`
-    invoice.updated_at = new Date().toISOString()
+    // Re-read fresh store so reversing journal entry written above is preserved
+    const freshStore = readStoreFile()
+    const freshInvoice = (freshStore.invoices || []).find((inv: Invoice) => inv.id === id)
+    if (!freshInvoice) {
+      return { success: false, error: 'Invoice not found' }
+    }
 
-    writeStoreFile(store)
+    freshInvoice.status = 'CANCELLED'
+    freshInvoice.notes = freshInvoice.notes ? `${freshInvoice.notes}\nCancelled: ${reason}` : `Cancelled: ${reason}`
+    freshInvoice.updated_at = new Date().toISOString()
+
+    writeStoreFile(freshStore)
     safeRevalidatePaths()
 
-    return { success: true, data: invoice }
+    return { success: true, data: freshInvoice }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to cancel invoice' }
   }
@@ -1519,12 +1530,30 @@ export async function recordReceiptAction(input: RecordReceiptInput): Promise<Ac
 
     const journalEntryId = jeRes.success && jeRes.data ? jeRes.data.id : null
 
+    // Re-read fresh store so documentSeries & journalEntries written above are preserved
+    const freshStore = readStoreFile()
+    if (!freshStore.invoices) freshStore.invoices = []
+    if (!freshStore.receipts) freshStore.receipts = []
+    if (!freshStore.income) freshStore.income = []
+
+    // Apply invoice allocation updates to freshStore
+    for (const alloc of allocations) {
+      const freshInv = freshStore.invoices.find((inv: Invoice) => inv.id === alloc.invoice_id)
+      if (freshInv) {
+        freshInv.amount_paid = roundPaise(freshInv.amount_paid + alloc.allocated_amount)
+        freshInv.tds_deducted = roundPaise(freshInv.tds_deducted + alloc.tds_allocated)
+        freshInv.amount_due = roundPaise(Math.max(0, freshInv.grand_total - freshInv.amount_paid - freshInv.tds_deducted))
+        freshInv.status = freshInv.amount_due <= 0 ? 'PAID' : 'PARTIALLY_PAID'
+        freshInv.updated_at = new Date().toISOString()
+      }
+    }
+
     // Create linked accounting_income record so bank reconciliation catches this inflow
     const primaryInvoiceId = allocations[0]?.invoice_id || null
-    const primaryInvoice = primaryInvoiceId ? store.invoices.find((i: Invoice) => i.id === primaryInvoiceId) : null
+    const primaryInvoice = primaryInvoiceId ? freshStore.invoices.find((i: Invoice) => i.id === primaryInvoiceId) : null
     const incomeId = `inc-rcp-${Date.now()}`
 
-    store.income.unshift({
+    freshStore.income.unshift({
       id: incomeId,
       income_number: `INC-${receiptNumber}`,
       income_date: receiptDate,
@@ -1589,8 +1618,8 @@ export async function recordReceiptAction(input: RecordReceiptInput): Promise<Ac
       allocations,
     }
 
-    store.receipts.unshift(receipt)
-    writeStoreFile(store)
+    freshStore.receipts.unshift(receipt)
+    writeStoreFile(freshStore)
     safeRevalidatePaths()
 
     return { success: true, data: receipt }
@@ -1759,18 +1788,23 @@ export async function createCreditNoteAction(input: CreateCreditNoteInput): Prom
       created_at: new Date().toISOString(),
     }
 
-    if (!store.creditNotes) store.creditNotes = []
-    store.creditNotes.unshift(creditNote)
+    // Re-read fresh store so documentSeries & journalEntries written above are preserved
+    const freshStore = readStoreFile()
+    if (!freshStore.creditNotes) freshStore.creditNotes = []
+    freshStore.creditNotes.unshift(creditNote)
 
-    // Mark invoice as CREDIT_NOTED if full reversal
-    if (totalAmount >= inv.amount_due) {
-      inv.status = 'CREDIT_NOTED'
-      inv.amount_due = 0
-    } else {
-      inv.amount_due = roundPaise(inv.amount_due - totalAmount)
+    const freshInv = (freshStore.invoices || []).find((i: Invoice) => i.id === inv.id)
+    if (freshInv) {
+      // Mark invoice as CREDIT_NOTED if full reversal
+      if (totalAmount >= freshInv.amount_due) {
+        freshInv.status = 'CREDIT_NOTED'
+        freshInv.amount_due = 0
+      } else {
+        freshInv.amount_due = roundPaise(freshInv.amount_due - totalAmount)
+      }
     }
 
-    writeStoreFile(store)
+    writeStoreFile(freshStore)
     safeRevalidatePaths()
 
     return { success: true, data: creditNote }

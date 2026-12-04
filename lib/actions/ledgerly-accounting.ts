@@ -4,6 +4,10 @@ import { addDays, eachMonthOfInterval, endOfMonth, format, startOfDay, startOfMo
 import fs from 'fs'
 import path from 'path'
 import { revalidatePath } from 'next/cache'
+import {
+  readAccountingStoreRaw,
+  writeAccountingStoreRaw,
+} from '@/lib/utils/accounting-store'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting'
 import {
   ALL_CONTENT_SERVICES,
@@ -497,21 +501,14 @@ function inferServiceDepartment(name: string): string {
 }
 
 function readServicesStore(): LedgerlyServiceItem[] {
-  try {
-    if (fs.existsSync(SERVICES_STORE_PATH)) {
-      const raw = fs.readFileSync(SERVICES_STORE_PATH, 'utf-8')
-      const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed)) {
-        return parsed
-          .map((item) => ({
-            ...item,
-            department: item.department || inferServiceDepartment(item.name),
-          }))
-          .filter((item) => item.department === 'Content' || item.department === 'Development')
-      }
-    }
-  } catch {
-    // Fallback to seeding
+  const parsed = readAccountingStoreRaw<LedgerlyServiceItem[]>(SERVICES_STORE_PATH)
+  if (Array.isArray(parsed)) {
+    return parsed
+      .map((item) => ({
+        ...item,
+        department: item.department || inferServiceDepartment(item.name),
+      }))
+      .filter((item) => item.department === 'Content' || item.department === 'Development')
   }
 
   const now = new Date().toISOString()
@@ -528,11 +525,7 @@ function readServicesStore(): LedgerlyServiceItem[] {
 }
 
 function writeServicesStore(items: LedgerlyServiceItem[]) {
-  const dir = path.dirname(SERVICES_STORE_PATH)
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true })
-  }
-  fs.writeFileSync(SERVICES_STORE_PATH, JSON.stringify(items, null, 2), 'utf-8')
+  writeAccountingStoreRaw(items, SERVICES_STORE_PATH, true)
 }
 
 export async function getLedgerlyServicesAction(): Promise<{

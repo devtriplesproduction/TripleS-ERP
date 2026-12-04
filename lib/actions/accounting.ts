@@ -6,6 +6,13 @@ import { isDashboardViewBlocked } from '@/config/dashboard'
 import { revalidatePath } from 'next/cache'
 import fs from 'fs'
 import path from 'path'
+import {
+  ACCOUNTING_STORE_PATH,
+  ensureAccountingStoreDir,
+  getAccountingStoreMtimeMs,
+  readAccountingStoreRaw,
+  writeAccountingStoreRaw,
+} from '@/lib/utils/accounting-store'
 import { getProjectBudget } from '@/lib/utils/project-budgets-store'
 import {
   isProjectsBudgetSchemaError,
@@ -179,113 +186,121 @@ function getDefaultCostCenters(): CostCenter[] {
 }
 
 function getStoreFilePath(): string {
-  return path.join(FALLBACK_DIR, DEFAULT_STORE_FILE)
+  return ACCOUNTING_STORE_PATH
 }
 
 function ensureStoreDir(): void {
-  if (!fs.existsSync(FALLBACK_DIR)) {
-    fs.mkdirSync(FALLBACK_DIR, { recursive: true })
-  }
+  ensureAccountingStoreDir()
 }
 
 let cachedStore: AccountingStore | null = null
 let cachedStoreMtimeMs = 0
 
 function readStore(): AccountingStore {
-  try {
-    // Return memory-cached store instantly if available (avoids 5MB JSON disk read)
-    if (cachedStore) {
-      return cachedStore
-    }
-
-    ensureStoreDir()
-    const filePath = getStoreFilePath()
-    if (!fs.existsSync(filePath)) {
-      const defaultData = getDefaultStore()
-      writeStore(defaultData)
-      return defaultData
-    }
-
-    const raw = fs.readFileSync(filePath, 'utf-8')
-    const parsed = JSON.parse(raw) as AccountingStore
-    if (!parsed.bankAccounts || !parsed.income || !parsed.expenses || !parsed.ledger) {
-      const defaultData = getDefaultStore()
-      writeStore(defaultData)
-      return defaultData
-    }
-    let needsSave = false
-    if (!parsed.ledgerAccounts || parsed.ledgerAccounts.length === 0) {
-      parsed.ledgerAccounts = getDefaultLedgerAccounts()
-      needsSave = true
-    }
-    if (!parsed.journalEntries) {
-      parsed.journalEntries = []
-      needsSave = true
-    }
-    if (!parsed.receivables) {
-      parsed.receivables = []
-      needsSave = true
-    }
-    if (!parsed.vendors) {
-      parsed.vendors = []
-      needsSave = true
-    }
-    if (!parsed.costCenters || parsed.costCenters.length === 0) {
-      parsed.costCenters = getDefaultCostCenters()
-      needsSave = true
-    }
-    // Backfill missing scopes on existing expenses
-    if (parsed.expenses && parsed.expenses.length > 0) {
-      for (const exp of parsed.expenses) {
-        if (!exp.expense_scope) {
-          if (exp.campaign_project && exp.campaign_project.trim()) {
-            exp.expense_scope = 'IN_HOUSE_OVERHEAD'
-            exp.needs_project_review = true
-          } else {
-            exp.expense_scope = 'IN_HOUSE_OVERHEAD'
-            exp.needs_project_review = false
-          }
-          needsSave = true
-        }
-      }
-    }
-    // Backfill missing scopes on existing income
-    if (parsed.income && parsed.income.length > 0) {
-      for (const inc of parsed.income) {
-        if (!inc.income_scope) {
-          if (inc.category === 'Retainer Services') {
-            inc.income_scope = 'RETAINER'
-            inc.income_nature = 'OPERATING'
-          } else if (inc.category === 'Other Income' || !inc.customer_name) {
-            inc.income_scope = 'IN_HOUSE_OTHER'
-            inc.income_nature = 'NON_OPERATING'
-          } else if (inc.campaign_project && inc.campaign_project.trim()) {
-            inc.income_scope = 'PROJECT_SERVICE'
-            inc.income_nature = 'OPERATING'
-            inc.needs_project_review = true
-          } else {
-            inc.income_scope = 'PROJECT_SERVICE'
-            inc.income_nature = 'OPERATING'
-          }
-          needsSave = true
-        }
-      }
-    }
-    if (needsSave) {
-      writeStore(parsed)
-      return parsed
-    }
-
-    try {
-      cachedStoreMtimeMs = fs.statSync(filePath).mtimeMs
-      cachedStore = parsed
-    } catch { }
-
-    return parsed
-  } catch (err) {
-    console.error('[AccountingStore] Failed reading store:', err)
-    return getDefaultStore()
+  // Return memory-cached store only when the on-disk file has not changed
+  const diskMtime = getAccountingStoreMtimeMs()
+  if (
+    cachedStore &&
+    ((process.env.USE_ACCOUNTING_FALLBACK_STORE === 'false' && diskMtime === 0) ||
+      (diskMtime > 0 && diskMtime === cachedStoreMtimeMs))
+  ) {
+    return cachedStore
   }
+
+  ensureStoreDir()
+  const parsed = readAccountingStoreRaw<AccountingStore>()
+  if (!parsed) {
+    const defaultData = getDefaultStore()
+    writeStore(defaultData)
+    return defaultData
+  }
+
+  let needsSave = false
+  if (!Array.isArray(parsed.bankAccounts)) {
+    parsed.bankAccounts = []
+    needsSave = true
+  }
+  if (!Array.isArray(parsed.income)) {
+    parsed.income = []
+    needsSave = true
+  }
+  if (!Array.isArray(parsed.expenses)) {
+    parsed.expenses = []
+    needsSave = true
+  }
+  if (!Array.isArray(parsed.ledger)) {
+    parsed.ledger = []
+    needsSave = true
+  }
+  if (!parsed.companySettings) {
+    parsed.companySettings = getDefaultCompanySettings()
+    needsSave = true
+  }
+  if (!parsed.ledgerAccounts || parsed.ledgerAccounts.length === 0) {
+    parsed.ledgerAccounts = getDefaultLedgerAccounts()
+    needsSave = true
+  }
+  if (!parsed.journalEntries) {
+    parsed.journalEntries = []
+    needsSave = true
+  }
+  if (!parsed.receivables) {
+    parsed.receivables = []
+    needsSave = true
+  }
+  if (!parsed.vendors) {
+    parsed.vendors = []
+    needsSave = true
+  }
+  if (!parsed.costCenters || parsed.costCenters.length === 0) {
+    parsed.costCenters = getDefaultCostCenters()
+    needsSave = true
+  }
+  // Backfill missing scopes on existing expenses
+  if (parsed.expenses && parsed.expenses.length > 0) {
+    for (const exp of parsed.expenses) {
+      if (!exp.expense_scope) {
+        if (exp.campaign_project && exp.campaign_project.trim()) {
+          exp.expense_scope = 'IN_HOUSE_OVERHEAD'
+          exp.needs_project_review = true
+        } else {
+          exp.expense_scope = 'IN_HOUSE_OVERHEAD'
+          exp.needs_project_review = false
+        }
+        needsSave = true
+      }
+    }
+  }
+  // Backfill missing scopes on existing income
+  if (parsed.income && parsed.income.length > 0) {
+    for (const inc of parsed.income) {
+      if (!inc.income_scope) {
+        if (inc.category === 'Retainer Services') {
+          inc.income_scope = 'RETAINER'
+          inc.income_nature = 'OPERATING'
+        } else if (inc.category === 'Other Income' || !inc.customer_name) {
+          inc.income_scope = 'IN_HOUSE_OTHER'
+          inc.income_nature = 'NON_OPERATING'
+        } else if (inc.campaign_project && inc.campaign_project.trim()) {
+          inc.income_scope = 'PROJECT_SERVICE'
+          inc.income_nature = 'OPERATING'
+          inc.needs_project_review = true
+        } else {
+          inc.income_scope = 'PROJECT_SERVICE'
+          inc.income_nature = 'OPERATING'
+        }
+        needsSave = true
+      }
+    }
+  }
+  if (needsSave) {
+    writeStore(parsed)
+    return parsed
+  }
+
+  cachedStoreMtimeMs = getAccountingStoreMtimeMs()
+  cachedStore = parsed
+  return parsed
 }
 
 function writeStore(store: AccountingStore): void {
@@ -297,16 +312,8 @@ function writeStore(store: AccountingStore): void {
     return
   }
 
-  try {
-    ensureStoreDir()
-    const filePath = getStoreFilePath()
-    fs.writeFileSync(filePath, JSON.stringify(store), 'utf-8')
-    try {
-      cachedStoreMtimeMs = fs.statSync(filePath).mtimeMs
-    } catch { }
-  } catch (err) {
-    console.error('[AccountingStore] Failed writing store:', err)
-  }
+  ensureStoreDir()
+  cachedStoreMtimeMs = writeAccountingStoreRaw(store)
 }
 
 function getDefaultLedgerAccounts(): LedgerAccount[] {
@@ -852,21 +859,23 @@ export async function createBankAccountAction(
       updated_at: now,
     }
 
-    // Try Supabase
-    try {
-      const admin = await createAdminClient()
-      const { data, error } = await admin
-        .from('bank_accounts')
-        .insert([newAccount])
-        .select()
-        .single()
+    // Try Supabase only when enabled for bank_accounts
+    if (shouldTrySupabase('bank_accounts')) {
+      try {
+        const admin = await createAdminClient()
+        const { data, error } = await admin
+          .from('bank_accounts')
+          .insert([newAccount])
+          .select()
+          .single()
 
-      if (!error && data) {
-        safeRevalidatePath('/accounting/bank-accounts')
-        return { success: true, data: data as BankAccount }
+        if (!error && data) {
+          safeRevalidatePath('/accounting/bank-accounts')
+          return { success: true, data: data as BankAccount }
+        }
+      } catch {
+        // Fallback
       }
-    } catch {
-      // Fallback
     }
 
     const store = readStore()
@@ -958,15 +967,17 @@ export async function deleteBankAccountAction(id: string): Promise<AccountingAct
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
 
-    try {
-      const admin = await createAdminClient()
-      const { error } = await admin.from('bank_accounts').delete().eq('id', id)
-      if (!error) {
-        safeRevalidatePath('/accounting/bank-accounts')
-        return { success: true, data: true }
+    if (shouldTrySupabase('bank_accounts')) {
+      try {
+        const admin = await createAdminClient()
+        const { error } = await admin.from('bank_accounts').delete().eq('id', id)
+        if (!error) {
+          safeRevalidatePath('/accounting/bank-accounts')
+          return { success: true, data: true }
+        }
+      } catch {
+        // Fallback
       }
-    } catch {
-      // Fallback
     }
 
     const store = readStore()
@@ -3845,11 +3856,13 @@ export async function deleteLedgerAccountAction(id: string): Promise<AccountingA
     store.ledgerAccounts = (store.ledgerAccounts || []).filter((a) => a.id !== id)
     writeStore(store)
 
-    try {
-      const admin = await createAdminClient()
-      await admin.from('accounting_ledger_accounts').delete().eq('id', id)
-    } catch {
-      // Fallback deleted
+    if (shouldTrySupabase('accounting_ledger_accounts')) {
+      try {
+        const admin = await createAdminClient()
+        await admin.from('accounting_ledger_accounts').delete().eq('id', id)
+      } catch {
+        // Fallback deleted
+      }
     }
 
     safeRevalidatePath('/accounting/ledger-accounts')
