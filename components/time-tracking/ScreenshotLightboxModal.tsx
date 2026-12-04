@@ -47,7 +47,7 @@ export function ScreenshotLightboxModal({
   const handleZoomOut = () => setZoomLevel(prev => Math.max(prev - 0.25, 0.5))
   const handleResetZoom = () => setZoomLevel(1)
 
-  // Keyboard navigation
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
