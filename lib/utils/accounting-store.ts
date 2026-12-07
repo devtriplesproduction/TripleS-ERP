@@ -1,8 +1,38 @@
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
+import { after } from 'next/server'
+import { createAdminClient } from '@/lib/supabase/server'
 
-export const ACCOUNTING_STORE_DIR = path.join(process.cwd(), 'scratch')
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.NETLIFY
+)
+
+function resolveStoreDir(): string {
+  if (IS_SERVERLESS) {
+    return path.join(os.tmpdir(), 'triples-accounting')
+  }
+  const localDir = path.join(process.cwd(), 'scratch')
+  try {
+    if (!fs.existsSync(localDir)) {
+      fs.mkdirSync(localDir, { recursive: true })
+    }
+    fs.accessSync(localDir, fs.constants.W_OK)
+    return localDir
+  } catch {
+    return path.join(os.tmpdir(), 'triples-accounting')
+  }
+}
+
+export const ACCOUNTING_STORE_DIR = resolveStoreDir()
 export const ACCOUNTING_STORE_PATH = path.join(ACCOUNTING_STORE_DIR, 'accounting_store.json')
+
+const CLOUD_BUCKET = 'accounting-attachments'
+const CLOUD_OBJECT_PATH = 'system/accounting_store.json'
+let lastCloudSyncAt = 0
+let inFlightCloudSync: Promise<boolean> | null = null
 
 function sleepSync(ms: number): void {
   try {
@@ -64,21 +94,15 @@ export function readAccountingStoreRaw<T = Record<string, any>>(
     : new Error('Failed to parse accounting store file')
 }
 
-/**
- * Atomically writes data to scratch/accounting_store.json using a temporary
- * file + rename in the same directory so readers never observe truncated JSON.
- */
-export function writeAccountingStoreRaw(
-  store: unknown,
-  filePath: string = ACCOUNTING_STORE_PATH,
-  pretty: boolean = false
+function writeLocalAtomic(
+  payload: string,
+  filePath: string
 ): number {
   const dir = path.dirname(filePath)
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true })
   }
 
-  const payload = pretty ? JSON.stringify(store, null, 2) : JSON.stringify(store)
   const tmpPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`
 
   try {
@@ -119,4 +143,88 @@ export function writeAccountingStoreRaw(
       // ignore cleanup failure
     }
   }
+}
+
+export async function pushAccountingStoreToCloud(store: unknown): Promise<void> {
+  try {
+    const admin = await createAdminClient()
+    const payload = typeof store === 'string' ? store : JSON.stringify(store)
+    const { error } = await admin.storage
+      .from(CLOUD_BUCKET)
+      .upload(CLOUD_OBJECT_PATH, Buffer.from(payload, 'utf-8'), {
+        contentType: 'application/json',
+        upsert: true,
+      })
+    if (error) {
+      console.error('[AccountingStore] Cloud upload failed:', error.message)
+    } else {
+      lastCloudSyncAt = Date.now()
+    }
+  } catch (err) {
+    console.error('[AccountingStore] Cloud upload error:', err)
+  }
+}
+
+export async function syncAccountingStoreFromCloud(force = false): Promise<boolean> {
+  const localExists = fs.existsSync(ACCOUNTING_STORE_PATH)
+  if (!force && !IS_SERVERLESS && localExists) {
+    return false
+  }
+  if (!force && localExists && Date.now() - lastCloudSyncAt < 2000) {
+    return false
+  }
+  if (inFlightCloudSync) {
+    return inFlightCloudSync
+  }
+
+  inFlightCloudSync = (async () => {
+    try {
+      const admin = await createAdminClient()
+      const { data, error } = await admin.storage
+        .from(CLOUD_BUCKET)
+        .download(CLOUD_OBJECT_PATH)
+
+      if (error || !data) {
+        return false
+      }
+
+      const text = await data.text()
+      if (!text.trim()) return false
+      JSON.parse(text) // validate JSON before overwriting local store
+      writeLocalAtomic(text, ACCOUNTING_STORE_PATH)
+      lastCloudSyncAt = Date.now()
+      return true
+    } catch (err) {
+      console.error('[AccountingStore] Cloud sync error:', err)
+      return false
+    } finally {
+      inFlightCloudSync = null
+    }
+  })()
+
+  return inFlightCloudSync
+}
+
+/**
+ * Atomically writes data to the accounting store file using a temporary
+ * file + rename in the same directory so readers never observe truncated JSON,
+ * and schedules a cloud backup to Supabase Storage so serverless deployments persist data.
+ */
+export function writeAccountingStoreRaw(
+  store: unknown,
+  filePath: string = ACCOUNTING_STORE_PATH,
+  pretty: boolean = false
+): number {
+  const payload = pretty ? JSON.stringify(store, null, 2) : JSON.stringify(store)
+  const mtimeMs = writeLocalAtomic(payload, filePath)
+
+  if (filePath === ACCOUNTING_STORE_PATH) {
+    try {
+      after(() => pushAccountingStoreToCloud(payload))
+    } catch {
+      void pushAccountingStoreToCloud(payload)
+    }
+  }
+
+  return mtimeMs
 }

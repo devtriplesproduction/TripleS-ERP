@@ -1,5 +1,6 @@
 import { getCurrentUser, type AuthUser } from '@/lib/auth'
 import { canAccessAccounting } from '@/config/rbac'
+import { syncAccountingStoreFromCloud } from '@/lib/utils/accounting-store'
 
 export type AccountingAuthResult =
   | {
@@ -42,6 +43,8 @@ export async function requireAccountingAdmin(): Promise<AccountingAuthResult> {
       },
     }
   }
+
+  await syncAccountingStoreFromCloud()
 
   return { authorized: true, user }
 }
