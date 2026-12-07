@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isPublicRoute } from '@/config/rbac'
 import { extractUserFromCookies } from '@/lib/utils/auth-token'
-import { isSessionRevoked } from '@/lib/utils/audit-logger'
+import { isSessionRevokedDistributed } from '@/lib/utils/audit-logger'
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -87,7 +87,7 @@ export async function proxy(request: NextRequest) {
         if (cookieUser.sessionId) {
           actionHeaders.set('x-session-id', cookieUser.sessionId)
         }
-        if (!cookieUser.sessionId || !isSessionRevoked(cookieUser.sessionId)) {
+        if (!cookieUser.sessionId || !(await isSessionRevokedDistributed(cookieUser.sessionId))) {
           actionHeaders.set('x-user-id', cookieUser.userId)
           if (cookieUser.userEmail) {
             actionHeaders.set('x-user-email', cookieUser.userEmail)
@@ -121,7 +121,7 @@ export async function proxy(request: NextRequest) {
     }
 
     // Revoked session -> clear auth cookies and force immediate re-login
-    if (cookieUser?.sessionId && isSessionRevoked(cookieUser.sessionId)) {
+    if (cookieUser?.sessionId && (await isSessionRevokedDistributed(cookieUser.sessionId))) {
       const loginUrl = new URL('/login', request.url)
       loginUrl.searchParams.set('revoked', '1')
       const revokedResponse = NextResponse.redirect(loginUrl)

@@ -345,10 +345,10 @@ export async function logSecurityEvent(options: LogSecurityEventOptions): Promis
   addToMemoryBuffer(record)
   writePersistentRecord(record)
 
-    // Fire-and-forget asynchronous database persistence (non-blocking)
-    // Eliminates the 2500ms timeout blocking penalty on server actions
-    ; (async () => {
-      try {
+    // Await database persistence with a strict 2500ms timeout so serverless
+    // functions (e.g. Vercel) do not terminate before the insert completes.
+    try {
+      if (isSecurityAuditLogsTableAvailable && Date.now() >= tableMissingUntil) {
         const admin = await createAdminClient()
         const dbPayload: Record<string, any> = {
           id: record.id,
@@ -394,30 +394,37 @@ export async function logSecurityEvent(options: LogSecurityEventOptions): Promis
           },
           created_at: record.created_at
         }
-        if (isSecurityAuditLogsTableAvailable) {
-          const { error } = await admin.from('security_audit_logs').insert(dbPayload)
+        const { error } = await withTimeout(
+          admin.from('security_audit_logs').insert(dbPayload),
+          2500
+        )
 
-            if (error && error.code !== 'PGRST205') {
-              console.error('[logSecurityEvent] Insert error:', error.message)
-            }
-          }
-        } catch (err: any) {
-          if (process.env.NODE_ENV === 'development') {
-            console.warn('[logSecurityEvent] Database unreachable or table pending migration:', err.message)
+        if (error) {
+          if (error.code === 'PGRST205') {
+            tableMissingUntil = Date.now() + 60_000
+          } else {
+            console.error('[logSecurityEvent] Insert error:', error.message)
           }
         }
-      }) ()
-
-      // Re-update deduplication timestamp
-      deduplicationCache.set(dedupKey, { record, timestamp: Date.now() })
-
-      return record
+      }
+    } catch (err: any) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('[logSecurityEvent] Database unreachable or table pending migration:', err.message)
+      }
     }
 
-// Missing security_audit_logs table in remote Supabase schema cache; persist locally without 404s
-export const isSecurityAuditLogsTableAvailable = false
+    // Re-update deduplication timestamp
+    deduplicationCache.set(dedupKey, { record, timestamp: Date.now() })
+
+    return record
+  }
+
+// Enable Supabase security_audit_logs persistence by default (with automatic PGRST205 cooldown fallback)
+export const isSecurityAuditLogsTableAvailable = true
+let tableMissingUntil = 0
 
 const revokedSessionCache = new Set<string>()
+const distributedRevokeCheckCache = new Map<string, { revoked: boolean; expiresAt: number }>()
 
 /**
  * Mark a session ID as revoked in memory for immediate enforcement.
@@ -440,6 +447,58 @@ export function isSessionRevoked(sessionId: string | null | undefined): boolean 
       (r.event_type === 'session_revoked' || r.session_status === 'Revoked') &&
       (r.session_id === sessionId || r.metadata?.target_session_id === sessionId)
   )
+}
+
+/**
+ * Distributed session revocation check (local memory/store + Supabase security_audit_logs).
+ * Ensures session revocation works across serverless instances (e.g. Vercel).
+ */
+export async function isSessionRevokedDistributed(
+  sessionId: string | null | undefined
+): Promise<boolean> {
+  if (!sessionId) return false
+  if (isSessionRevoked(sessionId)) return true
+
+  const cached = distributedRevokeCheckCache.get(sessionId)
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.revoked
+  }
+
+  if (!isSecurityAuditLogsTableAvailable || Date.now() < tableMissingUntil) {
+    return false
+  }
+
+  try {
+    const admin = await createAdminClient()
+    const { data, error } = await withTimeout(
+      admin
+        .from('security_audit_logs')
+        .select('id')
+        .or('event_type.eq.session_revoked,session_status.eq.Revoked')
+        .or(`session_id.eq.${sessionId},metadata->>target_session_id.eq.${sessionId}`)
+        .limit(1),
+      1500
+    )
+
+    if (error) {
+      if (error.code === 'PGRST205') {
+        tableMissingUntil = Date.now() + 60_000
+      }
+      return false
+    }
+
+    const revoked = Boolean(data && data.length > 0)
+    if (revoked) {
+      markSessionRevoked(sessionId)
+    }
+    distributedRevokeCheckCache.set(sessionId, {
+      revoked,
+      expiresAt: Date.now() + 10_000,
+    })
+    return revoked
+  } catch {
+    return false
+  }
 }
 
   function addToMemoryBuffer(record: SecurityAuditRecord) {

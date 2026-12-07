@@ -219,7 +219,31 @@ export async function getEmployeeAuditLogs(
         .order('created_at', { ascending: false })
 
         if (!auditLogsRes.error && auditLogsRes.data) {
-          dbAuditRecords = auditLogsRes.data as SecurityAuditRecord[]
+          dbAuditRecords = (auditLogsRes.data as any[]).map(row => {
+            const meta = (row.metadata && typeof row.metadata === 'object') ? row.metadata : {}
+            return {
+              ...row,
+              client_type: row.client_type ?? meta.client_type ?? null,
+              app_name: row.app_name ?? meta.app_name ?? null,
+              app_version: row.app_version ?? meta.app_version ?? null,
+              runtime: row.runtime ?? meta.runtime ?? null,
+              browser_version: row.browser_version ?? meta.browser_version ?? null,
+              browser_engine: row.browser_engine ?? meta.browser_engine ?? null,
+              os_version: row.os_version ?? meta.os_version ?? null,
+              country: row.country ?? meta.country ?? null,
+              region: row.region ?? meta.region ?? null,
+              city: row.city ?? meta.city ?? null,
+              isp: row.isp ?? meta.isp ?? null,
+              timezone: row.timezone ?? meta.timezone ?? null,
+              latitude: row.latitude ?? meta.latitude ?? null,
+              longitude: row.longitude ?? meta.longitude ?? null,
+              clock_in: row.clock_in ?? meta.clock_in ?? null,
+              clock_out: row.clock_out ?? meta.clock_out ?? null,
+              worked_minutes: row.worked_minutes ?? meta.worked_minutes ?? null,
+              active_minutes: row.active_minutes ?? meta.active_minutes ?? null,
+              last_activity_at: row.last_activity_at ?? meta.last_activity_at ?? null,
+            } as SecurityAuditRecord
+          })
         }
       }
     } catch (err) {

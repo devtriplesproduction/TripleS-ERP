@@ -16,7 +16,7 @@ import { cache } from 'react'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { authUserCache, invalidateAuthUserCache } from '@/lib/services/auth-cache.service'
 import { extractUserFromCookies } from '@/lib/utils/auth-token'
-import { isSessionRevoked } from '@/lib/utils/audit-logger'
+import { isSessionRevokedDistributed } from '@/lib/utils/audit-logger'
 
 export interface AuthUser {
   id: string
@@ -105,7 +105,7 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       }
     }
 
-    if (sessionId && isSessionRevoked(sessionId)) {
+    if (sessionId && (await isSessionRevokedDistributed(sessionId))) {
       if (userId) invalidateAuthUserCache(userId)
       return null
     }
