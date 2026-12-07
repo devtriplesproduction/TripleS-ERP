@@ -330,41 +330,74 @@ export async function resolveClientMetadata(
 ): Promise<ResolvedClientMetadata> {
   const basic = getClientIpDetails(headers)
 
-  if (!basic.ip || basic.classification === 'Unavailable') {
-    return {
-      ...basic,
-      city: null,
-      region: null,
-      country: null,
-      latitude: null,
-      longitude: null,
-      timezone: null,
-      isp: null,
-      geoStatus: 'unavailable',
-      location: 'Approximate Location Unavailable',
-      isProxy: false,
-      isHosting: false,
-    }
-  }
+  const needsPublicSelfFallback =
+    !basic.ip ||
+    basic.classification === 'Unavailable' ||
+    basic.classification === 'Localhost' ||
+    basic.classification === 'Private Network'
 
-  if (basic.classification === 'Localhost') {
-    return {
-      ...basic,
-      city: null,
-      region: null,
-      country: null,
-      latitude: null,
-      longitude: null,
-      timezone: 'Asia/Kolkata',
-      isp: null,
-      geoStatus: 'private',
-      location: 'Localhost (Development Environment)',
-      isProxy: false,
-      isHosting: false,
+  if (needsPublicSelfFallback) {
+    if (!process.env.VERCEL) {
+      try {
+        const { resolveSelfPublicIpAndGeo } = await import('./ip-geolocation')
+        const selfGeo = await resolveSelfPublicIpAndGeo()
+        if (selfGeo?.ip) {
+          return {
+            ip: selfGeo.ip,
+            sourceHeader: selfGeo.sourceHeader,
+            classification: selfGeo.geo.isProxy ? 'VPN / Proxy' : 'Public IP',
+            location: selfGeo.geo.location,
+            city: selfGeo.geo.city || null,
+            region: selfGeo.geo.region || null,
+            country: selfGeo.geo.country || null,
+            latitude: selfGeo.geo.latitude ?? null,
+            longitude: selfGeo.geo.longitude ?? null,
+            timezone: selfGeo.geo.timezone || null,
+            isp: selfGeo.geo.isp || null,
+            geoStatus: selfGeo.geo.status,
+            isProxy: selfGeo.geo.isProxy,
+            isHosting: selfGeo.geo.isHosting,
+          }
+        }
+      } catch {
+        // Fall through to truthful local/private/unavailable metadata
+      }
     }
-  }
 
-  if (basic.classification === 'Private Network') {
+    if (!basic.ip || basic.classification === 'Unavailable') {
+      return {
+        ...basic,
+        city: null,
+        region: null,
+        country: null,
+        latitude: null,
+        longitude: null,
+        timezone: null,
+        isp: null,
+        geoStatus: 'unavailable',
+        location: 'Approximate Location Unavailable',
+        isProxy: false,
+        isHosting: false,
+      }
+    }
+
+    if (basic.classification === 'Localhost') {
+      return {
+        ...basic,
+        city: null,
+        region: null,
+        country: null,
+        latitude: null,
+        longitude: null,
+        timezone: 'Asia/Kolkata',
+        isp: null,
+        geoStatus: 'private',
+        location: 'Localhost (Development Environment)',
+        isProxy: false,
+        isHosting: false,
+      }
+    }
+
     return {
       ...basic,
       city: null,

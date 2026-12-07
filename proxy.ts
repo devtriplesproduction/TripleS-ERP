@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isPublicRoute } from '@/config/rbac'
 import { extractUserFromCookies } from '@/lib/utils/auth-token'
+import { isSessionRevoked } from '@/lib/utils/audit-logger'
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -83,9 +84,14 @@ export async function proxy(request: NextRequest) {
       const cookieUser = extractUserFromCookies(allCookies)
       if (cookieUser && !cookieUser.isDeactivated) {
         const actionHeaders = new Headers(request.headers)
-        actionHeaders.set('x-user-id', cookieUser.userId)
-        if (cookieUser.userEmail) {
-          actionHeaders.set('x-user-email', cookieUser.userEmail)
+        if (cookieUser.sessionId) {
+          actionHeaders.set('x-session-id', cookieUser.sessionId)
+        }
+        if (!cookieUser.sessionId || !isSessionRevoked(cookieUser.sessionId)) {
+          actionHeaders.set('x-user-id', cookieUser.userId)
+          if (cookieUser.userEmail) {
+            actionHeaders.set('x-user-email', cookieUser.userEmail)
+          }
         }
         return NextResponse.next({
           request: { headers: actionHeaders },
@@ -112,6 +118,17 @@ export async function proxy(request: NextRequest) {
     // Deactivated account -> revoke ERP access and redirect
     if (cookieUser?.isDeactivated) {
       return NextResponse.redirect(new URL('/access-disabled', request.url))
+    }
+
+    // Revoked session -> clear auth cookies and force immediate re-login
+    if (cookieUser?.sessionId && isSessionRevoked(cookieUser.sessionId)) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('revoked', '1')
+      const revokedResponse = NextResponse.redirect(loginUrl)
+      allCookies
+        .filter((c) => /^sb-[a-zA-Z0-9_-]+-auth-token(?:\.\d+)?$/.test(c.name))
+        .forEach((c) => revokedResponse.cookies.delete(c.name))
+      return revokedResponse
     }
 
     let activeUser: { id: string; email?: string } | null = null
@@ -191,6 +208,9 @@ export async function proxy(request: NextRequest) {
     requestHeaders.set('x-search', request.nextUrl.search)
     if (activeUser.email) {
       requestHeaders.set('x-user-email', activeUser.email)
+    }
+    if (cookieUser?.sessionId) {
+      requestHeaders.set('x-session-id', cookieUser.sessionId)
     }
 
     const finalResponse = NextResponse.next({

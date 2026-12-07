@@ -72,6 +72,10 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       const { headers } = await import('next/headers')
       const headerStore = await headers()
       const forwardedUserId = headerStore.get('x-user-id')
+      const forwardedSessionId = headerStore.get('x-session-id')
+      if (forwardedSessionId) {
+        sessionId = forwardedSessionId
+      }
       if (forwardedUserId) {
         userId = forwardedUserId
         userEmail = headerStore.get('x-user-email') || ''
@@ -80,17 +84,21 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       // In contexts where next/headers is not accessible
     }
 
-    // 2. Fast-path: If not forwarded by middleware, decode directly from request cookies in <0.01ms
-    if (!userId) {
+    // 2. Fast-path: If not forwarded by middleware (or sessionId missing), decode directly from request cookies in <0.01ms
+    if (!userId || !sessionId) {
       try {
         const { cookies } = await import('next/headers')
         const cookieStore = await cookies()
         const cookieUser = extractUserFromCookies(cookieStore.getAll())
         if (cookieUser) {
-          userId = cookieUser.userId
-          userEmail = cookieUser.userEmail
-          sessionId = cookieUser.sessionId
-          isDeactivated = cookieUser.isDeactivated
+          if (!userId) {
+            userId = cookieUser.userId
+            userEmail = cookieUser.userEmail
+            isDeactivated = cookieUser.isDeactivated
+          }
+          if (!sessionId) {
+            sessionId = cookieUser.sessionId
+          }
         }
       } catch {
         // Fall through to client getUser if cookies() throws

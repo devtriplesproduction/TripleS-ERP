@@ -77,13 +77,14 @@ const DATE_RANGE_FILTER_LABELS: Record<string, string> = {
 
 interface EmployeeSecurityAuditTabProps {
   employee: Employee
+  initialData?: SecurityAuditResponse
 }
 
-export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabProps) {
+export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecurityAuditTabProps) {
   const { toast } = useToast()
 
-  const [loading, setLoading] = useState(true)
-  const [data, setData] = useState<SecurityAuditResponse | null>(null)
+  const [loading, setLoading] = useState(!initialData)
+  const [data, setData] = useState<SecurityAuditResponse | null>(initialData ?? null)
   const [error, setError] = useState<string | null>(null)
 
   // Filters
@@ -358,6 +359,16 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
     }
   }
 
+  const GENERIC_LOCATIONS = new Set([
+    'Localhost (Development Environment)',
+    'Private / Corporate Network',
+    'Approximate Location Unavailable',
+    'Unavailable',
+    'Lookup failed',
+    'Unknown',
+    'Local / Office Network',
+  ])
+
   const formatLocationDisplay = (loc?: string | null, ip?: string | null) => {
     if (!ip) {
       return 'Not captured'
@@ -366,6 +377,29 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
       return 'Not captured'
     }
     return loc
+  }
+
+  const hasRealGeoLocation = (record: SecurityAuditRecord) => {
+    if (record.city || record.region || record.country) return true
+    return Boolean(record.location && !GENERIC_LOCATIONS.has(record.location))
+  }
+
+  const getDisplayLocation = (record: SecurityAuditRecord) => {
+    if (record.location && !GENERIC_LOCATIONS.has(record.location)) {
+      return record.location
+    }
+    const geoParts: string[] = []
+    for (const raw of [record.city, record.region, record.country]) {
+      const val = raw?.trim()
+      if (val && !geoParts.includes(val)) geoParts.push(val)
+    }
+    if (geoParts.length > 0) {
+      return geoParts.join(', ')
+    }
+    if (record.ip_classification === 'Localhost') {
+      return 'Localhost (Development Environment)'
+    }
+    return formatLocationDisplay(record.location, record.ip_address)
   }
 
   const getClientDisplay = (record: SecurityAuditRecord) => {
@@ -591,9 +625,9 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/20 dark:bg-zinc-900/40 border-b border-border/40 dark:border-zinc-800/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="py-3 px-4">Date & Time (IST)</th>
-                  <th className="py-3 px-4">Event / Status</th>
-                  <th className="py-3 px-4">
+                  <th className="py-3 px-3">Date & Time (IST)</th>
+                  <th className="py-3 px-3">Event / Status</th>
+                  <th className="py-3 px-3">
                     <div className="flex items-center gap-1.5">
                       <span>Source IP & Location</span>
                       <span
@@ -604,9 +638,9 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       </span>
                     </div>
                   </th>
-                  <th className="py-3 px-4">Browser & Operating System</th>
-                  <th className="py-3 px-4">Session Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-3">Browser & Operating System</th>
+                  <th className="py-3 px-3">Session Status</th>
+                  <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/30 dark:divide-zinc-800/60">
@@ -620,7 +654,7 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       className="hover:bg-muted/30 dark:hover:bg-zinc-900/40 transition-colors cursor-pointer group"
                     >
                       {/* 1. Date & Time */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="font-semibold text-foreground text-xs">
                           {formatToKolkataTime(record.created_at)}
                         </div>
@@ -630,7 +664,7 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       </td>
 
                       {/* 2. Event & Status */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start">
                           {getEventBadge(record)}
                           {record.flag_reason && record.status === 'Success' && (
@@ -642,11 +676,19 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       </td>
 
                       {/* 3. Source IP & Location */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {record.ip_address ? (
                             <>
-                              <span className="font-mono text-foreground font-semibold text-xs select-all">
+                              <span
+                                className={cn(
+                                  "font-mono text-foreground font-semibold text-xs select-all",
+                                  record.ip_address.includes(':')
+                                    ? "max-w-[210px] truncate inline-block align-bottom"
+                                    : "whitespace-nowrap"
+                                )}
+                                title={record.ip_address}
+                              >
                                 {record.ip_address}
                               </span>
                               <button
@@ -675,37 +717,39 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-1">
-                          <MapPin className="w-3 h-3 shrink-0 text-muted-foreground/60" />
+                        <div className="flex items-start gap-1 text-[11px] text-muted-foreground mt-1">
+                          <MapPin className="w-3 h-3 shrink-0 mt-0.5 text-muted-foreground/60" />
                           <span
                             className={cn(
-                              "truncate max-w-[200px]",
-                              (!record.ip_address || record.ip_classification === 'Localhost') && "text-muted-foreground/70"
+                              "whitespace-normal break-words",
+                              (!record.ip_address || (record.ip_classification === 'Localhost' && !hasRealGeoLocation(record))) && "text-muted-foreground/70"
                             )}
-                            title={
-                              record.ip_classification === 'Localhost'
-                                ? 'Localhost (Development Environment)'
-                                : (record.location || 'Unavailable')
-                            }
+                            title={getDisplayLocation(record)}
                           >
-                            {record.ip_classification === 'Localhost'
-                              ? 'Localhost (Development Environment)'
-                              : formatLocationDisplay(record.location, record.ip_address)}
+                            {getDisplayLocation(record)}
                           </span>
                         </div>
+                        {record.isp && (
+                          <div
+                            className="text-[10.5px] text-muted-foreground/75 mt-0.5 pl-4 truncate max-w-[220px]"
+                            title={record.isp}
+                          >
+                            {record.isp}
+                          </div>
+                        )}
                       </td>
 
                       {/* 4. Browser & OS */}
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-3">
                         {(() => {
                           const client = getClientDisplay(record)
                           return (
                             <>
                               <div className="flex items-center gap-1.5 text-foreground font-medium">
                                 {getDeviceIcon(record.device, record.client_type)}
-                                <span className="truncate max-w-[170px]" title={client.title}>{client.title}</span>
+                                <span className="truncate max-w-[155px]" title={client.title}>{client.title}</span>
                               </div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5 pl-5 truncate max-w-[180px]" title={client.subtitle}>
+                              <div className="text-[11px] text-muted-foreground mt-0.5 pl-5 truncate max-w-[165px]" title={client.subtitle}>
                                 {client.subtitle}
                               </div>
                             </>
@@ -714,11 +758,14 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       </td>
 
                       {/* 5. Session Status */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start">
                           {getSessionPill(record.session_status)}
                           {record.session_id && (
-                            <span className="text-[9.5px] font-mono text-muted-foreground">
+                            <span
+                              className="text-[9.5px] font-mono text-muted-foreground max-w-[140px] truncate block"
+                              title={record.session_id}
+                            >
                               {record.session_id}
                             </span>
                           )}
@@ -726,7 +773,7 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       </td>
 
                       {/* 6. Actions */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
                         <div
                           className="flex items-center justify-end gap-1.5"
                           onClick={e => e.stopPropagation()}
@@ -743,15 +790,6 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                               <Ban className="w-3 h-3 mr-1" /> Revoke
                             </Button>
                           )}
-
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setSelectedRecord(record)}
-                            className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                          >
-                            Details
-                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -840,7 +878,7 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
               </div>
 
               {/* Localhost Development Callout Banner */}
-              {selectedRecord.ip_classification === 'Localhost' && (
+              {selectedRecord.ip_classification === 'Localhost' && !hasRealGeoLocation(selectedRecord) && (
                 <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-500/10 dark:bg-blue-950/30 text-blue-300 dark:text-blue-300 flex items-start gap-2.5">
                   <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
@@ -961,11 +999,9 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                       <MapPin className="w-3.5 h-3.5 text-muted-foreground/70 shrink-0" />
                       <span className={cn(
                         "font-semibold text-foreground text-xs",
-                        (!selectedRecord.ip_address || selectedRecord.ip_classification === 'Localhost') && "text-muted-foreground/90 font-medium"
+                        (!selectedRecord.ip_address || (selectedRecord.ip_classification === 'Localhost' && !hasRealGeoLocation(selectedRecord))) && "text-muted-foreground/90 font-medium"
                       )}>
-                        {selectedRecord.ip_classification === 'Localhost'
-                          ? 'Localhost (Development Environment)'
-                          : (selectedRecord.location || (selectedRecord.ip_address ? 'Location Unavailable' : 'Not captured'))}
+                        {getDisplayLocation(selectedRecord)}
                       </span>
                     </div>
                   </div>
@@ -973,9 +1009,10 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                   <div className="p-2.5 rounded-xl border border-border/40 bg-card/40 dark:bg-zinc-900/30">
                     <span className="text-[10px] text-muted-foreground block mb-0.5">Internet Service Provider (ISP)</span>
                     <span className="text-foreground text-xs font-medium">
-                      {selectedRecord.ip_classification === 'Localhost'
-                        ? 'Unavailable in local development'
-                        : (selectedRecord.isp || (selectedRecord.ip_address ? 'Unavailable' : 'Not captured'))}
+                      {selectedRecord.isp ||
+                        (selectedRecord.ip_classification === 'Localhost' && !hasRealGeoLocation(selectedRecord)
+                          ? 'Unavailable in local development'
+                          : (selectedRecord.ip_address ? 'Unavailable' : 'Not captured'))}
                     </span>
                   </div>
 
@@ -983,10 +1020,11 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                     <span className="text-[10px] text-muted-foreground block mb-0.5">Timezone / Coordinates</span>
                     <span className="text-foreground text-xs font-mono">
                       {selectedRecord.latitude && selectedRecord.longitude
-                        ? `${selectedRecord.latitude.toFixed(4)}, ${selectedRecord.longitude.toFixed(4)} (Approximate)`
-                        : (selectedRecord.ip_classification === 'Localhost'
-                            ? 'Asia/Kolkata (System Timezone)'
-                            : (selectedRecord.timezone || 'Not captured'))}
+                        ? `${selectedRecord.timezone ? `${selectedRecord.timezone} · ` : ''}${selectedRecord.latitude.toFixed(4)}, ${selectedRecord.longitude.toFixed(4)}`
+                        : (selectedRecord.timezone ||
+                            (selectedRecord.ip_classification === 'Localhost'
+                              ? 'Asia/Kolkata (System Timezone)'
+                              : 'Not captured'))}
                     </span>
                   </div>
                 </div>
@@ -1036,8 +1074,41 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground uppercase tracking-wider text-[10.5px]">
                   <Info className="w-3.5 h-3.5 text-zinc-400" />
-                  <span>Additional Metadata</span>
+                  <span>Session & Technical Details</span>
                 </div>
+
+                {/* Human-readable event details (replaces raw JSON metadata) */}
+                {sanitizedModalMetadata && Object.keys(sanitizedModalMetadata).length > 0 && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {Object.entries(sanitizedModalMetadata).map(([key, value]) => {
+                      const label = key
+                        .replace(/_/g, ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())
+                      const rawStr =
+                        typeof value === 'string'
+                          ? value
+                          : value === null || value === undefined
+                            ? '—'
+                            : String(value)
+                      const formattedValue =
+                        typeof value === 'string' && /^[a-z0-9_]+$/.test(value)
+                          ? value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                          : rawStr
+
+                      return (
+                        <div
+                          key={key}
+                          className="p-2.5 rounded-xl border border-border/40 bg-card/40 dark:bg-zinc-900/30"
+                        >
+                          <span className="text-[10px] text-muted-foreground block mb-0.5">{label}</span>
+                          <span className="font-semibold text-foreground text-xs break-words">
+                            {formattedValue}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
 
                 {/* Raw User Agent */}
                 <div className="p-2.5 rounded-xl border border-border/40 bg-card/40 dark:bg-zinc-900/30">
@@ -1046,16 +1117,6 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
                     {selectedRecord.user_agent || 'Not captured'}
                   </p>
                 </div>
-
-                {/* Safe Event Metadata */}
-                {sanitizedModalMetadata && (
-                  <div className="p-2.5 rounded-xl border border-border/40 bg-card/40 dark:bg-zinc-900/30">
-                    <span className="text-[10px] text-muted-foreground block mb-1">Safe Event Metadata</span>
-                    <pre className="font-mono text-[10px] text-muted-foreground bg-muted/20 p-2 rounded-lg overflow-x-auto">
-                      {JSON.stringify(sanitizedModalMetadata, null, 2)}
-                    </pre>
-                  </div>
-                )}
 
                 {/* Verification Notice */}
                 <div className="flex items-start gap-2 p-2.5 rounded-xl border border-border/40 bg-muted/15 dark:bg-zinc-900/30 text-[10px] text-muted-foreground">
@@ -1121,28 +1182,33 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
 
       {/* Revocation Confirmation Dialog */}
       <Dialog open={Boolean(revokingSessionId)} onOpenChange={open => !open && setRevokingSessionId(null)}>
-        <DialogContent className="max-w-md bg-card dark:bg-zinc-950 border border-border/60 dark:border-zinc-800 p-6 rounded-2xl shadow-xl">
-          <DialogHeader>
-            <div className="flex items-center gap-2 text-rose-400 mb-1">
+        <DialogContent className="sm:max-w-[400px] bg-card dark:bg-zinc-950 border border-border/60 dark:border-zinc-800 p-5 gap-4 rounded-2xl shadow-xl">
+          <DialogHeader className="space-y-2 text-center sm:text-center">
+            <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto text-rose-400">
               <AlertTriangle className="w-5 h-5" />
-              <DialogTitle className="text-base font-bold text-foreground">
-                Revoke Active Session?
-              </DialogTitle>
             </div>
-            <DialogDescription className="text-xs text-muted-foreground">
-              This will immediately terminate the authenticated session{' '}
-              <span className="font-mono text-foreground font-semibold">{revokingSessionId}</span>. The
-              employee will be logged out on that device and required to re-authenticate.
+            <DialogTitle className="text-base font-bold text-foreground">
+              Revoke Active Session?
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground leading-relaxed space-y-2">
+              <span className="block">
+                This will immediately terminate the authenticated session below. The employee will be logged out on that device and required to re-authenticate.
+              </span>
+              {revokingSessionId && (
+                <span className="inline-block px-2.5 py-1 rounded-lg bg-muted/40 dark:bg-zinc-900/80 border border-border/50 font-mono text-[11px] text-foreground select-all">
+                  {revokingSessionId}
+                </span>
+              )}
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="flex items-center justify-end gap-2 pt-3 border-t border-border/40">
+          <div className="flex items-center justify-center gap-2.5 pt-3.5 border-t border-border/40">
             <Button
               variant="outline"
               size="sm"
               disabled={isRevoking}
               onClick={() => setRevokingSessionId(null)}
-              className="h-8 text-xs"
+              className="h-8 px-4 text-xs"
             >
               Cancel
             </Button>
@@ -1151,12 +1217,12 @@ export function EmployeeSecurityAuditTab({ employee }: EmployeeSecurityAuditTabP
               size="sm"
               disabled={isRevoking}
               onClick={handleRevokeSession}
-              className="h-8 text-xs gap-1.5"
+              className="h-8 px-4 text-xs gap-1.5"
             >
               {isRevoking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}
               <span>Confirm Revocation</span>
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

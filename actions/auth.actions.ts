@@ -68,7 +68,11 @@ export async function generateEmployeeId(): Promise<string> {
 }
 
 import { headers, cookies } from 'next/headers'
-import { resolveClientMetadata, parseUserAgent, parseDetailedUserAgent } from '@/lib/utils/device-parser'
+import {
+  resolveClientMetadata,
+  parseUserAgent,
+  parseDetailedUserAgent,
+} from '@/lib/utils/device-parser'
 import { logSecurityEvent } from '@/lib/utils/audit-logger'
 import { extractSessionIdFromAccessToken, extractUserFromCookies } from '@/lib/utils/auth-token'
 import { checkRateLimit, checkRateLimitDistributed } from '@/lib/utils/rate-limiter'
