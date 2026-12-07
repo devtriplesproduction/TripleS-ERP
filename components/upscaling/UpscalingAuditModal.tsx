@@ -1,0 +1,181 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import { toast } from 'sonner'
+import { ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Badge } from '@/components/ui/badge'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { auditUpscalingItemAction } from '@/lib/actions/upscaling'
+import { formatMinutesToDuration } from '@/lib/utils/upscaling'
+import {
+  ADMIN_AUDIT_STATUSES,
+  HR_AUDIT_STATUSES,
+  type UpscalingAuditItem,
+} from '@/types/upscaling'
+
+interface UpscalingAuditModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  item: UpscalingAuditItem | null
+  viewerRole: 'HR' | 'Admin'
+  onAudited: () => void
+}
+
+export function UpscalingAuditModal({
+  open,
+  onOpenChange,
+  item,
+  viewerRole,
+  onAudited,
+}: UpscalingAuditModalProps) {
+  const [auditStatus, setAuditStatus] = useState('Pending')
+  const [auditNote, setAuditNote] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (open && item) {
+      if (viewerRole === 'Admin') {
+        setAuditStatus(item.admin_audit_status || 'Pending')
+        setAuditNote(item.admin_audit_note || '')
+      } else {
+        setAuditStatus(item.hr_audit_status || 'Pending')
+        setAuditNote(item.hr_audit_note || '')
+      }
+    }
+  }, [open, item, viewerRole])
+
+  if (!item) return null
+
+  const statusOptions = (
+    viewerRole === 'Admin' ? ADMIN_AUDIT_STATUSES : HR_AUDIT_STATUSES
+  ).map((s) => ({ label: s, value: s }))
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!item) return
+
+    setSubmitting(true)
+    try {
+      const res = await auditUpscalingItemAction(item.id, {
+        auditStatus,
+        auditNote: auditNote.trim(),
+      })
+
+      if (!res.success) {
+        toast.error(res.error || 'Failed to submit audit')
+        return
+      }
+
+      toast.success(`${viewerRole} audit saved`)
+      onAudited()
+      onOpenChange(false)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg glass-card border-border/60">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-primary" />
+            {viewerRole} Upscaling Audit
+          </DialogTitle>
+          <DialogDescription>
+            Reviewing{' '}
+            <span className="font-medium text-foreground">{item.employee_name}</span> (
+            {item.employee_role}
+            {item.department ? ` • ${item.department}` : ''})
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-foreground">{item.title}</p>
+              <p className="text-muted-foreground mt-0.5">
+                {item.category} • Status: {item.status} ({item.progress_percent}%)
+              </p>
+            </div>
+            <Badge variant="outline">
+              {formatMinutesToDuration(item.time_spent_minutes)} / {item.estimated_hours}h est
+            </Badge>
+          </div>
+
+          {item.learning_notes && (
+            <div className="pt-1 border-t border-border/40">
+              <p className="font-medium text-muted-foreground mb-0.5">Learning Notes:</p>
+              <p className="text-foreground/90 whitespace-pre-wrap">{item.learning_notes}</p>
+            </div>
+          )}
+
+          {item.resource_url && (
+            <a
+              href={item.resource_url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-primary hover:underline"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              View Proof / Resource
+            </a>
+          )}
+
+          {viewerRole === 'Admin' && (
+            <div className="pt-1 border-t border-border/40 text-muted-foreground">
+              HR Audit: <strong className="text-foreground">{item.hr_audit_status}</strong>
+              {item.hr_audit_note ? ` — "${item.hr_audit_note}"` : ''}
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Dropdown
+            label={`${viewerRole} Audit Status`}
+            options={statusOptions}
+            value={auditStatus}
+            onChange={setAuditStatus}
+          />
+
+          <div className="space-y-1.5">
+            <Label htmlFor="audit-note">Audit Remarks</Label>
+            <Textarea
+              id="audit-note"
+              rows={3}
+              placeholder="Add verification feedback, coaching notes, or follow-up items..."
+              value={auditNote}
+              onChange={(e) => setAuditNote(e.target.value)}
+            />
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting} className="gap-1.5">
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              Save {viewerRole} Audit
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

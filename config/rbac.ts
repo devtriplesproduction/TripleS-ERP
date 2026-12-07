@@ -32,6 +32,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/my-tickets',
     '/notes',
     '/quick-tasks',
+    '/upscaling',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/hr/onboarding',
@@ -61,6 +62,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/announcements',
     '/notes',
     '/quick-tasks',
+    '/upscaling',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/admin-eod',
@@ -86,6 +88,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/projects',
     '/notes',
     '/quick-tasks',
+    '/upscaling',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/hr/employee-leave',
@@ -109,6 +112,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/clients',
     '/notes',
     '/quick-tasks',
+    '/upscaling',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/hr/employee-leave',

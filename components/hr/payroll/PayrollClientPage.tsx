@@ -751,6 +751,7 @@ export function PayrollClientPage({
           setDetailInitialTab('summary')
         }}
         payroll={selectedPayroll}
+        year={year}
         isFinalizedCycle={isFinalized}
         initialTab={detailInitialTab}
         onAddDeductionClick={(empId) => {

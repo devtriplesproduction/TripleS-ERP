@@ -15,6 +15,7 @@ import { extractOffboardingDate } from "@/lib/utils/attendance-builder"
 import { RecentEODLogs } from "@/components/eod/RecentEODLogs"
 import { BranchSelectorClient } from "@/components/eod/BranchSelectorClient"
 import { EodTabsClient } from "@/components/eod/EodTabsClient"
+import { EodMonthlyPdfDownload } from "@/components/eod/EodMonthlyPdfDownload"
 import { requireRole } from '@/lib/auth'
 import { getTodaySyncedQuickTasksForEODAction } from '@/lib/actions/quick-tasks'
 import { getTodayISTDateString } from '@/lib/utils/eod-quick-tasks'
@@ -193,12 +194,23 @@ export default async function EODPage({ searchParams }: PageProps) {
           }
           icon={ClipboardList}
           actions={
-            <div className="flex items-center gap-3">
+            <div className="flex items-center flex-wrap gap-2.5 sm:gap-3">
               {canReview && (
                 <EodTabsClient activeTab={activeTab} isSuperAdmin={isSuperAdmin} />
               )}
 
-              <div className="glass-active px-4 h-9 rounded-lg font-semibold flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm">
+              <EodMonthlyPdfDownload
+                employeeId={authUser.id}
+                employee={{
+                  first_name: user.first_name || authUser.employee_name || '',
+                  last_name: user.last_name || '',
+                  employee_id: user.employee_id_number || authUser.employee_id || '',
+                  department: user.department || 'General',
+                  designation: user.designation || '',
+                }}
+              />
+
+              <div className="glass-active px-4 h-10 rounded-xl font-semibold flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm">
                 Current Streak: {approvedEodsCount} days 🔥
               </div>
             </div>

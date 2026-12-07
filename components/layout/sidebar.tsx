@@ -25,6 +25,7 @@ import {
   Building2,
   FileEdit,
   FileText,
+  GraduationCap,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
@@ -114,6 +115,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Attendance', href: attendanceHref, icon: <ClipboardList className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'My Payroll', href: payrollHref, icon: <CreditCard className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Holiday', href: holidayHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
+    allItems.push({ label: 'Upscaling', href: '/upscaling', icon: <GraduationCap className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Announcements', href: '/announcements', icon: <Megaphone className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Rulebook', href: '/rulebook', icon: <Book className="h-5 w-5 shrink-0" /> })
   } else if (userRole === 'HR') {
@@ -127,6 +129,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Leave | WFH | Credits', href: leaveHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Attendance', href: attendanceHref, icon: <ClipboardList className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Holiday', href: holidayHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
+    allItems.push({ label: 'Upscaling', href: '/upscaling', icon: <GraduationCap className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Announcements', href: '/announcements', icon: <Megaphone className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Rulebook', href: '/rulebook', icon: <Book className="h-5 w-5 shrink-0" /> })
   } else if (canAccessAccounting({ role: userRole })) {
@@ -141,6 +144,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Leave | WFH | Credits', href: leaveHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Attendance', href: attendanceHref, icon: <ClipboardList className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Holiday', href: holidayHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
+    allItems.push({ label: 'Upscaling', href: '/upscaling', icon: <GraduationCap className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Announcements', href: '/announcements', icon: <Megaphone className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Rulebook', href: '/rulebook', icon: <Book className="h-5 w-5 shrink-0" /> })
   }

@@ -4,10 +4,11 @@
 import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Loader2, ArrowLeft, Calendar as CalendarIcon, User as UserIcon, BarChart3, Clock, Home, CalendarDays, UserX, Briefcase } from "lucide-react"
+import { Loader2, ArrowLeft, Calendar as CalendarIcon, User as UserIcon, BarChart3, Clock, Home, CalendarDays, UserX, Briefcase, Download } from "lucide-react"
 import { getEmployeeAttendance, getAttendanceEmployeeProfile, DerivedAttendance } from "@/lib/actions/attendance"
 import { calculateAttendanceSummary } from "@/lib/utils/attendance-summary"
 import { getEmploymentNavigationBounds } from "@/lib/utils/attendance-builder"
+import { buildMonthlyEodReportData, generateMonthlyEodPdf } from "@/lib/utils/attendance-eod-pdf"
 import { getISTDateString, formatMinutesAsHHMM, formatOfficeHoursAsHHMM } from "@/lib/utils/time"
 import { formatDateReadable } from "@/lib/utils/date"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,7 @@ import { PageHeader } from "@/components/PageHeader"
 import { MonthYearPicker } from "@/components/common/MonthYearPicker"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
 export function AttendanceDetail({
   employeeId,
@@ -32,6 +34,7 @@ export function AttendanceDetail({
   const [currentDate, setCurrentDate] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date())
   const [rightPanelTab, setRightPanelTab] = useState<'details' | 'insights'>('details')
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false)
 
   const router = useRouter()
 
@@ -97,6 +100,31 @@ export function AttendanceDetail({
 
   const summary = calculateAttendanceSummary(attendance)
   const todayStr = getISTDateString()
+
+  const handleDownloadMonthlyPdf = async () => {
+    if (!employee) {
+      toast.error('Employee details are not loaded yet.')
+      return
+    }
+
+    setIsGeneratingPdf(true)
+    try {
+      const month = currentDate.getMonth() + 1
+      const year = currentDate.getFullYear()
+      const reportData = buildMonthlyEodReportData({
+        employee,
+        attendance,
+        month,
+        year,
+      })
+      const fileName = await generateMonthlyEodPdf(reportData)
+      toast.success(`Downloaded ${fileName}`)
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to generate monthly EOD PDF.')
+    } finally {
+      setIsGeneratingPdf(false)
+    }
+  }
 
   const renderMonthlyInsightsContent = () => (
     <>
@@ -204,6 +232,23 @@ export function AttendanceDetail({
                 <TooltipContent side="bottom">Back</TooltipContent>
               </Tooltip>
             </TooltipProvider>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadMonthlyPdf}
+              disabled={isGeneratingPdf || loading || !employee}
+              aria-label="Download Monthly EOD & Worked Hours PDF"
+              title="Download Monthly EOD & Worked Hours PDF"
+              className="h-10 px-3 gap-1.5 text-xs font-medium rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground cursor-pointer shadow-xs shrink-0"
+            >
+              {isGeneratingPdf ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">Download PDF</span>
+            </Button>
             <MonthYearPicker
               value={{ month: currentDate.getMonth() + 1, year: currentDate.getFullYear() }}
               minMonth={bounds?.startMonth}

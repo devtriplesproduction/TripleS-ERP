@@ -39,30 +39,104 @@ import {
   Calendar,
   X,
   ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  BarChart3,
   Check,
 } from 'lucide-react'
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ReferenceLine,
+} from 'recharts'
 import { PayrollResult } from '@/lib/services/payroll.service'
 import { formatDate, formatDateReadable } from '@/lib/utils/date'
-import { cancelPayrollDeductionAction, adjustMonthlyPayrollAction } from '@/lib/actions/payroll'
+import {
+  canonicalOfficeHoursToMinutes,
+  formatCanonicalDuration,
+  formatHoursMinutes,
+} from '@/lib/utils/time'
+import {
+  cancelPayrollDeductionAction,
+  adjustMonthlyPayrollAction,
+  getEmployeeSalaryChartAction,
+  type EmployeeSalaryChartResult,
+} from '@/lib/actions/payroll'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
-export type PayrollDetailTab = 'summary' | 'reconciliation' | 'daily' | 'deductions'
+export type PayrollDetailTab = 'summary' | 'reconciliation' | 'daily' | 'deductions' | 'salary_chart'
 
 interface PayrollDetailModalProps {
   isOpen: boolean
   onClose: () => void
   payroll: PayrollResult | null
+  year?: number
   isFinalizedCycle?: boolean
   initialTab?: PayrollDetailTab
   onAddDeductionClick?: (employeeId: string) => void
   onDeductionsUpdated?: () => void
 }
 
+type DailyBreakdownFilter = 'all' | 'issues' | 'compoff' | 'leaves_holidays'
+
+const DAILY_STATUS_META: Record<
+  string,
+  { label: string; className: string }
+> = {
+  FULL_DAY: {
+    label: 'Full Day',
+    className: 'border-border text-muted-foreground bg-muted/40',
+  },
+  HALF_DAY: {
+    label: 'Half Day',
+    className: 'border-amber-500/40 text-amber-500 bg-amber-500/10',
+  },
+  HOLIDAY: {
+    label: 'Paid Holiday',
+    className: 'border-emerald-500/30 text-emerald-500 bg-emerald-500/10',
+  },
+  SUNDAY: {
+    label: 'Sunday',
+    className: 'border-border text-muted-foreground bg-muted/30',
+  },
+  LEAVE: {
+    label: 'Leave',
+    className: 'border-sky-500/30 text-sky-500 bg-sky-500/10',
+  },
+  UNPAID: {
+    label: 'Unpaid',
+    className: 'border-rose-500/40 text-rose-500 bg-rose-500/10',
+  },
+  ABSENT: {
+    label: 'Absent',
+    className: 'border-rose-500/40 text-rose-500 bg-rose-500/10',
+  },
+  OFF: {
+    label: 'Off',
+    className: 'border-border text-muted-foreground bg-muted/30',
+  },
+}
+
+function formatCompOffDuration(minutes: number): string {
+  if (!minutes || minutes <= 0) return '—'
+  const hours = Math.floor(minutes / 60)
+  const mins = minutes % 60
+  if (hours === 0) return `+${mins}m`
+  if (mins === 0) return `+${hours}h`
+  return `+${hours}h ${mins}m`
+}
+
 export function PayrollDetailModal({
   isOpen,
   onClose,
   payroll,
+  year,
   isFinalizedCycle = false,
   initialTab = 'summary',
   onAddDeductionClick,
@@ -70,14 +144,53 @@ export function PayrollDetailModal({
 }: PayrollDetailModalProps) {
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState<PayrollDetailTab>(initialTab)
+  const [dailyFilter, setDailyFilter] = useState<DailyBreakdownFilter>('all')
+  const [expandedDates, setExpandedDates] = useState<Record<string, boolean>>({})
+  const [chartYear, setChartYear] = useState<number>(year ?? new Date().getFullYear())
+  const [chartData, setChartData] = useState<EmployeeSalaryChartResult | null>(null)
+  const [chartLoading, setChartLoading] = useState(false)
+  const [chartError, setChartError] = useState<string | null>(null)
   const [cancellingId, setCancellingId] = useState<string | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{ id: string; type: string; amt: number } | null>(null)
 
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab)
+      setDailyFilter('all')
+      setExpandedDates({})
+      setChartYear(year ?? new Date().getFullYear())
+      setChartData(null)
+      setChartError(null)
     }
-  }, [isOpen, initialTab])
+  }, [isOpen, initialTab, payroll?.employeeId, year])
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'salary_chart' || !payroll?.employeeId) return
+    let cancelled = false
+    setChartLoading(true)
+    setChartError(null)
+
+    getEmployeeSalaryChartAction(payroll.employeeId, chartYear)
+      .then((res) => {
+        if (cancelled) return
+        if (res.success) {
+          setChartData(res)
+        } else {
+          setChartError(res.error || 'Failed to load salary chart.')
+        }
+      })
+      .catch((err: any) => {
+        if (cancelled) return
+        setChartError(err?.message || 'Failed to load salary chart.')
+      })
+      .finally(() => {
+        if (!cancelled) setChartLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, activeTab, payroll?.employeeId, chartYear])
   const [isAdjustOpen, setIsAdjustOpen] = useState(false)
   const [adjustAmount, setAdjustAmount] = useState<string>('')
   const [adjustReason, setAdjustReason] = useState<string>('')
@@ -196,6 +309,7 @@ export function PayrollDetailModal({
     { id: 'reconciliation', label: 'Reconciliation', icon: ShieldCheck },
     { id: 'daily', label: 'Daily Breakdown', icon: CalendarCheck },
     { id: 'deductions', label: 'Deductions', icon: MinusCircle, count: activeDeductions.length },
+    { id: 'salary_chart', label: 'Salary Chart', icon: BarChart3 },
   ]
   const currentSection = sections.find((s) => s.id === activeTab) || sections[0]
   const CurrentSectionIcon = currentSection.icon
@@ -541,79 +655,246 @@ export function PayrollDetailModal({
 
         {/* TAB 3: DAILY BREAKDOWN */}
         {activeTab === 'daily' && (
-          payroll.dailyBreakdown && payroll.dailyBreakdown.length > 0 ? (
-          <Card className="bg-card/50 border-border py-3 gap-2">
-            <CardHeader className="px-4 py-0 pb-1 flex flex-row items-center justify-between gap-2 flex-wrap">
-              <CardTitle className="text-xs sm:text-sm flex items-center gap-2 text-foreground">
-                <CalendarCheck className="h-4 w-4 text-muted-foreground" />
-                Date-wise Calculation Breakdown ({payroll.dailyBreakdown.length} Days)
-              </CardTitle>
-              <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground rounded-sm">
-                {payroll.dailyBreakdown.filter(d => d.payableFraction > 0).length} Payable Days · {payroll.dailyBreakdown.filter(d => d.deductionDays > 0).length} Deducted Days
-              </Badge>
-            </CardHeader>
-            <CardContent className="px-0 sm:px-4 py-0">
-              <div className="overflow-x-auto max-h-[380px] overflow-y-auto pt-0 border-t sm:border border-border rounded-none sm:rounded-lg">
-                <table className="w-full text-[11px]">
-                  <thead className="bg-background sticky top-0 z-20 border-b border-border text-muted-foreground font-semibold">
-                    <tr>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-2 text-left whitespace-nowrap">Date</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-left whitespace-nowrap">Day</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-2 text-left">Activity / Classification</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-right whitespace-nowrap">Logged</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-right whitespace-nowrap">Payable</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-right whitespace-nowrap">Pay Frac</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-right whitespace-nowrap">Credit (₹)</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-right whitespace-nowrap">Deduct (₹)</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-1.5 text-right whitespace-nowrap">Comp-Off</th>
-                      <th className="sticky top-0 z-20 bg-background py-2 px-2 text-center whitespace-nowrap">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/50">
-                    {payroll.dailyBreakdown.map(d => (
-                      <tr key={d.date} className="hover:bg-muted/30 transition-colors">
-                        <td className="py-1.5 px-2 font-mono text-[11px] whitespace-nowrap">{formatDate(d.date)}</td>
-                        <td className="py-1.5 px-1.5 text-muted-foreground whitespace-nowrap">{d.dayOfWeek}</td>
-                        <td className="py-1.5 px-2 max-w-[155px] truncate" title={d.activity + (d.notes ? ` - ${d.notes}` : '')}>
-                          <span className="font-medium text-foreground block truncate">{d.activity}</span>
-                          {d.notes && <span className="text-[10px] text-muted-foreground block truncate">{d.notes}</span>}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-right font-mono whitespace-nowrap">{d.officeHoursLogged > 0 ? `${Number(d.officeHoursLogged).toFixed(2)}h` : '-'}</td>
-                        <td className="py-1.5 px-1.5 text-right font-mono whitespace-nowrap">{d.payableWorkedHours > 0 ? `${Number(d.payableWorkedHours).toFixed(2)}h` : '-'}</td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-medium whitespace-nowrap">
-                          {d.payableFraction > 0 ? (
-                            <span className="text-foreground">{d.payableFraction}</span>
-                          ) : (
-                            <span className="text-muted-foreground">0</span>
+          payroll.dailyBreakdown && payroll.dailyBreakdown.length > 0 ? (() => {
+            const allDays = payroll.dailyBreakdown
+            const isIssueDay = (d: (typeof allDays)[number]) =>
+              d.deductionDays > 0 ||
+              d.status === 'HALF_DAY' ||
+              d.status === 'UNPAID' ||
+              d.status === 'ABSENT'
+            const isCompOffDay = (d: (typeof allDays)[number]) => d.compOffMinutesEarned > 0
+            const isLeaveOrHolidayDay = (d: (typeof allDays)[number]) =>
+              d.status === 'LEAVE' || d.status === 'HOLIDAY'
+
+            const filterOptions: Array<{
+              id: DailyBreakdownFilter
+              label: string
+              count: number
+            }> = [
+              { id: 'all', label: 'All', count: allDays.length },
+              { id: 'issues', label: 'Deductions / Issues', count: allDays.filter(isIssueDay).length },
+              { id: 'compoff', label: 'Comp-Off Earned', count: allDays.filter(isCompOffDay).length },
+              { id: 'leaves_holidays', label: 'Leaves & Holidays', count: allDays.filter(isLeaveOrHolidayDay).length },
+            ]
+
+            const filteredDays = allDays.filter((d) => {
+              if (dailyFilter === 'issues') return isIssueDay(d)
+              if (dailyFilter === 'compoff') return isCompOffDay(d)
+              if (dailyFilter === 'leaves_holidays') return isLeaveOrHolidayDay(d)
+              return true
+            })
+
+            const toggleRow = (dateKey: string) => {
+              setExpandedDates((prev) => ({ ...prev, [dateKey]: !prev[dateKey] }))
+            }
+
+            return (
+              <Card className="bg-card/50 border-border py-3 gap-2.5">
+                <CardHeader className="px-4 py-0 space-y-2.5">
+                  <div className="flex flex-row items-center justify-between gap-2 flex-wrap">
+                    <CardTitle className="text-xs sm:text-sm flex items-center gap-2 text-foreground">
+                      <CalendarCheck className="h-4 w-4 text-muted-foreground" />
+                      Date-wise Calculation Breakdown ({allDays.length} Days)
+                    </CardTitle>
+                    <Badge variant="outline" className="text-[11px] font-normal text-muted-foreground rounded-sm">
+                      {allDays.filter(d => d.payableFraction > 0).length} Payable Days · {allDays.filter(d => d.deductionDays > 0).length} Deducted Days
+                    </Badge>
+                  </div>
+
+                  {/* Quick Filter Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {filterOptions.map((opt) => {
+                      const isActive = dailyFilter === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setDailyFilter(opt.id)}
+                          className={cn(
+                            'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer',
+                            isActive
+                              ? 'bg-foreground text-background border-foreground'
+                              : 'bg-background/60 text-muted-foreground border-border hover:text-foreground hover:bg-muted/50'
                           )}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-medium text-foreground whitespace-nowrap">
-                          {d.salaryCredit > 0 ? `₹${d.salaryCredit.toFixed(2)}` : '-'}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-right font-mono font-medium text-muted-foreground whitespace-nowrap">
-                          {d.deductionAmount > 0 ? `-₹${d.deductionAmount.toFixed(2)}` : '-'}
-                        </td>
-                        <td className="py-1.5 px-1.5 text-right font-mono whitespace-nowrap">
-                          {d.compOffMinutesEarned > 0 ? (
-                            <span className="text-foreground font-semibold">{d.compOffMinutesEarned}m ({(d.compOffMinutesEarned / 60).toFixed(1)}h)</span>
-                          ) : '-'}
-                        </td>
-                        <td className="py-1.5 px-2 text-center whitespace-nowrap">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] rounded-sm px-1.5 py-0 font-medium border-border text-muted-foreground bg-muted/40"
+                        >
+                          <span>{opt.label}</span>
+                          <span
+                            className={cn(
+                              'text-[10px] px-1.5 py-0 rounded-full font-semibold',
+                              isActive
+                                ? 'bg-background/20 text-background'
+                                : 'bg-muted text-muted-foreground'
+                            )}
                           >
-                            {d.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-          ) : (
+                            {opt.count}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </CardHeader>
+
+                <CardContent className="px-0 sm:px-4 py-0">
+                  <div className="overflow-x-auto max-h-[360px] overflow-y-auto pt-0 border-t sm:border border-border rounded-none sm:rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead className="bg-background sticky top-0 z-20 border-b border-border text-muted-foreground font-semibold text-[11px]">
+                        <tr>
+                          <th className="sticky top-0 z-20 bg-background py-2 px-2.5 text-left whitespace-nowrap">Date</th>
+                          <th className="sticky top-0 z-20 bg-background py-2 px-2 text-left whitespace-nowrap">Day</th>
+                          <th className="sticky top-0 z-20 bg-background py-2 px-2.5 text-left">Activity</th>
+                          <th className="sticky top-0 z-20 bg-background py-2 px-2.5 text-right whitespace-nowrap">Hours</th>
+                          <th className="sticky top-0 z-20 bg-background py-2 px-2.5 text-right whitespace-nowrap">Comp-Off</th>
+                          <th className="sticky top-0 z-20 bg-background py-2 px-2.5 text-right whitespace-nowrap">Pay (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/50">
+                        {filteredDays.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-8 text-center text-xs text-muted-foreground">
+                              No days match this filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredDays.map((d) => {
+                            const isExpanded = Boolean(expandedDates[d.date])
+                            const isRoutineOff =
+                              (d.status === 'OFF' || d.status === 'SUNDAY') &&
+                              d.compOffMinutesEarned <= 0
+                            const statusMeta = DAILY_STATUS_META[d.status] ?? {
+                              label: d.status,
+                              className: 'border-border text-muted-foreground bg-muted/40',
+                            }
+                            const shortDate = formatDateReadable(d.date).split(' ').slice(0, 2).join(' ')
+                            const loggedMins = canonicalOfficeHoursToMinutes(d.officeHoursLogged)
+                            const payableMins = Math.round((d.payableWorkedHours || 0) * 60)
+                            const showPayableSubline =
+                              d.payableWorkedHours > 0 && loggedMins !== payableMins
+
+                            return (
+                              <React.Fragment key={d.date}>
+                                <tr
+                                  onClick={() => toggleRow(d.date)}
+                                  className={cn(
+                                    'hover:bg-muted/30 transition-colors cursor-pointer select-none',
+                                    isRoutineOff && 'opacity-60',
+                                    isExpanded && 'bg-muted/20'
+                                  )}
+                                >
+                                  {/* 1. Date */}
+                                  <td className="py-2 px-2.5 font-mono text-[11px] font-medium text-foreground whitespace-nowrap align-top">
+                                    {shortDate || formatDate(d.date)}
+                                  </td>
+
+                                  {/* 2. Day */}
+                                  <td className="py-2 px-2 text-[11px] text-muted-foreground whitespace-nowrap align-top">
+                                    {d.dayOfWeek}
+                                  </td>
+
+                                  {/* 2. Activity + Status Badge */}
+                                  <td className="py-2 px-2.5 align-top min-w-[200px]">
+                                    <div className="flex items-start gap-1.5">
+                                      {isExpanded ? (
+                                        <ChevronDown className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                                      ) : (
+                                        <ChevronRight className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                                      )}
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="font-medium text-foreground leading-snug">
+                                          {d.activity}
+                                        </span>
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            'text-[10px] rounded-sm px-1.5 py-0 font-medium leading-4 shrink-0',
+                                            statusMeta.className
+                                          )}
+                                        >
+                                          {statusMeta.label}
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  </td>
+
+                                  {/* 3. Hours */}
+                                  <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap align-top">
+                                    {d.officeHoursLogged > 0 ? (
+                                      <div className="text-foreground">
+                                        {formatCanonicalDuration(d.officeHoursLogged)}
+                                      </div>
+                                    ) : (
+                                      <span className="text-muted-foreground">—</span>
+                                    )}
+                                    {showPayableSubline && (
+                                      <div className="text-[10px] text-muted-foreground">
+                                        {formatHoursMinutes(d.payableWorkedHours)} payable
+                                      </div>
+                                    )}
+                                  </td>
+
+                                  {/* 5. Comp-Off */}
+                                  <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap align-top">
+                                    {d.compOffMinutesEarned > 0 ? (
+                                      <span className="text-foreground font-semibold">
+                                        {formatCompOffDuration(d.compOffMinutesEarned)}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground">—</span>
+                                    )}
+                                  </td>
+
+                                  {/* 6. Pay (₹) */}
+                                  <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap align-top">
+                                    {d.salaryCredit <= 0 && d.deductionAmount <= 0 ? (
+                                      <span className="text-muted-foreground">—</span>
+                                    ) : (
+                                      <div className="flex flex-col items-end">
+                                        {d.salaryCredit > 0 && (
+                                          <span className="font-medium text-foreground">
+                                            +₹{d.salaryCredit.toFixed(2)}
+                                          </span>
+                                        )}
+                                        {d.deductionAmount > 0 && (
+                                          <span className="font-medium text-rose-500">
+                                            -₹{d.deductionAmount.toFixed(2)}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                  </td>
+                                </tr>
+
+                                {isExpanded && (
+                                  <tr className={cn('bg-muted/20', isRoutineOff && 'opacity-70')}>
+                                    <td colSpan={6} className="px-3 pb-2.5 pt-0.5">
+                                      <div className="ml-5 pl-2.5 border-l-2 border-border text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+                                        <span className="font-mono text-foreground/80">
+                                          Pay Frac: {d.payableFraction}
+                                        </span>
+                                        {d.deductionDays > 0 && (
+                                          <span className="font-mono text-rose-500">
+                                            Deducted: {d.deductionDays}d
+                                          </span>
+                                        )}
+                                        {d.notes ? (
+                                          <span className="text-muted-foreground">{d.notes}</span>
+                                        ) : (
+                                          <span className="italic text-muted-foreground/70">No additional notes</span>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            )
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })() : (
             <div className="text-center py-10 text-xs sm:text-sm text-muted-foreground border border-dashed border-border rounded-lg">
               No daily calculation breakdown available for this record.
             </div>
@@ -687,6 +968,186 @@ export function PayrollDetailModal({
             )}
           </CardContent>
         </Card>
+        )}
+
+        {/* TAB 5: SALARY CHART */}
+        {activeTab === 'salary_chart' && (
+          <Card className="bg-card/50 border-border py-3 gap-3">
+            <CardHeader className="px-4 py-0 flex flex-row items-center justify-between gap-2 flex-wrap">
+              <CardTitle className="text-xs sm:text-sm flex items-center gap-2 text-foreground">
+                <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                Monthly Salary Chart ({chartYear})
+              </CardTitle>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="h-7 w-7 cursor-pointer"
+                  onClick={() => setChartYear((y) => y - 1)}
+                  disabled={chartLoading}
+                  aria-label="Previous year"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <span className="px-2 text-xs font-mono font-semibold text-foreground min-w-[46px] text-center">
+                  {chartYear}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  className="h-7 w-7 cursor-pointer"
+                  onClick={() => setChartYear((y) => y + 1)}
+                  disabled={chartLoading || chartYear >= new Date().getFullYear()}
+                  aria-label="Next year"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </CardHeader>
+
+            <CardContent className="px-4 py-0 space-y-3">
+              {chartLoading ? (
+                <div className="flex items-center justify-center gap-2 py-16 text-xs text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Loading 12-month salary data...
+                </div>
+              ) : chartError ? (
+                <div className="text-center py-10 text-xs text-rose-500 border border-dashed border-border rounded-lg">
+                  {chartError}
+                </div>
+              ) : (
+                <>
+                  {/* Average & Summary Metrics */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="p-2.5 rounded-lg border border-border bg-background/60">
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                        Average Net Salary
+                      </div>
+                      <div className="text-sm sm:text-base font-bold font-mono text-foreground mt-0.5">
+                        ₹{(chartData?.averageNetSalary || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        Across {chartData?.monthsWithData || 0} active {(chartData?.monthsWithData || 0) === 1 ? 'month' : 'months'}
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg border border-border bg-background/60">
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                        Average Base Salary
+                      </div>
+                      <div className="text-sm sm:text-base font-bold font-mono text-foreground mt-0.5">
+                        ₹{(chartData?.averageBaseSalary || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        Monthly scheduled baseline
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-lg border border-border bg-background/60">
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
+                        Total Paid ({chartYear})
+                      </div>
+                      <div className="text-sm sm:text-base font-bold font-mono text-foreground mt-0.5">
+                        ₹{(chartData?.totalNetPaid || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground">
+                        Net payable year-to-date
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Line Chart (All 12 Months + Average Reference Line) */}
+                  <div className="w-full h-[260px] rounded-lg border border-border bg-background/40 p-2 pt-3">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart
+                        data={chartData?.months || []}
+                        margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.5} vertical={false} />
+                        <XAxis
+                          dataKey="monthLabel"
+                          tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={48}
+                          tickFormatter={(v) =>
+                            v >= 1000 ? `₹${(v / 1000).toFixed(0)}k` : `₹${v}`
+                          }
+                        />
+                        <Tooltip
+                          cursor={{ stroke: 'var(--muted-foreground)', strokeDasharray: '3 3', strokeOpacity: 0.5 }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null
+                            const point = payload[0].payload
+                            return (
+                              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-md space-y-1">
+                                <div className="font-semibold text-foreground flex items-center justify-between gap-3">
+                                  <span>{point.monthLabel} {chartYear}</span>
+                                  <span className="text-[10px] font-normal text-muted-foreground">
+                                    {!point.hasData ? 'No Data' : point.isFinalized ? 'Finalized' : 'Estimated'}
+                                  </span>
+                                </div>
+                                <div className="flex justify-between gap-4 font-mono text-[11px]">
+                                  <span className="text-muted-foreground">Base:</span>
+                                  <span className="text-foreground">₹{Number(point.baseSalary).toFixed(2)}</span>
+                                </div>
+                                <div className="flex justify-between gap-4 font-mono text-[11px]">
+                                  <span className="text-muted-foreground">Deductions:</span>
+                                  <span className="text-rose-500">-₹{Number(point.totalDeductions).toFixed(2)}</span>
+                                </div>
+                                <div className="flex justify-between gap-4 font-mono text-[11px] pt-1 border-t border-border/60 font-semibold">
+                                  <span className="text-muted-foreground">Net Payable:</span>
+                                  <span className="text-foreground">₹{Number(point.netPayable).toFixed(2)}</span>
+                                </div>
+                              </div>
+                            )
+                          }}
+                        />
+                        {(chartData?.averageNetSalary || 0) > 0 && (
+                          <ReferenceLine
+                            y={chartData?.averageNetSalary}
+                            stroke="#f59e0b"
+                            strokeDasharray="4 4"
+                            strokeWidth={1.5}
+                            label={{
+                              value: `Avg ₹${Math.round(chartData?.averageNetSalary || 0).toLocaleString('en-IN')}`,
+                              position: 'insideTopRight',
+                              fill: '#f59e0b',
+                              fontSize: 10,
+                            }}
+                          />
+                        )}
+                        <Line
+                          type="monotone"
+                          dataKey="netPayable"
+                          stroke="var(--foreground)"
+                          strokeWidth={2}
+                          dot={{ r: 3.5, fill: 'var(--background)', stroke: 'var(--foreground)', strokeWidth: 2 }}
+                          activeDot={{ r: 5, fill: 'var(--foreground)', stroke: 'var(--background)', strokeWidth: 2 }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
         )}
 
         {/* Audited Adjustment Sub-Modal */}

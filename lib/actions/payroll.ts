@@ -618,3 +618,137 @@ export async function getMySalaryHistoryAction() {
   }
 }
 
+export interface MonthlySalaryChartPoint {
+  month: number
+  monthLabel: string
+  baseSalary: number
+  grossPay: number
+  totalDeductions: number
+  netPayable: number
+  isFinalized: boolean
+  hasData: boolean
+}
+
+export interface EmployeeSalaryChartResult {
+  success: boolean
+  year?: number
+  months?: MonthlySalaryChartPoint[]
+  averageNetSalary?: number
+  averageBaseSalary?: number
+  totalNetPaid?: number
+  monthsWithData?: number
+  error?: string
+}
+
+const CHART_MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/**
+ * Secure Server Action for Admin / HR to fetch 12-month salary chart data and averages for an employee.
+ */
+export async function getEmployeeSalaryChartAction(
+  employeeId: string,
+  year?: number
+): Promise<EmployeeSalaryChartResult> {
+  try {
+    const user = await getCurrentUser()
+    if (!user || (user.role !== 'Admin' && user.role !== 'HR')) {
+      return { success: false, error: 'Unauthorized: Financial data access is restricted to HR and Admin.' }
+    }
+
+    if (!employeeId || typeof employeeId !== 'string') {
+      return { success: false, error: 'Employee ID is required.' }
+    }
+
+    const rl = checkRateLimit(`salary-chart-read:${user.id}`, 60, 60 * 1000)
+    if (!rl.success) {
+      return { success: false, error: `Too many requests. Please wait ${rl.retryAfterSeconds || 10}s.` }
+    }
+
+    const now = new Date()
+    const currentYear = now.getFullYear()
+    const currentMonth = now.getMonth() + 1
+    const targetYear = year && Number.isFinite(year) ? year : currentYear
+
+    const { getFinalizedPayroll, isPayrollFinalized } = await import('@/lib/services/payroll-records.service')
+
+    const monthNumbers = Array.from({ length: 12 }, (_, idx) => idx + 1)
+    const months = await Promise.all(
+      monthNumbers.map(async (m): Promise<MonthlySalaryChartPoint> => {
+        const monthLabel = CHART_MONTH_LABELS[m - 1]
+        const isFutureMonth = targetYear > currentYear || (targetYear === currentYear && m > currentMonth)
+
+        if (isFutureMonth) {
+          return {
+            month: m,
+            monthLabel,
+            baseSalary: 0,
+            grossPay: 0,
+            totalDeductions: 0,
+            netPayable: 0,
+            isFinalized: false,
+            hasData: false,
+          }
+        }
+
+        const finalized = await isPayrollFinalized(targetYear, m)
+        let record: any = null
+        let isFinalizedMonth = false
+
+        if (finalized) {
+          const finalizedRecords = await getFinalizedPayroll(targetYear, m, [employeeId])
+          if (finalizedRecords && finalizedRecords.length > 0) {
+            record = finalizedRecords[0]
+            isFinalizedMonth = true
+          }
+        }
+
+        if (!record) {
+          const calculated = await calculateMonthlyPayroll(targetYear, m, [employeeId])
+          record = calculated && calculated.length > 0 ? calculated[0] : null
+        }
+
+        if (!record || (!record.hasPayrollData && Number(record.netPayable || 0) <= 0)) {
+          return {
+            month: m,
+            monthLabel,
+            baseSalary: 0,
+            grossPay: 0,
+            totalDeductions: 0,
+            netPayable: 0,
+            isFinalized: isFinalizedMonth,
+            hasData: false,
+          }
+        }
+
+        return {
+          month: m,
+          monthLabel,
+          baseSalary: Number((record.salary || 0).toFixed(2)),
+          grossPay: Number((record.grossPay || 0).toFixed(2)),
+          totalDeductions: Number((record.totalDeductions || 0).toFixed(2)),
+          netPayable: Number((record.netPayable || 0).toFixed(2)),
+          isFinalized: isFinalizedMonth,
+          hasData: true,
+        }
+      })
+    )
+
+    const activeMonths = months.filter((m) => m.hasData)
+    const totalNetPaid = activeMonths.reduce((sum, m) => sum + m.netPayable, 0)
+    const totalBase = activeMonths.reduce((sum, m) => sum + m.baseSalary, 0)
+    const count = activeMonths.length
+
+    return {
+      success: true,
+      year: targetYear,
+      months,
+      averageNetSalary: count > 0 ? Number((totalNetPaid / count).toFixed(2)) : 0,
+      averageBaseSalary: count > 0 ? Number((totalBase / count).toFixed(2)) : 0,
+      totalNetPaid: Number(totalNetPaid.toFixed(2)),
+      monthsWithData: count,
+    }
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Failed to load salary chart data.' }
+  }
+}
+

@@ -21,6 +21,7 @@ import {
   ListTodo,
   BookOpen,
   StickyNote,
+  GraduationCap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +53,7 @@ export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIc
     if (lowerTitle.includes('announcement') || lowerTitle.includes('notice')) return Megaphone;
     if (lowerTitle.includes('rulebook') || lowerTitle.includes('policy')) return BookOpen;
     if (lowerTitle.includes('note')) return StickyNote;
+    if (lowerTitle.includes('upscal')) return GraduationCap;
     if (lowerTitle.includes('holiday')) return CalendarDays;
     if (lowerTitle.includes('attendance')) return CalendarCheck2;
     if (lowerTitle.includes('leave')) return Calendar;

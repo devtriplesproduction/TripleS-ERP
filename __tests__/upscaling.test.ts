@@ -1,0 +1,334 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+}))
+
+const mockCurrentUser = vi.fn()
+vi.mock('@/lib/auth', () => ({
+  getCurrentUser: () => mockCurrentUser(),
+}))
+
+// In-memory mock store for Supabase tables
+const db = {
+  upscaling_items: [] as any[],
+  upscaling_time_logs: [] as any[],
+  profiles: [
+    { id: 'emp-1', role: 'Employee', employee_id: 'TSP-001', first_name: 'Alice', last_name: 'Dev' },
+    { id: 'emp-2', role: 'Employee', employee_id: 'TSP-002', first_name: 'Bob', last_name: 'Design' },
+    { id: 'mgr-1', role: 'Manager', employee_id: 'TSP-003', first_name: 'Carol', last_name: 'Lead' },
+    { id: 'hr-1', role: 'HR', employee_id: 'TSP-004', first_name: 'Hannah', last_name: 'HR' },
+    { id: 'admin-1', role: 'Admin', employee_id: 'TSP-005', first_name: 'Adam', last_name: 'Admin' },
+  ] as any[],
+  employee_onboarding: [
+    { id: 'onb-emp-1', employee_id_number: 'TSP-001', first_name: 'Alice', last_name: 'Dev', email: 'alice@tsp.com', department: 'Development', designation: 'Frontend Dev', role: 'Employee', employment_status: 'Active', profile_photo: null },
+    { id: 'onb-emp-2', employee_id_number: 'TSP-002', first_name: 'Bob', last_name: 'Design', email: 'bob@tsp.com', department: 'Design', designation: 'UI Designer', role: 'Employee', employment_status: 'Active', profile_photo: null },
+    { id: 'onb-mgr-1', employee_id_number: 'TSP-003', first_name: 'Carol', last_name: 'Lead', email: 'carol@tsp.com', department: 'Development', designation: 'Tech Lead', role: 'Manager', employment_status: 'Active', profile_photo: null },
+    { id: 'onb-hr-1', employee_id_number: 'TSP-004', first_name: 'Hannah', last_name: 'HR', email: 'hr@tsp.com', department: 'Management', designation: 'HR Manager', role: 'HR', employment_status: 'Active', profile_photo: null },
+    { id: 'onb-admin-1', employee_id_number: 'TSP-005', first_name: 'Adam', last_name: 'Admin', email: 'admin@tsp.com', department: 'Management', designation: 'Director', role: 'Admin', employment_status: 'Active', profile_photo: null },
+  ] as any[],
+}
+
+let idCounter = 1
+
+function createQueryBuilder(table: keyof typeof db) {
+  let filters: Array<(row: any) => boolean> = []
+  let operation: 'select' | 'insert' | 'update' | 'delete' = 'select'
+  let payload: any = null
+
+  const applyFilters = (rows: any[]) => rows.filter((r) => filters.every((fn) => fn(r)))
+
+  const execute = (): { data: any; error: any } => {
+    const rows = db[table]
+    if (operation === 'select') {
+      return { data: applyFilters(rows).map((r) => ({ ...r })), error: null }
+    }
+    if (operation === 'insert') {
+      const toInsert = Array.isArray(payload) ? payload : [payload]
+      const inserted = toInsert.map((item) => ({
+        id: item.id || `${table}-${idCounter++}`,
+        hr_audit_status: 'Pending',
+        hr_audit_note: null,
+        hr_audited_by: null,
+        hr_audited_at: null,
+        admin_audit_status: 'Pending',
+        admin_audit_note: null,
+        admin_audited_by: null,
+        admin_audited_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        ...item,
+      }))
+      rows.push(...inserted)
+      return { data: inserted.map((r) => ({ ...r })), error: null }
+    }
+    if (operation === 'update') {
+      const matched = applyFilters(rows)
+      matched.forEach((r) => Object.assign(r, payload))
+      return { data: matched.map((r) => ({ ...r })), error: null }
+    }
+    if (operation === 'delete') {
+      const matched = new Set(applyFilters(rows))
+      db[table] = rows.filter((r) => !matched.has(r))
+      return { data: null, error: null }
+    }
+    return { data: [], error: null }
+  }
+
+  const builder: any = {
+    select: () => builder,
+    insert: (p: any) => {
+      operation = 'insert'
+      payload = p
+      return builder
+    },
+    update: (p: any) => {
+      operation = 'update'
+      payload = p
+      return builder
+    },
+    delete: () => {
+      operation = 'delete'
+      return builder
+    },
+    eq: (col: string, val: any) => {
+      filters.push((r) => r[col] === val)
+      return builder
+    },
+    order: () => builder,
+    single: () => {
+      const res = execute()
+      return Promise.resolve({
+        data: Array.isArray(res.data) ? res.data[0] || null : res.data,
+        error: res.error,
+      })
+    },
+    maybeSingle: () => {
+      const res = execute()
+      return Promise.resolve({
+        data: Array.isArray(res.data) ? res.data[0] || null : res.data,
+        error: res.error,
+      })
+    },
+    then: (resolve: any, reject: any) => Promise.resolve(execute()).then(resolve, reject),
+  }
+
+  return builder
+}
+
+vi.mock('@/lib/supabase/server', () => ({
+  createAdminClient: async () => ({
+    from: (table: keyof typeof db) => createQueryBuilder(table),
+  }),
+}))
+
+import { getISTDateParts, getUpscalingPlanningWindow } from '@/lib/utils/upscaling'
+import { hasRouteAccess } from '@/config/rbac'
+import {
+  auditUpscalingItemAction,
+  createUpscalingItemAction,
+  deleteUpscalingItemAction,
+  getMyUpscalingItemsAction,
+  getOrganizationUpscalingAuditAction,
+  updateUpscalingProgressAction,
+} from '@/lib/actions/upscaling'
+
+const EMP1 = { id: 'emp-1', role: 'Employee', email: 'alice@tsp.com', onboarding_id: 'onb-emp-1' }
+const EMP2 = { id: 'emp-2', role: 'Employee', email: 'bob@tsp.com', onboarding_id: 'onb-emp-2' }
+const HR1 = { id: 'hr-1', role: 'HR', email: 'hr@tsp.com', onboarding_id: 'onb-hr-1' }
+const ADMIN1 = { id: 'admin-1', role: 'Admin', email: 'admin@tsp.com', onboarding_id: 'onb-admin-1' }
+
+describe('Upscaling Module', () => {
+  beforeEach(() => {
+    db.upscaling_items = []
+    db.upscaling_time_logs = []
+    idCounter = 1
+    mockCurrentUser.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  describe('RBAC route access', () => {
+    it('grants /upscaling access to Employee, Manager, HR, and Admin', () => {
+      expect(hasRouteAccess('Employee', '/upscaling')).toBe(true)
+      expect(hasRouteAccess('Manager', '/upscaling')).toBe(true)
+      expect(hasRouteAccess('HR', '/upscaling')).toBe(true)
+      expect(hasRouteAccess('Admin', '/upscaling')).toBe(true)
+    })
+  })
+
+  describe('IST First-Week Window Helper', () => {
+    it('allows days 1–7 in IST and locks days 8–31 in IST (including UTC boundary)', () => {
+      // 2026-12-07 23:59 IST = 2026-12-07T18:29:00Z -> Day 7 (open, 1 day left)
+      const day7End = new Date('2026-12-07T18:29:00Z')
+      expect(getISTDateParts(day7End)).toEqual({ year: 2026, month: 12, day: 7 })
+      const w7 = getUpscalingPlanningWindow(2026, 12, day7End)
+      expect(w7.isFirstWeekOpen).toBe(true)
+      expect(w7.remainingDays).toBe(1)
+
+      // 2026-12-08 00:00 IST = 2026-12-07T18:30:00Z -> Day 8 (closed)
+      const day8Start = new Date('2026-12-07T18:30:00Z')
+      expect(getISTDateParts(day8Start)).toEqual({ year: 2026, month: 12, day: 8 })
+      const w8 = getUpscalingPlanningWindow(2026, 12, day8Start)
+      expect(w8.isFirstWeekOpen).toBe(false)
+      expect(w8.remainingDays).toBe(0)
+
+      // Day 1 -> open with 7 days left
+      const day1 = new Date('2026-12-01T06:00:00Z')
+      const w1 = getUpscalingPlanningWindow(2026, 12, day1)
+      expect(w1.isFirstWeekOpen).toBe(true)
+      expect(w1.remainingDays).toBe(7)
+
+      // Past month -> closed even during 1st-7th
+      const wPast = getUpscalingPlanningWindow(2026, 11, day1)
+      expect(wPast.isFirstWeekOpen).toBe(false)
+      expect(wPast.isPastMonth).toBe(true)
+    })
+
+    it('rejects new employee goals on day 8+ while allowing time & progress updates on existing items', async () => {
+      vi.useFakeTimers()
+      // Day 5 IST -> create succeeds
+      vi.setSystemTime(new Date('2026-12-05T10:00:00+05:30'))
+      mockCurrentUser.mockResolvedValue(EMP1)
+
+      const created = await createUpscalingItemAction({
+        title: 'Master React 19 Compiler',
+        category: 'Frontend',
+        estimated_hours: 6,
+      })
+      expect(created.success).toBe(true)
+      expect(created.data?.title).toBe('Master React 19 Compiler')
+
+      // Advance to Day 12 IST -> new goal creation is rejected
+      vi.setSystemTime(new Date('2026-12-12T10:00:00+05:30'))
+      const blocked = await createUpscalingItemAction({
+        title: 'Late Goal',
+        category: 'Backend',
+        estimated_hours: 4,
+      })
+      expect(blocked.success).toBe(false)
+      expect(blocked.error).toContain('1st–7th')
+
+      // Updating time & progress on existing item on Day 12 STILL succeeds
+      const updated = await updateUpscalingProgressAction(created.data!.id, {
+        add_minutes: 90,
+        progress_percent: 50,
+        learning_notes: 'Completed compiler internals module',
+      })
+      expect(updated.success).toBe(true)
+      expect(updated.data?.time_spent_minutes).toBe(90)
+      expect(updated.data?.status).toBe('In Progress')
+      expect(db.upscaling_time_logs).toHaveLength(1)
+      expect(db.upscaling_time_logs[0].logged_minutes).toBe(90)
+    })
+  })
+
+  describe('Role Isolation & Audit Permissions', () => {
+    it('isolates Employee data and enforces HR vs Admin audit boundaries', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-03T11:00:00+05:30'))
+
+      // Employee 1 creates a topic
+      mockCurrentUser.mockResolvedValue(EMP1)
+      const emp1Item = await createUpscalingItemAction({
+        title: 'TypeScript Generics Deep Dive',
+        category: 'Frontend',
+        estimated_hours: 5,
+      })
+      expect(emp1Item.success).toBe(true)
+
+      // HR creates own topic
+      mockCurrentUser.mockResolvedValue(HR1)
+      const hrItem = await createUpscalingItemAction({
+        title: 'HR Analytics & OKR Design',
+        category: 'Management',
+        estimated_hours: 4,
+      })
+      expect(hrItem.success).toBe(true)
+
+      // Admin creates an internal topic
+      mockCurrentUser.mockResolvedValue(ADMIN1)
+      const adminItem = await createUpscalingItemAction({
+        title: 'Executive Finance Modeling',
+        category: 'Management',
+        estimated_hours: 8,
+      })
+      expect(adminItem.success).toBe(true)
+
+      // Employee 2 cannot update, delete, or audit Employee 1's item, nor access org audit
+      mockCurrentUser.mockResolvedValue(EMP2)
+      const emp2List = await getMyUpscalingItemsAction(2026, 12)
+      expect(emp2List.data?.items).toHaveLength(0)
+
+      const hijackUpdate = await updateUpscalingProgressAction(emp1Item.data!.id, {
+        add_minutes: 30,
+      })
+      expect(hijackUpdate.success).toBe(false)
+
+      const hijackDelete = await deleteUpscalingItemAction(emp1Item.data!.id)
+      expect(hijackDelete.success).toBe(false)
+
+      const empOrgAudit = await getOrganizationUpscalingAuditAction({ year: 2026, month: 12 })
+      expect(empOrgAudit.success).toBe(false)
+
+      // HR can see Employee & own items in org audit, but NEVER Admin's items
+      mockCurrentUser.mockResolvedValue(HR1)
+      const hrOrgAudit = await getOrganizationUpscalingAuditAction({ year: 2026, month: 12 })
+      expect(hrOrgAudit.success).toBe(true)
+      const hrVisibleUserIds = hrOrgAudit.data!.items.map((i) => i.user_id)
+      expect(hrVisibleUserIds).toContain('emp-1')
+      expect(hrVisibleUserIds).toContain('hr-1')
+      expect(hrVisibleUserIds).not.toContain('admin-1')
+
+      // HR can audit Employee 1's item
+      const hrAuditEmp = await auditUpscalingItemAction(emp1Item.data!.id, {
+        auditStatus: 'Approved',
+        auditNote: 'Great progress!',
+      })
+      expect(hrAuditEmp.success).toBe(true)
+      expect(hrAuditEmp.data?.hr_audit_status).toBe('Approved')
+      expect(hrAuditEmp.data?.admin_audit_status).toBe('Pending')
+
+      // HR CANNOT audit own HR item or Admin's item
+      const hrSelfAudit = await auditUpscalingItemAction(hrItem.data!.id, {
+        auditStatus: 'Approved',
+      })
+      expect(hrSelfAudit.success).toBe(false)
+
+      const hrAuditAdmin = await auditUpscalingItemAction(adminItem.data!.id, {
+        auditStatus: 'Approved',
+      })
+      expect(hrAuditAdmin.success).toBe(false)
+
+      // Admin sees ALL items including HR's own item, and can audit HR's item
+      mockCurrentUser.mockResolvedValue(ADMIN1)
+      const adminOrgAudit = await getOrganizationUpscalingAuditAction({ year: 2026, month: 12 })
+      expect(adminOrgAudit.success).toBe(true)
+      const adminVisibleUserIds = adminOrgAudit.data!.items.map((i) => i.user_id)
+      expect(adminVisibleUserIds).toContain('emp-1')
+      expect(adminVisibleUserIds).toContain('hr-1')
+      expect(adminVisibleUserIds).toContain('admin-1')
+
+      // Admin audits HR's own Upscaling item
+      const adminAuditHr = await auditUpscalingItemAction(hrItem.data!.id, {
+        auditStatus: 'Verified',
+        auditNote: 'Well aligned with Q4 HR goals',
+      })
+      expect(adminAuditHr.success).toBe(true)
+      expect(adminAuditHr.data?.admin_audit_status).toBe('Verified')
+      expect(adminAuditHr.data?.admin_audit_note).toBe('Well aligned with Q4 HR goals')
+
+      // Admin audits Employee 1's item while preserving HR's audit fields
+      const adminAuditEmp = await auditUpscalingItemAction(emp1Item.data!.id, {
+        auditStatus: 'Verified',
+        auditNote: 'Verified by Admin',
+      })
+      expect(adminAuditEmp.success).toBe(true)
+      expect(adminAuditEmp.data?.admin_audit_status).toBe('Verified')
+      expect(adminAuditEmp.data?.hr_audit_status).toBe('Approved')
+      expect(adminAuditEmp.data?.hr_audit_note).toBe('Great progress!')
+    })
+  })
+})
