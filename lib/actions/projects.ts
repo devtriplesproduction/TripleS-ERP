@@ -377,17 +377,17 @@ export async function getMyProjects(): Promise<{ success: boolean; data: Project
       ? 'clients(id, client_id_display, name, location, contact_number, whatsapp_number, email)'
       : 'clients(id, client_id_display, name, location)'
 
-    // First find projects where the user is a member or the manager
-    const { data: memberProjects } = await admin
-      .from('project_members')
-      .select('project_id')
-      .eq('user_id', user.id)
-
-    // Second find tasks where the user is assigned, then get those project IDs
-    const { data: userTasks } = await admin
-      .from('task_assignees')
-      .select('task_id')
-      .eq('user_id', user.id)
+    // First find projects where the user is a member or has assigned tasks (in parallel)
+    const [{ data: memberProjects }, { data: userTasks }] = await Promise.all([
+      admin
+        .from('project_members')
+        .select('project_id')
+        .eq('user_id', user.id),
+      admin
+        .from('task_assignees')
+        .select('task_id')
+        .eq('user_id', user.id),
+    ])
       
     const taskIds = (userTasks || []).map(t => t.task_id)
     let taskProjectIds: string[] = []
@@ -566,26 +566,24 @@ export async function getProjectById(projectId: string): Promise<{
     }
     
     if (!isAuthorized) {
-      // Check if project manager
-      const { data: pCheck } = await admin.from('projects').select('project_manager_id').eq('id', projectId).single()
-      if (pCheck?.project_manager_id === user.id) {
+      // Check project manager, membership, and project tasks in parallel
+      const [{ data: pCheck }, { data: mCheck }, { data: tCheck }] = await Promise.all([
+        admin.from('projects').select('project_manager_id').eq('id', projectId).single(),
+        admin.from('project_members').select('id').eq('project_id', projectId).eq('user_id', user.id),
+        admin.from('tasks').select('id').eq('project_id', projectId),
+      ])
+
+      if (pCheck?.project_manager_id === user.id || (mCheck && mCheck.length > 0)) {
         isAuthorized = true
       } else {
-        // Check membership
-        const { data: mCheck } = await admin.from('project_members').select('id').eq('project_id', projectId).eq('user_id', user.id)
-        if (mCheck && mCheck.length > 0) {
-          isAuthorized = true
-        } else {
-          // Check task assignment
-          const { data: tCheck } = await admin.from('tasks').select('id').eq('project_id', projectId)
-          if (tCheck && tCheck.length > 0) {
-            const taskIds = tCheck.map((t: any) => t.id)
-            const { data: taCheck } = await admin.from('task_assignees').select('id').in('task_id', taskIds).eq('user_id', user.id).limit(1)
-            if (taCheck && taCheck.length > 0) {
-              isAuthorized = true
-            }
+        if (tCheck && tCheck.length > 0) {
+          const taskIds = tCheck.map((t: any) => t.id)
+          const { data: taCheck } = await admin.from('task_assignees').select('id').in('task_id', taskIds).eq('user_id', user.id).limit(1)
+          if (taCheck && taCheck.length > 0) {
+            isAuthorized = true
           }
-          if (!isAuthorized) {
+        }
+        if (!isAuthorized) {
             // Check ticket assignment or creation
             try {
               const { data: ticketCheck } = await admin
@@ -609,7 +607,6 @@ export async function getProjectById(projectId: string): Promise<{
           }
         }
       }
-    }
     
     if (!isAuthorized) {
       return { success: false, error: 'Unauthorized access: You are not assigned to this project or its tasks.' }

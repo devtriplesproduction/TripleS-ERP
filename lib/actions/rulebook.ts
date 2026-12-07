@@ -1,7 +1,8 @@
 'use server'
 
+import { cache } from "react";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { invalidateNotificationCache } from "@/actions/notifications.actions";
 import { guardServerAction } from "@/lib/auth";
 import { isTimeTrackingExcluded } from "@/lib/utils/time-tracking";
@@ -55,20 +56,53 @@ function computeNextVersion(currentVersion: string | undefined | null, changeTyp
   return `${major}.${minor}`;
 }
 
+const getCachedRules = unstable_cache(
+  async (role: 'Admin' | 'HR' | 'Employee') => {
+    const admin = await createAdminClient();
+    let query = admin.from('company_rules').select('*').order('created_at', { ascending: false });
+
+    if (role === 'Employee') {
+      query = query.eq('status', 'Published');
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []) as CompanyRule[];
+  },
+  ['company-rules-list'],
+  { tags: ['company_rules'], revalidate: 300 }
+);
+
+function safeRevalidateCompanyRulesTag() {
+  try {
+    revalidateTag('company_rules', { expire: 0 });
+  } catch {
+    // Ignore outside Next.js request context
+  }
+}
+
+const internalGetRules = cache(async (role: 'Admin' | 'HR' | 'Employee') => {
+  try {
+    return await getCachedRules(role);
+  } catch {
+    const supabase = await createClient();
+    let query = supabase.from('company_rules').select('*').order('created_at', { ascending: false });
+
+    if (role === 'Employee') {
+      query = query.eq('status', 'Published');
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      console.error("Error fetching rules:", error);
+      return [];
+    }
+    return data as CompanyRule[];
+  }
+});
+
 export async function getRules(role: 'Admin' | 'HR' | 'Employee') {
-  const supabase = await createClient();
-  let query = supabase.from('company_rules').select('*').order('created_at', { ascending: false });
-
-  if (role === 'Employee') {
-    query = query.eq('status', 'Published');
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    console.error("Error fetching rules:", error);
-    return [];
-  }
-  return data as CompanyRule[];
+  return internalGetRules(role);
 }
 
 export async function createRule(rule: Omit<CompanyRule, 'id' | 'created_at' | 'updated_at' | 'version' | 'previous_version_id' | 'current_version_id'>) {
@@ -110,6 +144,7 @@ export async function createRule(rule: Omit<CompanyRule, 'id' | 'created_at' | '
   if (linkErr) throw linkErr;
 
   await invalidateNotificationCache();
+  safeRevalidateCompanyRulesTag();
   revalidatePath('/rulebook');
   revalidatePath('/', 'layout');
   return updatedPolicy as CompanyRule;
@@ -178,6 +213,7 @@ export async function updateRule(
     if (updErr) throw updErr;
 
     await invalidateNotificationCache();
+    safeRevalidateCompanyRulesTag();
     revalidatePath('/rulebook');
     revalidatePath('/', 'layout');
     return updatedPolicy as CompanyRule;
@@ -219,6 +255,7 @@ export async function updateRule(
   }
 
   await invalidateNotificationCache();
+  safeRevalidateCompanyRulesTag();
   revalidatePath('/rulebook');
   revalidatePath('/', 'layout');
   return updatedPolicy as CompanyRule;
@@ -322,6 +359,7 @@ export async function acknowledgeRule(employeeId: string, ruleId: string, versio
 
   if (error) throw error;
   await invalidateNotificationCache();
+  safeRevalidateCompanyRulesTag();
   revalidatePath('/rulebook');
   revalidatePath('/', 'layout');
   return true;
@@ -333,6 +371,7 @@ export async function deleteRule(ruleId: string) {
   const { error } = await supabase.from('company_rules').delete().eq('id', ruleId);
   if (error) throw error;
   await invalidateNotificationCache();
+  safeRevalidateCompanyRulesTag();
   revalidatePath('/rulebook');
   revalidatePath('/', 'layout');
   return true;
@@ -739,6 +778,7 @@ export async function sendPolicyAcknowledgmentReminder(
   }
 
   await invalidateNotificationCache();
+  safeRevalidateCompanyRulesTag();
   revalidatePath('/rulebook');
   revalidatePath('/', 'layout');
 

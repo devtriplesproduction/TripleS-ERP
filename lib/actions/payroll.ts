@@ -114,22 +114,24 @@ export async function getSalaryHistoryAction(employeeId: string) {
     }
 
     const supabase = await createClient()
-    const historyRes = await supabase
-      .from('salary_history')
-      .select('*')
-      .eq('employee_id', employeeId)
-      .order('effective_date', { ascending: false })
-      .order('created_at', { ascending: false })
-
-    if (historyRes.error) throw historyRes.error
-
     const empQuery = supabase
       .from('employee_onboarding')
       .select('*')
       .eq('id', employeeId)
-    const empRes = typeof empQuery.maybeSingle === 'function'
-      ? await empQuery.maybeSingle()
-      : await empQuery.single()
+
+    const [historyRes, empRes] = await Promise.all([
+      supabase
+        .from('salary_history')
+        .select('*')
+        .eq('employee_id', employeeId)
+        .order('effective_date', { ascending: false })
+        .order('created_at', { ascending: false }),
+      typeof empQuery.maybeSingle === 'function'
+        ? empQuery.maybeSingle()
+        : empQuery.single(),
+    ])
+
+    if (historyRes.error) throw historyRes.error
 
     const history = historyRes.data || []
     const emp = empRes?.data || null

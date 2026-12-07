@@ -620,6 +620,9 @@ export function calculateExtraMinutes(
       return workedMinutes; // ALL time is extra
     case 'normal':
     default:
+      if (!policy.isPartTime && policy.halfDaySupported && workedMinutes >= HALF_DAY_THRESHOLD && workedMinutes < policy.standardMinutes) {
+        return workedMinutes - HALF_DAY_THRESHOLD;
+      }
       return Math.max(0, workedMinutes - policy.standardMinutes);
   }
 }
@@ -769,13 +772,13 @@ export function classifyWorkDay(
   }
 
   if (wm < FULL_DAY_MINUTES) {
-    // Case B: 4h to 7h59m → Half Day
+    // Case B: 4h to 7h59m → Half Day + excess above 4h as Comp Off
     return {
       context,
       workedMinutes: wm,
       payrollStatus: 'HALF_DAY',
       isPayableDay: true,
-      compOffMinutes: 0, // No Comp Off for half day
+      compOffMinutes: wm - HALF_DAY_THRESHOLD,
       attendanceStatus: 'Half Day',
     };
   }

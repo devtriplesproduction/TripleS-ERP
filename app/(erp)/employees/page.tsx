@@ -15,13 +15,14 @@ export const metadata = {
 
 export default async function EmployeesPage() {
   await requireRole('/employees')
-  const employees = await getEmployees(undefined, true)
-
   const supabase = await createClient()
-  const { count: adminsCount } = await supabase
-    .from('profiles')
-    .select('*', { count: 'exact', head: true })
-    .in('role', ['Admin', 'HR'])
+  const [employees, { count: adminsCount }] = await Promise.all([
+    getEmployees(undefined, true),
+    supabase
+      .from('profiles')
+      .select('*', { count: 'exact', head: true })
+      .in('role', ['Admin', 'HR']),
+  ])
 
   const total = employees.length
   const activeAccounts = employees.filter(

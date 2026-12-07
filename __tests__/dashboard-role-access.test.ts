@@ -50,6 +50,22 @@ vi.mock('next/dynamic', () => ({
       return () =>
         React.createElement('div', { 'data-testid': 'accounting-dashboard-view' }, 'Accounting Dashboard View')
     }
+    if (src.includes('AdminDashboardView')) {
+      return () =>
+        React.createElement('div', { 'data-testid': 'admin-dashboard-view' }, 'Admin Dashboard View')
+    }
+    if (src.includes('HodDevelopmentDashboardView')) {
+      return () =>
+        React.createElement('div', { 'data-testid': 'dev-hod-dashboard-view' }, 'Developer HOD View')
+    }
+    if (src.includes('HRDashboardView')) {
+      return () =>
+        React.createElement('div', { 'data-testid': 'hr-dashboard-view' }, 'HR Dashboard View')
+    }
+    if (src.includes('EmployeeDashboardView')) {
+      return () =>
+        React.createElement('div', { 'data-testid': 'employee-dashboard-view' }, 'Employee Dashboard View')
+    }
     return () => null
   },
 }))

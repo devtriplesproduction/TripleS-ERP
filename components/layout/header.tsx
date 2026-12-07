@@ -9,12 +9,20 @@ import { ThemeToggle } from '@/components/theme-toggle'
 import { logoutAction } from '@/actions/auth.actions'
 import { type AuthUser } from '@/lib/auth'
 import { useSidebar } from './sidebar-context'
+import dynamic from 'next/dynamic'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
-import { GlobalSearch } from '@/components/global-search/global-search'
 import { NotesNavbarTrigger } from '@/components/notes/NotesNavbarTrigger'
 import { RemindersNavbarTrigger } from '@/components/reminders/RemindersNavbarTrigger'
 import { QuickTasksNavbarTrigger } from '@/components/quick-tasks/QuickTasksNavbarTrigger'
 import { NavbarIdBadgeTrigger } from '@/components/id-card/NavbarIdBadgeTrigger'
+
+const GlobalSearch = dynamic(
+  () => import('@/components/global-search/global-search').then((mod) => mod.GlobalSearch),
+  {
+    ssr: false,
+    loading: () => <div className="h-9 w-full max-w-sm rounded-lg bg-muted/40 animate-pulse" />,
+  }
+)
 import { createClient } from '@/lib/supabase/client'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 

@@ -24,9 +24,6 @@ import { PageHeader } from "@/components/PageHeader"
 import { EmployeeCredentialsModal } from "./employee-credentials-modal"
 import { format } from "date-fns"
 import { useRouter } from "next/navigation"
-import { jsPDF } from "jspdf"
-import html2canvas from "html2canvas"
-import { PDFDocument } from "pdf-lib"
 import { calculateMonthlyBasicSalary } from "@/lib/utils/salary"
 
 const formatExperience = (type?: string, years?: string | number, months?: string | number) => {
@@ -517,6 +514,10 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
     if (!element) return
     setIsGeneratingPdf(true)
     try {
+      const [{ jsPDF }, { PDFDocument }] = await Promise.all([
+        import('jspdf'),
+        import('pdf-lib'),
+      ])
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
 
       pdf.setFontSize(16)

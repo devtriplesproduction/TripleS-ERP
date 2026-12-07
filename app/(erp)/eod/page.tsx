@@ -151,6 +151,7 @@ export default async function EODPage({ searchParams }: PageProps) {
       branchId: selectedBranch,
       roleContextFilter: filter as any,
       includeInactive: true,
+      startDate: 'all',
     })
 
     // Retain all EOD reports submitted on or before the employee's offboarding date

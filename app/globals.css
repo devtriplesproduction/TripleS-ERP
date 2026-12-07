@@ -353,7 +353,6 @@
   .erp-ambient-bg {
     background-color: var(--background);
     background-image: var(--ambient-bg-image);
-    background-attachment: fixed;
   }
 
   .glass-shell {

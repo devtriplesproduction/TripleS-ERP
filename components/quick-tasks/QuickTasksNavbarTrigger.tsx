@@ -1,13 +1,18 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import { CheckSquare } from 'lucide-react'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { QuickTasksPopoverPanel } from './QuickTasksPopoverPanel'
+
+const QuickTasksPopoverPanel = dynamic(
+  () => import('./QuickTasksPopoverPanel').then((mod) => mod.QuickTasksPopoverPanel),
+  { ssr: false }
+)
 import {
   getQuickTasksBadgeCountAction,
   markQuickTasksSeenAction,

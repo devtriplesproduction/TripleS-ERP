@@ -32,7 +32,6 @@ import {
 import { PayrollResult } from '@/lib/services/payroll.service'
 import { formatDate, formatDateReadable } from '@/lib/utils/date'
 import { getStandardWorkingDaysInMonth } from '@/lib/utils/time'
-import { jsPDF } from 'jspdf'
 
 interface EmployeePayrollClientPageProps {
   user?: {
@@ -193,7 +192,7 @@ export function EmployeePayrollClientPage({
   }
 
   // Official PDF Payslip Generator (Vector-based, high-fidelity, crisp text)
-  const handleDownloadPayslip = () => {
+  const handleDownloadPayslip = async () => {
     if (!payroll && !employeeInfo) {
       toast({ title: 'Error', description: 'No payroll data available to export.', variant: 'destructive' })
       return
@@ -201,6 +200,7 @@ export function EmployeePayrollClientPage({
 
     setIsGeneratingPdf(true)
     try {
+      const { jsPDF } = await import('jspdf')
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
       const primaryColor = [24, 24, 27] // Zinc 900
       const accentColor = [16, 185, 129] // Emerald 500

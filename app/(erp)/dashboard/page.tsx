@@ -63,6 +63,11 @@ export default async function DashboardPage({
   const isNormalEmployee = canFetchDeveloper && !isAdmin && !isHR && !isDevHod
   const todayIST = getISTDateString()
 
+  const shouldLoadContentItems =
+    canAccessContent && (initialTab === 'CONTENT' || (initialTab === 'ADMIN' && isAdmin))
+  const shouldLoadContentMeta = canAccessContent && initialTab === 'CONTENT'
+  const shouldLoadAccounting = canFetchAccounting && initialTab === 'ACCOUNTING'
+
   const supabase = canFetchDeveloper && isHR ? await createClient() : null
 
   const [
@@ -92,13 +97,13 @@ export default async function DashboardPage({
     canFetchDeveloper ? getMyTasks() : Promise.resolve({ success: false, data: null }),
     getMyProjects(),
     canFetchDeveloper && isAdmin ? getTopContributorData() : Promise.resolve(null),
-    canFetchAccounting
+    shouldLoadAccounting
       ? getAccountingDashboardData().catch(() => ({ success: false, data: undefined }))
       : Promise.resolve({ success: false, data: undefined }),
     getClients().catch(() => ({ success: false, data: [] })),
-    canAccessContent ? getContentItems().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
-    canAccessContent ? getContentTypes().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
-    canAccessContent ? getContentEmployees().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
+    shouldLoadContentItems ? getContentItems().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
+    shouldLoadContentMeta ? getContentTypes().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
+    shouldLoadContentMeta ? getContentEmployees().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
     getProjects().catch(() => ({ success: false, data: [] })),
     canViewOrgTasksAndTeam ? getAssignableEmployees().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
     canFetchDeveloper && (isAdmin || isDevHod) ? getTasks().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
@@ -122,7 +127,7 @@ export default async function DashboardPage({
     canFetchDeveloper && isAdmin
       ? getTimeTrackingDashboardData({ date: todayIST }).catch(() => ({ success: false, employees: [] }))
       : Promise.resolve({ success: false, employees: [] }),
-    canFetchAccounting
+    shouldLoadAccounting
       ? getLedgerlyDashboardPayloadAction().catch(() => ({ success: false, data: undefined }))
       : Promise.resolve({ success: false, data: undefined }),
   ])
@@ -137,10 +142,9 @@ export default async function DashboardPage({
   const topContributorData = topContributorRes?.data
   const clients = clientsRes?.data || []
 
-  const accountingData = canFetchAccounting && accountingRes?.data ? accountingRes.data : EMPTY_ACCOUNTING_DATA
-  const ledgerlyAccountingData = canFetchAccounting && ledgerlyAccountingRes?.data
-    ? ledgerlyAccountingRes.data
-    : {
+  const accountingData = shouldLoadAccounting && accountingRes?.data ? accountingRes.data : EMPTY_ACCOUNTING_DATA
+  const ledgerlyAccountingData = shouldLoadAccounting
+    ? ledgerlyAccountingRes?.data || {
         financials: { revenue: 0, expenses: 0, netProfit: 0, margin: 0 },
         performanceTrend: [],
         receivables: [],
@@ -148,6 +152,7 @@ export default async function DashboardPage({
         recentTransactions: [],
         clients: [],
       }
+    : undefined
 
   const existingClients = clients.map((c: any) => ({
     id: c.id,
@@ -195,6 +200,7 @@ export default async function DashboardPage({
       defaultView={dashboardConfig.defaultView}
       showViewSwitcher={dashboardConfig.showSwitcher}
       initialTab={initialTab}
+      contentTabLoaded={shouldLoadContentMeta}
     />
   )
 }

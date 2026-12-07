@@ -1,13 +1,18 @@
 'use client'
 
 import React, { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Lightbulb } from 'lucide-react'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { NotesPopoverPanel } from './NotesPopoverPanel'
+
+const NotesPopoverPanel = dynamic(
+  () => import('./NotesPopoverPanel').then((mod) => mod.NotesPopoverPanel),
+  { ssr: false }
+)
 
 export function NotesNavbarTrigger() {
   const [isOpen, setIsOpen] = useState(false)

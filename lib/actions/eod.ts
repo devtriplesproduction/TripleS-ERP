@@ -787,7 +787,7 @@ export async function getAllEODs(filters?: { employeeId?: string; startDate?: st
       const from = (filters!.page! - 1) * filters!.limit!;
       const to = from + filters!.limit! - 1;
       query = query.range(from, to);
-    } else if (!filters?.employeeId || filters.employeeId === 'all') {
+    } else if ((!filters?.employeeId || filters.employeeId === 'all') && filters?.startDate !== 'all') {
       // Safety limit on unbounded review fetches
       query = query.limit(200);
     }

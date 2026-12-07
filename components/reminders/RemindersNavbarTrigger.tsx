@@ -1,14 +1,23 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import { AlarmClock } from 'lucide-react'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { RemindersPopoverPanel } from './RemindersPopoverPanel'
-import { ReminderTriggerPopup } from './ReminderTriggerPopup'
+
+const RemindersPopoverPanel = dynamic(
+  () => import('./RemindersPopoverPanel').then((mod) => mod.RemindersPopoverPanel),
+  { ssr: false }
+)
+
+const ReminderTriggerPopup = dynamic(
+  () => import('./ReminderTriggerPopup').then((mod) => mod.ReminderTriggerPopup),
+  { ssr: false }
+)
 import {
   acknowledgeReminderAction,
   getRemindersBadgeAndDueAction,
@@ -218,14 +227,16 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
       </Popover>
 
       {/* ERP Window Popup when a reminder triggers */}
-      <ReminderTriggerPopup
-        dueReminders={activePopupReminders}
-        isOpen={isPopupOpen && activePopupReminders.length > 0}
-        onClose={handlePopupClose}
-        onAcknowledge={handleAcknowledge}
-        onSnooze={handleSnooze}
-        onCompleteAll={handleCompleteAll}
-      />
+      {isPopupOpen && activePopupReminders.length > 0 && (
+        <ReminderTriggerPopup
+          dueReminders={activePopupReminders}
+          isOpen={true}
+          onClose={handlePopupClose}
+          onAcknowledge={handleAcknowledge}
+          onSnooze={handleSnooze}
+          onCompleteAll={handleCompleteAll}
+        />
+      )}
     </>
   )
 }

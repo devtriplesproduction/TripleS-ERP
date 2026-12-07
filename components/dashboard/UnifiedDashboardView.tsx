@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,16 +13,60 @@ import {
 import { canAccessAccounting } from '@/config/rbac'
 import { Project, Task } from '@/types/project-management'
 import { AccountingDashboardData } from '@/types/accounting'
-import type { LedgerlyDashboardPayload } from '@/lib/actions/ledgerly-accounting'
+import {
+  getLedgerlyDashboardPayloadAction,
+  type LedgerlyDashboardPayload,
+} from '@/lib/actions/ledgerly-accounting'
+import { getContentDashboardTabData } from '@/lib/actions/content-management'
 import { PageHeader } from '@/components/PageHeader'
 import { DashboardAnnouncementReader } from '@/components/announcements/DashboardAnnouncementReader'
 import { DashboardMyTasks } from '@/components/dashboard/DashboardMyTasks'
 import { DashboardMyProjects } from '@/components/dashboard/DashboardMyProjects'
-import { AdminDashboardView, type DashboardTimeTrackingSummary } from '@/components/dashboard/AdminDashboardView'
-import { HodDevelopmentDashboardView } from '@/components/dashboard/HodDevelopmentDashboardView'
-import { HRDashboardView } from '@/components/dashboard/HRDashboardView'
-import { EmployeeDashboardView } from '@/components/dashboard/EmployeeDashboardView'
+import type { DashboardTimeTrackingSummary } from '@/components/dashboard/AdminDashboardView'
 import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader'
+
+const DashboardRoleSkeleton = () => (
+  <div className="space-y-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Skeleton key={i} className="h-24 rounded-xl" />
+      ))}
+    </div>
+    <Skeleton className="h-96 rounded-2xl" />
+  </div>
+)
+
+const AdminDashboardView = dynamic(
+  () =>
+    import('@/components/dashboard/AdminDashboardView').then(
+      (mod) => mod.AdminDashboardView
+    ),
+  { loading: () => <DashboardRoleSkeleton /> }
+)
+
+const HodDevelopmentDashboardView = dynamic(
+  () =>
+    import('@/components/dashboard/HodDevelopmentDashboardView').then(
+      (mod) => mod.HodDevelopmentDashboardView
+    ),
+  { loading: () => <DashboardRoleSkeleton /> }
+)
+
+const HRDashboardView = dynamic(
+  () =>
+    import('@/components/dashboard/HRDashboardView').then(
+      (mod) => mod.HRDashboardView
+    ),
+  { loading: () => <DashboardRoleSkeleton /> }
+)
+
+const EmployeeDashboardView = dynamic(
+  () =>
+    import('@/components/dashboard/EmployeeDashboardView').then(
+      (mod) => mod.EmployeeDashboardView
+    ),
+  { loading: () => <DashboardRoleSkeleton /> }
+)
 const ContentManagementView = dynamic(
   () =>
     import('@/components/content-management/ContentManagementView').then(
@@ -118,6 +162,7 @@ interface UnifiedDashboardViewProps {
   defaultView?: DashboardView
   showViewSwitcher?: boolean
   initialTab?: DashboardView
+  contentTabLoaded?: boolean
 }
 
 const VIEW_ICONS: Record<DashboardView, React.ComponentType<{ className?: string }>> = {
@@ -156,6 +201,7 @@ export function UnifiedDashboardView({
   defaultView,
   showViewSwitcher,
   initialTab,
+  contentTabLoaded = true,
 }: UnifiedDashboardViewProps) {
   const dashboardConfig = useMemo(() => getDashboardAccessConfig(user), [user])
   const effectiveAllowedViews = useMemo(
@@ -177,6 +223,135 @@ export function UnifiedDashboardView({
     const candidate = initialTab ?? effectiveDefaultView
     return effectiveAllowedViews.includes(candidate) ? candidate : effectiveDefaultView
   })
+
+  const [lazyContentData, setLazyContentData] = useState<{
+    contentItems: ContentItem[]
+    contentTypes: ContentType[]
+    contentEmployees: AssignableEmployee[]
+  } | null>(null)
+  const contentFetchInFlightRef = useRef(false)
+
+  const [lazyLedgerlyData, setLazyLedgerlyData] = useState<LedgerlyDashboardPayload | null>(null)
+  const accountingFetchInFlightRef = useRef(false)
+
+  const hasContentTabData = contentTabLoaded || lazyContentData !== null
+  const hasAccountingTabData = ledgerlyAccountingData !== undefined || lazyLedgerlyData !== null
+
+  const derivedContentEmployees = useMemo(() => {
+    if (contentEmployees && contentEmployees.length > 0) return contentEmployees
+    if (!assignableEmployees || assignableEmployees.length === 0) return []
+    return assignableEmployees.filter((emp) => {
+      const dept = (emp.department || '').toLowerCase().trim()
+      const status = (emp.employment_status || 'active').toLowerCase().trim()
+      const name = (emp.name || (emp as any).employee_name || '').toLowerCase()
+      if (status !== 'active') return false
+      if (
+        name.includes('prachi') ||
+        name.includes('thorat') ||
+        emp.employee_id === 'EMP-007' ||
+        emp.id === 'fc0681ea-c242-4e11-a797-6408af99f4e8'
+      ) {
+        return false
+      }
+      return dept === 'content' || dept.includes('content')
+    })
+  }, [contentEmployees, assignableEmployees])
+
+  const prefetchTabChunk = (viewId: DashboardView) => {
+    if (viewId === 'CONTENT') {
+      void import('@/components/content-management/ContentManagementView')
+    } else if (viewId === 'ACCOUNTING') {
+      void import('@/components/accounting/ledgerly/LedgerlyDashboardView')
+    } else if (viewId === 'DEVELOPER') {
+      if (isAdmin || isDevHod) {
+        void import('@/components/dashboard/HodDevelopmentDashboardView')
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (activeDashboardTab !== 'CONTENT' || hasContentTabData || contentFetchInFlightRef.current) return
+    contentFetchInFlightRef.current = true
+    let active = true
+
+    // Preload JS chunk in parallel with data fetch
+    void import('@/components/content-management/ContentManagementView')
+
+    const needItems = !isAdmin && contentItems.length === 0
+    const needEmployees = derivedContentEmployees.length === 0
+
+    getContentDashboardTabData({ needItems, needEmployees })
+      .then((res) => {
+        if (!active) return
+        if (res.success && res.data) {
+          setLazyContentData({
+            contentItems: res.data.contentItems ?? contentItems,
+            contentTypes: res.data.contentTypes ?? contentTypes,
+            contentEmployees: res.data.contentEmployees ?? derivedContentEmployees,
+          })
+        } else {
+          setLazyContentData({
+            contentItems,
+            contentTypes,
+            contentEmployees: derivedContentEmployees,
+          })
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setLazyContentData({
+            contentItems,
+            contentTypes,
+            contentEmployees: derivedContentEmployees,
+          })
+        }
+      })
+      .finally(() => {
+        contentFetchInFlightRef.current = false
+      })
+
+    return () => {
+      active = false
+    }
+  }, [activeDashboardTab, hasContentTabData, isAdmin, contentItems, contentTypes, derivedContentEmployees])
+
+  useEffect(() => {
+    if (
+      activeDashboardTab !== 'ACCOUNTING' ||
+      !canAccessAccounting(user) ||
+      hasAccountingTabData ||
+      accountingFetchInFlightRef.current
+    ) {
+      return
+    }
+    accountingFetchInFlightRef.current = true
+    let active = true
+
+    // Preload JS chunk in parallel with data fetch
+    void import('@/components/accounting/ledgerly/LedgerlyDashboardView')
+
+    getLedgerlyDashboardPayloadAction()
+      .then((res) => {
+        if (!active) return
+        if (res.success && res.data) {
+          setLazyLedgerlyData(res.data)
+        } else {
+          setLazyLedgerlyData(EMPTY_LEDGERLY_ACCOUNTING_DATA)
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setLazyLedgerlyData(EMPTY_LEDGERLY_ACCOUNTING_DATA)
+        }
+      })
+      .finally(() => {
+        accountingFetchInFlightRef.current = false
+      })
+
+    return () => {
+      active = false
+    }
+  }, [activeDashboardTab, user, hasAccountingTabData])
 
   // Strictly Content Management projects only
   const contentManagementProjects = useMemo(() => {
@@ -210,6 +385,8 @@ export function UnifiedDashboardView({
             <button
               key={viewId}
               type="button"
+              onMouseEnter={() => prefetchTabChunk(viewId)}
+              onFocus={() => prefetchTabChunk(viewId)}
               onClick={() => setActiveDashboardTab(viewId)}
               className={cn(
                 "flex-1 lg:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
@@ -332,26 +509,34 @@ export function UnifiedDashboardView({
               subtitle={`${user.is_hod ? 'Head of Content' : roleSubtitle} | Overview for today`}
             />
           )}
-          <ContentManagementView
-            initialItems={contentItems || []}
-            initialTypes={contentTypes || []}
-            employees={contentEmployees || []}
-            projects={contentManagementProjects}
-            clients={existingClients}
-            user={user}
-            hideHeader
-          />
+          {!hasContentTabData ? (
+            <DashboardRoleSkeleton />
+          ) : (
+            <ContentManagementView
+              initialItems={lazyContentData?.contentItems ?? contentItems ?? []}
+              initialTypes={lazyContentData?.contentTypes ?? contentTypes ?? []}
+              employees={lazyContentData?.contentEmployees ?? contentEmployees ?? []}
+              projects={contentManagementProjects}
+              clients={existingClients}
+              user={user}
+              hideHeader
+            />
+          )}
         </div>
       )}
 
       {/* 3. ACCOUNTING & FINANCIAL DASHBOARD */}
       {canAccessAccounting(user) && effectiveAllowedViews.includes('ACCOUNTING') && activeDashboardTab === 'ACCOUNTING' && (
         <div className="space-y-6 animate-in fade-in duration-200">
-          <LedgerlyDashboardView
-            initialData={ledgerlyAccountingData || EMPTY_LEDGERLY_ACCOUNTING_DATA}
-            userName={displayName}
-            hideHeader={isAdmin}
-          />
+          {!hasAccountingTabData ? (
+            <DashboardRoleSkeleton />
+          ) : (
+            <LedgerlyDashboardView
+              initialData={lazyLedgerlyData ?? ledgerlyAccountingData ?? EMPTY_LEDGERLY_ACCOUNTING_DATA}
+              userName={displayName}
+              hideHeader={isAdmin}
+            />
+          )}
         </div>
       )}
     </div>

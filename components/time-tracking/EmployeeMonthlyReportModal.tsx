@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import type { MonthlyEmployeeSummary } from '@/lib/actions/time-tracking'
-import * as XLSX from 'xlsx'
+import type * as XLSXTypes from 'xlsx'
 import { toast } from 'sonner'
 
 interface EmployeeMonthlyReportModalProps {
@@ -112,13 +112,14 @@ export function EmployeeMonthlyReportModal({
   }
 
   // Client-side Excel (.xlsx) export using the exact popup data
-  const handleExportTimesheet = () => {
+  const handleExportTimesheet = async () => {
     if (!employee) return
     try {
+      const XLSX = await import('xlsx')
       const wb = XLSX.utils.book_new()
 
       const dailyHeaders = ['Date', 'Day', 'Clock In', 'Clock Out', 'Worked', 'Active', 'Efficiency %', 'Status']
-      const buildDailyRows = (): Array<Array<string | number | Date | XLSX.CellObject>> =>
+      const buildDailyRows = (): Array<Array<string | number | Date | XLSXTypes.CellObject>> =>
         sortedDailyBreakdown.map((d) => [
           { t: 'd', v: new Date(d.sortTime), z: 'dd mmm yyyy' },
           d.dayName,
@@ -129,7 +130,7 @@ export function EmployeeMonthlyReportModal({
           { t: 'n', v: d.efficiency / 100, z: '0%' },
           d.status,
         ])
-      const buildTotalsRow = (): Array<string | number | XLSX.CellObject> => [
+      const buildTotalsRow = (): Array<string | number | XLSXTypes.CellObject> => [
         'Total',
         `${kpiSummary.daysWorked} days`,
         '',
@@ -144,7 +145,7 @@ export function EmployeeMonthlyReportModal({
       const headerFillStyle = { font: { bold: true }, fill: { fgColor: { rgb: 'F4F4F5' } } }
 
       // Sheet 1: Summary (KPIs + full Daily Log Breakdown below)
-      const kpiRows: Array<Array<string | number | Date | XLSX.CellObject>> = [
+      const kpiRows: Array<Array<string | number | Date | XLSXTypes.CellObject>> = [
         ['Employee Name', employee.name || ''],
         ['Employee ID', employee.employee_id || '-'],
         ['Designation', employee.designation || '-'],
@@ -164,7 +165,7 @@ export function EmployeeMonthlyReportModal({
       const summaryDailyRows = buildDailyRows()
       const summaryTotalsRow = buildTotalsRow()
 
-      const summaryRows: Array<Array<string | number | Date | XLSX.CellObject>> = [
+      const summaryRows: Array<Array<string | number | Date | XLSXTypes.CellObject>> = [
         ...kpiRows,
         [],
         [`Daily Log Breakdown (${formattedMonth})`],

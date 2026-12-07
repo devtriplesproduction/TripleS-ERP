@@ -4,26 +4,8 @@ import path from 'path'
 import { after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 
-const IS_SERVERLESS = Boolean(
-  process.env.VERCEL ||
-    process.env.AWS_LAMBDA_FUNCTION_NAME ||
-    process.env.NETLIFY
-)
-
 function resolveStoreDir(): string {
-  if (IS_SERVERLESS) {
-    return path.join(os.tmpdir(), 'triples-accounting')
-  }
-  const localDir = path.join(process.cwd(), 'scratch')
-  try {
-    if (!fs.existsSync(localDir)) {
-      fs.mkdirSync(localDir, { recursive: true })
-    }
-    fs.accessSync(localDir, fs.constants.W_OK)
-    return localDir
-  } catch {
-    return path.join(os.tmpdir(), 'triples-accounting')
-  }
+  return path.join(os.tmpdir(), 'triples-accounting')
 }
 
 export const ACCOUNTING_STORE_DIR = resolveStoreDir()
@@ -33,6 +15,8 @@ const CLOUD_BUCKET = 'accounting-attachments'
 const CLOUD_OBJECT_PATH = 'system/accounting_store.json'
 let lastCloudSyncAt = 0
 let inFlightCloudSync: Promise<boolean> | null = null
+let inFlightCloudPush: Promise<void> | null = null
+let cloudPushSeq = 0
 
 function sleepSync(ms: number): void {
   try {
@@ -146,30 +130,40 @@ function writeLocalAtomic(
 }
 
 export async function pushAccountingStoreToCloud(store: unknown): Promise<void> {
-  try {
-    const admin = await createAdminClient()
-    const payload = typeof store === 'string' ? store : JSON.stringify(store)
-    const { error } = await admin.storage
-      .from(CLOUD_BUCKET)
-      .upload(CLOUD_OBJECT_PATH, Buffer.from(payload, 'utf-8'), {
-        contentType: 'application/json',
-        upsert: true,
-      })
-    if (error) {
-      console.error('[AccountingStore] Cloud upload failed:', error.message)
-    } else {
-      lastCloudSyncAt = Date.now()
+  const seq = ++cloudPushSeq
+  const pushPromise = (async () => {
+    try {
+      const admin = await createAdminClient()
+      const payload = typeof store === 'string' ? store : JSON.stringify(store)
+      const { error } = await admin.storage
+        .from(CLOUD_BUCKET)
+        .upload(CLOUD_OBJECT_PATH, Buffer.from(payload, 'utf-8'), {
+          contentType: 'application/json',
+          upsert: true,
+        })
+      if (error) {
+        console.error('[AccountingStore] Cloud upload failed:', error.message)
+      } else {
+        lastCloudSyncAt = Date.now()
+      }
+    } catch (err) {
+      console.error('[AccountingStore] Cloud upload error:', err)
+    } finally {
+      if (cloudPushSeq === seq) {
+        inFlightCloudPush = null
+      }
     }
-  } catch (err) {
-    console.error('[AccountingStore] Cloud upload error:', err)
-  }
+  })()
+
+  inFlightCloudPush = pushPromise
+  return pushPromise
 }
 
 export async function syncAccountingStoreFromCloud(force = false): Promise<boolean> {
-  const localExists = fs.existsSync(ACCOUNTING_STORE_PATH)
-  if (!force && !IS_SERVERLESS && localExists) {
-    return false
+  if (inFlightCloudPush) {
+    await inFlightCloudPush
   }
+  const localExists = fs.existsSync(ACCOUNTING_STORE_PATH)
   if (!force && localExists && Date.now() - lastCloudSyncAt < 2000) {
     return false
   }
@@ -219,6 +213,7 @@ export function writeAccountingStoreRaw(
   const mtimeMs = writeLocalAtomic(payload, filePath)
 
   if (filePath === ACCOUNTING_STORE_PATH) {
+    lastCloudSyncAt = Date.now()
     try {
       after(() => pushAccountingStoreToCloud(payload))
     } catch {

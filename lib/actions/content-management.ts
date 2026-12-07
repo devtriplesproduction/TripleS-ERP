@@ -1,7 +1,9 @@
 'use server'
 
+import { cache } from 'react'
 import { getCurrentUser, AuthUser } from '@/lib/auth'
-import { revalidatePath } from 'next/cache'
+import { canAccessDashboardView } from '@/config/dashboard'
+import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { getAssignableEmployees, AssignableEmployee } from '@/lib/actions/team'
 import {
   ContentItem,
@@ -40,6 +42,14 @@ const CONTENT_TAGS_FILE = 'content_tags_store.json'
 function safeRevalidatePath(pathUrl: string) {
   try {
     revalidatePath(pathUrl)
+  } catch {
+    // In test runner or non-request contexts, ignore static generation store invariant
+  }
+}
+
+function safeRevalidateContentTypesTag() {
+  try {
+    revalidateTag('content_types', { expire: 0 })
   } catch {
     // In test runner or non-request contexts, ignore static generation store invariant
   }
@@ -570,9 +580,75 @@ export async function deleteContentAttachment(attachmentId: string): Promise<{ s
 }
 
 // ----------------- CONTENT TYPES -----------------
+const getCachedContentTypes = unstable_cache(
+  async () => readStore<ContentType[]>(CONTENT_TYPES_FILE, DEFAULT_CONTENT_TYPES),
+  ['content-types-list'],
+  { tags: ['content_types'], revalidate: 300 }
+)
+
+const internalGetContentTypes = cache(async (): Promise<{ success: boolean; data: ContentType[] }> => {
+  try {
+    const types = await getCachedContentTypes()
+    return { success: true, data: types }
+  } catch {
+    const types = readStore<ContentType[]>(CONTENT_TYPES_FILE, DEFAULT_CONTENT_TYPES)
+    return { success: true, data: types }
+  }
+})
+
 export async function getContentTypes(): Promise<{ success: boolean; data: ContentType[] }> {
-  const types = readStore<ContentType[]>(CONTENT_TYPES_FILE, DEFAULT_CONTENT_TYPES)
-  return { success: true, data: types }
+  return internalGetContentTypes()
+}
+
+export async function getContentDashboardTabData(options?: {
+  needItems?: boolean
+  needEmployees?: boolean
+}): Promise<{
+  success: boolean
+  data?: {
+    contentItems?: ContentItem[]
+    contentTypes: ContentType[]
+    contentEmployees?: AssignableEmployee[]
+  }
+  error?: string
+}> {
+  const user = await getCurrentUser()
+  if (!user) {
+    return { success: false, error: 'Unauthorized' }
+  }
+
+  const isAdmin = user.role === 'Admin'
+  const isContentHod = Boolean(user.is_hod && user.department?.toLowerCase() === 'content')
+  const isContentDept = Boolean(user.department?.toLowerCase() === 'content')
+  const canAccessContent =
+    canAccessDashboardView(user, 'CONTENT') &&
+    (isAdmin || user.role === 'Manager' || isContentHod || isContentDept)
+
+  if (!canAccessContent) {
+    return { success: false, error: 'Forbidden' }
+  }
+
+  const needItems = options?.needItems !== false
+  const needEmployees = options?.needEmployees !== false
+
+  const [itemsRes, typesRes, employeesRes] = await Promise.all([
+    needItems
+      ? getContentItems().catch(() => ({ success: false, data: [] as ContentItem[] }))
+      : Promise.resolve(null),
+    getContentTypes().catch(() => ({ success: false, data: [] as ContentType[] })),
+    needEmployees
+      ? getContentEmployees().catch(() => ({ success: false, data: [] as AssignableEmployee[] }))
+      : Promise.resolve(null),
+  ])
+
+  return {
+    success: true,
+    data: {
+      ...(itemsRes ? { contentItems: itemsRes.data || [] } : {}),
+      contentTypes: typesRes.data || [],
+      ...(employeesRes ? { contentEmployees: employeesRes.data || [] } : {}),
+    },
+  }
 }
 
 export async function createContentType(name: string, description?: string): Promise<{ success: boolean; data?: ContentType; error?: string }> {
@@ -593,6 +669,7 @@ export async function createContentType(name: string, description?: string): Pro
     }
     types.push(newType)
     writeStore(CONTENT_TYPES_FILE, types)
+    safeRevalidateContentTypesTag()
     safeRevalidatePath('/content-management')
     return { success: true, data: newType }
   } catch (err: any) {
@@ -609,6 +686,7 @@ export async function toggleContentTypeStatus(id: string): Promise<{ success: bo
     }
     types[index].is_active = !types[index].is_active
     writeStore(CONTENT_TYPES_FILE, types)
+    safeRevalidateContentTypesTag()
     safeRevalidatePath('/content-management')
     return { success: true, data: types[index] }
   } catch (err: any) {

@@ -22,35 +22,27 @@ export default async function LeaveManagementPage() {
   let employeeId = user.onboarding_id || ''
   let employmentType: string | null = null
 
-  if (employeeId) {
-    const { data: empRecord } = await supabase
-      .from('employee_onboarding')
-      .select('id, employment_type')
-      .eq('id', employeeId)
-      .maybeSingle()
-    employmentType = empRecord?.employment_type || null
-  }
-  if (!employeeId && user.employee_id) {
-    const { data: empRecord } = await supabase
-      .from('employee_onboarding')
-      .select('id, employment_type')
-      .eq('employee_id_number', user.employee_id)
-      .maybeSingle()
-    employeeId = empRecord?.id || ''
-    employmentType = empRecord?.employment_type || null
-  }
-  if (!employeeId && user.email) {
-    const { data: empRecord } = await supabase
-      .from('employee_onboarding')
-      .select('id, employment_type')
-      .eq('email', user.email)
-      .maybeSingle()
-    employeeId = empRecord?.id || ''
-    employmentType = empRecord?.employment_type || null
-  }
+  const empPromise = employeeId
+    ? supabase
+        .from('employee_onboarding')
+        .select('id, employment_type')
+        .eq('id', employeeId)
+        .maybeSingle()
+    : user.employee_id
+      ? supabase
+          .from('employee_onboarding')
+          .select('id, employment_type')
+          .eq('employee_id_number', user.employee_id)
+          .maybeSingle()
+      : user.email
+        ? supabase
+            .from('employee_onboarding')
+            .select('id, employment_type')
+            .eq('email', user.email)
+            .maybeSingle()
+        : Promise.resolve({ data: null as any })
 
-  // Fetch leaves
-  const { data: allLeaves, error } = await supabase
+  const leavesPromise = supabase
     .from('leave_requests')
     .select(`
       *,
@@ -58,6 +50,21 @@ export default async function LeaveManagementPage() {
     `)
     .order('start_date', { ascending: false })
     .order('created_at', { ascending: false })
+
+  const [empRes, leavesRes, initialCompOffBalance, compOffOverview] = await Promise.all([
+    empPromise,
+    leavesPromise,
+    employeeId ? getCompOffBalance(employeeId) : Promise.resolve(null),
+    canApprove ? getCompOffOverview().catch(() => null) : Promise.resolve(null),
+  ])
+
+  const empRecord = empRes?.data
+  if (!employeeId && empRecord?.id) {
+    employeeId = empRecord.id
+  }
+  employmentType = empRecord?.employment_type || null
+
+  const { data: allLeaves, error } = leavesRes
 
   if (error) {
     console.error('Failed to fetch leaves:', error)
@@ -82,8 +89,12 @@ export default async function LeaveManagementPage() {
     )
   }
 
-  const compOffBalance = employeeId ? await getCompOffBalance(employeeId) : 0
-  const compOffOverview = canApprove ? await getCompOffOverview().catch(() => null) : null
+  const compOffBalance =
+    initialCompOffBalance !== null
+      ? initialCompOffBalance
+      : employeeId
+        ? await getCompOffBalance(employeeId)
+        : 0
 
   return (
     <div className="max-w-7xl mx-auto">
