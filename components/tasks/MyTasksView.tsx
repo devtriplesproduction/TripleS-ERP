@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { TaskDetailsWizardModal } from './TaskDetailsWizardModal'
+import { KanbanColumn } from './KanbanColumn'
 import { updateTaskStatusAction } from '@/lib/actions/tasks'
 import { Dropdown } from '@/components/ui/Dropdown'
 import {
@@ -21,8 +22,7 @@ import {
   Folder,
   ChevronRight,
   ListTodo,
-  LayoutGrid,
-  List,
+  Columns3,
   Paperclip,
   MessageSquare,
   ExternalLink,
@@ -44,14 +44,15 @@ interface MyTasksViewProps {
   overdueTasks: Task[]
   recentlyAssignedTasks: Task[]
   completedTasks: Task[]
+  allAssignedTasks?: Task[]
   userProjects: Array<{ id: string; name: string; taskCount: number }>
   projects?: Project[]
   userRole?: string
   isHod?: boolean
-  defaultViewMode?: 'list' | 'grid'
+  defaultViewMode?: 'list' | 'grid' | 'kanban'
 }
 
-type TabType = 'today' | 'upcoming' | 'pending' | 'overdue' | 'completed' | 'projects'
+type TabType = 'all' | 'today' | 'upcoming' | 'pending' | 'overdue' | 'completed' | 'projects'
 
 export function MyTasksView({
   todayTasks,
@@ -60,15 +61,16 @@ export function MyTasksView({
   overdueTasks,
   recentlyAssignedTasks,
   completedTasks,
+  allAssignedTasks,
   userProjects,
   projects,
   userRole,
   isHod,
-  defaultViewMode = 'list',
+  defaultViewMode = 'kanban',
 }: MyTasksViewProps) {
   const router = useRouter()
-  const [activeTab, setActiveTab] = useState<TabType>('today')
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>(defaultViewMode)
+  const [activeTab, setActiveTab] = useState<TabType>('all')
+  const [viewMode, setViewMode] = useState<'list' | 'grid' | 'kanban'>(defaultViewMode)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -80,6 +82,9 @@ export function MyTasksView({
   const [pendingList, setPendingList] = useState<Task[]>(pendingTasks)
   const [overdueList, setOverdueList] = useState<Task[]>(overdueTasks)
   const [completedList, setCompletedList] = useState<Task[]>(completedTasks)
+  const [allList, setAllList] = useState<Task[]>(
+    allAssignedTasks ?? [...todayTasks, ...upcomingTasks, ...pendingTasks, ...overdueTasks, ...completedTasks]
+  )
 
   useEffect(() => {
     setTodayList(todayTasks)
@@ -87,7 +92,10 @@ export function MyTasksView({
     setPendingList(pendingTasks)
     setOverdueList(overdueTasks)
     setCompletedList(completedTasks)
-  }, [todayTasks, upcomingTasks, pendingTasks, overdueTasks, completedTasks])
+    setAllList(
+      allAssignedTasks ?? [...todayTasks, ...upcomingTasks, ...pendingTasks, ...overdueTasks, ...completedTasks]
+    )
+  }, [todayTasks, upcomingTasks, pendingTasks, overdueTasks, completedTasks, allAssignedTasks])
 
   const handleTaskUpdated = (updatedTask: Task) => {
     const updateInList = (list: Task[]) =>
@@ -98,6 +106,7 @@ export function MyTasksView({
     setPendingList(updateInList)
     setOverdueList(updateInList)
     setCompletedList(updateInList)
+    setAllList(updateInList)
 
     if (selectedTask?.id === updatedTask.id) {
       setSelectedTask(updatedTask)
@@ -129,7 +138,14 @@ export function MyTasksView({
     setIsDetailsOpen(true)
   }
 
+  const handleDragStart = (e: React.DragEvent, taskId: string) => {
+    e.dataTransfer.setData('text/plain', taskId)
+  }
+
   const handleStatusChange = async (taskId: string, newStatus: TaskStatus) => {
+    const currentTask = allList.find((t) => t.id === taskId)
+    if (currentTask && currentTask.status === newStatus) return
+
     // Optimistic local update
     const updateStatus = (list: Task[]) =>
       list.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
@@ -138,6 +154,7 @@ export function MyTasksView({
     setPendingList(updateStatus)
     setOverdueList(updateStatus)
     setCompletedList(updateStatus)
+    setAllList(updateStatus)
     if (selectedTask?.id === taskId) {
       setSelectedTask((prev) => (prev ? { ...prev, status: newStatus } : null))
     }
@@ -324,6 +341,38 @@ export function MyTasksView({
         {sortedTasks.length === 0 ? (
           <div className="p-8 text-center text-muted-foreground bg-card border border-border rounded-xl">
             <p className="text-xs">No tasks match your search query &quot;{searchQuery}&quot;.</p>
+          </div>
+        ) : viewMode === 'kanban' ? (
+          /* Kanban Board View */
+          <div className="w-full overflow-x-auto pb-4 pt-1 no-scrollbar">
+            <div className="flex items-start gap-4 min-w-max">
+              {(
+                [
+                  { status: 'TODO', title: 'To Do' },
+                  { status: 'IN_PROGRESS', title: 'In Progress' },
+                  { status: 'IN_REVIEW', title: 'In Review' },
+                  ...(userRole === 'Admin' || userRole === 'Super Admin' || userRole === 'Manager' || isHod || activeTab === 'completed'
+                    ? [{ status: 'DONE' as TaskStatus, title: 'Done' }]
+                    : []),
+                  { status: 'ON_HOLD', title: 'On Hold' },
+                ] as { status: TaskStatus; title: string }[]
+              ).map((col) => {
+                const colTasks = sortedTasks.filter((t) => t.status === col.status)
+                return (
+                  <KanbanColumn
+                    key={col.status}
+                    status={col.status}
+                    title={col.title}
+                    tasks={colTasks}
+                    onTaskClick={handleTaskClick}
+                    onDragStart={handleDragStart}
+                    onDropTask={handleStatusChange}
+                    canManage={false}
+                    onQuickStatusChange={handleStatusChange}
+                  />
+                )
+              })}
+            </div>
           </div>
         ) : viewMode === 'list' ? (
           /* Table View for List Mode */
@@ -687,37 +736,64 @@ export function MyTasksView({
             <button
               type="button"
               role="radio"
-              aria-checked={viewMode === 'grid'}
-              aria-label="Grid view"
-              title="Grid View"
-              onClick={() => setViewMode('grid')}
+              aria-checked={activeTab === 'all' && viewMode === 'kanban'}
+              aria-label="Kanban board view"
+              title="Kanban Board"
+              onClick={() => {
+                setActiveTab('all')
+                setViewMode('kanban')
+              }}
               className={cn(
                 "h-7.5 px-3 flex items-center gap-1.5 justify-center rounded-md text-xs transition-colors cursor-pointer",
-                viewMode === 'grid'
+                activeTab === 'all' && viewMode === 'kanban'
                   ? "glass-active font-semibold"
                   : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 font-medium"
               )}
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Grid</span>
+              <Columns3 className="h-3.5 w-3.5" />
+              <span>Kanban</span>
             </button>
             <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
             <button
               type="button"
               role="radio"
-              aria-checked={viewMode === 'list'}
-              aria-label="List view"
-              title="List View"
-              onClick={() => setViewMode('list')}
+              aria-checked={activeTab === 'today'}
+              aria-label="Today tasks"
+              title="Today"
+              onClick={() => {
+                setActiveTab('today')
+                setViewMode('list')
+              }}
               className={cn(
                 "h-7.5 px-3 flex items-center gap-1.5 justify-center rounded-md text-xs transition-colors cursor-pointer",
-                viewMode === 'list'
+                activeTab === 'today'
                   ? "glass-active font-semibold"
                   : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 font-medium"
               )}
             >
-              <List className="h-3.5 w-3.5" />
-              <span>List</span>
+              <Calendar className="h-3.5 w-3.5" />
+              <span>Today ({todayList.length})</span>
+            </button>
+            <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              role="radio"
+              aria-checked={activeTab === 'upcoming'}
+              aria-label="Upcoming tasks"
+              title="Upcoming"
+              onClick={() => {
+                setActiveTab('upcoming')
+                setViewMode('list')
+              }}
+              className={cn(
+                "h-7.5 px-3 flex items-center gap-1.5 justify-center rounded-md text-xs transition-colors cursor-pointer",
+                activeTab === 'upcoming'
+                  ? "glass-active font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 font-medium"
+              )}
+            >
+              <Clock className="h-3.5 w-3.5" />
+              <span>Upcoming ({upcomingList.length})</span>
             </button>
           </div>
         }
@@ -726,29 +802,10 @@ export function MyTasksView({
       {/* Filter Tabs Header */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-border">
         <button
-          onClick={() => setActiveTab('today')}
-          className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'today'
-            ? 'border-primary text-foreground bg-accent/40'
-            : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <Calendar className="h-3.5 w-3.5" />
-          Today ({todayList.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('upcoming')}
-          className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'upcoming'
-            ? 'border-primary text-foreground bg-accent/40'
-            : 'border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-        >
-          <Clock className="h-3.5 w-3.5" />
-          Upcoming ({upcomingList.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('pending')}
+          onClick={() => {
+            setActiveTab('pending')
+            setViewMode('list')
+          }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'pending'
             ? 'border-primary text-foreground bg-accent/40'
             : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -759,7 +816,10 @@ export function MyTasksView({
         </button>
 
         <button
-          onClick={() => setActiveTab('overdue')}
+          onClick={() => {
+            setActiveTab('overdue')
+            setViewMode('list')
+          }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'overdue'
             ? 'border-destructive text-destructive bg-destructive/10'
             : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -770,7 +830,10 @@ export function MyTasksView({
         </button>
 
         <button
-          onClick={() => setActiveTab('completed')}
+          onClick={() => {
+            setActiveTab('completed')
+            setViewMode('list')
+          }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'completed'
             ? 'border-primary text-foreground bg-accent/40'
             : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -794,6 +857,7 @@ export function MyTasksView({
 
       {/* Tab Contents */}
       <div>
+        {activeTab === 'all' && renderTaskList(allList.filter((t) => t.status !== 'DONE'), 'No active tasks assigned to you.')}
         {activeTab === 'today' && renderTaskList(todayList, 'All clear for today!')}
         {activeTab === 'upcoming' && renderTaskList(upcomingList, 'No upcoming tasks scheduled.')}
         {activeTab === 'pending' && renderTaskList(pendingList, 'No pending tasks without deadlines.')}

@@ -1135,8 +1135,9 @@ async function generateTaskId(): Promise<string> {
                   },
                 })
 
-                // Targeted revalidation: Only revalidate the active tasks board
+                // Targeted revalidation: Only revalidate the active tasks board and personal tasks
                 revalidatePath('/tasks')
+                revalidatePath('/my-tasks')
 
                 return { success: true }
               } catch (err: any) {

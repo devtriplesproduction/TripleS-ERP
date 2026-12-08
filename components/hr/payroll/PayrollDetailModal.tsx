@@ -56,11 +56,7 @@ import {
 } from 'recharts'
 import { PayrollResult } from '@/lib/services/payroll.service'
 import { formatDate, formatDateReadable } from '@/lib/utils/date'
-import {
-  canonicalOfficeHoursToMinutes,
-  formatCanonicalDuration,
-  formatHoursMinutes,
-} from '@/lib/utils/time'
+import { formatCanonicalDuration } from '@/lib/utils/time'
 import {
   cancelPayrollDeductionAction,
   adjustMonthlyPayrollAction,
@@ -765,10 +761,6 @@ export function PayrollDetailModal({
                               className: 'border-border text-muted-foreground bg-muted/40',
                             }
                             const shortDate = formatDateReadable(d.date).split(' ').slice(0, 2).join(' ')
-                            const loggedMins = canonicalOfficeHoursToMinutes(d.officeHoursLogged)
-                            const payableMins = Math.round((d.payableWorkedHours || 0) * 60)
-                            const showPayableSubline =
-                              d.payableWorkedHours > 0 && loggedMins !== payableMins
 
                             return (
                               <React.Fragment key={d.date}>
@@ -815,19 +807,14 @@ export function PayrollDetailModal({
                                     </div>
                                   </td>
 
-                                  {/* 3. Hours */}
+                                  {/* 4. Hours */}
                                   <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap align-top">
                                     {d.officeHoursLogged > 0 ? (
-                                      <div className="text-foreground">
+                                      <span className="text-foreground">
                                         {formatCanonicalDuration(d.officeHoursLogged)}
-                                      </div>
+                                      </span>
                                     ) : (
                                       <span className="text-muted-foreground">—</span>
-                                    )}
-                                    {showPayableSubline && (
-                                      <div className="text-[10px] text-muted-foreground">
-                                        {formatHoursMinutes(d.payableWorkedHours)} payable
-                                      </div>
                                     )}
                                   </td>
 

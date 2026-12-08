@@ -26,6 +26,7 @@ export default async function MyTasksPage() {
         overdueTasks={tasksRes.data?.overdueTasks || []}
         recentlyAssignedTasks={tasksRes.data?.recentlyAssignedTasks || []}
         completedTasks={tasksRes.data?.completedTasks || []}
+        allAssignedTasks={tasksRes.data?.allAssignedTasks || []}
         userProjects={tasksRes.data?.userProjects || []}
         projects={projectsRes.data || []}
       />

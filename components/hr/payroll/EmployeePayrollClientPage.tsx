@@ -207,30 +207,144 @@ export function EmployeePayrollClientPage({
       const mutedColor = [113, 113, 122] // Zinc 500
       const cardBg = [248, 250, 252] // Slate 50
 
+      // Load and prepare transparent low-opacity watermark from /payslip-watermark.png
+      const loadWatermarkDataUrl = (): Promise<string | null> =>
+        new Promise((resolve) => {
+          try {
+            const img = new Image()
+            img.crossOrigin = 'anonymous'
+            img.onload = () => {
+              try {
+                const canvas = document.createElement('canvas')
+                canvas.width = img.naturalWidth || 512
+                canvas.height = img.naturalHeight || 512
+                const ctx = canvas.getContext('2d')
+                if (!ctx) return resolve(null)
+
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+                const data = imageData.data
+                for (let i = 0; i < data.length; i += 4) {
+                  const r = data[i]
+                  const g = data[i + 1]
+                  const b = data[i + 2]
+                  if (r > 235 && g > 235 && b > 235) {
+                    data[i + 3] = 0
+                  } else {
+                    data[i + 3] = Math.round(data[i + 3] * 0.07)
+                  }
+                }
+                ctx.putImageData(imageData, 0, 0)
+                resolve(canvas.toDataURL('image/png'))
+              } catch {
+                resolve(null)
+              }
+            }
+            img.onerror = () => resolve(null)
+            img.src = '/payslip-watermark.png'
+          } catch {
+            resolve(null)
+          }
+        })
+
+      const watermarkDataUrl = await loadWatermarkDataUrl()
+      const drawWatermark = (yPos = 82) => {
+        if (!watermarkDataUrl) return
+        const wmSize = 84
+        const wmX = (210 - wmSize) / 2
+        doc.addImage(watermarkDataUrl, 'PNG', wmX, yPos, wmSize, wmSize)
+      }
+
+      const loadHeaderLogo = (): Promise<{ dataUrl: string; ratio: number } | null> =>
+        new Promise((resolve) => {
+          try {
+            const img = new Image()
+            img.crossOrigin = 'anonymous'
+            img.onload = () => {
+              try {
+                const w = img.naturalWidth || 800
+                const h = img.naturalHeight || 200
+                const canvas = document.createElement('canvas')
+                canvas.width = w
+                canvas.height = h
+                const ctx = canvas.getContext('2d')
+                if (!ctx) return resolve(null)
+                ctx.drawImage(img, 0, 0, w, h)
+                resolve({ dataUrl: canvas.toDataURL('image/png'), ratio: w / h })
+              } catch {
+                resolve(null)
+              }
+            }
+            img.onerror = () => resolve(null)
+            img.src = '/payslip-header-logo.png'
+          } catch {
+            resolve(null)
+          }
+        })
+
+      const headerLogo = await loadHeaderLogo()
+
       const empName = employeeInfo?.name || (!targetEmployeeId ? user?.employee_name : null) || 'Employee'
       const empId = employeeInfo?.employee_id_number || (!targetEmployeeId ? user?.employee_id : null) || 'N/A'
       const dept = employeeInfo?.department || (!targetEmployeeId ? user?.department : null) || 'N/A'
       const designation = employeeInfo?.designation || (!targetEmployeeId ? user?.designation : null) || 'N/A'
       const monthName = MONTHS[month - 1]
 
-      // Header Banner
-      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2])
+      // Header Banner (Black background with 3-column Salary Slip structure)
+      doc.setFillColor(0, 0, 0)
       doc.rect(0, 0, 210, 32, 'F')
 
+      const hdrX = 14
+      const hdrY = 4
+      const hdrW = 182
+      const hdrH = 24
+      const hdrCol1End = hdrX + 60 // 74
+      const hdrCol2End = hdrCol1End + 72 // 146
+      const hdrMidY = hdrY + 15 // 19
+
+      doc.setDrawColor(63, 63, 70) // Zinc 700
+      doc.setLineWidth(0.3)
+      doc.rect(hdrX, hdrY, hdrW, hdrH, 'S')
+      doc.line(hdrCol1End, hdrY, hdrCol1End, hdrY + hdrH)
+      doc.line(hdrCol2End, hdrY, hdrCol2End, hdrY + hdrH)
+      doc.line(hdrCol1End, hdrMidY, hdrCol2End, hdrMidY)
+
+      // Left cell: Company Logo
+      if (headerLogo) {
+        const maxLogoW = 54
+        const maxLogoH = 18
+        let drawW = maxLogoW
+        let drawH = drawW / headerLogo.ratio
+        if (drawH > maxLogoH) {
+          drawH = maxLogoH
+          drawW = drawH * headerLogo.ratio
+        }
+        const logoX = hdrX + (60 - drawW) / 2
+        const logoY = hdrY + (hdrH - drawH) / 2
+        doc.addImage(headerLogo.dataUrl, 'PNG', logoX, logoY, drawW, drawH)
+      } else {
+        doc.setTextColor(255, 255, 255)
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(10)
+        doc.text('TRIPLE S PRODUCTION', hdrX + 30, hdrY + 13.5, { align: 'center' })
+      }
+
+      // Middle cell: SALARY SLIP / Month Year
       doc.setTextColor(255, 255, 255)
       doc.setFont('helvetica', 'bold')
-      doc.setFontSize(16)
-      doc.text('TRIPLE S PRODUCTION', 14, 15)
+      doc.setFontSize(13)
+      doc.text('SALARY SLIP', (hdrCol1End + hdrCol2End) / 2, hdrY + 10, { align: 'center' })
 
-      doc.setFont('helvetica', 'normal')
+      doc.setFont('helvetica', 'bold')
       doc.setFontSize(9)
-      doc.setTextColor(200, 200, 200)
-      doc.text('ENTERPRISE RESOURCE PLANNING (ERP) - PAYSLIP', 14, 22)
+      doc.setTextColor(212, 212, 216) // Zinc 300
+      doc.text(`${monthName} ${year}`, (hdrCol1End + hdrCol2End) / 2, hdrMidY + 6, { align: 'center' })
 
+      // Right cell: CONFIDENTIAL
+      doc.setTextColor(255, 255, 255)
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(11)
-      doc.setTextColor(255, 255, 255)
-      doc.text(`PAYSLIP: ${monthName.toUpperCase()} ${year}`, 196, 18, { align: 'right' })
+      doc.text('CONFIDENTIAL', (hdrCol2End + hdrX + hdrW) / 2, hdrY + 13.5, { align: 'center' })
 
       const formatPdfAmount = (amount: number) =>
         Number(amount || 0).toLocaleString('en-IN', {
@@ -253,24 +367,55 @@ export function EmployeePayrollClientPage({
       const col2End = col1End + col2W // 152.5
       const boxRight = boxX + boxW // 196
 
-      // 1. Top Confidentiality / Period Strip (inside box)
+      // 1. Company Info Box (above Employee Details box)
+      const companyBoxY = boxTopY // 38
+      const companyBoxH = 16
+      const companyMidX = 126
       doc.setFillColor(248, 250, 252)
-      doc.rect(boxX, boxTopY, boxW, 7, 'F')
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(8.5)
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.text(`SALARY SLIP — ${monthName.toUpperCase()} ${year}`, boxX + 4, boxTopY + 4.8)
-      doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
-      doc.text('CONFIDENTIAL', boxRight - 4, boxTopY + 4.8, { align: 'right' })
-
-      // 2. Employee Details 2-Column Bordered Box
-      const empBoxY = boxTopY + 7 // 45
-      const empBoxH = 24
-      const tableHeaderY = empBoxY + empBoxH // 69
+      doc.rect(boxX, companyBoxY, boxW, companyBoxH, 'F')
 
       doc.setDrawColor(...borderColor)
       doc.setLineWidth(0.25)
-      doc.line(boxX, empBoxY, boxRight, empBoxY)
+      doc.line(companyMidX, companyBoxY, companyMidX, companyBoxY + companyBoxH)
+      doc.line(boxX, companyBoxY + companyBoxH, boxRight, companyBoxY + companyBoxH)
+
+      doc.setFontSize(8)
+      const companyLeftRows: Array<[string, string]> = [
+        ['Name', 'Triple S Production'],
+        ['Address', '1st Floor Rajdhani Towers, Rajwada, Satara 415002'],
+      ]
+      const companyRightRows: Array<[string, string]> = [
+        ['Branch', 'Satara'],
+        ['Mail', 'hr@triplesproduction.com'],
+      ]
+
+      companyLeftRows.forEach(([lbl, val], idx) => {
+        const ry = companyBoxY + 6 + idx * 6.5
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
+        doc.text(lbl, boxX + 4, ry)
+        doc.setFont('helvetica', 'bold')
+        doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+        doc.text(`: ${val}`, boxX + 21, ry, { maxWidth: companyMidX - (boxX + 23) })
+      })
+
+      companyRightRows.forEach(([lbl, val], idx) => {
+        const ry = companyBoxY + 6 + idx * 6.5
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
+        doc.text(lbl, companyMidX + 4, ry)
+        doc.setFont('helvetica', 'bold')
+        doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+        doc.text(`: ${val}`, companyMidX + 18, ry, { maxWidth: boxRight - (companyMidX + 20) })
+      })
+
+      // 2. Employee Details 2-Column Bordered Box
+      const empBoxY = companyBoxY + companyBoxH // 54
+      const empBoxH = 24
+      const tableHeaderY = empBoxY + empBoxH // 78
+
+      doc.setDrawColor(...borderColor)
+      doc.setLineWidth(0.25)
       doc.line(midX, empBoxY, midX, tableHeaderY)
 
       doc.setFontSize(8.5)
@@ -318,6 +463,7 @@ export function EmployeePayrollClientPage({
       }
 
       drawTableHeader(tableHeaderY)
+      drawWatermark(tableHeaderY + 2)
 
       // 4. Build 3-Column Table Rows (Real ERP Payroll Data Only)
       const baseAmount = payroll?.salary || employeeInfo?.monthlyBasic || 0
@@ -369,7 +515,7 @@ export function EmployeePayrollClientPage({
       }
 
       const rowHeight = 7.5
-      const minBodyHeight = 68
+      const minBodyHeight = 58
       let bodyStartY = tableHeaderY + 8 // 77
       let curY = bodyStartY + 6.5
       const pageBottomLimit = 205 // Leaves room for Totals + NET PAY + Attendance Strip + Footer
@@ -387,6 +533,7 @@ export function EmployeePayrollClientPage({
           doc.addPage()
           const nextHeaderY = 18
           drawTableHeader(nextHeaderY)
+          drawWatermark(90)
           bodyStartY = nextHeaderY + 8
           curY = bodyStartY + 6.5
         }
