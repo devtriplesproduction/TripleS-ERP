@@ -7,7 +7,8 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
-  Clock,
+  ChevronDown,
+  ChevronRight,
   Download,
   ExternalLink,
   GraduationCap,
@@ -15,6 +16,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   TrendingUp,
@@ -30,12 +32,10 @@ import { Dropdown } from '@/components/ui/Dropdown'
 import { Progress } from '@/components/ui/progress'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { formatMinutesToDuration } from '@/lib/utils/upscaling'
 import {
   deleteUpscalingItemAction,
   getMyUpscalingItemsAction,
   getOrganizationUpscalingAuditAction,
-  updateUpscalingProgressAction,
 } from '@/lib/actions/upscaling'
 import {
   ADMIN_AUDIT_STATUSES,
@@ -123,6 +123,16 @@ export function UpscalingClientPage({
   const [statusFilter, setStatusFilter] = useState('All')
   const [auditStatusFilter, setAuditStatusFilter] = useState('All')
   const [showMissingOnly, setShowMissingOnly] = useState(false)
+  const [expandedEmployees, setExpandedEmployees] = useState<Set<string>>(new Set())
+
+  function toggleEmployeeExpand(userId: string) {
+    setExpandedEmployees((prev) => {
+      const next = new Set(prev)
+      if (next.has(userId)) next.delete(userId)
+      else next.add(userId)
+      return next
+    })
+  }
 
   const refreshData = useCallback(
     async (nextPeriod: MonthYearValue = period) => {
@@ -157,16 +167,17 @@ export function UpscalingClientPage({
     refreshData(next)
   }
 
-  async function handleQuickLog(itemId: string, minutes: number) {
-    const res = await updateUpscalingProgressAction(itemId, { add_minutes: minutes })
-    if (!res.success || !res.data) {
-      toast.error(res.error || 'Failed to log time')
-      return
-    }
-    toast.success(`Logged +${formatMinutesToDuration(minutes)}`)
-    setMyItems((prev) => prev.map((it) => (it.id === itemId ? res.data! : it)))
-    if (isAuditor) refreshData(period)
-  }
+  // Personal KPIs
+  const myStats = useMemo(() => {
+    const total = myItems.length
+    const inProgress = myItems.filter((i) => i.status === 'In Progress').length
+    const completed = myItems.filter((i) => i.status === 'Completed').length
+    const avgProgress =
+      total > 0
+        ? Math.round(myItems.reduce((acc, i) => acc + (i.progress_percent || 0), 0) / total)
+        : 0
+    return { total, inProgress, completed, avgProgress }
+  }, [myItems])
 
   async function handleDeleteItem(itemId: string) {
     const res = await deleteUpscalingItemAction(itemId)
@@ -178,19 +189,6 @@ export function UpscalingClientPage({
     setMyItems((prev) => prev.filter((it) => it.id !== itemId))
     if (isAuditor) refreshData(period)
   }
-
-  // Personal KPIs
-  const myStats = useMemo(() => {
-    const total = myItems.length
-    const completed = myItems.filter((i) => i.status === 'Completed').length
-    const totalMinutes = myItems.reduce((acc, i) => acc + (i.time_spent_minutes || 0), 0)
-    const totalEst = myItems.reduce((acc, i) => acc + Number(i.estimated_hours || 0), 0)
-    const avgProgress =
-      total > 0
-        ? Math.round(myItems.reduce((acc, i) => acc + (i.progress_percent || 0), 0) / total)
-        : 0
-    return { total, completed, totalMinutes, totalEst, avgProgress }
-  }, [myItems])
 
   // Filtered Audit Items (client-side instant filtering over current month's org dataset)
   const filteredAuditItems = useMemo(() => {
@@ -231,8 +229,7 @@ export function UpscalingClientPage({
         employee_role: AppRole
         department: string | null
         designation: string | null
-        totalMinutes: number
-        totalEstimated: number
+        totalProgress: number
         items: UpscalingAuditItem[]
       }
     >()
@@ -241,8 +238,7 @@ export function UpscalingClientPage({
       const existing = map.get(item.user_id)
       if (existing) {
         existing.items.push(item)
-        existing.totalMinutes += item.time_spent_minutes || 0
-        existing.totalEstimated += Number(item.estimated_hours || 0)
+        existing.totalProgress += item.progress_percent || 0
       } else {
         map.set(item.user_id, {
           user_id: item.user_id,
@@ -251,8 +247,7 @@ export function UpscalingClientPage({
           employee_role: item.employee_role,
           department: item.department,
           designation: item.designation,
-          totalMinutes: item.time_spent_minutes || 0,
-          totalEstimated: Number(item.estimated_hours || 0),
+          totalProgress: item.progress_percent || 0,
           items: [item],
         })
       }
@@ -262,6 +257,14 @@ export function UpscalingClientPage({
       a.employee_name.localeCompare(b.employee_name)
     )
   }, [filteredAuditItems])
+
+  const orgAvgProgress = useMemo(() => {
+    if (!auditData?.items.length) return 0
+    return Math.round(
+      auditData.items.reduce((acc, i) => acc + (i.progress_percent || 0), 0) /
+        auditData.items.length
+    )
+  }, [auditData])
 
   function handleExportCsv() {
     if (!filteredAuditItems.length) {
@@ -277,8 +280,6 @@ export function UpscalingClientPage({
       'Category',
       'Status',
       'Progress %',
-      'Estimated Hours',
-      'Logged Time (mins)',
       'HR Audit Status',
       'HR Audit Note',
       'Admin Audit Status',
@@ -298,8 +299,6 @@ export function UpscalingClientPage({
         i.category,
         i.status,
         i.progress_percent,
-        i.estimated_hours,
-        i.time_spent_minutes,
         i.hr_audit_status,
         i.hr_audit_note || '',
         i.admin_audit_status,
@@ -350,21 +349,10 @@ export function UpscalingClientPage({
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="Upscaling"
-        subtitle="Monthly skill growth plans, learning hours, and audit"
+        subtitle="Monthly skill growth plans, progress tracking, and audit"
         icon={GraduationCap}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            {windowInfo.isFirstWeekOpen ? (
-              <Badge className="bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 px-2.5 py-1 h-auto">
-                <Sparkles className="h-3.5 w-3.5 mr-1" />
-                Open: {windowInfo.remainingDays} day{windowInfo.remainingDays === 1 ? '' : 's'} left to add goals
-              </Badge>
-            ) : (
-              <Badge className="bg-amber-500/15 text-amber-500 border border-amber-500/30 px-2.5 py-1 h-auto">
-                <Lock className="h-3.5 w-3.5 mr-1" />
-                Goal window closed (updates active)
-              </Badge>
-            )}
             <MonthYearPicker value={period} onChange={handlePeriodChange} />
           </div>
         }
@@ -373,31 +361,36 @@ export function UpscalingClientPage({
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         {isAuditor && (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="glass-card border border-border/60 p-1">
-              {isAdmin ? (
-                <>
-                  <TabsTrigger value="org-audit" className="gap-1.5">
-                    <ShieldCheck className="h-4 w-4" />
-                    Org Audit (All + HR)
-                  </TabsTrigger>
-                  <TabsTrigger value="my-upscaling" className="gap-1.5">
-                    <BookOpen className="h-4 w-4" />
-                    My Upscaling
-                  </TabsTrigger>
-                </>
-              ) : (
-                <>
-                  <TabsTrigger value="my-upscaling" className="gap-1.5">
-                    <BookOpen className="h-4 w-4" />
-                    My Upscaling
-                  </TabsTrigger>
-                  <TabsTrigger value="org-audit" className="gap-1.5">
-                    <Users className="h-4 w-4" />
-                    Team Audit (Employees)
-                  </TabsTrigger>
-                </>
-              )}
-            </TabsList>
+            {isHR ? (
+              <TabsList className="glass-card border border-border/60 p-1">
+                <TabsTrigger value="my-upscaling" className="gap-1.5">
+                  <BookOpen className="h-4 w-4" />
+                  My Upscaling
+                </TabsTrigger>
+                <TabsTrigger value="org-audit" className="gap-1.5">
+                  <Users className="h-4 w-4" />
+                  Team Audit (Employees)
+                </TabsTrigger>
+              </TabsList>
+            ) : (
+              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                Organization Upscaling Audit (All + HR)
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[11px] ml-1',
+                    windowInfo.isLastWeekAuditOpen
+                      ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-500 border-amber-500/30'
+                  )}
+                >
+                  {windowInfo.isLastWeekAuditOpen
+                    ? 'Last-Week Audit Open'
+                    : `Audit Window: ${windowInfo.auditWindowStartDay}–${windowInfo.daysInMonth}`}
+                </Badge>
+              </div>
+            )}
 
             {activeTab === 'org-audit' && (
               <div className="flex items-center gap-2">
@@ -424,8 +417,9 @@ export function UpscalingClientPage({
           </div>
         )}
 
-        {/* MY UPSCALING TAB */}
-        <TabsContent value="my-upscaling" className="space-y-5">
+        {/* MY UPSCALING TAB (Employee, Manager, HR only) */}
+        {!isAdmin && (
+          <TabsContent value="my-upscaling" className="space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="glass-card rounded-xl p-4 border border-border/60">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -451,14 +445,12 @@ export function UpscalingClientPage({
 
             <div className="glass-card rounded-xl p-4 border border-border/60">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Total Learning Time</span>
-                <Clock className="h-4 w-4 text-blue-500" />
+                <span>In Progress</span>
+                <SlidersHorizontal className="h-4 w-4 text-blue-500" />
               </div>
-              <p className="text-2xl font-bold mt-2">
-                {formatMinutesToDuration(myStats.totalMinutes)}
-              </p>
+              <p className="text-2xl font-bold mt-2">{myStats.inProgress}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                vs {myStats.totalEst}h estimated
+                Active this month
               </p>
             </div>
 
@@ -472,27 +464,20 @@ export function UpscalingClientPage({
             </div>
           </div>
 
-          {/* Action Bar + Window Notice */}
+          {/* Action Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 glass-card rounded-xl p-4 border border-border/60">
             <div className="space-y-0.5">
               <p className="text-sm font-semibold">Monthly Learning Goals</p>
               <p className="text-xs text-muted-foreground">
-                {canAddPersonalTopic
-                  ? 'Add your skill topics during the 1st–7th of each month (IST). Log time and progress anytime.'
-                  : 'New monthly topics can only be added during the 1st–7th of each month. You can still log time and update progress on existing topics.'}
+                Add your skill topics and update your learning progress anytime.
               </p>
             </div>
             <Button
               onClick={() => setTopicModalOpen(true)}
-              disabled={!canAddPersonalTopic || loadingPeriod}
+              disabled={loadingPeriod}
               className="gap-1.5 shrink-0"
-              title={
-                canAddPersonalTopic
-                  ? 'Add a new learning topic'
-                  : 'New monthly topics can only be added during the 1st–7th of each month'
-              }
             >
-              {canAddPersonalTopic ? <Plus className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              <Plus className="h-4 w-4" />
               Add Learning Topic
             </Button>
           </div>
@@ -503,23 +488,21 @@ export function UpscalingClientPage({
               <GraduationCap className="h-10 w-10 text-muted-foreground mx-auto opacity-60" />
               <p className="text-sm font-medium">No Upscaling topics planned for this month</p>
               <p className="text-xs text-muted-foreground">
-                {canAddPersonalTopic
-                  ? 'Click "Add Learning Topic" to set your monthly learning goals.'
-                  : 'The 1st–7th planning window for this month is closed.'}
+                Click &quot;Add Learning Topic&quot; to set your monthly learning goals.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
               {myItems.map((item) => {
                 const canDelete =
                   isAdmin ||
                   (isHR && item.user_id === currentUserId) ||
-                  (windowInfo.isFirstWeekOpen && item.status !== 'Completed')
+                  item.status !== 'Completed'
 
                 return (
                   <div
                     key={item.id}
-                    className="glass-card rounded-xl p-5 border border-border/60 flex flex-col justify-between gap-4"
+                    className="glass-card rounded-xl p-4 border border-border/60 flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -559,13 +542,7 @@ export function UpscalingClientPage({
 
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="text-muted-foreground">
-                            Logged:{' '}
-                            <strong className="text-foreground">
-                              {formatMinutesToDuration(item.time_spent_minutes)}
-                            </strong>{' '}
-                            / {item.estimated_hours}h est
-                          </span>
+                          <span className="text-muted-foreground">Progress</span>
                           <span className="font-semibold text-primary">
                             {item.progress_percent}%
                           </span>
@@ -613,34 +590,14 @@ export function UpscalingClientPage({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/50">
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => handleQuickLog(item.id, 30)}
-                        >
-                          +30m
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => handleQuickLog(item.id, 60)}
-                        >
-                          +1h
-                        </Button>
-                      </div>
+                    <div className="flex items-center justify-end pt-3 border-t border-border/50">
                       <Button
                         type="button"
                         size="sm"
                         onClick={() => setProgressModalItem(item)}
                         className="h-8 text-xs gap-1.5"
                       >
-                        <Clock className="h-3.5 w-3.5" />
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
                         Update Progress
                       </Button>
                     </div>
@@ -650,6 +607,7 @@ export function UpscalingClientPage({
             </div>
           )}
         </TabsContent>
+        )}
 
         {/* HR / ADMIN AUDIT TAB */}
         {isAuditor && (
@@ -699,15 +657,11 @@ export function UpscalingClientPage({
 
                   <div className="glass-card rounded-xl p-4 border border-border/60">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Total Hours Logged</span>
-                      <Clock className="h-4 w-4 text-blue-500" />
+                      <span>Avg Progress</span>
+                      <TrendingUp className="h-4 w-4 text-blue-500" />
                     </div>
-                    <p className="text-2xl font-bold mt-2">
-                      {auditData.summary.totalHoursLogged}h
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      vs {auditData.summary.totalEstimatedHours}h est
-                    </p>
+                    <p className="text-2xl font-bold mt-2">{orgAvgProgress}%</p>
+                    <p className="text-xs text-muted-foreground mt-1">Across all plans</p>
                   </div>
 
                   <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -819,14 +773,27 @@ export function UpscalingClientPage({
                           group.employee_role !== 'HR' &&
                           group.employee_role !== 'Admin' &&
                           group.user_id !== currentUserId)
+                      const isExpanded = expandedEmployees.has(group.user_id)
 
                       return (
                         <div
                           key={group.user_id}
                           className="glass-card rounded-xl border border-border/60 overflow-hidden"
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-muted/30 border-b border-border/50">
+                          <button
+                            type="button"
+                            onClick={() => toggleEmployeeExpand(group.user_id)}
+                            className={cn(
+                              'w-full text-left flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer',
+                              isExpanded && 'border-b border-border/50'
+                            )}
+                          >
                             <div className="flex items-center gap-2.5 min-w-0">
+                              {isExpanded ? (
+                                <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                              ) : (
+                                <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                              )}
                               <div>
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-sm">
@@ -863,16 +830,19 @@ export function UpscalingClientPage({
                                 Topics: <strong className="text-foreground">{group.items.length}</strong>
                               </span>
                               <span className="text-muted-foreground">
-                                Time:{' '}
+                                Avg Progress:{' '}
                                 <strong className="text-foreground">
-                                  {formatMinutesToDuration(group.totalMinutes)}
-                                </strong>{' '}
-                                / {group.totalEstimated}h est
+                                  {group.items.length > 0
+                                    ? Math.round(group.totalProgress / group.items.length)
+                                    : 0}
+                                  %
+                                </strong>
                               </span>
                             </div>
-                          </div>
+                          </button>
 
-                          <div className="divide-y divide-border/40">
+                          {isExpanded && (
+                            <div className="divide-y divide-border/40">
                             {group.items.map((item) => (
                               <div
                                 key={item.id}
@@ -880,7 +850,16 @@ export function UpscalingClientPage({
                               >
                                 <div className="space-y-1.5 flex-1 min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-medium text-sm">{item.title}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => canHrAuditGroup && setAuditModalItem(item)}
+                                      className={cn(
+                                        'font-medium text-sm text-left',
+                                        canHrAuditGroup && 'hover:text-primary hover:underline cursor-pointer'
+                                      )}
+                                    >
+                                      {item.title}
+                                    </button>
                                     <Badge variant="outline" className="text-[10px]">
                                       {item.category}
                                     </Badge>
@@ -895,28 +874,32 @@ export function UpscalingClientPage({
                                     </Badge>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                                    <span>
-                                      Logged: {formatMinutesToDuration(item.time_spent_minutes)} /{' '}
-                                      {item.estimated_hours}h est
-                                    </span>
-                                    {item.resource_url && (
-                                      <a
-                                        href={item.resource_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1 text-primary hover:underline"
-                                      >
-                                        <ExternalLink className="h-3 w-3" />
-                                        Proof
-                                      </a>
-                                    )}
-                                    {item.added_by_reason && (
-                                      <span className="text-amber-500">
-                                        Note: {item.added_by_reason}
-                                      </span>
-                                    )}
-                                  </div>
+                                  {item.description && (
+                                    <p className="text-xs text-muted-foreground line-clamp-2">
+                                      {item.description}
+                                    </p>
+                                  )}
+
+                                  {(item.resource_url || item.added_by_reason) && (
+                                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                      {item.resource_url && (
+                                        <a
+                                          href={item.resource_url}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-1 text-primary hover:underline"
+                                        >
+                                          <ExternalLink className="h-3 w-3" />
+                                          Proof
+                                        </a>
+                                      )}
+                                      {item.added_by_reason && (
+                                        <span className="text-amber-500">
+                                          Note: {item.added_by_reason}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
 
                                   {item.learning_notes && (
                                     <p className="text-xs text-foreground/80 line-clamp-2">
@@ -971,7 +954,8 @@ export function UpscalingClientPage({
                                 </div>
                               </div>
                             ))}
-                          </div>
+                            </div>
+                          )}
                         </div>
                       )
                     })}
@@ -990,6 +974,7 @@ export function UpscalingClientPage({
         planYear={period.year}
         planMonth={period.month}
         isFirstWeekOpen={windowInfo.isFirstWeekOpen}
+        isAdmin={isAdmin}
         allowOnBehalf={isAuditor && activeTab === 'org-audit'}
         assignableEmployees={assignableEmployees}
         onCreated={() => refreshData(period)}

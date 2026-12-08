@@ -18,11 +18,14 @@ export const dynamic = 'force-dynamic'
 
 export default async function UpscalingPage() {
   const authUser = await requireRole('/upscaling')
-  const isAuditor = isAdminRole(authUser.role) || authUser.role === 'HR'
+  const isAdmin = isAdminRole(authUser.role)
+  const isAuditor = isAdmin || authUser.role === 'HR'
   const defaultWindow = getUpscalingPlanningWindow()
 
   const [myRes, auditRes, empRes] = await Promise.all([
-    getMyUpscalingItemsAction(defaultWindow.targetYear, defaultWindow.targetMonth),
+    !isAdmin
+      ? getMyUpscalingItemsAction(defaultWindow.targetYear, defaultWindow.targetMonth)
+      : Promise.resolve(null),
     isAuditor
       ? getOrganizationUpscalingAuditAction({
           year: defaultWindow.targetYear,
@@ -36,8 +39,8 @@ export default async function UpscalingPage() {
     <UpscalingClientPage
       userRole={authUser.role}
       currentUserId={authUser.id}
-      initialMyItems={myRes.success && myRes.data ? myRes.data.items : []}
-      initialWindow={myRes.success && myRes.data ? myRes.data.window : defaultWindow}
+      initialMyItems={myRes?.success && myRes.data ? myRes.data.items : []}
+      initialWindow={myRes?.success && myRes.data ? myRes.data.window : defaultWindow}
       initialAuditData={auditRes && auditRes.success && auditRes.data ? auditRes.data : null}
       assignableEmployees={empRes && empRes.success && empRes.data ? empRes.data : []}
     />

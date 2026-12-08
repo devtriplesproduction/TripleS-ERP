@@ -29,6 +29,7 @@ interface UpscalingTopicModalProps {
   planYear: number
   planMonth: number
   isFirstWeekOpen: boolean
+  isAdmin?: boolean
   allowOnBehalf?: boolean
   assignableEmployees?: UpscalingEmployeeMeta[]
   onCreated: (item: UpscalingItem) => void
@@ -40,13 +41,13 @@ export function UpscalingTopicModal({
   planYear,
   planMonth,
   isFirstWeekOpen,
+  isAdmin = false,
   allowOnBehalf = false,
   assignableEmployees = [],
   onCreated,
 }: UpscalingTopicModalProps) {
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<string>('Frontend')
-  const [estimatedHours, setEstimatedHours] = useState('4')
   const [description, setDescription] = useState('')
   const [resourceUrl, setResourceUrl] = useState('')
   const [targetEmployeeId, setTargetEmployeeId] = useState('')
@@ -57,7 +58,6 @@ export function UpscalingTopicModal({
     if (!open) {
       setTitle('')
       setCategory('Frontend')
-      setEstimatedHours('4')
       setDescription('')
       setResourceUrl('')
       setTargetEmployeeId('')
@@ -76,13 +76,17 @@ export function UpscalingTopicModal({
       toast.error('Please enter a learning topic title')
       return
     }
+    if (isAdmin && !targetEmployeeId) {
+      toast.error('Please select an employee to assign this topic to')
+      return
+    }
 
     setSubmitting(true)
     try {
       const res = await createUpscalingItemAction({
         title: title.trim(),
         category,
-        estimated_hours: Number(estimatedHours) || 0,
+        estimated_hours: 0,
         description: description.trim(),
         resource_url: resourceUrl.trim(),
         plan_year: planYear,
@@ -111,7 +115,7 @@ export function UpscalingTopicModal({
 
   const categoryOptions = UPSCALING_CATEGORIES.map((c) => ({ label: c, value: c }))
   const employeeOptions = [
-    { label: 'Myself (Personal Plan)', value: '' },
+    ...(!isAdmin ? [{ label: 'Myself (Personal Plan)', value: '' }] : []),
     ...assignableEmployees.map((emp) => ({
       label: `${emp.employee_name} (${emp.role}${emp.department ? ` • ${emp.department}` : ''})`,
       value: emp.user_id,
@@ -120,8 +124,8 @@ export function UpscalingTopicModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg glass-card border-border/60">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg border-border/60">
+        <DialogHeader className="static bg-transparent pb-2 pr-8">
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-primary" />
             Add Monthly Learning Topic
@@ -144,8 +148,10 @@ export function UpscalingTopicModal({
                 options={employeeOptions}
                 value={targetEmployeeId}
                 onChange={setTargetEmployeeId}
+                placeholder="Select an employee..."
                 searchable
                 searchPlaceholder="Search employee..."
+                required={isAdmin}
               />
             </div>
           )}
@@ -163,27 +169,14 @@ export function UpscalingTopicModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Dropdown
-                label="Category"
-                options={categoryOptions}
-                value={category}
-                onChange={setCategory}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="upscaling-est-hours">Estimated Hours</Label>
-              <Input
-                id="upscaling-est-hours"
-                type="number"
-                min="0"
-                max="500"
-                step="0.5"
-                value={estimatedHours}
-                onChange={(e) => setEstimatedHours(e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label>Category</Label>
+            <Dropdown
+              options={categoryOptions}
+              value={category}
+              onChange={setCategory}
+              buttonClassName="h-10"
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -208,22 +201,7 @@ export function UpscalingTopicModal({
             />
           </div>
 
-          {isOnBehalf && !isFirstWeekOpen && (
-            <div className="space-y-1.5">
-              <Label htmlFor="upscaling-reason">
-                Audit Reason (Post-7th Addition) <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="upscaling-reason"
-                placeholder="e.g. Late onboarding / role transition goal assigned by HR"
-                value={addedByReason}
-                onChange={(e) => setAddedByReason(e.target.value)}
-                required
-              />
-            </div>
-          )}
-
-          <DialogFooter className="pt-2">
+          <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
             <Button
               type="button"
               variant="outline"

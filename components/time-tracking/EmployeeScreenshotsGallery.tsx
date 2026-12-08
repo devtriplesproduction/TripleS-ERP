@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react'
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import {
   Search,
   Calendar,
@@ -17,7 +17,10 @@ import {
   Monitor,
   Code2,
   Users,
-  ChevronDown
+  ChevronDown,
+  FileText,
+  Loader2,
+  X
 } from 'lucide-react'
 import type { ScreenshotItem } from '@/lib/actions/time-tracking'
 import { ScreenshotLightboxModal } from './ScreenshotLightboxModal'
@@ -27,17 +30,39 @@ import { DatePicker } from '@/components/ui/date-picker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import {
+  filterAndSortScreenshots,
+  getTargetScreenshotsForExport,
+  getUniqueAppNames,
+  buildScreenshotPdfMetadata,
+  type ActivityFilter,
+  type ScreenshotEmployeeMeta,
+} from '@/lib/utils/screenshot-export'
+import { generateScreenshotsPdf } from '@/lib/utils/screenshot-pdf'
 
 interface EmployeeScreenshotsGalleryProps {
   screenshots?: ScreenshotItem[]
   employeeName?: string
   selectedDate: string
   onDateChange?: (date: string) => void
-  availableEmployees?: Array<{ id: string; name: string; count?: number }>
+  availableEmployees?: ScreenshotEmployeeMeta[]
   selectedEmployeeId?: string
+  selectedEmployeeMeta?: {
+    name?: string
+    employee_id?: string | null
+    department?: string | null
+  }
   onEmployeeChange?: (empId: string) => void
   sessions?: Array<{ id: string; clock_in: string; clock_out: string | null }>
   isLoading?: boolean
+  hideDatePicker?: boolean
+  hideDownloadPdf?: boolean
+  downloadPdfTriggerRef?: React.MutableRefObject<(() => void) | null>
+  onPdfStatusChange?: (status: {
+    disabled: boolean
+    isGenerating: boolean
+    progress: { completed: number; total: number } | null
+  }) => void
 }
 
 // Fallback high-fidelity sample screenshots matching the user's reference images
@@ -224,6 +249,14 @@ const SAMPLE_SCREENSHOTS: ScreenshotItem[] = [
   }
 ]
 
+const getTodayIST = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date())
+
 export function EmployeeScreenshotsGallery({
   screenshots = [],
   employeeName,
@@ -231,40 +264,44 @@ export function EmployeeScreenshotsGallery({
   onDateChange,
   availableEmployees,
   selectedEmployeeId,
+  selectedEmployeeMeta,
   onEmployeeChange,
   sessions = [],
-  isLoading = false
+  isLoading = false,
+  hideDatePicker = false,
+  hideDownloadPdf = false,
+  downloadPdfTriggerRef,
+  onPdfStatusChange,
 }: EmployeeScreenshotsGalleryProps) {
   // Current active date state
   const [currentDate, setCurrentDate] = useState<string>(selectedDate || '')
-  // Live screenshots state
-  const [liveScreenshots, setLiveScreenshots] = useState<ScreenshotItem[] | null>(
-    screenshots && screenshots.length > 0 ? screenshots : null
-  )
+  // Live screenshots state (null until first fetch completes)
+  const [liveScreenshots, setLiveScreenshots] = useState<ScreenshotItem[] | null>(null)
   const [isFetching, setIsFetching] = useState<boolean>(false)
+  const fetchControllerRef = useRef<AbortController | null>(null)
 
   // Keep internal date in sync with parent prop
   useEffect(() => {
     if (selectedDate && selectedDate !== currentDate) {
       setCurrentDate(selectedDate)
+      setSelectedIds(new Set())
+      setCurrentPage(1)
     }
   }, [selectedDate])
 
-  // Keep live screenshots in sync if screenshots prop is updated
-  useEffect(() => {
-    if (screenshots && screenshots.length > 0) {
-      setLiveScreenshots(screenshots)
-    }
-  }, [screenshots])
-
-  // Fetch screenshots for a specified date
-  const fetchScreenshots = useCallback(async (dateToQuery: string) => {
+  // Fetch screenshots for a specified date and employee
+  const fetchScreenshots = useCallback(async (dateToQuery: string, empId?: string) => {
     if (!dateToQuery) return
+    fetchControllerRef.current?.abort()
+    const controller = new AbortController()
+    fetchControllerRef.current = controller
+
     setIsFetching(true)
     try {
-      const empParam = selectedEmployeeId && selectedEmployeeId !== 'All' ? selectedEmployeeId : 'All'
+      const empParam = empId && empId !== 'All' ? empId : 'All'
       const url = `/api/time-tracking/admin/reports?mode=screenshots&date=${encodeURIComponent(dateToQuery)}&employeeId=${encodeURIComponent(empParam)}`
-      const res = await fetch(url)
+      const res = await fetch(url, { signal: controller.signal })
+      if (controller.signal.aborted) return
       if (res.ok) {
         const data = await res.json()
         if (data.success && Array.isArray(data.screenshots)) {
@@ -275,33 +312,36 @@ export function EmployeeScreenshotsGallery({
       } else {
         setLiveScreenshots([])
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return
       console.error('[EmployeeScreenshotsGallery] Failed to fetch screenshots:', err)
       setLiveScreenshots([])
     } finally {
-      setIsFetching(false)
+      if (fetchControllerRef.current === controller) {
+        setIsFetching(false)
+      }
     }
-  }, [selectedEmployeeId])
+  }, [])
 
-  // Initial client-side fetch if no screenshots provided
+  // Fetch screenshots whenever currentDate or selectedEmployeeId changes
   useEffect(() => {
-    if (currentDate && liveScreenshots === null && (!screenshots || screenshots.length === 0)) {
-      fetchScreenshots(currentDate)
+    if (!currentDate) return
+    fetchScreenshots(currentDate, selectedEmployeeId)
+    return () => {
+      fetchControllerRef.current?.abort()
     }
-  }, [currentDate, liveScreenshots, screenshots, fetchScreenshots])
-
-  // Refetch when selectedEmployeeId changes
-  useEffect(() => {
-    if (selectedEmployeeId && currentDate) {
-      fetchScreenshots(currentDate)
-    }
-  }, [selectedEmployeeId, fetchScreenshots])
+  }, [currentDate, selectedEmployeeId, fetchScreenshots])
 
   // Handler when date is changed in the date picker
   const handleDateChange = (newDate: string) => {
     if (!newDate) return
+    if (newDate > getTodayIST()) {
+      toast.error("Can't load future data", { position: 'bottom-right' })
+      return
+    }
     setCurrentDate(newDate)
     setCurrentPage(1)
+    setSelectedIds(new Set())
     onDateChange?.(newDate)
 
     // Update URL query in browser history
@@ -310,28 +350,56 @@ export function EmployeeScreenshotsGallery({
       url.searchParams.set('date', newDate)
       window.history.replaceState({}, '', url.toString())
     }
-
-    // Refetch screenshots for the selected date
-    fetchScreenshots(newDate)
   }
 
-  // If live data has been fetched, use it (even if empty). Otherwise use props, or fallback to sample in preview/SSR.
+  // Use fetched liveScreenshots when a date is active; only fall back to props if no date is set
   const rawScreenshots = useMemo(() => {
     if (liveScreenshots !== null) {
       return liveScreenshots
     }
-    if (screenshots && screenshots.length > 0) {
+    if (!currentDate && screenshots && screenshots.length > 0) {
       return screenshots
     }
-    return SAMPLE_SCREENSHOTS
-  }, [liveScreenshots, screenshots])
+    return []
+  }, [liveScreenshots, currentDate, screenshots])
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState<string>('')
-  const [isIdleOnly, setIsIdleOnly] = useState<boolean>(false)
+  const [appFilter, setAppFilter] = useState<string>('All')
+  const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all')
+  const [startTime, setStartTime] = useState<string>('')
+  const [endTime, setEndTime] = useState<string>('')
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc')
   const [empDropdownOpen, setEmpDropdownOpen] = useState<boolean>(false)
   const [empSearch, setEmpSearch] = useState<string>('')
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false)
+  const [pdfProgress, setPdfProgress] = useState<{ completed: number; total: number } | null>(null)
+
+  const uniqueApps = useMemo(() => getUniqueAppNames(rawScreenshots), [rawScreenshots])
+
+  // Reset appFilter if current selection is not present in newly loaded screenshots
+  useEffect(() => {
+    if (appFilter !== 'All' && !uniqueApps.includes(appFilter)) {
+      setAppFilter('All')
+    }
+  }, [uniqueApps, appFilter])
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+    appFilter !== 'All' ||
+    activityFilter !== 'all' ||
+    startTime ||
+    endTime
+  )
+
+  const clearAllFilters = () => {
+    setSearchQuery('')
+    setAppFilter('All')
+    setActivityFilter('all')
+    setStartTime('')
+    setEndTime('')
+    setCurrentPage(1)
+  }
 
   const filteredAvailableEmployees = useMemo(() => {
     if (!availableEmployees) return []
@@ -381,39 +449,21 @@ export function EmployeeScreenshotsGallery({
 
   // Filter & Sort logic
   const filteredScreenshots = useMemo(() => {
-    let list = [...rawScreenshots]
-
-    // 1. Idle filter
-    if (isIdleOnly) {
-      list = list.filter((s) => s.isIdle === true || s.appName.toLowerCase().includes('idle') || s.windowTitle.toLowerCase().includes('idle'))
-    }
-
-    // 2. Search query (matches app or site or employee name)
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim()
-      list = list.filter((s) => {
-        const matchApp = s.appName?.toLowerCase().includes(q)
-        const matchTitle = s.windowTitle?.toLowerCase().includes(q)
-        const matchEmp = s.employeeName?.toLowerCase().includes(q)
-        return matchApp || matchTitle || matchEmp
-      })
-    }
-
-    // 3. Sort by capturedAt
-    list.sort((a, b) => {
-      const timeA = new Date(a.capturedAt).getTime()
-      const timeB = new Date(b.capturedAt).getTime()
-      return sortOrder === 'desc' ? timeB - timeA : timeA - timeB
+    return filterAndSortScreenshots(rawScreenshots, {
+      searchQuery,
+      appFilter,
+      activityFilter,
+      startTime,
+      endTime,
+      sortOrder,
     })
-
-    return list
-  }, [rawScreenshots, isIdleOnly, searchQuery, sortOrder])
+  }, [rawScreenshots, searchQuery, appFilter, activityFilter, startTime, endTime, sortOrder])
 
   // Reset to page 1 whenever search, filter, sort, or employee selection changes
   useEffect(() => {
     resetPage()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, isIdleOnly, sortOrder, selectedEmployeeId])
+  }, [searchQuery, appFilter, activityFilter, startTime, endTime, sortOrder, selectedEmployeeId])
 
   // Paginated items
   const totalPages = Math.ceil(filteredScreenshots.length / pageSize) || 1
@@ -449,9 +499,7 @@ export function EmployeeScreenshotsGallery({
 
   // Export action
   const handleExport = () => {
-    const toExport = selectedIds.size > 0
-      ? filteredScreenshots.filter((s) => selectedIds.has(s.id))
-      : filteredScreenshots
+    const toExport = getTargetScreenshotsForExport(filteredScreenshots, selectedIds)
 
     const headers = ['ID', 'Employee', 'App Name', 'Window Title', 'Captured At', 'Idle Status']
     const rows = toExport.map((s) => [
@@ -467,12 +515,86 @@ export function EmployeeScreenshotsGallery({
     const encodedUri = encodeURI(csvContent)
     const link = document.createElement('a')
     link.setAttribute('href', encodedUri)
-    link.setAttribute('download', `screenshots-export-${selectedDate}.csv`)
+    link.setAttribute('download', `screenshots-export-${currentDate || selectedDate}.csv`)
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
     showToast(`Exported ${toExport.length} screenshots`)
   }
+
+  // Download PDF action
+  const handleDownloadPdf = useCallback(async () => {
+    const targets = getTargetScreenshotsForExport(filteredScreenshots, selectedIds)
+    if (targets.length === 0 || isGeneratingPdf) return
+
+    setIsGeneratingPdf(true)
+    setPdfProgress({ completed: 0, total: targets.length })
+    try {
+      const metadata = buildScreenshotPdfMetadata({
+        selectedEmployeeId,
+        availableEmployees,
+        fallbackEmployeeName: employeeName,
+        fallbackEmployeeMeta: selectedEmployeeMeta,
+        reportDate: currentDate || selectedDate,
+        totalScreenshots: targets.length,
+        filters: {
+          searchQuery,
+          appFilter,
+          activityFilter,
+          startTime,
+          endTime,
+          sortOrder,
+        },
+        selectedCount: selectedIds.size,
+      })
+
+      await generateScreenshotsPdf({
+        screenshots: targets,
+        metadata,
+        onProgress: (completed, total) => setPdfProgress({ completed, total }),
+      })
+
+      showToast(`Downloaded PDF (${targets.length} screenshot${targets.length === 1 ? '' : 's'})`)
+    } catch (err: any) {
+      console.error('[EmployeeScreenshotsGallery] PDF generation failed:', err)
+      toast.error(err?.message || 'Failed to generate PDF', { position: 'bottom-right' })
+    } finally {
+      setIsGeneratingPdf(false)
+      setPdfProgress(null)
+    }
+  }, [
+    filteredScreenshots,
+    selectedIds,
+    isGeneratingPdf,
+    selectedEmployeeId,
+    availableEmployees,
+    employeeName,
+    selectedEmployeeMeta,
+    currentDate,
+    selectedDate,
+    searchQuery,
+    appFilter,
+    activityFilter,
+    startTime,
+    endTime,
+    sortOrder,
+  ])
+
+  useEffect(() => {
+    if (!downloadPdfTriggerRef) return
+    downloadPdfTriggerRef.current = handleDownloadPdf
+    return () => {
+      downloadPdfTriggerRef.current = null
+    }
+  }, [downloadPdfTriggerRef, handleDownloadPdf])
+
+  useEffect(() => {
+    onPdfStatusChange?.({
+      disabled: filteredScreenshots.length === 0 || isGeneratingPdf,
+      isGenerating: isGeneratingPdf,
+      progress: pdfProgress,
+    })
+  }, [onPdfStatusChange, filteredScreenshots.length, isGeneratingPdf, pdfProgress])
 
   // Delete action
   const handleDelete = () => {
@@ -710,67 +832,39 @@ export function EmployeeScreenshotsGallery({
 
   return (
     <div className="space-y-3.5 animate-in fade-in duration-200">
-      {/* Row 1: Search & Batch Action Controls */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        {/* Search by app or site name */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search by typing the app or site name"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value)
-              setCurrentPage(1)
-            }}
-            className="w-full pl-9 pr-4 py-1.5 rounded-lg border border-border bg-card text-xs sm:text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground transition-all shadow-2xs"
-          />
-        </div>
-
-        {/* Batch actions: Select All, Export, Delete */}
-        <div className="flex items-center justify-end gap-2.5 flex-wrap">
-          <label className="flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-medium text-foreground select-none px-1">
+      {/* Single Horizontal Toolbar: Search, DatePicker, User Filter, Select All, Sort, Download PDF, Delete */}
+      <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+        {/* Left: Search, DatePicker, User Filter, Clear */}
+        <div className="flex flex-1 min-w-0 items-center gap-2 flex-wrap lg:flex-nowrap">
+          {/* Search by app or site name */}
+          <div className="relative flex-1 min-w-[180px] max-w-xs">
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <input
-              type="checkbox"
-              checked={isAllSelected}
-              onChange={toggleSelectAll}
-              className="w-4 h-4 rounded border-border text-primary focus:ring-primary/20 accent-primary cursor-pointer"
-            />
-            <span>Select All</span>
-          </label>
-
-          <button
-            onClick={handleExport}
-            className="px-3.5 py-1.5 rounded-lg border border-border bg-card text-xs sm:text-sm font-medium hover:bg-muted text-foreground transition-colors shadow-2xs"
-          >
-            Export
-          </button>
-
-          <button
-            onClick={handleDelete}
-            className="px-3.5 py-1.5 rounded-lg border border-border bg-card text-xs sm:text-sm font-medium hover:bg-muted text-foreground hover:text-destructive hover:border-destructive/40 transition-colors shadow-2xs"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-
-      {/* Row 2: Today Screenshots Pill, Idle Toggle Switch & Newest Sort */}
-      <div className="flex items-center justify-between gap-2.5 pt-1">
-        {/* Left: Today Screenshots Common DatePicker & Idle Screenshots Switch */}
-        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
-          {/* Today Screenshots DatePicker using Common Project Component */}
-          <div className="w-[160px] relative">
-            <span className="sr-only">Today Screenshots</span>
-            <DatePicker
-              value={currentDate || selectedDate}
-              onChange={handleDateChange}
-              iconLeft
-              placeholder="Today Screenshots"
-              formatStr="dd MMM, yyyy"
-              className="h-8 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition-colors shadow-2xs"
+              type="text"
+              placeholder="Search by app or site name"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setCurrentPage(1)
+              }}
+              className="w-full h-8 pl-8 pr-3 rounded-lg border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground transition-all shadow-2xs"
             />
           </div>
+
+          {/* Today Screenshots DatePicker using Common Project Component */}
+          {!hideDatePicker && (
+            <div className="w-[145px] shrink-0 relative">
+              <span className="sr-only">Today Screenshots</span>
+              <DatePicker
+                value={currentDate || selectedDate}
+                onChange={handleDateChange}
+                iconLeft
+                placeholder="Today Screenshots"
+                formatStr="dd MMM, yyyy"
+                className="h-8 text-xs font-medium rounded-lg border border-border bg-card hover:bg-muted text-foreground transition-colors shadow-2xs"
+              />
+            </div>
+          )}
 
           {/* Searchable User Filter Dropdown */}
           {availableEmployees && availableEmployees.length > 0 && onEmployeeChange && (
@@ -863,44 +957,72 @@ export function EmployeeScreenshotsGallery({
             </Popover>
           )}
 
-          {/* Idle Screenshots Toggle Switch */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs sm:text-sm font-medium text-foreground select-none">
-              Idle Screenshots
-            </span>
+          {hasActiveFilters && (
             <button
               type="button"
-              role="switch"
-              aria-checked={isIdleOnly}
-              onClick={() => {
-                setIsIdleOnly((prev) => !prev)
-                setCurrentPage(1)
-              }}
-              className={cn(
-                "w-11 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-200 ease-in-out shadow-inner",
-                isIdleOnly ? "bg-emerald-500" : "bg-muted-foreground/30"
-              )}
-              title="Filter idle screenshots with highlighted red borders"
+              onClick={clearAllFilters}
+              className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shadow-2xs cursor-pointer"
+              title="Clear search filter"
             >
-              <div
-                className={cn(
-                  "bg-white w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ease-in-out",
-                  isIdleOnly ? "translate-x-5" : "translate-x-0"
-                )}
-              />
+              <X className="w-3.5 h-3.5" />
+              <span>Clear</span>
             </button>
-          </div>
+          )}
         </div>
 
-        {/* Right: Newest / Oldest Sort Button */}
-        <div>
+        {/* Right: Select All, Sort, Download PDF, Delete */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-foreground select-none px-1 whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={isAllSelected}
+              onChange={toggleSelectAll}
+              className="w-3.5 h-3.5 rounded border-border text-primary focus:ring-primary/20 accent-primary cursor-pointer"
+            />
+            <span>Select All</span>
+          </label>
+
           <button
             onClick={toggleSortOrder}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors shadow-2xs"
+            className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-900/60 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
             title={`Sort order: ${sortOrder === 'desc' ? 'Newest first' : 'Oldest first'}`}
           >
             <span>{sortOrder === 'desc' ? 'Newest' : 'Oldest'}</span>
             <span>{sortOrder === 'desc' ? '↓' : '↑'}</span>
+          </button>
+
+          {!hideDownloadPdf && (
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={filteredScreenshots.length === 0 || isGeneratingPdf}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg border border-primary/30 bg-primary/10 text-primary text-xs font-medium hover:bg-primary/15 transition-colors shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              title={selectedIds.size > 0 ? `Download PDF for ${selectedIds.size} selected screenshots` : `Download PDF for ${filteredScreenshots.length} filtered screenshots`}
+            >
+              {isGeneratingPdf ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  <span>
+                    {pdfProgress ? `Generating PDF (${pdfProgress.completed}/${pdfProgress.total})...` : 'Generating PDF...'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>Download PDF</span>
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleDelete}
+            aria-label="Delete selected screenshots"
+            title={selectedIds.size > 0 ? `Delete ${selectedIds.size} selected screenshots` : 'Delete selected screenshots'}
+            className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-border bg-card hover:bg-muted text-foreground hover:text-destructive hover:border-destructive/40 transition-colors shadow-2xs cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -915,17 +1037,13 @@ export function EmployeeScreenshotsGallery({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
           {paginatedScreenshots.map((shot, idx) => {
             const isSelected = selectedIds.has(shot.id)
-            const globalIndex = (currentPage - 1) * pageSize + idx
+            const globalIndex = (safePage - 1) * pageSize + idx
 
             return (
               <div
                 key={shot.id}
                 className={cn(
-                  "rounded-xl border bg-card p-2.5 sm:p-3 transition-all duration-200 flex flex-col justify-between group shadow-xs hover:shadow-md relative",
-                  // Red border when Idle Screenshots is toggled active, matching reference image 1
-                  isIdleOnly
-                    ? "border-rose-500 ring-1 ring-rose-500/30"
-                    : "border-border hover:border-foreground/30",
+                  "rounded-xl border bg-card p-2.5 sm:p-3 transition-all duration-200 flex flex-col justify-between group shadow-xs hover:shadow-md relative border-border hover:border-foreground/30",
                   isSelected && "ring-2 ring-primary border-primary"
                 )}
               >
@@ -1054,10 +1172,38 @@ export function EmployeeScreenshotsGallery({
             No Screenshots Found
           </h4>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            {searchQuery
-              ? `No screenshots matched "${searchQuery}". Try typing another app or website name.`
-              : `No screenshots recorded on ${currentDate || selectedDate}.`}
+            {hasActiveFilters
+              ? `No screenshots matched the active filters${selectedEmployeeId && selectedEmployeeId !== 'All' ? ` for ${selectedEmployeeLabel}` : ''} on ${currentDate || selectedDate}.`
+              : selectedEmployeeId && selectedEmployeeId !== 'All'
+                ? `No screenshots recorded for ${selectedEmployeeLabel} on ${currentDate || selectedDate}.`
+                : `No screenshots recorded on ${currentDate || selectedDate}.`}
           </p>
+          {(hasActiveFilters || (selectedEmployeeId && selectedEmployeeId !== 'All' && onEmployeeChange)) && (
+            <div className="pt-1 flex items-center justify-center gap-2">
+              {selectedEmployeeId && selectedEmployeeId !== 'All' && onEmployeeChange && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEmployeeChange('All')
+                    setCurrentPage(1)
+                    setSelectedIds(new Set())
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer"
+                >
+                  Show All Users
+                </button>
+              )}
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer"
+                >
+                  Clear Filters
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

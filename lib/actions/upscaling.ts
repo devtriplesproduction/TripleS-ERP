@@ -361,22 +361,6 @@ export async function createUpscalingItemAction(
       return { success: false, error: 'Unauthorized: cannot add Upscaling topics for another employee' }
     }
 
-    // Enforce First-Week Window (1st–7th IST) for self-entries (Employee, Manager, and HR self-entries)
-    if (!isOnBehalf && !isAdmin && !window.isFirstWeekOpen) {
-      return {
-        success: false,
-        error: 'New monthly topics can only be added during the 1st–7th of the current month (IST).',
-      }
-    }
-
-    // If HR/Admin is adding on behalf of an employee outside the 1st–7th window, require an explicit reason
-    if (isOnBehalf && !window.isFirstWeekOpen && !input.added_by_reason) {
-      return {
-        success: false,
-        error: 'Please provide an audit reason when adding a topic outside the 1st–7th planning window.',
-      }
-    }
-
     const admin = await createAdminClient()
     let targetUserId = user.id
     let targetEmployeeId = user.onboarding_id || null
@@ -683,13 +667,6 @@ export async function deleteUpscalingItemAction(itemId: string): Promise<Upscali
 
     if (!isAdmin) {
       if (isOwner) {
-        const window = getUpscalingPlanningWindow(existing.plan_year, existing.plan_month)
-        if (!window.isFirstWeekOpen && !isHR) {
-          return {
-            success: false,
-            error: 'Topics can only be deleted during the 1st–7th planning window of the month.',
-          }
-        }
         if (existing.status === 'Completed' && !isHR) {
           return { success: false, error: 'Completed topics cannot be deleted.' }
         }
@@ -795,6 +772,18 @@ export async function getUpscalingTimeLogsAction(
   }
 }
 
+function isInactiveEmployee(profile: any, emp: any): boolean {
+  if (profile?.is_active === false || Boolean(profile?.deactivated_at)) return true
+  if (emp) {
+    if (Boolean(emp.deactivated_at)) return true
+    const status = String(emp.employment_status || '').trim().toLowerCase()
+    if (status === 'inactive' || status === 'terminated' || status === 'resigned' || status === 'exited') {
+      return true
+    }
+  }
+  return false
+}
+
 /**
  * Fetch assignable employees for HR/Admin "Add for Employee" modal.
  */
@@ -815,16 +804,15 @@ export async function getUpscalingAssignableEmployeesAction(): Promise<
 
     const admin = await createAdminClient()
     const [{ data: profiles }, { data: onboardings }] = await Promise.all([
-      admin.from('profiles').select('id, role, employee_id, first_name, last_name'),
+      admin.from('profiles').select('id, role, employee_id, first_name, last_name, is_active, deactivated_at'),
       admin
         .from('employee_onboarding')
-        .select('id, employee_id_number, first_name, last_name, email, department, designation, role, employment_status, profile_photo'),
+        .select('id, employee_id_number, first_name, last_name, email, department, designation, role, employment_status, deactivated_at, profile_photo'),
     ])
 
     const empByCode = new Map<string, any>()
     const empById = new Map<string, any>()
     for (const emp of onboardings || []) {
-      if (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated') continue
       empById.set(emp.id, emp)
       if (emp.employee_id_number) empByCode.set(emp.employee_id_number, emp)
     }
@@ -832,12 +820,12 @@ export async function getUpscalingAssignableEmployeesAction(): Promise<
     const list: UpscalingEmployeeMeta[] = []
     for (const p of profiles || []) {
       const emp = empById.get(p.id) || (p.employee_id ? empByCode.get(p.employee_id) : undefined)
+      if (isInactiveEmployee(p, emp)) continue
+
       const resolvedRole = normalizeRole(p.role, emp?.role)
 
-      // HR cannot target Admin accounts
-      if (!isAdmin && isAdminRole(resolvedRole)) continue
-      // Skip deactivated onboarding records if matched
-      if (emp && (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated')) continue
+      // Admin accounts do not have personal Upscaling plans
+      if (isAdminRole(resolvedRole)) continue
 
       const fullName =
         [p.first_name, p.last_name].filter(Boolean).join(' ').trim() ||
@@ -900,10 +888,10 @@ export async function getOrganizationUpscalingAuditAction(
     const admin = await createAdminClient()
 
     const [{ data: profiles }, { data: onboardings }] = await Promise.all([
-      admin.from('profiles').select('id, role, employee_id, first_name, last_name'),
+      admin.from('profiles').select('id, role, employee_id, first_name, last_name, is_active, deactivated_at'),
       admin
         .from('employee_onboarding')
-        .select('id, employee_id_number, first_name, last_name, email, department, designation, role, employment_status, profile_photo'),
+        .select('id, employee_id_number, first_name, last_name, email, department, designation, role, employment_status, deactivated_at, profile_photo'),
     ])
 
     let rawItems: UpscalingItem[] = []
@@ -948,7 +936,7 @@ export async function getOrganizationUpscalingAuditAction(
 
     for (const p of profiles || []) {
       const emp = empById.get(p.id) || (p.employee_id ? empByCode.get(p.employee_id) : undefined)
-      if (emp && (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated')) {
+      if (isInactiveEmployee(p, emp)) {
         continue
       }
       const resolvedRole = normalizeRole(p.role, emp?.role)

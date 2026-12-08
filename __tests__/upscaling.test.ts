@@ -185,9 +185,17 @@ describe('Upscaling Module', () => {
       const wPast = getUpscalingPlanningWindow(2026, 11, day1)
       expect(wPast.isFirstWeekOpen).toBe(false)
       expect(wPast.isPastMonth).toBe(true)
+      expect(wPast.isLastWeekAuditOpen).toBe(true)
+
+      // Last week of December (Dec 25-31) -> audit window open
+      const day25 = new Date('2026-12-25T10:00:00+05:30')
+      const w25 = getUpscalingPlanningWindow(2026, 12, day25)
+      expect(w25.isLastWeekAuditOpen).toBe(true)
+      expect(w25.auditWindowStartDay).toBe(25)
+      expect(w8.isLastWeekAuditOpen).toBe(false)
     })
 
-    it('rejects new employee goals on day 8+ while allowing time & progress updates on existing items', async () => {
+    it('allows employees to add goals and update progress on any day of the month', async () => {
       vi.useFakeTimers()
       // Day 5 IST -> create succeeds
       vi.setSystemTime(new Date('2026-12-05T10:00:00+05:30'))
@@ -196,32 +204,27 @@ describe('Upscaling Module', () => {
       const created = await createUpscalingItemAction({
         title: 'Master React 19 Compiler',
         category: 'Frontend',
-        estimated_hours: 6,
       })
       expect(created.success).toBe(true)
       expect(created.data?.title).toBe('Master React 19 Compiler')
 
-      // Advance to Day 12 IST -> new goal creation is rejected
+      // Advance to Day 12 IST -> adding a new goal ALSO succeeds
       vi.setSystemTime(new Date('2026-12-12T10:00:00+05:30'))
-      const blocked = await createUpscalingItemAction({
-        title: 'Late Goal',
+      const midMonthGoal = await createUpscalingItemAction({
+        title: 'Mid-Month Goal',
         category: 'Backend',
-        estimated_hours: 4,
       })
-      expect(blocked.success).toBe(false)
-      expect(blocked.error).toContain('1st–7th')
+      expect(midMonthGoal.success).toBe(true)
+      expect(midMonthGoal.data?.title).toBe('Mid-Month Goal')
 
-      // Updating time & progress on existing item on Day 12 STILL succeeds
+      // Updating progress on existing item on Day 12 succeeds
       const updated = await updateUpscalingProgressAction(created.data!.id, {
-        add_minutes: 90,
         progress_percent: 50,
         learning_notes: 'Completed compiler internals module',
       })
       expect(updated.success).toBe(true)
-      expect(updated.data?.time_spent_minutes).toBe(90)
+      expect(updated.data?.progress_percent).toBe(50)
       expect(updated.data?.status).toBe('In Progress')
-      expect(db.upscaling_time_logs).toHaveLength(1)
-      expect(db.upscaling_time_logs[0].logged_minutes).toBe(90)
     })
   })
 

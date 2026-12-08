@@ -327,35 +327,59 @@ export async function finalizePayrollRun(
 
   // 2. Persist to Supabase if tables exist
   let supabaseSuccess = false;
+  let supabaseErrorDetail: string | null = null;
   try {
     const supabase = await createAdminClient();
-    const { error: runErr } = await supabase
+    const upsertQuery = supabase
       .from('payroll_runs')
-      .upsert(payrollRun);
+      .upsert(payrollRun, { onConflict: 'year,month' });
+
+    const { data: persistedRun, error: runErr } =
+      typeof (upsertQuery as any).select === 'function'
+        ? await (upsertQuery as any).select('id').single()
+        : await upsertQuery;
 
     if (!runErr) {
+      const persistedRunId = persistedRun?.id || runId;
+      payrollRun.id = persistedRunId;
+      const itemsToInsert = payrollItems.map(item => ({
+        ...item,
+        payroll_run_id: persistedRunId,
+      }));
+
+      // Clear any stale draft items for this non-finalized run before inserting the finalized snapshot
+      const itemsTable = supabase.from('payroll_items');
+      if (typeof (itemsTable as any).delete === 'function') {
+        await (itemsTable as any).delete().eq('payroll_run_id', persistedRunId);
+      }
+
       const { error: itemsErr } = await supabase
         .from('payroll_items')
-        .insert(payrollItems);
+        .insert(itemsToInsert);
 
       if (!itemsErr) {
         supabaseSuccess = true;
       } else {
+        supabaseErrorDetail = itemsErr.message || String(itemsErr);
         console.warn('[PayrollRecords] Failed to insert payroll_items in Supabase:', itemsErr);
       }
     } else {
+      supabaseErrorDetail = runErr?.message || 'Failed to persist payroll_runs record.';
       console.warn('[PayrollRecords] Failed to upsert payroll_runs in Supabase:', runErr);
     }
-  } catch (err) {
+  } catch (err: any) {
+    supabaseErrorDetail = err?.message || String(err);
     console.warn('[PayrollRecords] Supabase finalization error:', err);
   }
 
   // If in production and Supabase failed, do not silently fallback to ephemeral local disk
   if (!supabaseSuccess && !isFallbackAllowed()) {
-    console.error('[CRITICAL SECURITY ERROR] Payroll persistence failed in Supabase. Local file fallback is disallowed in production. Please run migration 20261102000000_complete_payroll_system.sql.');
+    console.error('[CRITICAL SECURITY ERROR] Payroll persistence failed in Supabase:', supabaseErrorDetail);
     return {
       success: false,
-      error: 'Production database persistence failed. Payroll tables are not ready in Supabase. Please apply migration 20261102000000_complete_payroll_system.sql.'
+      error: supabaseErrorDetail
+        ? `Production database persistence failed: ${supabaseErrorDetail}. Please ensure payroll migrations (including 20261208000000_fix_payroll_schema_columns.sql) are applied in Supabase.`
+        : 'Production database persistence failed. Payroll tables are not ready in Supabase. Please apply migration 20261102000000_complete_payroll_system.sql.'
     };
   }
 
@@ -369,8 +393,8 @@ export async function finalizePayrollRun(
   }
   writeFallbackRuns(allRuns);
 
-  const allItems = readFallbackItems().filter(i => i.payroll_run_id !== runId);
-  allItems.push(...payrollItems);
+  const allItems = readFallbackItems().filter(i => i.payroll_run_id !== payrollRun.id);
+  allItems.push(...payrollItems.map(item => ({ ...item, payroll_run_id: payrollRun.id })));
   writeFallbackItems(allItems);
 
   return { success: true, run: payrollRun };

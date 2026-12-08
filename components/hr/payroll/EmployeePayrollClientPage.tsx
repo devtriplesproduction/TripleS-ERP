@@ -232,148 +232,244 @@ export function EmployeePayrollClientPage({
       doc.setTextColor(255, 255, 255)
       doc.text(`PAYSLIP: ${monthName.toUpperCase()} ${year}`, 196, 18, { align: 'right' })
 
-      // Employee Information Box
-      doc.setFillColor(cardBg[0], cardBg[1], cardBg[2])
-      doc.roundedRect(14, 38, 182, 30, 2, 2, 'F')
-      doc.setDrawColor(226, 232, 240)
-      doc.roundedRect(14, 38, 182, 30, 2, 2, 'S')
-
-      doc.setFontSize(9)
-      doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
-      doc.setFont('helvetica', 'normal')
-      doc.text('Employee Name:', 18, 46)
-      doc.text('Employee ID:', 18, 54)
-      doc.text('Department:', 18, 62)
-
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.setFont('helvetica', 'bold')
-      doc.text(empName, 52, 46)
-      doc.text(empId, 52, 54)
-      doc.text(dept, 52, 62)
-
-      doc.setFont('helvetica', 'normal')
-      doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
-      doc.text('Designation:', 110, 46)
-      doc.text('Pay Period:', 110, 54)
-      doc.text('Status:', 110, 62)
-
-      doc.setFont('helvetica', 'bold')
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.text(designation, 140, 46)
-      doc.text(`${monthName} 1 to ${new Date(year, month, 0).getDate()}, ${year}`, 140, 54)
-      doc.text(isFinalized ? 'Finalized (Locked)' : 'Draft Preview', 140, 62)
-
-      // Tables: Earnings & Deductions
-      const startY = 76
-      const boxWidth = 88
-
       const formatPdfAmount = (amount: number) =>
         Number(amount || 0).toLocaleString('en-IN', {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         })
 
-      // --- Earnings Box ---
-      doc.setFillColor(241, 245, 249)
-      doc.rect(14, startY, boxWidth, 8, 'F')
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(10)
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.text('EARNINGS', 18, startY + 5.5)
-      doc.text('AMOUNT (INR)', 14 + boxWidth - 4, startY + 5.5, { align: 'right' })
+      const lastDay = new Date(year, month, 0).getDate()
+      const borderColor: [number, number, number] = [51, 65, 85] // Slate 700
+      const darkBarColor: [number, number, number] = [39, 39, 42] // Zinc 800
 
-      let ey = startY + 16
-      const earningsItems = [
-        [isIntern ? 'Monthly Stipend' : 'Monthly Base Pay', formatPdfAmount(payroll?.salary || employeeInfo?.monthlyBasic || 0)],
-        ['Overtime Earnings', formatPdfAmount(payroll?.overtimePay || 0)]
+      const boxX = 14
+      const boxW = 182
+      const boxTopY = 38
+      const midX = 105
+      const col1W = 95 // ~52% Description
+      const col2W = 43.5 // ~24% Earnings
+      const col3W = 43.5 // ~24% Deductions
+      const col1End = boxX + col1W // 109
+      const col2End = col1End + col2W // 152.5
+      const boxRight = boxX + boxW // 196
+
+      // 1. Top Confidentiality / Period Strip (inside box)
+      doc.setFillColor(248, 250, 252)
+      doc.rect(boxX, boxTopY, boxW, 7, 'F')
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(8.5)
+      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+      doc.text(`SALARY SLIP — ${monthName.toUpperCase()} ${year}`, boxX + 4, boxTopY + 4.8)
+      doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
+      doc.text('CONFIDENTIAL', boxRight - 4, boxTopY + 4.8, { align: 'right' })
+
+      // 2. Employee Details 2-Column Bordered Box
+      const empBoxY = boxTopY + 7 // 45
+      const empBoxH = 24
+      const tableHeaderY = empBoxY + empBoxH // 69
+
+      doc.setDrawColor(...borderColor)
+      doc.setLineWidth(0.25)
+      doc.line(boxX, empBoxY, boxRight, empBoxY)
+      doc.line(midX, empBoxY, midX, tableHeaderY)
+
+      doc.setFontSize(8.5)
+      const leftRows: Array<[string, string]> = [
+        ['Name', empName],
+        ['Employee ID', empId],
+        ['Pay Period', `${monthName} 1 - ${lastDay}, ${year}`],
+      ]
+      const rightRows: Array<[string, string]> = [
+        ['Designation', designation],
+        ['Department', dept],
+        ['Status', isFinalized ? 'Finalized (Locked)' : 'Draft Preview'],
       ]
 
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(9)
-      earningsItems.forEach(([label, val]) => {
+      leftRows.forEach(([lbl, val], idx) => {
+        const ry = empBoxY + 6.5 + idx * 7
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
+        doc.text(lbl, boxX + 4, ry)
+        doc.setFont('helvetica', 'bold')
         doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-        doc.text(label, 18, ey)
-        doc.text(`Rs. ${val}`, 14 + boxWidth - 4, ey, { align: 'right' })
-        ey += 8
+        doc.text(`: ${val}`, boxX + 28, ry, { maxWidth: midX - (boxX + 30) })
       })
 
-      // Earnings subtotal line
-      doc.setDrawColor(226, 232, 240)
-      doc.line(14, startY + 44, 14 + boxWidth, startY + 44)
-      doc.setFont('helvetica', 'bold')
-      doc.text('Gross Earnings', 18, startY + 50)
-      const grossVal = formatPdfAmount(payroll?.grossPay || payroll?.salary || employeeInfo?.monthlyBasic || 0)
-      doc.text(`Rs. ${grossVal}`, 14 + boxWidth - 4, startY + 50, { align: 'right' })
+      rightRows.forEach(([lbl, val], idx) => {
+        const ry = empBoxY + 6.5 + idx * 7
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
+        doc.text(lbl, midX + 4, ry)
+        doc.setFont('helvetica', 'bold')
+        doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+        doc.text(`: ${val}`, midX + 27, ry, { maxWidth: boxRight - (midX + 29) })
+      })
 
-      // --- Deductions Box ---
-      const dx = 108
-      doc.setFillColor(241, 245, 249)
-      doc.rect(dx, startY, boxWidth, 8, 'F')
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(10)
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.text('DEDUCTIONS', dx + 4, startY + 5.5)
-      doc.text('AMOUNT (INR)', dx + boxWidth - 4, startY + 5.5, { align: 'right' })
+      // 3. 3-Column Table Header Bar
+      const drawTableHeader = (y: number) => {
+        doc.setFillColor(...darkBarColor)
+        doc.rect(boxX, y, boxW, 8, 'F')
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(9.5)
+        doc.setTextColor(255, 255, 255)
+        doc.text('Description', boxX + 4, y + 5.5)
+        doc.text('Earnings', col2End - 4, y + 5.5, { align: 'right' })
+        doc.text('Deductions', boxRight - 4, y + 5.5, { align: 'right' })
+      }
 
-      let dy = startY + 16
+      drawTableHeader(tableHeaderY)
+
+      // 4. Build 3-Column Table Rows (Real ERP Payroll Data Only)
+      const baseAmount = payroll?.salary || employeeInfo?.monthlyBasic || 0
       const attendanceDeduct = payroll?.attendanceDeduction ?? payroll?.unpaidLeaveDeduction ?? 0
-      const manualDeduct = payroll?.manualDeductions || 0
-      const deductionItems = [
-        ['Attendance Deductions', formatPdfAmount(Number(attendanceDeduct))],
-        ['Custom / Manual Deductions', formatPdfAmount(Number(manualDeduct))]
+      const activeCustomDeductions = (payroll?.deductionsList || []).filter(
+        (d: any) => !d.status || d.status === 'ACTIVE'
+      )
+
+      const tableRows: Array<{ description: string; earnings?: string; deductions?: string }> = [
+        {
+          description: isIntern ? 'Monthly Stipend' : 'Monthly Base Salary',
+          earnings: `Rs. ${formatPdfAmount(baseAmount)}`,
+        },
       ]
 
-      doc.setFont('helvetica', 'normal')
-      doc.setFontSize(9)
-      deductionItems.forEach(([label, val]) => {
-        doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-        doc.text(label, dx + 4, dy)
-        doc.text(`Rs. ${val}`, dx + boxWidth - 4, dy, { align: 'right' })
-        dy += 8
+      if ((payroll?.overtimePay || 0) > 0) {
+        tableRows.push({
+          description: 'Overtime Earnings',
+          earnings: `Rs. ${formatPdfAmount(payroll!.overtimePay)}`,
+        })
+      }
+
+      tableRows.push({
+        description: 'Attendance Deductions',
+        deductions: `Rs. ${formatPdfAmount(Number(attendanceDeduct))}`,
       })
 
-      // Deductions subtotal line
-      doc.setDrawColor(226, 232, 240)
-      doc.line(dx, startY + 44, dx + boxWidth, startY + 44)
-      doc.setFont('helvetica', 'bold')
-      doc.text('Total Deductions', dx + 4, startY + 50)
+      if (activeCustomDeductions.length > 0) {
+        activeCustomDeductions.forEach((d: any) => {
+          const typeLabel = String(d.deduction_type || 'Deduction')
+          const rawReason = d.reason ? String(d.reason).trim() : ''
+          const shortReason = rawReason.length > 28 ? `${rawReason.slice(0, 28)}...` : rawReason
+          const desc = shortReason ? `${typeLabel} (${shortReason})` : typeLabel
+          tableRows.push({
+            description: desc,
+            deductions: `Rs. ${formatPdfAmount(Number(d.amount || 0))}`,
+          })
+        })
+      } else if ((payroll?.manualDeductions || 0) > 0) {
+        tableRows.push({
+          description: 'Custom / Manual Deductions',
+          deductions: `Rs. ${formatPdfAmount(Number(payroll?.manualDeductions || 0))}`,
+        })
+      } else {
+        tableRows.push({
+          description: 'Other Deductions',
+          deductions: 'Rs. 0.00',
+        })
+      }
+
+      const rowHeight = 7.5
+      const minBodyHeight = 68
+      let bodyStartY = tableHeaderY + 8 // 77
+      let curY = bodyStartY + 6.5
+      const pageBottomLimit = 205 // Leaves room for Totals + NET PAY + Attendance Strip + Footer
+
+      doc.setFontSize(9)
+      tableRows.forEach((row) => {
+        if (curY + rowHeight > pageBottomLimit) {
+          // Close vertical column lines and outer border on current page
+          doc.setDrawColor(...borderColor)
+          doc.setLineWidth(0.25)
+          doc.line(col1End, bodyStartY, col1End, curY)
+          doc.line(col2End, bodyStartY, col2End, curY)
+          doc.rect(boxX, boxTopY, boxW, curY - boxTopY, 'S')
+
+          doc.addPage()
+          const nextHeaderY = 18
+          drawTableHeader(nextHeaderY)
+          bodyStartY = nextHeaderY + 8
+          curY = bodyStartY + 6.5
+        }
+
+        doc.setFont('helvetica', 'normal')
+        doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+        doc.text(row.description, boxX + 4, curY, { maxWidth: col1W - 8 })
+        if (row.earnings) {
+          doc.text(row.earnings, col2End - 4, curY, { align: 'right' })
+        }
+        if (row.deductions) {
+          doc.text(row.deductions, boxRight - 4, curY, { align: 'right' })
+        }
+        curY += rowHeight
+      })
+
+      const bodyEndY = Math.max(curY + 2, bodyStartY + minBodyHeight)
+
+      // 5. Totals Row
+      const totalsY = bodyEndY
+      const totalsH = 8
+      doc.setDrawColor(...borderColor)
+      doc.setLineWidth(0.25)
+      doc.line(boxX, totalsY, boxRight, totalsY)
+      doc.line(boxX, totalsY + totalsH, boxRight, totalsY + totalsH)
+
+      // Continuous vertical column dividers from table header down through Totals row
+      doc.line(col1End, bodyStartY, col1End, totalsY + totalsH)
+      doc.line(col2End, bodyStartY, col2End, totalsY + totalsH)
+
+      const grossVal = formatPdfAmount(payroll?.grossPay || payroll?.salary || employeeInfo?.monthlyBasic || 0)
       const dedVal = formatPdfAmount(payroll?.totalDeductions || 0)
-      doc.text(`Rs. ${dedVal}`, dx + boxWidth - 4, startY + 50, { align: 'right' })
 
-      // Outer borders for both boxes
-      doc.setDrawColor(203, 213, 225)
-      doc.rect(14, startY, boxWidth, 56, 'S')
-      doc.rect(dx, startY, boxWidth, 56, 'S')
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9.5)
+      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+      doc.text('Total', boxX + 4, totalsY + 5.5)
+      doc.text(`Rs. ${grossVal}`, col2End - 4, totalsY + 5.5, { align: 'right' })
+      doc.text(`Rs. ${dedVal}`, boxRight - 4, totalsY + 5.5, { align: 'right' })
 
-      // Net Salary Banner
-      const netY = startY + 64
-      doc.setFillColor(cardBg[0], cardBg[1], cardBg[2])
-      doc.roundedRect(14, netY, 182, 22, 2, 2, 'F')
-      doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2])
-      doc.setLineWidth(0.8)
-      doc.roundedRect(14, netY, 182, 22, 2, 2, 'S')
+      // 6. Bottom Payment Info + Dark NET PAY Row
+      const netRowY = totalsY + totalsH
+      const netRowH = 9
+      const netVal = formatPdfAmount(payroll?.netPayable ?? (employeeInfo?.monthlyBasic || 0))
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
+      doc.text('Pay Date / Status', boxX + 4, netRowY + 5.8)
+      doc.setFont('helvetica', 'bold')
+      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
+      doc.text(`${isFinalized ? 'Finalized' : 'Draft'} • ${monthName} ${year}`, boxX + 35, netRowY + 5.8)
+
+      doc.setFillColor(...darkBarColor)
+      doc.rect(col1End, netRowY, col2W + col3W, netRowH, 'F')
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9.5)
+      doc.setTextColor(255, 255, 255)
+      doc.text('NET PAY', col1End + 4, netRowY + 6)
+      doc.text(`INR ${netVal}`, boxRight - 4, netRowY + 6, { align: 'right' })
+
+      // Outer rectangular border for the entire slip box
+      const currentPageTop = bodyStartY === tableHeaderY + 8 ? boxTopY : 18
+      doc.setDrawColor(...borderColor)
+      doc.setLineWidth(0.35)
+      doc.rect(boxX, currentPageTop, boxW, netRowY + netRowH - currentPageTop, 'S')
       doc.setLineWidth(0.2)
 
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(11)
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.text('NET SALARY PAYABLE:', 20, netY + 13)
+      // 7. Compact Time & Attendance Summary Strip (above footerY = 265)
+      let attY = netRowY + netRowH + 7
+      if (attY + 34 > 260) {
+        doc.addPage()
+        attY = 20
+      }
 
-      const netVal = formatPdfAmount(payroll?.netPayable ?? (employeeInfo?.monthlyBasic || 0))
-      doc.setFontSize(14)
-      doc.setTextColor(accentColor[0], accentColor[1], accentColor[2])
-      doc.text(`INR ${netVal}`, 192, netY + 14, { align: 'right' })
-
-      // Attendance & Work Hours Summary Box
-      const attY = netY + 30
       doc.setFont('helvetica', 'bold')
-      doc.setFontSize(10)
+      doc.setFontSize(9)
       doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-      doc.text('TIME & ATTENDANCE SUMMARY', 14, attY)
+      doc.text('TIME & ATTENDANCE SUMMARY', boxX, attY)
 
       doc.setFillColor(255, 255, 255)
-      doc.setDrawColor(226, 232, 240)
-      doc.roundedRect(14, attY + 4, 182, 34, 2, 2, 'S')
+      doc.setDrawColor(203, 213, 225)
+      doc.roundedRect(boxX, attY + 3, boxW, 28, 1.5, 1.5, 'S')
 
       const attCols = [
         ['Standard Hrs', `${standardExpectedHours} hrs${isPartTime ? ' (6h/d)' : ''}`],
@@ -386,20 +482,20 @@ export function EmployeePayrollClientPage({
         ['Comp-Off Earned', `${((payroll?.compOffMinutesEarned || 0) / 60).toFixed(1)} hrs`],
       ]
 
-      doc.setFontSize(8.5)
-      let ax = 20
-      let ay = attY + 14
+      doc.setFontSize(8)
+      let ax = boxX + 5
+      let ay = attY + 10
       attCols.forEach(([lbl, val], idx) => {
         doc.setFont('helvetica', 'normal')
         doc.setTextColor(mutedColor[0], mutedColor[1], mutedColor[2])
         doc.text(lbl, ax, ay)
         doc.setFont('helvetica', 'bold')
         doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2])
-        doc.text(val, ax, ay + 6)
-        ax += 44
+        doc.text(val, ax, ay + 5)
+        ax += 44.5
         if (idx === 3) {
-          ax = 20
-          ay += 14
+          ax = boxX + 5
+          ay += 12.5
         }
       })
 

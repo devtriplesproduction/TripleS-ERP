@@ -15,9 +15,10 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
 import { Dropdown } from '@/components/ui/Dropdown'
+import { formatKolkataDateTime } from '@/lib/utils/time'
 import { auditUpscalingItemAction } from '@/lib/actions/upscaling'
-import { formatMinutesToDuration } from '@/lib/utils/upscaling'
 import {
   ADMIN_AUDIT_STATUSES,
   HR_AUDIT_STATUSES,
@@ -87,8 +88,8 @@ export function UpscalingAuditModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg glass-card border-border/60">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg border-border/60">
+        <DialogHeader className="static bg-transparent pb-2 pr-8">
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-primary" />
             {viewerRole} Upscaling Audit
@@ -101,40 +102,61 @@ export function UpscalingAuditModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs">
+        <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-3.5 text-xs">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-foreground">{item.title}</p>
               <p className="text-muted-foreground mt-0.5">
-                {item.category} • Status: {item.status} ({item.progress_percent}%)
+                {item.category} • {item.status}
               </p>
             </div>
-            <Badge variant="outline">
-              {formatMinutesToDuration(item.time_spent_minutes)} / {item.estimated_hours}h est
+            <Badge variant="outline" className="shrink-0">
+              {item.progress_percent}%
             </Badge>
           </div>
 
+          <Progress value={item.progress_percent} className="h-1.5" />
+
+          {item.description && (
+            <div className="pt-1.5 border-t border-border/40">
+              <p className="font-medium text-muted-foreground mb-0.5">Learning Goal / Scope:</p>
+              <p className="text-foreground/90 whitespace-pre-wrap">{item.description}</p>
+            </div>
+          )}
+
           {item.learning_notes && (
-            <div className="pt-1 border-t border-border/40">
-              <p className="font-medium text-muted-foreground mb-0.5">Learning Notes:</p>
+            <div className="pt-1.5 border-t border-border/40">
+              <p className="font-medium text-muted-foreground mb-0.5">Learning Notes / Key Takeaways:</p>
               <p className="text-foreground/90 whitespace-pre-wrap">{item.learning_notes}</p>
             </div>
           )}
 
           {item.resource_url && (
-            <a
-              href={item.resource_url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-primary hover:underline"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              View Proof / Resource
-            </a>
+            <div className="pt-1 border-t border-border/40">
+              <a
+                href={item.resource_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-primary hover:underline"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                View Proof / Resource
+              </a>
+            </div>
           )}
 
+          <div className="pt-1.5 border-t border-border/40 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+            <span>Created: {formatKolkataDateTime(item.created_at)}</span>
+            {item.completed_at && (
+              <span>Completed: {formatKolkataDateTime(item.completed_at)}</span>
+            )}
+            {item.added_by_reason && (
+              <span className="text-amber-500">Added Note: {item.added_by_reason}</span>
+            )}
+          </div>
+
           {viewerRole === 'Admin' && (
-            <div className="pt-1 border-t border-border/40 text-muted-foreground">
+            <div className="pt-1.5 border-t border-border/40 text-muted-foreground">
               HR Audit: <strong className="text-foreground">{item.hr_audit_status}</strong>
               {item.hr_audit_note ? ` — "${item.hr_audit_note}"` : ''}
             </div>
@@ -160,7 +182,7 @@ export function UpscalingAuditModal({
             />
           </div>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
             <Button
               type="button"
               variant="outline"

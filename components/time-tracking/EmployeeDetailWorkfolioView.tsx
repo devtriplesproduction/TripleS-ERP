@@ -679,6 +679,11 @@ export function EmployeeDetailWorkfolioView({
           screenshots={selectedEmployee.screenshots || []}
           employeeName={selectedEmployee.name}
           selectedEmployeeId={selectedEmployee.id}
+          selectedEmployeeMeta={{
+            name: selectedEmployee.name,
+            employee_id: selectedEmployee.employee_id || null,
+            department: selectedEmployee.department || null
+          }}
           selectedDate={selectedDate}
           onDateChange={onDateChange}
           sessions={selectedEmployee.sessions}

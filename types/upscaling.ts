@@ -47,6 +47,9 @@ export interface UpscalingWindowInfo {
   isCurrentISTMonth: boolean
   isFirstWeekOpen: boolean
   remainingDays: number
+  isLastWeekAuditOpen: boolean
+  auditWindowStartDay: number
+  daysInMonth: number
   isPastMonth: boolean
   isFutureMonth: boolean
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   Clock,
   Activity,
@@ -37,7 +37,9 @@ import {
   User,
   Check,
   LayoutDashboard,
-  Video
+  Video,
+  FileText,
+  Loader2
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { EmployeeScreenshotsGallery } from './EmployeeScreenshotsGallery'
@@ -268,6 +270,12 @@ export function TimeTrackingAdminDashboard() {
 
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const downloadPdfTriggerRef = useRef<(() => void) | null>(null)
+  const [pdfStatus, setPdfStatus] = useState<{
+    disabled: boolean
+    isGenerating: boolean
+    progress: { completed: number; total: number } | null
+  }>({ disabled: true, isGenerating: false, progress: null })
 
   // Step Date forward or backward by N days
   const stepDate = (days: number) => {
@@ -312,6 +320,8 @@ export function TimeTrackingAdminDashboard() {
     setDailyPage(1)
   }
 
+  const effectiveEmpId = viewMode === 'screenshots' ? 'All' : selectedEmpId
+
   // Fetch Daily Reports
   const fetchDailyReports = useCallback(async (silent = false, overrideDate?: string) => {
     const dateToQuery = overrideDate || selectedDate
@@ -322,7 +332,7 @@ export function TimeTrackingAdminDashboard() {
     if (!silent) setLoading(true)
     setError(null)
     try {
-      const url = `/api/time-tracking/admin/reports?mode=daily&date=${encodeURIComponent(dateToQuery)}&department=${encodeURIComponent(selectedDept)}&status=${encodeURIComponent(selectedStatus)}&employeeId=${encodeURIComponent(selectedEmpId)}`
+      const url = `/api/time-tracking/admin/reports?mode=daily&date=${encodeURIComponent(dateToQuery)}&department=${encodeURIComponent(selectedDept)}&status=${encodeURIComponent(selectedStatus)}&employeeId=${encodeURIComponent(effectiveEmpId)}`
       const res = await fetch(url)
 
       if (!res.ok) {
@@ -386,7 +396,7 @@ export function TimeTrackingAdminDashboard() {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [selectedDate, selectedDept, selectedStatus, selectedEmpId, selectedEmployee])
+  }, [selectedDate, selectedDept, selectedStatus, effectiveEmpId, selectedEmployee])
 
   // Fetch Monthly Reports
   const fetchMonthlyReports = useCallback(async (silent = false) => {
@@ -462,7 +472,7 @@ export function TimeTrackingAdminDashboard() {
     } else {
       fetchMonthlyReports()
     }
-  }, [viewMode, selectedDate, selectedMonth, selectedDept, selectedStatus, selectedEmpId])
+  }, [viewMode, selectedDate, selectedMonth, selectedDept, selectedStatus, effectiveEmpId])
 
   // Auto-refresh interval (every 30 seconds for live telemetry)
   useEffect(() => {
@@ -858,7 +868,7 @@ export function TimeTrackingAdminDashboard() {
           </Popover>
 
           {/* Date Selector with Calendar Popup */}
-          {viewMode === 'daily' || viewMode === 'screenshots' ? (
+          {viewMode === 'daily' ? (
             <div className="flex items-center h-9 gap-1 bg-card border border-border p-1 rounded-xl shadow-xs">
               <button
                 onClick={() => stepDate(-1)}
@@ -917,7 +927,7 @@ export function TimeTrackingAdminDashboard() {
                 </button>
               )}
             </div>
-          ) : (
+          ) : viewMode === 'monthly' ? (
             <MonthYearPicker
               value={{
                 month: Number(selectedMonth.split('-')[1]),
@@ -937,17 +947,68 @@ export function TimeTrackingAdminDashboard() {
               disableFuture
               className="h-9"
             />
-          )}
+          ) : viewMode === 'screenshots' ? (
+            <>
+              <div className="w-[145px]">
+                <DatePicker
+                  value={selectedDate}
+                  onChange={(date) => {
+                    if (date) {
+                      if (date > getTodayIST()) {
+                        toast.error("Can't load future data", { position: 'bottom-right' })
+                        return
+                      }
+                      setSelectedDate(date)
+                      if (typeof window !== 'undefined') {
+                        const url = new URL(window.location.href)
+                        url.searchParams.set('date', date)
+                        window.history.replaceState({}, '', url.toString())
+                      }
+                    }
+                  }}
+                  iconLeft
+                  formatStr="dd MMM, yyyy"
+                  className="h-9 text-xs font-medium rounded-xl border border-border bg-card hover:bg-muted/50 text-foreground transition-colors shadow-xs"
+                  contentClassName="z-[150] shadow-xl"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => downloadPdfTriggerRef.current?.()}
+                disabled={pdfStatus.disabled || pdfStatus.isGenerating}
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-primary/30 bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/15 transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                title="Download filtered or selected screenshots as PDF"
+              >
+                {pdfStatus.isGenerating ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin shrink-0" />
+                    <span>
+                      {pdfStatus.progress
+                        ? `Generating PDF (${pdfStatus.progress.completed}/${pdfStatus.progress.total})...`
+                        : 'Generating PDF...'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <FileText size={13} className="shrink-0" />
+                    <span>Download PDF</span>
+                  </>
+                )}
+              </button>
+            </>
+          ) : null}
 
-          {/* Export CSV Button */}
-          <button
-            onClick={viewMode === 'monthly' ? exportMonthlyCSV : exportDailyCSV}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-border bg-card hover:bg-muted/50 text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer"
-            title="Export Timesheet CSV"
-          >
-            <Download size={13} />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
+          {/* Export CSV Button (Daily & Monthly views only) */}
+          {viewMode !== 'screenshots' && (
+            <button
+              onClick={viewMode === 'monthly' ? exportMonthlyCSV : exportDailyCSV}
+              className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-border bg-card hover:bg-muted/50 text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer"
+              title="Export Timesheet CSV"
+            >
+              <Download size={13} />
+              <span className="hidden sm:inline">Export CSV</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1090,16 +1151,26 @@ export function TimeTrackingAdminDashboard() {
       {/* ------------------------------------------------------------- */}
       {viewMode === 'screenshots' && (
         <EmployeeScreenshotsGallery
-          screenshots={selectedEmpId !== 'All'
-            ? (employees.filter(e => !isTimeTrackingExcluded(e)).find(e => e.id === selectedEmpId)?.screenshots || [])
-            : employees.filter(e => !isTimeTrackingExcluded(e)).flatMap(e => e.screenshots || [])}
           availableEmployees={employees.filter(e => !isTimeTrackingExcluded(e)).map(e => ({
             id: e.id,
             name: e.name,
+            employee_id: e.employee_id || null,
+            department: e.department || null,
             count: e.screenshotCount || 0
           }))}
           selectedEmployeeId={selectedEmpId}
-          onEmployeeChange={setSelectedEmpId}
+          onEmployeeChange={(empId) => {
+            setSelectedEmpId(empId)
+            if (typeof window !== 'undefined') {
+              const url = new URL(window.location.href)
+              if (empId && empId !== 'All') {
+                url.searchParams.set('employeeId', empId)
+              } else {
+                url.searchParams.delete('employeeId')
+              }
+              window.history.replaceState({}, '', url.toString())
+            }
+          }}
           selectedDate={selectedDate}
           onDateChange={(newDate) => {
             setSelectedDate(newDate)
@@ -1109,7 +1180,10 @@ export function TimeTrackingAdminDashboard() {
               window.history.replaceState({}, '', url.toString())
             }
           }}
-          isLoading={loading}
+          hideDatePicker
+          hideDownloadPdf
+          downloadPdfTriggerRef={downloadPdfTriggerRef}
+          onPdfStatusChange={setPdfStatus}
         />
       )}
 

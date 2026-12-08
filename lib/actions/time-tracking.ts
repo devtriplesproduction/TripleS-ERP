@@ -334,7 +334,7 @@ export async function getTimeTrackingDashboardData(params?: {
         adminSupa
           .from('session_screenshots')
           .select('id, session_id, employee_id, session_date, captured_at, storage_path, image_url, file_size_bytes, app_name, window_title')
-          .or(`session_date.eq.${targetDate},session_id.in.(${sessionIds.join(',')})`)
+          .eq('session_date', targetDate)
           .order('captured_at', { ascending: false })
       ])
 
@@ -381,7 +381,8 @@ export async function getTimeTrackingDashboardData(params?: {
         l.employee_id === profile.id || (profile.employee_id && l.employee_id === profile.employee_id) || empSessions.some(sess => sess.id === l.session_id)
       )
       const empScreenshotsRaw = sessionScreenshots.filter(sc =>
-        sc.employee_id === profile.id || (profile.employee_id && sc.employee_id === profile.employee_id) || empSessions.some(sess => sess.id === sc.session_id)
+        sc.session_date === targetDate &&
+        (sc.employee_id === profile.id || (profile.employee_id && sc.employee_id === profile.employee_id) || empSessions.some(sess => sess.id === sc.session_id))
       )
 
       // Retain preview screenshots for card view (avoid serial SDK object generation)
@@ -404,7 +405,12 @@ export async function getTimeTrackingDashboardData(params?: {
           fileSizeFormatted: formatBytes(Number(s.file_size_bytes || 0)),
           appName: s.app_name || 'Active Screen',
           windowTitle: s.window_title || '',
-          isIdle: Boolean((s as any).is_idle || (s as any).idle || (s.app_name && s.app_name.toLowerCase().includes('idle')))
+          isIdle: Boolean(
+            (s as any).is_idle ||
+            (s as any).idle ||
+            (s.app_name && s.app_name.toLowerCase().includes('idle')) ||
+            (s.window_title && s.window_title.toLowerCase().includes('idle'))
+          )
         }
       })
 
@@ -1256,6 +1262,8 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
       ...EXCLUDED_TIME_TRACKING_USER_IDS,
       ...EXCLUDED_TIME_TRACKING_EMPLOYEE_IDS
     ])
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const matchingEmpIds: string[] = []
     if (dbProfiles) {
       for (const p of dbProfiles) {
         if (isTimeTrackingExcluded(p)) {
@@ -1263,7 +1271,11 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
           if (p.employee_id) excludedProfileIds.add(p.employee_id)
         } else {
           const fullName = `${p.first_name || ''} ${p.last_name || ''}`.trim() || 'Employee'
-          profileMap.set(p.id, fullName)
+          if (p.id) profileMap.set(p.id, fullName)
+          if (p.employee_id) profileMap.set(p.employee_id, fullName)
+          if (filterEmpId && (p.id === filterEmpId || p.employee_id === filterEmpId)) {
+            if (p.id && uuidRegex.test(p.id)) matchingEmpIds.push(p.id)
+          }
         }
       }
     }
@@ -1279,10 +1291,26 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
       query = query.gte('session_date', startDate).lte('session_date', endDate)
     }
 
-    query = query.order('captured_at', { ascending: false })
+    query = query.order('captured_at', { ascending: params?.sortOrder === 'asc' })
 
     if (filterEmpId) {
-      query = query.eq('employee_id', filterEmpId)
+      const uniqueMatchingIds = Array.from(new Set(matchingEmpIds))
+      if (uniqueMatchingIds.length > 0) {
+        query = query.in('employee_id', uniqueMatchingIds)
+      } else if (uuidRegex.test(filterEmpId)) {
+        query = query.eq('employee_id', filterEmpId)
+      } else {
+        return {
+          success: true,
+          date: startDate,
+          startDate,
+          endDate,
+          screenshots: [],
+          items: [],
+          totalCount: 0,
+          total: 0,
+        }
+      }
     }
 
     if (filterSessionId) {
@@ -1317,7 +1345,7 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
       })
     }
 
-    const screenshots: ScreenshotItem[] = filteredScreens.map(s => {
+    let screenshots: ScreenshotItem[] = filteredScreens.map(s => {
       let url = s.image_url
       if (!url && s.storage_path) {
         const cleanPath = normalizeStoragePath(s.storage_path)
@@ -1338,9 +1366,23 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
         fileSizeFormatted: formatBytes(Number(s.file_size_bytes || 0)),
         appName: s.app_name || 'Active Screen',
         windowTitle: s.window_title || '',
-        isIdle: Boolean((s as any).is_idle || (s as any).idle || (s.app_name && s.app_name.toLowerCase().includes('idle')))
+        isIdle: Boolean(
+          (s as any).is_idle ||
+          (s as any).idle ||
+          (s.app_name && s.app_name.toLowerCase().includes('idle')) ||
+          (s.window_title && s.window_title.toLowerCase().includes('idle'))
+        )
       }
     })
+
+    if (params?.search && params.search.trim()) {
+      const q = params.search.toLowerCase().trim()
+      screenshots = screenshots.filter(s =>
+        s.appName.toLowerCase().includes(q) ||
+        s.windowTitle.toLowerCase().includes(q) ||
+        (s.employeeName || '').toLowerCase().includes(q)
+      )
+    }
 
     const total = screenshots.length
     const hasPagination = Boolean(params?.page && params?.pageSize && params.pageSize > 0)

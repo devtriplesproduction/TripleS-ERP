@@ -42,6 +42,10 @@ export function getUpscalingPlanningWindow(
   const remainingDays = isFirstWeekOpen ? 7 - ist.day + 1 : 0
   const isPastMonth = year < ist.year || (year === ist.year && month < ist.month)
   const isFutureMonth = year > ist.year || (year === ist.year && month > ist.month)
+  const daysInMonth = new Date(year, month, 0).getDate()
+  const auditWindowStartDay = Math.max(1, daysInMonth - 6)
+  const isLastWeekAuditOpen =
+    isPastMonth || (isCurrentISTMonth && ist.day >= auditWindowStartDay)
 
   return {
     currentYear: ist.year,
@@ -52,6 +56,9 @@ export function getUpscalingPlanningWindow(
     isCurrentISTMonth,
     isFirstWeekOpen,
     remainingDays,
+    isLastWeekAuditOpen,
+    auditWindowStartDay,
+    daysInMonth,
     isPastMonth,
     isFutureMonth,
   }
