@@ -193,8 +193,17 @@ export default async function EODPage({ searchParams }: PageProps) {
               : 'Daily end-of-day task summary'
           }
           icon={ClipboardList}
+          className={
+            canReview
+              ? "sm:flex-col sm:items-start 2xl:flex-row 2xl:items-center"
+              : "sm:flex-col sm:items-start lg:flex-row lg:items-center"
+          }
           actions={
-            <div className="flex items-center flex-wrap gap-2.5 sm:gap-3">
+            <div className={
+              canReview
+                ? "flex items-center flex-wrap gap-2.5 sm:gap-3 w-full justify-start 2xl:w-auto 2xl:justify-end"
+                : "flex items-center flex-wrap gap-2.5 sm:gap-3 w-full justify-start lg:w-auto lg:justify-end"
+            }>
               {canReview && (
                 <EodTabsClient activeTab={activeTab} isSuperAdmin={isSuperAdmin} />
               )}

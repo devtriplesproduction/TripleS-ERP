@@ -78,7 +78,7 @@ export function PageHeader({
 
   return (
     <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 w-full min-w-0 select-none", className)}>
-      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 sm:min-w-[200px] flex-1">
         {!hideIcon && (
           <div
             suppressHydrationWarning
@@ -102,7 +102,7 @@ export function PageHeader({
         </div>
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0 justify-start sm:justify-end sm:ml-auto w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 max-w-full justify-start sm:justify-end sm:ml-auto w-full sm:w-auto">
           {actions}
         </div>
       )}
