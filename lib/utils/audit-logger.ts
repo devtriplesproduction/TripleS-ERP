@@ -212,6 +212,64 @@ export function readPersistentStore(): SecurityAuditRecord[] {
   return Array.from(recordsMap.values())
 }
 
+const CLOUD_AUDIT_BUCKET = 'project-files'
+const CLOUD_AUDIT_OBJECT_PATH = 'system/security_audit_logs_store.json'
+let cachedCloudAuditLogs: { records: SecurityAuditRecord[]; expiresAt: number } | null = null
+
+export async function readCloudAuditLogs(force = false): Promise<SecurityAuditRecord[]> {
+  if (!force && cachedCloudAuditLogs && Date.now() < cachedCloudAuditLogs.expiresAt) {
+    return cachedCloudAuditLogs.records
+  }
+  try {
+    const admin = await createAdminClient()
+    const { data, error } = await withTimeout(
+      admin.storage.from(CLOUD_AUDIT_BUCKET).download(CLOUD_AUDIT_OBJECT_PATH),
+      2500
+    )
+    if (error || !data) {
+      return cachedCloudAuditLogs?.records || []
+    }
+    const text = await data.text()
+    const parsed = JSON.parse(text)
+    const records = Array.isArray(parsed) ? (parsed as SecurityAuditRecord[]) : []
+    cachedCloudAuditLogs = { records, expiresAt: Date.now() + 3000 }
+    return records
+  } catch {
+    return cachedCloudAuditLogs?.records || []
+  }
+}
+
+async function appendCloudAuditRecord(record: SecurityAuditRecord): Promise<void> {
+  try {
+    const existing = await readCloudAuditLogs(true)
+    const mergedMap = new Map<string, SecurityAuditRecord>()
+    mergedMap.set(record.id, record)
+    for (const r of existing) {
+      if (r?.id && !mergedMap.has(r.id)) {
+        mergedMap.set(r.id, r)
+      }
+    }
+    const merged = Array.from(mergedMap.values())
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .slice(0, 2000)
+
+    cachedCloudAuditLogs = { records: merged, expiresAt: Date.now() + 3000 }
+
+    const admin = await createAdminClient()
+    await withTimeout(
+      admin.storage
+        .from(CLOUD_AUDIT_BUCKET)
+        .upload(CLOUD_AUDIT_OBJECT_PATH, Buffer.from(JSON.stringify(merged), 'utf-8'), {
+          contentType: 'application/json',
+          upsert: true,
+        }),
+      2500
+    )
+  } catch {
+    // Non-blocking fallback
+  }
+}
+
 /**
  * Persist records to disk (scratch file and /tmp fallback) via in-memory cache and async debounce
  */
@@ -348,6 +406,7 @@ export async function logSecurityEvent(options: LogSecurityEventOptions): Promis
     // Await database persistence with a strict 2500ms timeout so serverless
     // functions (e.g. Vercel) do not terminate before the insert completes.
     try {
+      let wroteToDb = false
       if (isSecurityAuditLogsTableAvailable && Date.now() >= tableMissingUntil) {
         const admin = await createAdminClient()
         const dbPayload: Record<string, any> = {
@@ -399,13 +458,17 @@ export async function logSecurityEvent(options: LogSecurityEventOptions): Promis
           2500
         )
 
-        if (error) {
-          if (error.code === 'PGRST205') {
-            tableMissingUntil = Date.now() + 60_000
-          } else {
-            console.error('[logSecurityEvent] Insert error:', error.message)
-          }
+        if (!error) {
+          wroteToDb = true
+        } else if (error.code === 'PGRST205') {
+          tableMissingUntil = Date.now() + 60_000
+        } else {
+          console.error('[logSecurityEvent] Insert error:', error.message)
         }
+      }
+
+      if (!wroteToDb) {
+        await appendCloudAuditRecord(record)
       }
     } catch (err: any) {
       if (process.env.NODE_ENV === 'development') {
@@ -465,7 +528,15 @@ export async function isSessionRevokedDistributed(
   }
 
   if (!isSecurityAuditLogsTableAvailable || Date.now() < tableMissingUntil) {
-    return false
+    const cloudLogs = await readCloudAuditLogs()
+    const revoked = cloudLogs.some(
+      r =>
+        (r.event_type === 'session_revoked' || r.session_status === 'Revoked') &&
+        (r.session_id === sessionId || r.metadata?.target_session_id === sessionId)
+    )
+    if (revoked) markSessionRevoked(sessionId)
+    distributedRevokeCheckCache.set(sessionId, { revoked, expiresAt: Date.now() + 10_000 })
+    return revoked
   }
 
   try {
@@ -483,6 +554,15 @@ export async function isSessionRevokedDistributed(
     if (error) {
       if (error.code === 'PGRST205') {
         tableMissingUntil = Date.now() + 60_000
+        const cloudLogs = await readCloudAuditLogs()
+        const revoked = cloudLogs.some(
+          r =>
+            (r.event_type === 'session_revoked' || r.session_status === 'Revoked') &&
+            (r.session_id === sessionId || r.metadata?.target_session_id === sessionId)
+        )
+        if (revoked) markSessionRevoked(sessionId)
+        distributedRevokeCheckCache.set(sessionId, { revoked, expiresAt: Date.now() + 10_000 })
+        return revoked
       }
       return false
     }

@@ -6,6 +6,7 @@ import { headers } from 'next/headers'
 import {
   SecurityAuditRecord,
   getPersistentAuditLogs,
+  readCloudAuditLogs,
   logSecurityEvent,
   markSessionRevoked,
   isSecurityAuditLogsTableAvailable
@@ -250,8 +251,10 @@ export async function getEmployeeAuditLogs(
       console.warn('[getEmployeeAuditLogs] Exception querying audit logs:', err)
     }
 
-    // 5. Query persistent store and in-memory fallback logs for this employee
-    const persistentLogs = getPersistentAuditLogs().filter(m => {
+    // 5. Query persistent store, in-memory fallback, and cloud storage fallback logs for this employee
+    const cloudLogs = dbAuditRecords.length === 0 ? await readCloudAuditLogs().catch(() => []) : []
+    const combinedFallback = [...getPersistentAuditLogs(), ...cloudLogs]
+    const persistentLogs = combinedFallback.filter(m => {
       if (m.employee_id && (m.employee_id === empOnboarding?.id || m.employee_id === employeeId)) return true
       if (m.user_id && (targetAuthUserIdList.includes(m.user_id) || m.user_id === employeeId)) return true
       if (empIdNumber && m.employee_id_number === empIdNumber) return true
