@@ -21,7 +21,6 @@ import {
 import type {
   CreateQuickTaskInput,
   QuickTask,
-  QuickTaskRecurringSchedule,
 } from '@/types/quick-tasks'
 import { createQuickTasksAction } from '@/lib/actions/quick-tasks'
 import { AssignableEmployee, getAssignableEmployees } from '@/lib/actions/team'
@@ -46,7 +45,6 @@ export function CreateQuickTaskModal({
   const [description, setDescription] = useState('')
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
   const [isRecurring, setIsRecurring] = useState(false)
-  const [scheduleType, setScheduleType] = useState<QuickTaskRecurringSchedule>('daily')
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -64,7 +62,6 @@ export function CreateQuickTaskModal({
       setDescription('')
       setSelectedUserIds([])
       setIsRecurring(false)
-      setScheduleType('daily')
     }
   }, [isOpen, isAdmin])
 
@@ -82,7 +79,7 @@ export function CreateQuickTaskModal({
       const input: CreateQuickTaskInput = {
         description: trimmed,
         assigned_to: selectedUserIds,
-        ...(isAdmin && isRecurring ? { is_recurring: true, schedule_type: scheduleType } : {}),
+        ...(isAdmin && isRecurring ? { is_recurring: true, schedule_type: 'mon_sat' } : {}),
       }
 
       const res = await createQuickTasksAction(input)
@@ -91,7 +88,7 @@ export function CreateQuickTaskModal({
         const isPersonal = selectedUserIds.length === 0 || (selectedUserIds.length === 1 && selectedUserIds[0] === user?.id)
         toast.success(
           isAdmin && isRecurring
-            ? `Daily recurring task scheduled (${scheduleType === 'mon_sat' ? 'Mon–Sat' : 'Every Day'})`
+            ? 'Daily recurring task scheduled (Mon–Sat)'
             : isPersonal
               ? 'Personal task created'
               : selectedUserIds.length > 1
@@ -191,12 +188,12 @@ export function CreateQuickTaskModal({
                 </p>
               </div>
 
-              {/* Admin-only Repeat Daily toggle */}
-              <div className="rounded-lg border border-border/70 bg-muted/20 p-2.5 space-y-2">
+              {/* Admin-only Repeat Daily (Mon–Sat) toggle */}
+              <div className="rounded-lg border border-border/70 bg-muted/20 p-2.5 space-y-1">
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
                   <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                     <Repeat className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>Repeat Daily</span>
+                    <span>Repeat Daily (Mon–Sat)</span>
                   </span>
                   <input
                     type="checkbox"
@@ -205,27 +202,10 @@ export function CreateQuickTaskModal({
                     className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
                   />
                 </label>
-
                 {isRecurring && (
-                  <div className="flex items-center gap-1.5 pt-1 border-t border-border/40">
-                    {([
-                      { id: 'daily', label: 'Every Day' },
-                      { id: 'mon_sat', label: 'Mon–Sat (Working Days)' },
-                    ] as const).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setScheduleType(opt.id)}
-                        className={`flex-1 py-1 px-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
-                          scheduleType === opt.id
-                            ? 'bg-foreground text-background border-foreground'
-                            : 'bg-background text-muted-foreground border-border hover:text-foreground'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Automatically repeats Monday to Saturday (skips Sunday weekly off).
+                  </p>
                 )}
               </div>
             </div>

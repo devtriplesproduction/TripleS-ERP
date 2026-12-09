@@ -905,7 +905,7 @@ export async function createQuickTasksAction(
 
     // Recurring daily rule creation (Admin only)
     if (input.is_recurring) {
-      const scheduleType: QuickTaskRecurringSchedule = input.schedule_type || 'daily'
+      const scheduleType: QuickTaskRecurringSchedule = input.schedule_type || 'mon_sat'
       const targetRecipients = isPersonal ? [user.id] : Array.from(new Set(assignees))
       const ruleRows = targetRecipients.map((recipientId) => ({
         title: firstLine,

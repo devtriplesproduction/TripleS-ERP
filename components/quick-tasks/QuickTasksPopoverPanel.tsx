@@ -32,7 +32,6 @@ import { Textarea } from '@/components/ui/textarea'
 import type {
   QuickTask,
   QuickTaskStatus,
-  QuickTaskRecurringSchedule,
 } from '@/types/quick-tasks'
 import {
   getQuickTasksAction,
@@ -98,7 +97,6 @@ export function QuickTasksPopoverPanel({
   const [inlineDescription, setInlineDescription] = useState('')
   const [inlineAssignees, setInlineAssignees] = useState<string[]>([])
   const [inlineIsRecurring, setInlineIsRecurring] = useState(false)
-  const [inlineScheduleType, setInlineScheduleType] = useState<QuickTaskRecurringSchedule>('daily')
   const [isSubmittingInline, setIsSubmittingInline] = useState(false)
 
   // Edit Modal State
@@ -449,7 +447,7 @@ export function QuickTasksPopoverPanel({
         description: trimmed,
         assigned_to: isAdmin ? inlineAssignees : [],
         ...(isAdmin && inlineIsRecurring
-          ? { is_recurring: true, schedule_type: inlineScheduleType }
+          ? { is_recurring: true, schedule_type: 'mon_sat' }
           : {}),
       })
 
@@ -457,7 +455,7 @@ export function QuickTasksPopoverPanel({
         const isPersonal = inlineAssignees.length === 0 || (inlineAssignees.length === 1 && inlineAssignees[0] === user.id)
         toast.success(
           isAdmin && inlineIsRecurring
-            ? `Daily recurring task scheduled (${inlineScheduleType === 'mon_sat' ? 'Mon–Sat' : 'Every Day'})`
+            ? 'Daily recurring task scheduled (Mon–Sat)'
             : isPersonal
               ? 'Personal task created'
               : inlineAssignees.length > 1
@@ -475,7 +473,6 @@ export function QuickTasksPopoverPanel({
         setInlineDescription('')
         setInlineAssignees([])
         setInlineIsRecurring(false)
-        setInlineScheduleType('daily')
         setIsCreatingInline(false)
 
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
@@ -502,7 +499,6 @@ export function QuickTasksPopoverPanel({
     setInlineDescription('')
     setInlineAssignees([])
     setInlineIsRecurring(false)
-    setInlineScheduleType('daily')
     setIsCreatingInline(false)
   }
 
@@ -908,12 +904,12 @@ export function QuickTasksPopoverPanel({
                     </p>
                   </div>
 
-                  {/* Admin-only Repeat Daily toggle */}
-                  <div className="rounded-lg border border-border/70 bg-muted/20 p-2 space-y-1.5">
+                  {/* Admin-only Repeat Daily (Mon–Sat) toggle */}
+                  <div className="rounded-lg border border-border/70 bg-muted/20 p-2 space-y-1">
                     <label className="flex items-center justify-between gap-2 cursor-pointer">
                       <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
                         <Repeat className="w-3 h-3 text-muted-foreground" />
-                        <span>Repeat Daily</span>
+                        <span>Repeat Daily (Mon–Sat)</span>
                       </span>
                       <input
                         type="checkbox"
@@ -923,25 +919,9 @@ export function QuickTasksPopoverPanel({
                       />
                     </label>
                     {inlineIsRecurring && (
-                      <div className="flex items-center gap-1 pt-1 border-t border-border/40">
-                        {([
-                          { id: 'daily', label: 'Every Day' },
-                          { id: 'mon_sat', label: 'Mon–Sat' },
-                        ] as const).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setInlineScheduleType(opt.id)}
-                            className={`flex-1 py-0.5 px-2 text-[10px] font-medium rounded border transition-colors cursor-pointer ${
-                              inlineScheduleType === opt.id
-                                ? 'bg-foreground text-background border-foreground'
-                                : 'bg-background text-muted-foreground border-border hover:text-foreground'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
+                      <p className="text-[10px] text-muted-foreground">
+                        Skips Sunday weekly off automatically.
+                      </p>
                     )}
                   </div>
                 </div>
