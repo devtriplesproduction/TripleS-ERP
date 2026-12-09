@@ -22,21 +22,18 @@ export const UPSCALING_STATUSES = [
 export type UpscalingStatus = (typeof UPSCALING_STATUSES)[number]
 
 export const HR_AUDIT_STATUSES = [
-  'Pending',
-  'Reviewed',
-  'Approved',
-  'Needs Follow-up',
+  'Verified',
+  'Unverified',
 ] as const
 
-export type HrAuditStatus = (typeof HR_AUDIT_STATUSES)[number]
+export type HrAuditStatus = 'Pending' | 'Verified' | 'Unverified'
 
 export const ADMIN_AUDIT_STATUSES = [
-  'Pending',
   'Verified',
-  'Needs Attention',
+  'Unverified',
 ] as const
 
-export type AdminAuditStatus = (typeof ADMIN_AUDIT_STATUSES)[number]
+export type AdminAuditStatus = 'Pending' | 'Verified' | 'Unverified'
 
 export interface UpscalingWindowInfo {
   currentYear: number
@@ -52,6 +49,19 @@ export interface UpscalingWindowInfo {
   daysInMonth: number
   isPastMonth: boolean
   isFutureMonth: boolean
+}
+
+export interface UpscalingChecklistItem {
+  id: string
+  item_id: string
+  user_id: string
+  target_date: string
+  title: string
+  is_completed: boolean
+  completed_at: string | null
+  order_index: number
+  created_at: string
+  updated_at: string
 }
 
 export interface UpscalingItem {
@@ -82,6 +92,9 @@ export interface UpscalingItem {
   added_by_reason: string | null
   created_at: string
   updated_at: string
+  checklist?: UpscalingChecklistItem[]
+  checklist_total?: number
+  checklist_completed?: number
 }
 
 export interface UpscalingTimeLog {

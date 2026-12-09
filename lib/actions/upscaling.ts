@@ -21,6 +21,7 @@ import {
   type UpscalingActionResponse,
   type UpscalingAuditItem,
   type UpscalingAuditResult,
+  type UpscalingChecklistItem,
   type UpscalingEmployeeMeta,
   type UpscalingItem,
   type UpscalingTimeLog,
@@ -38,6 +39,7 @@ function safeRevalidateUpscaling() {
 interface FallbackUpscalingStore {
   items: UpscalingItem[]
   logs: UpscalingTimeLog[]
+  checklist: UpscalingChecklistItem[]
 }
 
 const FALLBACK_DIR = path.join(process.cwd(), 'scratch')
@@ -91,16 +93,17 @@ function readFallbackStore(): FallbackUpscalingStore {
     }
     const storePath = getFallbackPath()
     if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return { items: [], logs: [] }
+      return { items: [], logs: [], checklist: [] }
     }
     const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
     const parsed = JSON.parse(raw) as Partial<FallbackUpscalingStore>
     return {
       items: Array.isArray(parsed.items) ? parsed.items : [],
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+      checklist: Array.isArray(parsed.checklist) ? parsed.checklist : [],
     }
   } catch {
-    return { items: [], logs: [] }
+    return { items: [], logs: [], checklist: [] }
   }
 }
 
@@ -134,6 +137,16 @@ const optionalUrlSchema = z
     { message: 'Resource URL must be a valid http(s) link' }
   )
 
+const checklistDateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Target date must be in YYYY-MM-DD format')
+
+const checklistEntryInputSchema = z.object({
+  target_date: checklistDateSchema,
+  title: z.string().trim().min(1, 'Checklist task title is required').max(300),
+})
+
 const createItemSchema = z.object({
   title: z.string().trim().min(2, 'Topic title must be at least 2 characters').max(200),
   category: z.string().trim().min(1).max(60).default('Other'),
@@ -145,6 +158,7 @@ const createItemSchema = z.object({
   target_employee_id: z.string().uuid().optional(),
   target_user_id: z.string().uuid().optional(),
   added_by_reason: z.string().trim().max(500).optional().or(z.literal('')),
+  checklist: z.array(checklistEntryInputSchema).max(50).optional(),
 })
 
 const updateProgressSchema = z.object({
@@ -255,6 +269,73 @@ async function resolveTargetUserForOnboarding(
   return null
 }
 
+function sortChecklistItems(list: UpscalingChecklistItem[]): UpscalingChecklistItem[] {
+  return [...list].sort((a, b) => {
+    const d = a.target_date.localeCompare(b.target_date)
+    if (d !== 0) return d
+    const o = (a.order_index || 0) - (b.order_index || 0)
+    if (o !== 0) return o
+    return a.created_at.localeCompare(b.created_at)
+  })
+}
+
+async function attachChecklistsToItems<T extends UpscalingItem>(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  items: T[]
+): Promise<T[]> {
+  if (items.length === 0) return items
+
+  const itemIds = items.map((i) => i.id)
+  let allRows: UpscalingChecklistItem[] = []
+
+  if (shouldUseSupabase()) {
+    const { data, error } = await admin
+      .from('upscaling_checklist_items')
+      .select('*')
+      .in('item_id', itemIds)
+      .order('target_date', { ascending: true })
+      .order('order_index', { ascending: true })
+      .order('created_at', { ascending: true })
+
+    if (!error) {
+      allRows = sortChecklistItems((data || []) as UpscalingChecklistItem[])
+    } else if (isMissingTableError(error) && shouldAllowLocalFallback()) {
+      const idSet = new Set(itemIds)
+      allRows = sortChecklistItems(
+        readFallbackStore().checklist.filter((c) => idSet.has(c.item_id))
+      )
+    } else if (!isMissingTableError(error)) {
+      console.warn('[Upscaling] attachChecklistsToItems DB error:', {
+        code: error.code,
+        message: error.message,
+      })
+    }
+  } else {
+    const idSet = new Set(itemIds)
+    allRows = sortChecklistItems(
+      readFallbackStore().checklist.filter((c) => idSet.has(c.item_id))
+    )
+  }
+
+  const byItemId = new Map<string, UpscalingChecklistItem[]>()
+  for (const row of allRows) {
+    const arr = byItemId.get(row.item_id) || []
+    arr.push(row)
+    byItemId.set(row.item_id, arr)
+  }
+
+  return items.map((item) => {
+    const list = byItemId.get(item.id) || []
+    const completed = list.filter((c) => c.is_completed).length
+    return {
+      ...item,
+      checklist: list,
+      checklist_total: list.length,
+      checklist_completed: completed,
+    }
+  })
+}
+
 /**
  * Fetch the caller's own Upscaling items for a given month/year + IST planning window state.
  */
@@ -282,10 +363,14 @@ export async function getMyUpscalingItemsAction(
 
       if (!error) {
         markTableAvailable()
+        const withChecklists = await attachChecklistsToItems(
+          admin,
+          (data || []) as UpscalingItem[]
+        )
         return {
           success: true,
           data: {
-            items: (data || []) as UpscalingItem[],
+            items: withChecklists,
             window,
           },
         }
@@ -303,7 +388,7 @@ export async function getMyUpscalingItemsAction(
     }
 
     const store = readFallbackStore()
-    const items = store.items
+    const rawFallbackItems = store.items
       .filter(
         (i) =>
           i.user_id === user.id &&
@@ -311,6 +396,9 @@ export async function getMyUpscalingItemsAction(
           i.plan_month === window.targetMonth
       )
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
+
+    const admin = await createAdminClient()
+    const items = await attachChecklistsToItems(admin, rawFallbackItems)
 
     return {
       success: true,
@@ -398,6 +486,12 @@ export async function createUpscalingItemAction(
       added_by_reason: input.added_by_reason || null,
     }
 
+    const initialChecklist = (input.checklist || []).map((entry, idx) => ({
+      target_date: entry.target_date,
+      title: entry.title,
+      order_index: idx,
+    }))
+
     if (shouldUseSupabase()) {
       const { data, error } = await admin
         .from('upscaling_items')
@@ -407,8 +501,35 @@ export async function createUpscalingItemAction(
 
       if (!error && data) {
         markTableAvailable()
+        let createdChecklist: UpscalingChecklistItem[] = []
+        if (initialChecklist.length > 0) {
+          const { data: clData, error: clError } = await admin
+            .from('upscaling_checklist_items')
+            .insert(
+              initialChecklist.map((c) => ({
+                item_id: data.id,
+                user_id: targetUserId,
+                target_date: c.target_date,
+                title: c.title,
+                is_completed: false,
+                order_index: c.order_index,
+              }))
+            )
+            .select('*')
+          if (!clError && clData) {
+            createdChecklist = sortChecklistItems(clData as UpscalingChecklistItem[])
+          }
+        }
         safeRevalidateUpscaling()
-        return { success: true, data: data as UpscalingItem }
+        return {
+          success: true,
+          data: {
+            ...(data as UpscalingItem),
+            checklist: createdChecklist,
+            checklist_total: createdChecklist.length,
+            checklist_completed: 0,
+          },
+        }
       }
 
       if (!isMissingTableError(error) || !shouldAllowLocalFallback()) {
@@ -440,7 +561,23 @@ export async function createUpscalingItemAction(
       updated_at: nowIso,
     }
     const store = readFallbackStore()
+    const createdChecklist: UpscalingChecklistItem[] = initialChecklist.map((c) => ({
+      id: crypto.randomUUID(),
+      item_id: newItem.id,
+      user_id: targetUserId,
+      target_date: c.target_date,
+      title: c.title,
+      is_completed: false,
+      completed_at: null,
+      order_index: c.order_index,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }))
+    newItem.checklist = sortChecklistItems(createdChecklist)
+    newItem.checklist_total = createdChecklist.length
+    newItem.checklist_completed = 0
     store.items.push(newItem)
+    store.checklist.push(...createdChecklist)
     writeFallbackStore(store)
     safeRevalidateUpscaling()
     return { success: true, data: newItem }
@@ -700,6 +837,7 @@ export async function deleteUpscalingItemAction(itemId: string): Promise<Upscali
     const store = readFallbackStore()
     store.items = store.items.filter((i) => i.id !== itemId)
     store.logs = store.logs.filter((l) => l.item_id !== itemId)
+    store.checklist = store.checklist.filter((c) => c.item_id !== itemId)
     writeFallbackStore(store)
     safeRevalidateUpscaling()
     return { success: true }
@@ -1031,18 +1169,20 @@ export async function getOrganizationUpscalingAuditAction(
       return true
     })
 
-    const totalMinutes = filteredItems.reduce((acc, i) => acc + (i.time_spent_minutes || 0), 0)
-    const totalEstimatedHours = filteredItems.reduce((acc, i) => acc + Number(i.estimated_hours || 0), 0)
-    const activeLearners = new Set(filteredItems.map((i) => i.user_id)).size
-    const completedCount = filteredItems.filter((i) => i.status === 'Completed').length
-    const pendingAuditCount = filteredItems.filter((i) =>
+    const itemsWithChecklists = await attachChecklistsToItems(admin, filteredItems)
+
+    const totalMinutes = itemsWithChecklists.reduce((acc, i) => acc + (i.time_spent_minutes || 0), 0)
+    const totalEstimatedHours = itemsWithChecklists.reduce((acc, i) => acc + Number(i.estimated_hours || 0), 0)
+    const activeLearners = new Set(itemsWithChecklists.map((i) => i.user_id)).size
+    const completedCount = itemsWithChecklists.filter((i) => i.status === 'Completed').length
+    const pendingAuditCount = itemsWithChecklists.filter((i) =>
       isAdmin ? i.admin_audit_status === 'Pending' : i.hr_audit_status === 'Pending'
     ).length
 
     return {
       success: true,
       data: {
-        items: filteredItems,
+        items: itemsWithChecklists,
         missingEmployees,
         departments: Array.from(departmentSet).sort((a, b) => a.localeCompare(b)),
         summary: {
@@ -1190,5 +1330,299 @@ export async function auditUpscalingItemAction(
   } catch (err) {
     console.error('[Upscaling] auditUpscalingItem exception:', err)
     return { success: false, error: 'Failed to save audit' }
+  }
+}
+
+async function fetchChecklistItemById(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  checklistItemId: string
+): Promise<{ row: UpscalingChecklistItem | null; useFallback: boolean }> {
+  if (shouldUseSupabase()) {
+    const { data, error } = await admin
+      .from('upscaling_checklist_items')
+      .select('*')
+      .eq('id', checklistItemId)
+      .maybeSingle()
+
+    if (!error) {
+      return { row: (data as UpscalingChecklistItem) || null, useFallback: false }
+    }
+
+    if (!isMissingTableError(error) || !shouldAllowLocalFallback()) {
+      return { row: null, useFallback: false }
+    }
+  }
+
+  const store = readFallbackStore()
+  const found = store.checklist.find((c) => c.id === checklistItemId) || null
+  return { row: found, useFallback: true }
+}
+
+/**
+ * Add a date-wise checklist item to an Upscaling topic.
+ * Strictly owner-only: Admin/HR cannot add checklist items to another employee's topic.
+ */
+export async function addUpscalingChecklistItemAction(
+  itemId: string,
+  rawPayload: z.input<typeof checklistEntryInputSchema>
+): Promise<UpscalingActionResponse<UpscalingChecklistItem>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const parsed = checklistEntryInputSchema.safeParse(rawPayload)
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || 'Invalid checklist item input',
+      }
+    }
+
+    const admin = await createAdminClient()
+    const { item, useFallback } = await fetchUpscalingItemById(admin, itemId)
+    if (!item) {
+      return { success: false, error: 'Upscaling topic not found' }
+    }
+
+    if (item.user_id !== user.id) {
+      return { success: false, error: 'Only the topic owner can update this checklist' }
+    }
+
+    if (!useFallback && shouldUseSupabase()) {
+      const { data, error } = await admin
+        .from('upscaling_checklist_items')
+        .insert({
+          item_id: itemId,
+          user_id: user.id,
+          target_date: parsed.data.target_date,
+          title: parsed.data.title,
+          is_completed: false,
+          order_index: 0,
+        })
+        .select('*')
+        .single()
+
+      if (!error && data) {
+        safeRevalidateUpscaling()
+        return { success: true, data: data as UpscalingChecklistItem }
+      }
+
+      if (!isMissingTableError(error) || !shouldAllowLocalFallback()) {
+        console.warn('[Upscaling] addUpscalingChecklistItem DB error:', {
+          code: error?.code,
+          message: error?.message,
+        })
+        return { success: false, error: 'Failed to add checklist item' }
+      }
+    }
+
+    const nowIso = new Date().toISOString()
+    const newRow: UpscalingChecklistItem = {
+      id: crypto.randomUUID(),
+      item_id: itemId,
+      user_id: user.id,
+      target_date: parsed.data.target_date,
+      title: parsed.data.title,
+      is_completed: false,
+      completed_at: null,
+      order_index: 0,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+    const store = readFallbackStore()
+    store.checklist.push(newRow)
+    writeFallbackStore(store)
+    safeRevalidateUpscaling()
+    return { success: true, data: newRow }
+  } catch (err) {
+    console.error('[Upscaling] addUpscalingChecklistItem exception:', err)
+    return { success: false, error: 'Failed to add checklist item' }
+  }
+}
+
+/**
+ * Toggle completion of a date-wise checklist item.
+ * Strictly owner-only: Admin and HR cannot check/uncheck another user's checklist.
+ */
+export async function toggleUpscalingChecklistItemAction(
+  checklistItemId: string,
+  isCompleted: boolean
+): Promise<UpscalingActionResponse<UpscalingChecklistItem>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const admin = await createAdminClient()
+    const { row: existing, useFallback } = await fetchChecklistItemById(admin, checklistItemId)
+    if (!existing) {
+      return { success: false, error: 'Checklist item not found' }
+    }
+
+    if (existing.user_id !== user.id) {
+      return { success: false, error: 'Only the topic owner can update this checklist' }
+    }
+
+    const nowIso = new Date().toISOString()
+    const updateFields = {
+      is_completed: Boolean(isCompleted),
+      completed_at: isCompleted ? nowIso : null,
+      updated_at: nowIso,
+    }
+
+    if (!useFallback && shouldUseSupabase()) {
+      const { data, error } = await admin
+        .from('upscaling_checklist_items')
+        .update(updateFields)
+        .eq('id', checklistItemId)
+        .select('*')
+        .single()
+
+      if (!error && data) {
+        safeRevalidateUpscaling()
+        return { success: true, data: data as UpscalingChecklistItem }
+      }
+
+      if (!isMissingTableError(error) || !shouldAllowLocalFallback()) {
+        return { success: false, error: 'Failed to update checklist item' }
+      }
+    }
+
+    const store = readFallbackStore()
+    const idx = store.checklist.findIndex((c) => c.id === checklistItemId)
+    if (idx === -1) return { success: false, error: 'Checklist item not found' }
+    store.checklist[idx] = { ...store.checklist[idx], ...updateFields }
+    writeFallbackStore(store)
+    safeRevalidateUpscaling()
+    return { success: true, data: store.checklist[idx] }
+  } catch (err) {
+    console.error('[Upscaling] toggleUpscalingChecklistItem exception:', err)
+    return { success: false, error: 'Failed to update checklist item' }
+  }
+}
+
+/**
+ * Update target_date or title of a date-wise checklist item.
+ * Strictly owner-only.
+ */
+export async function updateUpscalingChecklistItemAction(
+  checklistItemId: string,
+  rawPayload: { target_date?: string; title?: string }
+): Promise<UpscalingActionResponse<UpscalingChecklistItem>> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const schema = z.object({
+      target_date: checklistDateSchema.optional(),
+      title: z.string().trim().min(1, 'Checklist task title is required').max(300).optional(),
+    })
+    const parsed = schema.safeParse(rawPayload)
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || 'Invalid checklist update',
+      }
+    }
+
+    const admin = await createAdminClient()
+    const { row: existing, useFallback } = await fetchChecklistItemById(admin, checklistItemId)
+    if (!existing) {
+      return { success: false, error: 'Checklist item not found' }
+    }
+
+    if (existing.user_id !== user.id) {
+      return { success: false, error: 'Only the topic owner can update this checklist' }
+    }
+
+    const updateFields: Partial<UpscalingChecklistItem> = {
+      updated_at: new Date().toISOString(),
+    }
+    if (parsed.data.target_date !== undefined) updateFields.target_date = parsed.data.target_date
+    if (parsed.data.title !== undefined) updateFields.title = parsed.data.title
+
+    if (!useFallback && shouldUseSupabase()) {
+      const { data, error } = await admin
+        .from('upscaling_checklist_items')
+        .update(updateFields)
+        .eq('id', checklistItemId)
+        .select('*')
+        .single()
+
+      if (!error && data) {
+        safeRevalidateUpscaling()
+        return { success: true, data: data as UpscalingChecklistItem }
+      }
+
+      if (!isMissingTableError(error) || !shouldAllowLocalFallback()) {
+        return { success: false, error: 'Failed to update checklist item' }
+      }
+    }
+
+    const store = readFallbackStore()
+    const idx = store.checklist.findIndex((c) => c.id === checklistItemId)
+    if (idx === -1) return { success: false, error: 'Checklist item not found' }
+    store.checklist[idx] = { ...store.checklist[idx], ...updateFields }
+    writeFallbackStore(store)
+    safeRevalidateUpscaling()
+    return { success: true, data: store.checklist[idx] }
+  } catch (err) {
+    console.error('[Upscaling] updateUpscalingChecklistItem exception:', err)
+    return { success: false, error: 'Failed to update checklist item' }
+  }
+}
+
+/**
+ * Delete a date-wise checklist item.
+ * Strictly owner-only.
+ */
+export async function deleteUpscalingChecklistItemAction(
+  checklistItemId: string
+): Promise<UpscalingActionResponse> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, error: 'Authentication required' }
+    }
+
+    const admin = await createAdminClient()
+    const { row: existing, useFallback } = await fetchChecklistItemById(admin, checklistItemId)
+    if (!existing) {
+      return { success: false, error: 'Checklist item not found' }
+    }
+
+    if (existing.user_id !== user.id) {
+      return { success: false, error: 'Only the topic owner can update this checklist' }
+    }
+
+    if (!useFallback && shouldUseSupabase()) {
+      const { error } = await admin
+        .from('upscaling_checklist_items')
+        .delete()
+        .eq('id', checklistItemId)
+
+      if (!error) {
+        safeRevalidateUpscaling()
+        return { success: true }
+      }
+
+      if (!isMissingTableError(error) || !shouldAllowLocalFallback()) {
+        return { success: false, error: 'Failed to delete checklist item' }
+      }
+    }
+
+    const store = readFallbackStore()
+    store.checklist = store.checklist.filter((c) => c.id !== checklistItemId)
+    writeFallbackStore(store)
+    safeRevalidateUpscaling()
+    return { success: true }
+  } catch (err) {
+    console.error('[Upscaling] deleteUpscalingChecklistItem exception:', err)
+    return { success: false, error: 'Failed to delete checklist item' }
   }
 }

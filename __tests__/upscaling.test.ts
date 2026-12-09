@@ -13,6 +13,7 @@ vi.mock('@/lib/auth', () => ({
 const db = {
   upscaling_items: [] as any[],
   upscaling_time_logs: [] as any[],
+  upscaling_checklist_items: [] as any[],
   profiles: [
     { id: 'emp-1', role: 'Employee', employee_id: 'TSP-001', first_name: 'Alice', last_name: 'Dev' },
     { id: 'emp-2', role: 'Employee', employee_id: 'TSP-002', first_name: 'Bob', last_name: 'Design' },
@@ -95,6 +96,10 @@ function createQueryBuilder(table: keyof typeof db) {
       filters.push((r) => r[col] === val)
       return builder
     },
+    in: (col: string, vals: any[]) => {
+      filters.push((r) => Array.isArray(vals) && vals.includes(r[col]))
+      return builder
+    },
     order: () => builder,
     single: () => {
       const res = execute()
@@ -125,11 +130,15 @@ vi.mock('@/lib/supabase/server', () => ({
 import { getISTDateParts, getUpscalingPlanningWindow } from '@/lib/utils/upscaling'
 import { hasRouteAccess } from '@/config/rbac'
 import {
+  addUpscalingChecklistItemAction,
   auditUpscalingItemAction,
   createUpscalingItemAction,
+  deleteUpscalingChecklistItemAction,
   deleteUpscalingItemAction,
   getMyUpscalingItemsAction,
   getOrganizationUpscalingAuditAction,
+  toggleUpscalingChecklistItemAction,
+  updateUpscalingChecklistItemAction,
   updateUpscalingProgressAction,
 } from '@/lib/actions/upscaling'
 
@@ -142,6 +151,7 @@ describe('Upscaling Module', () => {
   beforeEach(() => {
     db.upscaling_items = []
     db.upscaling_time_logs = []
+    db.upscaling_checklist_items = []
     idCounter = 1
     mockCurrentUser.mockReset()
   })
@@ -287,21 +297,21 @@ describe('Upscaling Module', () => {
 
       // HR can audit Employee 1's item
       const hrAuditEmp = await auditUpscalingItemAction(emp1Item.data!.id, {
-        auditStatus: 'Approved',
+        auditStatus: 'Verified',
         auditNote: 'Great progress!',
       })
       expect(hrAuditEmp.success).toBe(true)
-      expect(hrAuditEmp.data?.hr_audit_status).toBe('Approved')
+      expect(hrAuditEmp.data?.hr_audit_status).toBe('Verified')
       expect(hrAuditEmp.data?.admin_audit_status).toBe('Pending')
 
       // HR CANNOT audit own HR item or Admin's item
       const hrSelfAudit = await auditUpscalingItemAction(hrItem.data!.id, {
-        auditStatus: 'Approved',
+        auditStatus: 'Verified',
       })
       expect(hrSelfAudit.success).toBe(false)
 
       const hrAuditAdmin = await auditUpscalingItemAction(adminItem.data!.id, {
-        auditStatus: 'Approved',
+        auditStatus: 'Verified',
       })
       expect(hrAuditAdmin.success).toBe(false)
 
@@ -330,8 +340,89 @@ describe('Upscaling Module', () => {
       })
       expect(adminAuditEmp.success).toBe(true)
       expect(adminAuditEmp.data?.admin_audit_status).toBe('Verified')
-      expect(adminAuditEmp.data?.hr_audit_status).toBe('Approved')
+      expect(adminAuditEmp.data?.hr_audit_status).toBe('Verified')
       expect(adminAuditEmp.data?.hr_audit_note).toBe('Great progress!')
+    })
+  })
+
+  describe('Date-Wise Learning Checklist', () => {
+    it('allows owner to create, add, toggle, and delete checklist items while blocking HR and Admin from mutating another user checklist', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-09T10:00:00+05:30'))
+
+      // Employee 1 creates a topic with initial date-wise checklist items
+      mockCurrentUser.mockResolvedValue(EMP1)
+      const created = await createUpscalingItemAction({
+        title: 'Next.js App Router Mastery',
+        category: 'Frontend',
+        checklist: [
+          { target_date: '2026-12-15', title: 'Complete Server Actions guide' },
+          { target_date: '2026-12-10', title: 'Read App Router docs' },
+        ],
+      })
+      expect(created.success).toBe(true)
+      expect(created.data?.checklist).toHaveLength(2)
+      // Sorted chronologically by target_date
+      expect(created.data?.checklist?.[0].target_date).toBe('2026-12-10')
+      expect(created.data?.checklist?.[1].target_date).toBe('2026-12-15')
+
+      // Employee 1 adds another checklist item later and toggles the first one
+      const added = await addUpscalingChecklistItemAction(created.data!.id, {
+        target_date: '2026-12-20',
+        title: 'Build sample project',
+      })
+      expect(added.success).toBe(true)
+
+      const firstChecklistId = created.data!.checklist![0].id
+      const toggled = await toggleUpscalingChecklistItemAction(firstChecklistId, true)
+      expect(toggled.success).toBe(true)
+      expect(toggled.data?.is_completed).toBe(true)
+      expect(toggled.data?.completed_at).toBeTruthy()
+
+      // HR CANNOT toggle, add, edit, or delete Employee 1's checklist
+      mockCurrentUser.mockResolvedValue(HR1)
+      const hrToggle = await toggleUpscalingChecklistItemAction(firstChecklistId, false)
+      expect(hrToggle.success).toBe(false)
+      expect(hrToggle.error).toContain('Only the topic owner')
+
+      const hrAdd = await addUpscalingChecklistItemAction(created.data!.id, {
+        target_date: '2026-12-22',
+        title: 'HR injected task',
+      })
+      expect(hrAdd.success).toBe(false)
+
+      const hrEdit = await updateUpscalingChecklistItemAction(firstChecklistId, {
+        title: 'HR edited',
+      })
+      expect(hrEdit.success).toBe(false)
+
+      const hrDelete = await deleteUpscalingChecklistItemAction(firstChecklistId)
+      expect(hrDelete.success).toBe(false)
+
+      // Admin CANNOT toggle, add, edit, or delete Employee 1's checklist
+      mockCurrentUser.mockResolvedValue(ADMIN1)
+      const adminToggle = await toggleUpscalingChecklistItemAction(firstChecklistId, false)
+      expect(adminToggle.success).toBe(false)
+      expect(adminToggle.error).toContain('Only the topic owner')
+
+      const adminAdd = await addUpscalingChecklistItemAction(created.data!.id, {
+        target_date: '2026-12-22',
+        title: 'Admin injected task',
+      })
+      expect(adminAdd.success).toBe(false)
+
+      const adminDelete = await deleteUpscalingChecklistItemAction(firstChecklistId)
+      expect(adminDelete.success).toBe(false)
+
+      // Audit queries return sorted checklist with accurate is_completed states
+      const adminAudit = await getOrganizationUpscalingAuditAction({ year: 2026, month: 12 })
+      expect(adminAudit.success).toBe(true)
+      const auditedItem = adminAudit.data!.items.find((i) => i.id === created.data!.id)
+      expect(auditedItem?.checklist).toHaveLength(3)
+      expect(auditedItem?.checklist?.[0].is_completed).toBe(true)
+      expect(auditedItem?.checklist?.[1].is_completed).toBe(false)
+      expect(auditedItem?.checklist_completed).toBe(1)
+      expect(auditedItem?.checklist_total).toBe(3)
     })
   })
 })

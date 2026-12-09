@@ -5,6 +5,26 @@
 
 export type QuickTaskPriority = 'Low' | 'Medium' | 'High'
 export type QuickTaskStatus = 'Pending' | 'Completed' | 'Cancelled'
+export type QuickTaskRecurringSchedule = 'daily' | 'mon_sat'
+
+export interface QuickTaskRecurringRule {
+  id: string
+  title: string
+  description?: string | null
+  created_by: string
+  assigned_to: string
+  schedule_type: QuickTaskRecurringSchedule
+  priority: QuickTaskPriority
+  is_active: boolean
+  last_generated_date?: string | null
+  created_at: string
+  updated_at: string
+
+  // Resolved metadata for UI display
+  created_by_name?: string
+  assigned_to_name?: string
+  assigned_to_department?: string | null
+}
 
 export interface QuickTask {
   id: string
@@ -23,6 +43,9 @@ export interface QuickTask {
   completed_by?: string | null
   eod_synced_at?: string | null
   eod_report_date?: string | null
+  recurring_rule_id?: string | null
+  occurrence_date?: string | null
+  is_recurring?: boolean
   created_at: string
   updated_at: string
 
@@ -59,6 +82,8 @@ export interface CreateQuickTaskInput {
   assigned_to?: string[] // Optional array of profile IDs. If omitted or empty, creates personal task
   due_date?: string
   priority?: QuickTaskPriority
+  is_recurring?: boolean
+  schedule_type?: QuickTaskRecurringSchedule
 }
 
 export interface UpdateQuickTaskInput {

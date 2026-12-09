@@ -16,10 +16,12 @@ import {
   Plus,
   Loader2,
   X,
+  Repeat,
 } from 'lucide-react'
 import type {
   CreateQuickTaskInput,
   QuickTask,
+  QuickTaskRecurringSchedule,
 } from '@/types/quick-tasks'
 import { createQuickTasksAction } from '@/lib/actions/quick-tasks'
 import { AssignableEmployee, getAssignableEmployees } from '@/lib/actions/team'
@@ -43,6 +45,8 @@ export function CreateQuickTaskModal({
   const isAdmin = user?.role === 'Admin'
   const [description, setDescription] = useState('')
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
+  const [isRecurring, setIsRecurring] = useState(false)
+  const [scheduleType, setScheduleType] = useState<QuickTaskRecurringSchedule>('daily')
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -59,6 +63,8 @@ export function CreateQuickTaskModal({
       // Reset form state on close
       setDescription('')
       setSelectedUserIds([])
+      setIsRecurring(false)
+      setScheduleType('daily')
     }
   }, [isOpen, isAdmin])
 
@@ -76,6 +82,7 @@ export function CreateQuickTaskModal({
       const input: CreateQuickTaskInput = {
         description: trimmed,
         assigned_to: selectedUserIds,
+        ...(isAdmin && isRecurring ? { is_recurring: true, schedule_type: scheduleType } : {}),
       }
 
       const res = await createQuickTasksAction(input)
@@ -83,11 +90,13 @@ export function CreateQuickTaskModal({
       if (res.success && res.data) {
         const isPersonal = selectedUserIds.length === 0 || (selectedUserIds.length === 1 && selectedUserIds[0] === user?.id)
         toast.success(
-          isPersonal
-            ? 'Personal task created'
-            : selectedUserIds.length > 1
-              ? `Assigned task to ${selectedUserIds.length} members`
-              : 'Task assigned successfully'
+          isAdmin && isRecurring
+            ? `Daily recurring task scheduled (${scheduleType === 'mon_sat' ? 'Mon–Sat' : 'Every Day'})`
+            : isPersonal
+              ? 'Personal task created'
+              : selectedUserIds.length > 1
+                ? `Assigned task to ${selectedUserIds.length} members`
+                : 'Task assigned successfully'
         )
 
         // Broadcast notifications
@@ -168,17 +177,57 @@ export function CreateQuickTaskModal({
 
           {/* Reused TaskAssigneeSelector component (Admin only) */}
           {isAdmin && (
-            <div className="space-y-1">
-              <TaskAssigneeSelector
-                employees={employees}
-                selectedAssignees={selectedUserIds}
-                onChange={setSelectedUserIds}
-                label="Assign To"
-                popoverAlign="start"
-              />
-              <p className="text-[10px] text-muted-foreground/70">
-                Leave empty to save as your own personal task.
-              </p>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <TaskAssigneeSelector
+                  employees={employees}
+                  selectedAssignees={selectedUserIds}
+                  onChange={setSelectedUserIds}
+                  label="Assign To"
+                  popoverAlign="start"
+                />
+                <p className="text-[10px] text-muted-foreground/70">
+                  Leave empty to save as your own personal task.
+                </p>
+              </div>
+
+              {/* Admin-only Repeat Daily toggle */}
+              <div className="rounded-lg border border-border/70 bg-muted/20 p-2.5 space-y-2">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Repeat className="w-3.5 h-3.5 text-muted-foreground" />
+                    <span>Repeat Daily</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={isRecurring}
+                    onChange={(e) => setIsRecurring(e.target.checked)}
+                    className="h-4 w-4 rounded border-border accent-foreground cursor-pointer"
+                  />
+                </label>
+
+                {isRecurring && (
+                  <div className="flex items-center gap-1.5 pt-1 border-t border-border/40">
+                    {([
+                      { id: 'daily', label: 'Every Day' },
+                      { id: 'mon_sat', label: 'Mon–Sat (Working Days)' },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setScheduleType(opt.id)}
+                        className={`flex-1 py-1 px-2 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+                          scheduleType === opt.id
+                            ? 'bg-foreground text-background border-foreground'
+                            : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

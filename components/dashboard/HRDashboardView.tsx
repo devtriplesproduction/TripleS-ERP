@@ -29,6 +29,8 @@ import { cn } from '@/lib/utils'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { getInitials } from '@/lib/utils/top-contributor'
 import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader'
+import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
+import type { QuickTask } from '@/types/quick-tasks'
 
 interface HRDashboardViewProps {
   user: AuthUser
@@ -38,6 +40,7 @@ interface HRDashboardViewProps {
   leaves: any[]
   holidays: any[]
   announcements: any[]
+  dailyQuickTasks?: QuickTask[]
   todayIST: string
 }
 
@@ -67,6 +70,7 @@ export function HRDashboardView({
   leaves = [],
   holidays = [],
   announcements = [],
+  dailyQuickTasks = [],
   todayIST,
 }: HRDashboardViewProps) {
   const router = useRouter()
@@ -243,6 +247,13 @@ export function HRDashboardView({
           </div>
         </Link>
       </div>
+
+      {/* Daily Recurring Quick Tasks */}
+      <DashboardDailyQuickTasksCard
+        userId={user.id}
+        userRole={user.role}
+        initialTasks={dailyQuickTasks}
+      />
 
       {/* 6-Card Bento Grid (3x2, h-[380px] each) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

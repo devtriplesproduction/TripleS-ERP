@@ -15,6 +15,9 @@ import {
   User,
   Users,
   Trash2,
+  Repeat,
+  Pause,
+  Play,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/PageHeader'
@@ -28,7 +31,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
-import type { QuickTask } from '@/types/quick-tasks'
+import type { QuickTask, QuickTaskRecurringRule } from '@/types/quick-tasks'
 import {
   getQuickTasksAction,
   markQuickTaskCompleteAction,
@@ -37,6 +40,9 @@ import {
   deleteQuickTaskAction,
   reorderQuickTasksAction,
   clearCompletedQuickTasksAction,
+  getRecurringQuickTaskRulesAction,
+  toggleRecurringQuickTaskRuleAction,
+  deleteRecurringQuickTaskRuleAction,
 } from '@/lib/actions/quick-tasks'
 import { AssignableEmployee, getAssignableEmployees } from '@/lib/actions/team'
 import { QuickTaskCard } from './QuickTaskCard'
@@ -56,7 +62,9 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
   const [isLoading, setIsLoading] = useState(true)
 
   // Filters
-  const [activeTab, setActiveTab] = useState<'Pending' | 'Completed' | 'All'>('Pending')
+  const [activeTab, setActiveTab] = useState<'Pending' | 'Completed' | 'All' | 'Recurring'>('Pending')
+  const [recurringRules, setRecurringRules] = useState<QuickTaskRecurringRule[]>([])
+  const [isLoadingRules, setIsLoadingRules] = useState(false)
   const [selectedType, setSelectedType] = useState<'ALL' | 'PERSONAL' | 'ASSIGNED'>('ALL')
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
@@ -102,9 +110,26 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
     }
   }, [selectedAssigneeId])
 
+  // Load recurring rules for Admin
+  const loadRecurringRules = useCallback(async () => {
+    if (!isAdmin) return
+    setIsLoadingRules(true)
+    try {
+      const res = await getRecurringQuickTaskRulesAction()
+      if (res.success && res.data) {
+        setRecurringRules(res.data)
+      }
+    } catch {
+      // ignore
+    } finally {
+      setIsLoadingRules(false)
+    }
+  }, [isAdmin])
+
   useEffect(() => {
     loadTasks()
-  }, [loadTasks])
+    loadRecurringRules()
+  }, [loadTasks, loadRecurringRules])
 
   // Load assignable employees for Admin
   useEffect(() => {
@@ -121,6 +146,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
   useEffect(() => {
     const handleUpdate = () => {
       loadTasks(true)
+      loadRecurringRules()
     }
     const handleEmployeeChange = () => {
       if (isAdmin) {
@@ -345,6 +371,37 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
     }
   }
 
+  const handleToggleRule = async (rule: QuickTaskRecurringRule) => {
+    const nextActive = !rule.is_active
+    setRecurringRules((prev) =>
+      prev.map((r) => (r.id === rule.id ? { ...r, is_active: nextActive } : r))
+    )
+    const res = await toggleRecurringQuickTaskRuleAction(rule.id, nextActive)
+    if (res.success) {
+      toast.success(nextActive ? 'Recurring rule resumed' : 'Recurring rule paused')
+      loadTasks(true)
+      window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
+    } else {
+      setRecurringRules((prev) =>
+        prev.map((r) => (r.id === rule.id ? { ...r, is_active: rule.is_active } : r))
+      )
+      toast.error(res.error || 'Failed to update recurring rule')
+    }
+  }
+
+  const handleDeleteRule = async (ruleId: string) => {
+    const prevRules = recurringRules
+    setRecurringRules((prev) => prev.filter((r) => r.id !== ruleId))
+    const res = await deleteRecurringQuickTaskRuleAction(ruleId)
+    if (res.success) {
+      toast.success('Recurring rule stopped & deleted')
+      window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
+    } else {
+      setRecurringRules(prevRules)
+      toast.error(res.error || 'Failed to delete recurring rule')
+    }
+  }
+
   // Counts for tabs
   const pendingCount = useMemo(
     () => tasks.filter((t) => t.status === 'Pending').length,
@@ -498,8 +555,18 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
             aria-label="Filter by status"
             className="flex items-center h-9 p-0.5 rounded-lg glass shrink-0"
           >
-            {(['Pending', 'Completed', 'All'] as const).map((tab) => {
-              const count = tab === 'Pending' ? pendingCount : tab === 'Completed' ? completedCount : tasks.length
+            {(isAdmin
+              ? (['Pending', 'Completed', 'All', 'Recurring'] as const)
+              : (['Pending', 'Completed', 'All'] as const)
+            ).map((tab) => {
+              const count =
+                tab === 'Pending'
+                  ? pendingCount
+                  : tab === 'Completed'
+                    ? completedCount
+                    : tab === 'Recurring'
+                      ? recurringRules.length
+                      : tasks.length
               const isSelected = activeTab === tab
               return (
                 <button
@@ -508,12 +575,13 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
                   role="radio"
                   aria-checked={isSelected}
                   onClick={() => setActiveTab(tab)}
-                  className={`h-7.5 px-3 flex items-center justify-center rounded-md text-xs transition-colors cursor-pointer ${
+                  className={`h-7.5 px-3 flex items-center justify-center gap-1 rounded-md text-xs transition-colors cursor-pointer ${
                     isSelected
                       ? 'glass-active font-semibold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 font-medium'
                   }`}
                 >
+                  {tab === 'Recurring' && <Repeat className="w-3 h-3" />}
                   {tab} ({count})
                 </button>
               )
@@ -657,8 +725,93 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
         </div>
       </div>
 
-      {/* Task List / Grid Display */}
-      {isLoading ? (
+      {/* Task List / Grid Display (or Admin Recurring Rules) */}
+      {activeTab === 'Recurring' && isAdmin ? (
+        isLoadingRules ? (
+          <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin mb-2" />
+            <span className="text-sm">Loading recurring rules...</span>
+          </div>
+        ) : recurringRules.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 px-4 text-center glass-card rounded-2xl">
+            <div className="w-14 h-14 rounded-full bg-muted/60 flex items-center justify-center mb-3">
+              <Repeat className="w-6 h-6 text-muted-foreground/70" />
+            </div>
+            <h3 className="text-base font-semibold text-foreground">No recurring daily tasks</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-sm">
+              Create a daily recurring task using &ldquo;Assign Task&rdquo; and toggle &ldquo;Repeat Daily&rdquo;.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {recurringRules.map((rule) => (
+              <div
+                key={rule.id}
+                className={`rounded-xl border p-4 bg-card flex flex-col justify-between gap-3 ${
+                  rule.is_active ? 'border-border/70' : 'border-border/40 opacity-70'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground whitespace-pre-wrap break-words">
+                      {rule.description || rule.title}
+                    </p>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${
+                        rule.is_active
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                          : 'bg-muted text-muted-foreground border-border'
+                      }`}
+                    >
+                      {rule.is_active ? 'Active' : 'Paused'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-border/60 bg-muted/40">
+                      <Repeat className="w-3 h-3" />
+                      {rule.schedule_type === 'mon_sat' ? 'Mon–Sat' : 'Every Day'}
+                    </span>
+                    <span>
+                      To: <strong className="text-foreground">{rule.assigned_to_name || 'Employee'}</strong>
+                    </span>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-border/40 flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleToggleRule(rule)}
+                    className="h-7 px-2.5 text-xs gap-1 rounded-lg cursor-pointer"
+                  >
+                    {rule.is_active ? (
+                      <>
+                        <Pause className="w-3 h-3" />
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3 h-3" />
+                        <span>Resume</span>
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDeleteRule(rule.id)}
+                    className="h-7 px-2.5 text-xs gap-1 rounded-lg text-destructive border-destructive/30 hover:bg-destructive/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Stop</span>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      ) : isLoading ? (
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <Loader2 className="w-6 h-6 animate-spin mb-2" />
           <span className="text-sm">Loading tasks...</span>

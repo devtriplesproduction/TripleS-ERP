@@ -37,6 +37,8 @@ import { cn } from '@/lib/utils'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { getInitials } from '@/lib/utils/top-contributor'
 import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader'
+import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
+import type { QuickTask } from '@/types/quick-tasks'
 
 interface EmployeeDashboardViewProps {
   user: AuthUser
@@ -45,6 +47,7 @@ interface EmployeeDashboardViewProps {
   taskData: any
   eodHistory: any[]
   eodStreak: number
+  dailyQuickTasks?: QuickTask[]
   todayIST: string
 }
 
@@ -71,6 +74,7 @@ export function EmployeeDashboardView({
   taskData,
   eodHistory = [],
   eodStreak = 0,
+  dailyQuickTasks = [],
   todayIST,
 }: EmployeeDashboardViewProps) {
   const router = useRouter()
@@ -240,8 +244,15 @@ export function EmployeeDashboardView({
 
       {/* 3. Main 3-Column Bento Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT COLUMN: My Task Runway */}
-        <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 shadow-xs">
+        {/* LEFT COLUMN: Daily Quick Tasks + My Task Runway */}
+        <div className="lg:col-span-5 space-y-5">
+          <DashboardDailyQuickTasksCard
+            userId={user.id}
+            userRole={user.role}
+            initialTasks={dailyQuickTasks}
+          />
+
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-foreground shrink-0" />
@@ -308,6 +319,7 @@ export function EmployeeDashboardView({
               })}
             </div>
           )}
+          </div>
         </div>
 
         {/* MIDDLE COLUMN: Announcements + Top Performers (Self Summary) */}

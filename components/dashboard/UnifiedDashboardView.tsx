@@ -24,6 +24,8 @@ import { DashboardMyTasks } from '@/components/dashboard/DashboardMyTasks'
 import { DashboardMyProjects } from '@/components/dashboard/DashboardMyProjects'
 import type { DashboardTimeTrackingSummary } from '@/components/dashboard/AdminDashboardView'
 import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader'
+import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
+import type { QuickTask } from '@/types/quick-tasks'
 
 const DashboardRoleSkeleton = () => (
   <div className="space-y-4">
@@ -157,6 +159,7 @@ interface UnifiedDashboardViewProps {
   hrLeaves?: any[]
   myEodHistory?: any[]
   myEodStreak?: number
+  dailyQuickTasks?: QuickTask[]
   todayIST?: string
   allowedViews?: readonly DashboardView[]
   defaultView?: DashboardView
@@ -196,6 +199,7 @@ export function UnifiedDashboardView({
   hrLeaves = [],
   myEodHistory = [],
   myEodStreak = 0,
+  dailyQuickTasks = [],
   todayIST = '',
   allowedViews,
   defaultView,
@@ -456,6 +460,7 @@ export function UnifiedDashboardView({
             topContributorData={topContributorData}
             clients={clients}
             contentItems={contentItems}
+            dailyQuickTasks={dailyQuickTasks}
           />
         </div>
       )}
@@ -469,6 +474,7 @@ export function UnifiedDashboardView({
               projects={allProjects.length > 0 ? allProjects : myProjects}
               tasks={allTasks}
               employees={assignableEmployees}
+              dailyQuickTasks={dailyQuickTasks}
               hideHeader={isAdmin}
             />
           </div>
@@ -482,6 +488,7 @@ export function UnifiedDashboardView({
               leaves={hrLeaves}
               holidays={hrHolidays}
               announcements={adminAnnouncements.length > 0 ? adminAnnouncements : announcements}
+              dailyQuickTasks={dailyQuickTasks}
               todayIST={todayIST}
             />
           </div>
@@ -494,6 +501,7 @@ export function UnifiedDashboardView({
               taskData={taskData}
               eodHistory={myEodHistory}
               eodStreak={myEodStreak}
+              dailyQuickTasks={dailyQuickTasks}
               todayIST={todayIST}
             />
           </div>
@@ -509,6 +517,12 @@ export function UnifiedDashboardView({
               subtitle={`${user.is_hod ? 'Head of Content' : roleSubtitle} | Overview for today`}
             />
           )}
+          <DashboardDailyQuickTasksCard
+            userId={user.id}
+            userRole={user.role}
+            initialTasks={dailyQuickTasks}
+            hideWhenEmpty={isAdmin}
+          />
           {!hasContentTabData ? (
             <DashboardRoleSkeleton />
           ) : (

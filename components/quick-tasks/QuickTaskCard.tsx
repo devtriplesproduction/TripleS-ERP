@@ -11,6 +11,7 @@ import {
   Trash2,
   Ban,
   GripVertical,
+  Repeat,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -158,6 +159,16 @@ export function QuickTaskCard({
             </p>
 
             <div className="flex items-center gap-1.5 shrink-0 ml-1">
+              {(task.is_recurring || task.recurring_rule_id) && (
+                <span
+                  title="Daily recurring task"
+                  className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-primary/30 bg-primary/10 text-primary flex items-center gap-1 leading-none shrink-0"
+                >
+                  <Repeat className="w-2.5 h-2.5" />
+                  Daily
+                </span>
+              )}
+
               {/* Personal vs Assigned badge */}
               {isPersonal ? (
                 <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-border/70 bg-muted/60 text-muted-foreground flex items-center gap-1 leading-none shrink-0">

@@ -55,12 +55,15 @@ import { ContentGanttChart } from '@/components/content-management/ContentGanttC
 import { useToast } from '@/hooks/use-toast'
 import dayjs from 'dayjs'
 import { cn } from '@/lib/utils'
+import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
+import type { QuickTask } from '@/types/quick-tasks'
 
 interface HeadOfContentDashboardProps {
   user: AuthUser
   projects?: Project[]
   tasks?: Task[]
   initialItems?: ContentItem[]
+  dailyQuickTasks?: QuickTask[]
 }
 
 const DEFAULT_FALLBACK_ITEMS: ContentItem[] = [
@@ -122,6 +125,7 @@ export function HeadOfContentDashboard({
   projects = [],
   tasks = [],
   initialItems,
+  dailyQuickTasks = [],
 }: HeadOfContentDashboardProps) {
   const [items, setItems] = useState<ContentItem[]>(initialItems && initialItems.length > 0 ? initialItems : DEFAULT_FALLBACK_ITEMS)
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
@@ -350,6 +354,12 @@ export function HeadOfContentDashboard({
           </div>
         </div>
       </div>
+
+      <DashboardDailyQuickTasksCard
+        userId={user.id}
+        userRole={user.role}
+        initialTasks={dailyQuickTasks}
+      />
 
       {/* 2. TOP METRICS / KPI GRID (6 Cards) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">

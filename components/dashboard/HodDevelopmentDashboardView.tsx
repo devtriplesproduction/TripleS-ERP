@@ -34,12 +34,15 @@ import { cn } from '@/lib/utils'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { getInitials, getRankColor } from '@/lib/utils/top-contributor'
 import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader'
+import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
+import type { QuickTask } from '@/types/quick-tasks'
 
 interface HodDevelopmentDashboardViewProps {
   user: AuthUser
   projects: Project[]
   tasks: Task[]
   employees: AssignableEmployee[]
+  dailyQuickTasks?: QuickTask[]
   hideHeader?: boolean
 }
 
@@ -81,6 +84,7 @@ export function HodDevelopmentDashboardView({
   projects: rawProjects = [],
   tasks: rawTasks = [],
   employees = [],
+  dailyQuickTasks = [],
   hideHeader = false,
 }: HodDevelopmentDashboardViewProps) {
   const router = useRouter()
@@ -588,6 +592,14 @@ export function HodDevelopmentDashboardView({
           </div>
         )}
       </div>
+
+      {/* Daily Recurring Quick Tasks */}
+      <DashboardDailyQuickTasksCard
+        userId={user.id}
+        userRole={user.role}
+        initialTasks={dailyQuickTasks}
+        hideWhenEmpty={user.role === 'Admin'}
+      />
 
       {/* 3-Column Bento Grid: Team Workload | Leaderboard | Tasks for Review */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

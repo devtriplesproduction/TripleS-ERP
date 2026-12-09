@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
-import { ExternalLink, Loader2, ShieldCheck } from 'lucide-react'
+import { ExternalLink, ListChecks, Loader2, Lock, ShieldCheck } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -16,7 +16,9 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dropdown } from '@/components/ui/Dropdown'
+import { cn } from '@/lib/utils'
 import { formatKolkataDateTime } from '@/lib/utils/time'
 import { auditUpscalingItemAction } from '@/lib/actions/upscaling'
 import {
@@ -30,6 +32,7 @@ interface UpscalingAuditModalProps {
   onOpenChange: (open: boolean) => void
   item: UpscalingAuditItem | null
   viewerRole: 'HR' | 'Admin'
+  readOnlyAudit?: boolean
   onAudited: () => void
 }
 
@@ -38,6 +41,7 @@ export function UpscalingAuditModal({
   onOpenChange,
   item,
   viewerRole,
+  readOnlyAudit = false,
   onAudited,
 }: UpscalingAuditModalProps) {
   const [auditStatus, setAuditStatus] = useState('Pending')
@@ -47,10 +51,10 @@ export function UpscalingAuditModal({
   useEffect(() => {
     if (open && item) {
       if (viewerRole === 'Admin') {
-        setAuditStatus(item.admin_audit_status || 'Pending')
+        setAuditStatus(item.admin_audit_status === 'Verified' ? 'Verified' : 'Unverified')
         setAuditNote(item.admin_audit_note || '')
       } else {
-        setAuditStatus(item.hr_audit_status || 'Pending')
+        setAuditStatus(item.hr_audit_status === 'Verified' ? 'Verified' : 'Unverified')
         setAuditNote(item.hr_audit_note || '')
       }
     }
@@ -163,40 +167,115 @@ export function UpscalingAuditModal({
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Dropdown
-            label={`${viewerRole} Audit Status`}
-            options={statusOptions}
-            value={auditStatus}
-            onChange={setAuditStatus}
-          />
-
-          <div className="space-y-1.5">
-            <Label htmlFor="audit-note">Audit Remarks</Label>
-            <Textarea
-              id="audit-note"
-              rows={3}
-              placeholder="Add verification feedback, coaching notes, or follow-up items..."
-              value={auditNote}
-              onChange={(e) => setAuditNote(e.target.value)}
-            />
+        {/* Read-Only Date-Wise Learning Checklist */}
+        <div
+          className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs"
+          title="Only the employee can update checklist items"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-semibold flex items-center gap-1.5 text-foreground">
+              <ListChecks className="h-3.5 w-3.5 text-primary" />
+              Date-Wise Learning Checklist (
+              {(item.checklist || []).filter((c) => c.is_completed).length}/
+              {(item.checklist || []).length})
+            </span>
+            <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+              <Lock className="h-3 w-3" />
+              Read-only
+            </span>
           </div>
 
+          {!item.checklist || item.checklist.length === 0 ? (
+            <p className="text-muted-foreground">
+              No date-wise checklist items added for this topic yet.
+            </p>
+          ) : (
+            <div className="space-y-1.5 max-h-36 overflow-y-auto overscroll-contain pr-1.5">
+              {item.checklist.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-start justify-between gap-2 rounded-md border border-border/50 bg-background/60 px-2.5 py-2 pointer-events-none select-none"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Checkbox
+                      checked={c.is_completed}
+                      disabled
+                      aria-readonly="true"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                          {new Date(`${c.target_date}T00:00:00`).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-foreground',
+                            c.is_completed && 'line-through text-muted-foreground'
+                          )}
+                        >
+                          {c.title}
+                        </span>
+                      </div>
+                      {c.is_completed && c.completed_at && (
+                        <p className="text-[10px] text-emerald-500 mt-0.5">
+                          Completed on {formatKolkataDateTime(c.completed_at)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {!readOnlyAudit ? (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <Dropdown
+              label="Audit Status"
+              options={statusOptions}
+              value={auditStatus}
+              onChange={setAuditStatus}
+            />
+
+            <div className="space-y-1.5">
+              <Label htmlFor="audit-note">Audit Remarks</Label>
+              <Textarea
+                id="audit-note"
+                rows={3}
+                placeholder="Add verification feedback, coaching notes, or follow-up items..."
+                value={auditNote}
+                onChange={(e) => setAuditNote(e.target.value)}
+              />
+            </div>
+
+            <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                disabled={submitting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={submitting} className="gap-1.5">
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save {viewerRole} Audit
+              </Button>
+            </DialogFooter>
+          </form>
+        ) : (
           <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={submitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitting} className="gap-1.5">
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save {viewerRole} Audit
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Close
             </Button>
           </DialogFooter>
-        </form>
+        )}
       </DialogContent>
     </Dialog>
   )

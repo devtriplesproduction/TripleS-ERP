@@ -16,6 +16,7 @@ import {
   Users,
   Check,
   Trash2,
+  Repeat,
 } from 'lucide-react'
 import {
   DropdownMenu,
@@ -31,6 +32,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type {
   QuickTask,
   QuickTaskStatus,
+  QuickTaskRecurringSchedule,
 } from '@/types/quick-tasks'
 import {
   getQuickTasksAction,
@@ -95,6 +97,8 @@ export function QuickTasksPopoverPanel({
   const [isCreatingInline, setIsCreatingInline] = useState(false)
   const [inlineDescription, setInlineDescription] = useState('')
   const [inlineAssignees, setInlineAssignees] = useState<string[]>([])
+  const [inlineIsRecurring, setInlineIsRecurring] = useState(false)
+  const [inlineScheduleType, setInlineScheduleType] = useState<QuickTaskRecurringSchedule>('daily')
   const [isSubmittingInline, setIsSubmittingInline] = useState(false)
 
   // Edit Modal State
@@ -444,16 +448,21 @@ export function QuickTasksPopoverPanel({
       const res = await createQuickTasksAction({
         description: trimmed,
         assigned_to: isAdmin ? inlineAssignees : [],
+        ...(isAdmin && inlineIsRecurring
+          ? { is_recurring: true, schedule_type: inlineScheduleType }
+          : {}),
       })
 
       if (res.success && res.data) {
         const isPersonal = inlineAssignees.length === 0 || (inlineAssignees.length === 1 && inlineAssignees[0] === user.id)
         toast.success(
-          isPersonal
-            ? 'Personal task created'
-            : inlineAssignees.length > 1
-            ? `Assigned task to ${inlineAssignees.length} members`
-            : 'Task assigned successfully'
+          isAdmin && inlineIsRecurring
+            ? `Daily recurring task scheduled (${inlineScheduleType === 'mon_sat' ? 'Mon–Sat' : 'Every Day'})`
+            : isPersonal
+              ? 'Personal task created'
+              : inlineAssignees.length > 1
+              ? `Assigned task to ${inlineAssignees.length} members`
+              : 'Task assigned successfully'
         )
 
         // Optimistically add to top of tasks
@@ -465,6 +474,8 @@ export function QuickTasksPopoverPanel({
         })
         setInlineDescription('')
         setInlineAssignees([])
+        setInlineIsRecurring(false)
+        setInlineScheduleType('daily')
         setIsCreatingInline(false)
 
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
@@ -490,6 +501,8 @@ export function QuickTasksPopoverPanel({
   const handleCancelInline = () => {
     setInlineDescription('')
     setInlineAssignees([])
+    setInlineIsRecurring(false)
+    setInlineScheduleType('daily')
     setIsCreatingInline(false)
   }
 
@@ -880,18 +893,57 @@ export function QuickTasksPopoverPanel({
 
               {/* Reusable Assignee Selector (Admin only) */}
               {isAdmin && (
-                <div className="space-y-1">
-                  <TaskAssigneeSelector
-                    employees={assignableEmployees}
-                    selectedAssignees={inlineAssignees}
-                    onChange={setInlineAssignees}
-                    compact
-                    label="Assign To"
-                    popoverAlign="start"
-                  />
-                  <p className="text-[10px] text-muted-foreground/70">
-                    Leave empty to save as your own personal task.
-                  </p>
+                <div className="space-y-2">
+                  <div className="space-y-1">
+                    <TaskAssigneeSelector
+                      employees={assignableEmployees}
+                      selectedAssignees={inlineAssignees}
+                      onChange={setInlineAssignees}
+                      compact
+                      label="Assign To"
+                      popoverAlign="start"
+                    />
+                    <p className="text-[10px] text-muted-foreground/70">
+                      Leave empty to save as your own personal task.
+                    </p>
+                  </div>
+
+                  {/* Admin-only Repeat Daily toggle */}
+                  <div className="rounded-lg border border-border/70 bg-muted/20 p-2 space-y-1.5">
+                    <label className="flex items-center justify-between gap-2 cursor-pointer">
+                      <span className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                        <Repeat className="w-3 h-3 text-muted-foreground" />
+                        <span>Repeat Daily</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={inlineIsRecurring}
+                        onChange={(e) => setInlineIsRecurring(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-border accent-foreground cursor-pointer"
+                      />
+                    </label>
+                    {inlineIsRecurring && (
+                      <div className="flex items-center gap-1 pt-1 border-t border-border/40">
+                        {([
+                          { id: 'daily', label: 'Every Day' },
+                          { id: 'mon_sat', label: 'Mon–Sat' },
+                        ] as const).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setInlineScheduleType(opt.id)}
+                            className={`flex-1 py-0.5 px-2 text-[10px] font-medium rounded border transition-colors cursor-pointer ${
+                              inlineScheduleType === opt.id
+                                ? 'bg-foreground text-background border-foreground'
+                                : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
-import { Loader2, Plus, Sparkles } from 'lucide-react'
+import { ListChecks, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Dropdown } from '@/components/ui/Dropdown'
+import { DatePicker } from '@/components/ui/date-picker'
+import { getISTDateString } from '@/lib/utils/time'
 import { createUpscalingItemAction } from '@/lib/actions/upscaling'
 import {
   UPSCALING_CATEGORIES,
@@ -49,9 +51,11 @@ export function UpscalingTopicModal({
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<string>('Frontend')
   const [description, setDescription] = useState('')
-  const [resourceUrl, setResourceUrl] = useState('')
   const [targetEmployeeId, setTargetEmployeeId] = useState('')
   const [addedByReason, setAddedByReason] = useState('')
+  const [checklistDrafts, setChecklistDrafts] = useState<Array<{ target_date: string; title: string }>>([])
+  const [draftDate, setDraftDate] = useState(() => getISTDateString())
+  const [draftTitle, setDraftTitle] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -59,11 +63,29 @@ export function UpscalingTopicModal({
       setTitle('')
       setCategory('Frontend')
       setDescription('')
-      setResourceUrl('')
       setTargetEmployeeId('')
       setAddedByReason('')
+      setChecklistDrafts([])
+      setDraftDate(getISTDateString())
+      setDraftTitle('')
     }
   }, [open])
+
+  function handleAddDraftItem() {
+    if (!draftTitle.trim()) {
+      toast.error('Enter a task description for the checklist item')
+      return
+    }
+    if (!draftDate) {
+      toast.error('Select a target date')
+      return
+    }
+    setChecklistDrafts((prev) => [
+      ...prev,
+      { target_date: draftDate, title: draftTitle.trim() },
+    ])
+    setDraftTitle('')
+  }
 
   const selectedEmployee = assignableEmployees.find(
     (e) => e.user_id === targetEmployeeId
@@ -88,9 +110,9 @@ export function UpscalingTopicModal({
         category,
         estimated_hours: 0,
         description: description.trim(),
-        resource_url: resourceUrl.trim(),
         plan_year: planYear,
         plan_month: planMonth,
+        ...(checklistDrafts.length > 0 ? { checklist: checklistDrafts } : {}),
         ...(isOnBehalf && selectedEmployee
           ? {
               target_user_id: selectedEmployee.user_id,
@@ -190,16 +212,81 @@ export function UpscalingTopicModal({
             />
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="upscaling-url">Resource / Course Link (optional)</Label>
-            <Input
-              id="upscaling-url"
-              type="url"
-              placeholder="https://..."
-              value={resourceUrl}
-              onChange={(e) => setResourceUrl(e.target.value)}
-            />
-          </div>
+          {!isOnBehalf && (
+            <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5 text-xs font-semibold">
+                  <ListChecks className="h-3.5 w-3.5 text-primary" />
+                  Date-Wise Learning Checklist (optional)
+                </Label>
+                <span className="text-[11px] text-muted-foreground">
+                  {checklistDrafts.length} item{checklistDrafts.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {checklistDrafts.length > 0 && (
+                <div className="space-y-1.5 max-h-28 overflow-y-auto overscroll-contain pr-1.5">
+                  {checklistDrafts.map((entry, idx) => (
+                    <div
+                      key={`${entry.target_date}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-md border border-border/50 bg-background/60 px-2.5 py-1.5 text-xs"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                          {entry.target_date}
+                        </span>
+                        <span className="truncate">{entry.title}</span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-muted-foreground hover:text-destructive shrink-0"
+                        onClick={() =>
+                          setChecklistDrafts((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="w-full sm:w-36 shrink-0">
+                  <DatePicker
+                    value={draftDate}
+                    onChange={setDraftDate}
+                    displayFormat="DD MMM YYYY"
+                    className="h-9"
+                  />
+                </div>
+                <Input
+                  placeholder="What will you learn on this date?"
+                  value={draftTitle}
+                  onChange={(e) => setDraftTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleAddDraftItem()
+                    }
+                  }}
+                  className="h-9 text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 px-3 shrink-0"
+                  onClick={handleAddDraftItem}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Add
+                </Button>
+              </div>
+            </div>
+          )}
 
           <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
             <Button

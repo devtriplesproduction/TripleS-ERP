@@ -16,6 +16,7 @@ import { getClients } from '@/lib/actions/clients'
 import { getAssignableEmployees } from '@/lib/actions/team'
 import { getAllEODs, getEODHistory, getEODStreak } from '@/lib/actions/eod'
 import { getEmployees } from '@/lib/actions/onboarding'
+import { getDashboardDailyQuickTasksAction } from '@/lib/actions/quick-tasks'
 import { getHolidaysAction } from '@/actions/holiday.actions'
 import { createClient } from '@/lib/supabase/server'
 import { getISTDateString } from '@/lib/utils/time'
@@ -136,6 +137,7 @@ export async function loadDashboardViewDataForUser(
     hrLeavesRes,
     myEodHistoryRes,
     myEodStreakRes,
+    dailyQuickTasksRes,
   ] = await Promise.all([
     getDashboardAnnouncements(),
     getMyTasks(),
@@ -162,6 +164,7 @@ export async function loadDashboardViewDataForUser(
       : Promise.resolve({ data: [] }),
     isNormalEmployee ? getEODHistory(user.id).catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
     isNormalEmployee ? getEODStreak(user.id).catch(() => ({ success: false, streak: 0 })) : Promise.resolve({ success: false, streak: 0 }),
+    getDashboardDailyQuickTasksAction(user.id).catch(() => ({ success: false, data: [] })),
   ])
 
   const publishedAdminAnnouncements = canViewEodAndAnnouncements
@@ -189,6 +192,7 @@ export async function loadDashboardViewDataForUser(
       hrLeaves: (hrLeavesRes as any)?.data || [],
       myEodHistory: (myEodHistoryRes as any)?.data || [],
       myEodStreak: (myEodStreakRes as any)?.streak || 0,
+      dailyQuickTasks: dailyQuickTasksRes?.data || [],
       todayIST,
     },
   }

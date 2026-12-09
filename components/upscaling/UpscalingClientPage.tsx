@@ -9,9 +9,10 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Download,
   ExternalLink,
+  Eye,
   GraduationCap,
+  ListChecks,
   Lock,
   Plus,
   Search,
@@ -76,13 +77,9 @@ function getStatusBadgeClass(status: string): string {
 
 function getAuditBadgeClass(status: string): string {
   switch (status) {
-    case 'Approved':
     case 'Verified':
       return 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
-    case 'Reviewed':
-      return 'bg-blue-500/15 text-blue-500 border-blue-500/30'
-    case 'Needs Follow-up':
-    case 'Needs Attention':
+    case 'Unverified':
       return 'bg-rose-500/15 text-rose-500 border-rose-500/30'
     default:
       return 'bg-muted text-muted-foreground border-border/60'
@@ -115,6 +112,7 @@ export function UpscalingClientPage({
   const [topicModalOpen, setTopicModalOpen] = useState(false)
   const [progressModalItem, setProgressModalItem] = useState<UpscalingItem | null>(null)
   const [auditModalItem, setAuditModalItem] = useState<UpscalingAuditItem | null>(null)
+  const [auditModalReadOnly, setAuditModalReadOnly] = useState(false)
 
   // Audit Filters
   const [search, setSearch] = useState('')
@@ -266,60 +264,6 @@ export function UpscalingClientPage({
     )
   }, [auditData])
 
-  function handleExportCsv() {
-    if (!filteredAuditItems.length) {
-      toast.error('No records to export')
-      return
-    }
-    const headers = [
-      'Employee',
-      'Code',
-      'Role',
-      'Department',
-      'Topic',
-      'Category',
-      'Status',
-      'Progress %',
-      'HR Audit Status',
-      'HR Audit Note',
-      'Admin Audit Status',
-      'Admin Audit Note',
-    ]
-    const escape = (val: unknown) => {
-      const s = String(val ?? '').replace(/"/g, '""')
-      return `"${s}"`
-    }
-    const rows = filteredAuditItems.map((i) =>
-      [
-        i.employee_name,
-        i.employee_code || '',
-        i.employee_role,
-        i.department || '',
-        i.title,
-        i.category,
-        i.status,
-        i.progress_percent,
-        i.hr_audit_status,
-        i.hr_audit_note || '',
-        i.admin_audit_status,
-        i.admin_audit_note || '',
-      ]
-        .map(escape)
-        .join(',')
-    )
-    const csv = [headers.join(','), ...rows].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `upscaling-audit-${period.year}-${String(period.month).padStart(2, '0')}.csv`
-    link.click()
-    URL.revokeObjectURL(url)
-    toast.success('Exported CSV summary')
-  }
-
-  const canAddPersonalTopic = isAdmin || windowInfo.isFirstWeekOpen
-
   const roleFilterOptions = [
     { label: 'All Roles', value: 'All' },
     { label: 'Employee', value: 'Employee' },
@@ -346,22 +290,13 @@ export function UpscalingClientPage({
   ]
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto space-y-6 pb-12">
       <PageHeader
         title="Upscaling"
-        subtitle="Monthly skill growth plans, progress tracking, and audit"
         icon={GraduationCap}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <MonthYearPicker value={period} onChange={handlePeriodChange} />
-          </div>
-        }
-      />
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-        {isAuditor && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {isHR ? (
+            {isHR && (
               <TabsList className="glass-card border border-border/60 p-1">
                 <TabsTrigger value="my-upscaling" className="gap-1.5">
                   <BookOpen className="h-4 w-4" />
@@ -372,50 +307,22 @@ export function UpscalingClientPage({
                   Team Audit (Employees)
                 </TabsTrigger>
               </TabsList>
-            ) : (
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                Organization Upscaling Audit (All + HR)
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'text-[11px] ml-1',
-                    windowInfo.isLastWeekAuditOpen
-                      ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
-                      : 'bg-amber-500/15 text-amber-500 border-amber-500/30'
-                  )}
-                >
-                  {windowInfo.isLastWeekAuditOpen
-                    ? 'Last-Week Audit Open'
-                    : `Audit Window: ${windowInfo.auditWindowStartDay}–${windowInfo.daysInMonth}`}
-                </Badge>
-              </div>
             )}
-
-            {activeTab === 'org-audit' && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setTopicModalOpen(true)}
-                  className="gap-1.5"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add for Employee
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportCsv}
-                  className="gap-1.5"
-                >
-                  <Download className="h-4 w-4" />
-                  Export CSV
-                </Button>
-              </div>
+            {isAuditor && activeTab === 'org-audit' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setTopicModalOpen(true)}
+                className="gap-1.5 h-9"
+              >
+                <Plus className="h-4 w-4" />
+                Assign Learning Topic
+              </Button>
             )}
+            <MonthYearPicker value={period} onChange={handlePeriodChange} />
           </div>
-        )}
+        }
+      />
 
         {/* MY UPSCALING TAB (Employee, Manager, HR only) */}
         {!isAdmin && (
@@ -852,11 +759,11 @@ export function UpscalingClientPage({
                                   <div className="flex flex-wrap items-center gap-2">
                                     <button
                                       type="button"
-                                      onClick={() => canHrAuditGroup && setAuditModalItem(item)}
-                                      className={cn(
-                                        'font-medium text-sm text-left',
-                                        canHrAuditGroup && 'hover:text-primary hover:underline cursor-pointer'
-                                      )}
+                                      onClick={() => {
+                                        setAuditModalReadOnly(!canHrAuditGroup)
+                                        setAuditModalItem(item)
+                                      }}
+                                      className="font-medium text-sm text-left hover:text-primary hover:underline cursor-pointer"
                                     >
                                       {item.title}
                                     </button>
@@ -872,6 +779,13 @@ export function UpscalingClientPage({
                                     >
                                       {item.status} ({item.progress_percent}%)
                                     </Badge>
+                                    {(item.checklist?.length || 0) > 0 && (
+                                      <Badge variant="outline" className="text-[10px] gap-1">
+                                        <ListChecks className="h-3 w-3 text-primary" />
+                                        {(item.checklist || []).filter((c) => c.is_completed).length}/
+                                        {(item.checklist || []).length} Checklist
+                                      </Badge>
+                                    )}
                                   </div>
 
                                   {item.description && (
@@ -940,15 +854,31 @@ export function UpscalingClientPage({
                                 </div>
 
                                 <div className="flex items-center gap-2 shrink-0">
-                                  {canHrAuditGroup && (
+                                  {canHrAuditGroup ? (
                                     <Button
                                       size="sm"
                                       variant="outline"
                                       className="gap-1.5 text-xs"
-                                      onClick={() => setAuditModalItem(item)}
+                                      onClick={() => {
+                                        setAuditModalReadOnly(false)
+                                        setAuditModalItem(item)
+                                      }}
                                     >
                                       <ShieldCheck className="h-3.5 w-3.5" />
-                                      Audit / Review
+                                      View Checklist & Audit
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      className="gap-1.5 text-xs"
+                                      onClick={() => {
+                                        setAuditModalReadOnly(true)
+                                        setAuditModalItem(item)
+                                      }}
+                                    >
+                                      <Eye className="h-3.5 w-3.5" />
+                                      View Checklist
                                     </Button>
                                   )}
                                 </div>
@@ -965,8 +895,6 @@ export function UpscalingClientPage({
             )}
           </TabsContent>
         )}
-      </Tabs>
-
       {/* Modals */}
       <UpscalingTopicModal
         open={topicModalOpen}
@@ -1000,9 +928,10 @@ export function UpscalingClientPage({
           }}
           item={auditModalItem}
           viewerRole={isAdmin ? 'Admin' : 'HR'}
+          readOnlyAudit={auditModalReadOnly}
           onAudited={() => refreshData(period)}
         />
       )}
-    </div>
+    </Tabs>
   )
 }

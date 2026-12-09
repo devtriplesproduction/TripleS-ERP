@@ -19,6 +19,7 @@ import { getAssignableEmployees } from '@/lib/actions/team'
 import { getAllEODs, getEODHistory, getEODStreak } from '@/lib/actions/eod'
 import { getTimeTrackingDashboardData } from '@/lib/actions/time-tracking'
 import { getEmployees } from '@/lib/actions/onboarding'
+import { getDashboardDailyQuickTasksAction } from '@/lib/actions/quick-tasks'
 import { getHolidaysAction } from '@/actions/holiday.actions'
 import { createClient } from '@/lib/supabase/server'
 import { getISTDateString } from '@/lib/utils/time'
@@ -92,6 +93,7 @@ export default async function DashboardPage({
     myEodStreakRes,
     todayTimeTrackingRes,
     ledgerlyAccountingRes,
+    dailyQuickTasksRes,
   ] = await Promise.all([
     canFetchDeveloper ? getDashboardAnnouncements() : Promise.resolve({ announcements: [] }),
     canFetchDeveloper ? getMyTasks() : Promise.resolve({ success: false, data: null }),
@@ -130,6 +132,7 @@ export default async function DashboardPage({
     shouldLoadAccounting
       ? getLedgerlyDashboardPayloadAction().catch(() => ({ success: false, data: undefined }))
       : Promise.resolve({ success: false, data: undefined }),
+    getDashboardDailyQuickTasksAction(user.id).catch(() => ({ success: false, data: [] })),
   ])
 
   const { announcements } = announcementsRes
@@ -195,6 +198,7 @@ export default async function DashboardPage({
       hrLeaves={(hrLeavesRes as any)?.data || []}
       myEodHistory={(myEodHistoryRes as any)?.data || []}
       myEodStreak={(myEodStreakRes as any)?.streak || 0}
+      dailyQuickTasks={dailyQuickTasksRes?.data || []}
       todayIST={todayIST}
       allowedViews={dashboardConfig.allowedViews}
       defaultView={dashboardConfig.defaultView}

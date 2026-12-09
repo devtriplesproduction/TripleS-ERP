@@ -48,6 +48,8 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { getInitials } from '@/lib/utils/top-contributor'
+import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
+import type { QuickTask } from '@/types/quick-tasks'
 
 export interface DashboardTimeTrackingSummary {
   id: string
@@ -74,6 +76,7 @@ interface AdminDashboardViewProps {
   topContributorData: any
   clients: Client[]
   contentItems?: ContentItem[]
+  dailyQuickTasks?: QuickTask[]
 }
 
 const PRIORITY_TEXT_COLORS: Record<string, string> = {
@@ -94,6 +97,7 @@ export function AdminDashboardView({
   todayTimeTracking = [],
   clients = [],
   contentItems = [],
+  dailyQuickTasks = [],
 }: AdminDashboardViewProps) {
   const router = useRouter()
 
@@ -444,6 +448,13 @@ export function AdminDashboardView({
               </Link>
             </div>
           </div>
+
+          <DashboardDailyQuickTasksCard
+            userId={user.id}
+            userRole={user.role}
+            initialTasks={dailyQuickTasks}
+            hideWhenEmpty
+          />
 
           {/* Project Stats */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
