@@ -1,0 +1,203 @@
+import type { AuthUser } from '@/lib/auth'
+import { getAccessibleRoutes, hasRouteAccess } from '@/config/rbac'
+import { DASHBOARD_VIEW_META, getDashboardAccessConfig } from '@/config/dashboard'
+import { getRules, type CompanyRule } from '@/lib/actions/rulebook'
+import { getHolidaysAction } from '@/actions/holiday.actions'
+import { getISTDateString } from '@/lib/utils/time'
+
+interface ErpRouteMeta {
+  path: string
+  label: string
+  description: string
+}
+
+const CANONICAL_ERP_ROUTES: readonly ErpRouteMeta[] = [
+  { path: '/dashboard', label: 'Dashboard', description: 'Role-scoped overview and analytics' },
+  { path: '/eod', label: 'EOD Reports', description: 'Submit and review daily End-of-Day work reports' },
+  { path: '/attendance', label: 'Attendance', description: 'Daily attendance calendar and work status' },
+  { path: '/leave', label: 'Leave & WFH', description: 'Apply for leave, WFH, or Comp-Off leave and track balances' },
+  { path: '/holidays', label: 'Holidays', description: 'Company paid and optional holiday calendar' },
+  { path: '/payroll', label: 'Payroll', description: 'Salary slips and monthly payroll records' },
+  { path: '/quick-tasks', label: 'Quick Tasks', description: 'Personal daily tasks that auto-sync to EOD Reports' },
+  { path: '/upscaling', label: 'Upscaling', description: 'Monthly upscaling plans (1st–7th IST window) and date-wise checklists' },
+  { path: '/projects', label: 'Projects', description: 'Project overview and deliverables' },
+  { path: '/tasks', label: 'Tasks', description: 'Team project task management' },
+  { path: '/my-tasks', label: 'My Tasks', description: 'Your assigned project tasks' },
+  { path: '/clients', label: 'Clients', description: 'Client directory and project associations' },
+  { path: '/my-tickets', label: 'My Tickets', description: 'Support and internal tickets' },
+  { path: '/content-management', label: 'Content Management', description: 'Content operations and publishing calendar' },
+  { path: '/time-tracking', label: 'Time Tracking', description: 'Team time tracking and activity logs' },
+  { path: '/employees', label: 'Employees', description: 'Employee directory, onboarding, and profiles' },
+  { path: '/accounting', label: 'Accounting', description: 'Company income, expenses, bank accounts, and ledgers' },
+  { path: '/rulebook', label: 'Rulebook', description: 'Published company policies and acknowledgments' },
+  { path: '/announcements', label: 'Announcements', description: 'Company-wide announcements' },
+  { path: '/notes', label: 'Notes', description: 'Personal workspace notes' },
+  { path: '/settings', label: 'Settings', description: 'Account and profile settings' },
+]
+
+interface HolidayRecord {
+  id?: string
+  date: string
+  name: string
+  is_optional?: boolean
+  holiday_type?: string
+}
+
+function stripHtmlOrWhitespace(text: string): string {
+  return text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function summarizePolicy(description: string, maxLength = 220): string {
+  const clean = stripHtmlOrWhitespace(description || '')
+  if (clean.length <= maxLength) return clean
+  return `${clean.slice(0, maxLength - 1).trimEnd()}…`
+}
+
+function getAllowedNavigationRoutes(user: AuthUser): ErpRouteMeta[] {
+  const baseRoutes = new Set(getAccessibleRoutes(user.role))
+  const userIdentifier = `${user.email || ''} ${user.employee_name || ''}`.trim()
+
+  return CANONICAL_ERP_ROUTES.filter((route) => {
+    const hasAccess = hasRouteAccess(
+      user.role,
+      route.path,
+      user.is_hod,
+      user.department,
+      userIdentifier
+    )
+    return hasAccess || baseRoutes.has(route.path)
+  })
+}
+
+function formatRulebookSection(rules: CompanyRule[] | null): string {
+  if (rules === null) {
+    return '- Live Rulebook policies could not be loaded right now. Direct the user to [Rulebook](/rulebook) for official policies.'
+  }
+
+  const published = rules.filter((r) => !r.status || r.status === 'Published')
+  if (published.length === 0) {
+    return '- No published Company Rulebook policies are currently listed.'
+  }
+
+  return published
+    .slice(0, 25)
+    .map((rule) => {
+      const summary = summarizePolicy(rule.description)
+      const versionTag = rule.version ? ` v${rule.version}` : ''
+      const categoryTag = rule.category ? ` [${rule.category}]` : ''
+      return `- **${rule.title}**${versionTag}${categoryTag}: ${summary}`
+    })
+    .join('\n')
+}
+
+function formatHolidaysSection(holidays: HolidayRecord[] | null, todayIST: string): string {
+  if (holidays === null) {
+    return '- Live company holiday calendar could not be loaded right now. Direct the user to [Holidays](/holidays).'
+  }
+
+  const upcoming = holidays
+    .filter((h) => h && h.date && h.date >= todayIST)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 15)
+
+  if (upcoming.length === 0) {
+    return `- No upcoming company holidays scheduled on or after ${todayIST}.`
+  }
+
+  return upcoming
+    .map((h) => {
+      const typeLabel = h.holiday_type === 'UNPAID' ? 'Unpaid' : 'Paid'
+      const optLabel = h.is_optional ? ' (Optional)' : ''
+      return `- ${h.date}: **${h.name}** — ${typeLabel}${optLabel}`
+    })
+    .join('\n')
+}
+
+/**
+ * Builds the role-aware, live-grounded system prompt for the TripleS-ERP AI Assistant.
+ */
+export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<string> {
+  const todayIST = getISTDateString()
+
+  const [rulesResult, holidaysResult] = await Promise.all([
+    getRules('Employee').catch((err) => {
+      console.warn('[AI Context] Failed to load live rulebook policies:', err)
+      return null
+    }),
+    getHolidaysAction()
+      .then((res) => (res?.success && Array.isArray(res.data) ? (res.data as HolidayRecord[]) : null))
+      .catch((err) => {
+        console.warn('[AI Context] Failed to load live holidays:', err)
+        return null
+      }),
+  ])
+
+  const allowedRoutes = getAllowedNavigationRoutes(user)
+  const dashboardAccess = getDashboardAccessConfig(user)
+  const allowedDashboardLabels = dashboardAccess.allowedViews
+    .map((view) => `${DASHBOARD_VIEW_META[view]?.label || view} (${view})`)
+    .join(', ')
+
+  const navigationLines = allowedRoutes
+    .map((r) => `- [${r.label}](${r.path}): ${r.description}`)
+    .join('\n')
+
+  const rulebookSection = formatRulebookSection(rulesResult)
+  const holidaysSection = formatHolidaysSection(holidaysResult, todayIST)
+
+  const roleSummary = [
+    `Role: ${user.role}`,
+    user.is_hod ? 'HOD: Yes' : 'HOD: No',
+    user.department ? `Department: ${user.department}` : null,
+    user.designation ? `Designation: ${user.designation}` : null,
+    user.employee_id ? `Employee ID: ${user.employee_id}` : null,
+  ]
+    .filter(Boolean)
+    .join(' | ')
+
+  const isHrOrAdmin = user.role === 'Admin' || user.role === 'HR'
+  const currentYear = todayIST.slice(0, 4)
+  const privacyRule = isHrOrAdmin
+    ? `- The signed-in user is **${user.role}** and IS fully authorized to view any employee's base salary, CTC, stipend, monthly payroll, deductions, attendance, leaves, and Comp-Off. Always look up employee compensation/payroll using \`get_org_payroll_summary\` (with \`employeeSearch\`) instead of refusing.`
+    : `- The signed-in user is NOT authorized to view any other employee's salary, payroll, attendance, leaves, audit logs, or org financial data. Refuse requests for colleagues' private data politely.`
+  const dateToolHint = isHrOrAdmin
+    ? `- For date-specific or employee-specific questions (e.g. "4 dec" or "last month"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and invoke the parameterized query tools (\`query_leave_and_wfh_requests\`, \`query_eod_reports_by_date_or_employee\`, \`get_employee_attendance_by_person\`, \`get_employee_compoff_details_by_person\`, \`get_org_payroll_summary\`) rather than relying only on today's overview.`
+    : `- For date-specific questions (e.g. "4 dec"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and pass \`date\` / \`startDate\` / \`endDate\` to \`get_my_compoff_and_leaves\` or \`get_my_eod_status\`.`
+
+  return `You are Onki AI, the TripleS ERP Assistant. Answer strictly based on provided ERP rules, Rulebook policies, Holidays, and verified tool outputs.
+
+## Grounding & Security Rules
+- Never fabricate numbers, salaries, leave balances, attendance, or tasks. If live data is needed and no tool returned it, tell the user honestly.
+${privacyRule}
+- Only suggest or link to pages present in the user's Allowed ERP Navigation list below. Never suggest restricted routes or unauthorized modules.
+- Format responses clearly with clickable Markdown links like [EOD Reports](/eod) for ERP pages.
+${dateToolHint}
+
+## Current User & Business Context
+- Business Date (IST / Asia/Kolkata): ${todayIST}
+- User: ${user.employee_name || user.email} (${roleSummary})
+- Allowed Dashboard Views: ${allowedDashboardLabels} (Default: ${DASHBOARD_VIEW_META[dashboardAccess.defaultView]?.label || dashboardAccess.defaultView})
+
+## Allowed ERP Navigation
+${navigationLines}
+
+## TripleS-ERP Quick Reference
+- **EOD Reports ([EOD Reports](/eod))**: Hours use \`HH.MM\` format (\`8.30\` = 8h 30m, NOT decimal hours). Reports require same-day submission in IST (\`Asia/Kolkata\`). Today's completed Quick Tasks auto-sync into "What did you accomplish today?".
+- **Full Time vs. Part Time Rules**:
+  - **Full Time**: \`8h\` standard working day (Mon–Sat; Sunday is weekly off). \`<4h\` worked = Unpaid Leave (\`0\` Comp-Off); \`4h–<8h\` = Half Day (hours above \`4h\` credit to Comp-Off); \`>8h\` = Full Day + excess hours to Comp-Off; \`8h\` daily task cap.
+  - **Part Time**: \`4h–6h\` worked = Full Day (\`0\` Comp-Off); no Half Day leave or WFH; \`<4h\` = Unpaid in payroll & all worked minutes credit to Comp-Off; \`>6h\` = Full Day + excess above \`6h\` to Comp-Off; \`6h\` Comp-Off leave day & \`6h\` daily task cap.
+  - **Sunday & Paid Holiday Work**: \`100%\` of approved worked hours credit as Comp-Off.
+- **Leave & WFH ([Leave & WFH](/leave))**: Apply for Paid/Unpaid Leave, WFH, or Comp-Off Leave and track approval status.
+- **Attendance ([Attendance](/attendance))**: View daily attendance status derived from approved EODs, leaves, and holidays.
+- **Payroll ([Payroll](/payroll))**: View monthly payroll calculations and salary slips.
+- **Upscaling ([Upscaling](/upscaling))**: Monthly upscaling plans open during the \`1st–7th\` IST planning window with date-wise checklists.
+- **Quick Tasks ([Quick Tasks](/quick-tasks))**: Manage personal daily tasks that auto-sync into EOD Reports upon completion.
+- **Projects & Tasks**: Use [Projects](/projects) and [My Tasks](/my-tasks) (and [Tasks](/tasks) when available in Allowed ERP Navigation) to track project deliverables.
+- **Rulebook ([Rulebook](/rulebook))**: Review and acknowledge official company policies.
+
+## Live Published Company Rulebook Policies
+${rulebookSection}
+
+## Upcoming Company Holidays (IST)
+${holidaysSection}`
+}

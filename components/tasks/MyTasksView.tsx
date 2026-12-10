@@ -25,7 +25,6 @@ import {
   Columns3,
   Paperclip,
   MessageSquare,
-  ExternalLink,
   Search,
   ArrowUpDown,
   ArrowUp,
@@ -889,111 +888,104 @@ export function MyTasksView({
                 const members = p.members || []
 
                 return (
-                  <Card
+                  <Link
                     key={p.id}
-                    className="border-border/80 bg-card rounded-xl shadow-xs transition-all duration-200 hover:border-foreground/30 hover:shadow-md flex flex-col justify-between overflow-hidden group"
+                    href={`/projects/${p.id}`}
+                    className="block h-full group"
                   >
-                    <CardContent className="p-4 sm:p-4.5 flex flex-col justify-between h-full gap-3">
-                      <div>
-                        {/* Top Row: Folder Icon & Task Count Badge */}
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="h-9 w-9 rounded-lg bg-secondary/50 border border-border/70 flex items-center justify-center shrink-0 text-foreground group-hover:text-primary transition-colors">
-                            <Folder className="h-4 w-4" />
-                          </div>
-                          <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border-border/60 bg-secondary/30 text-foreground">
-                            {totalTasks} Tasks
-                          </Badge>
-                        </div>
-
-                        {/* Project Title & Metadata */}
-                        <h3 className="font-bold text-base sm:text-[17px] text-foreground mt-2.5 group-hover:text-primary transition-colors truncate" title={p.name}>
-                          {p.name}
-                        </h3>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 font-mono">
-                          <span>{p.project_id_display || `PRJ-${String(idx + 1).padStart(3, '0')}`}</span>
-                          <span className="text-muted-foreground/50">|</span>
-                          <span>Created on {p.created_at ? dayjs(p.created_at).format('DD MMM YYYY') : 'Recent'}</span>
-                        </p>
-
-                        {/* Description */}
-                        {p.description?.trim() && (
-                          <p className="text-xs text-muted-foreground line-clamp-2 mt-1.5 leading-relaxed">
-                            {p.description}
-                          </p>
-                        )}
-
-                        {/* Progress Bar */}
-                        <div className="mt-3 space-y-1">
-                          <div className="flex items-center justify-between gap-3 text-xs">
-                            <div className="flex-1 h-1.5 bg-secondary/60 rounded-full overflow-hidden">
-                              <div
-                                className={cn("h-full rounded-full transition-all duration-300", getProgressBarColor(idx))}
-                                style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
-                              />
+                    <Card
+                      className="border-border/80 bg-card rounded-xl shadow-xs transition-all duration-200 hover:border-foreground/30 hover:shadow-md flex flex-col justify-between overflow-hidden h-full cursor-pointer"
+                    >
+                      <CardContent className="p-4 sm:p-4.5 flex flex-col justify-between h-full gap-3">
+                        <div>
+                          {/* Top Row: Folder Icon & Task Count Badge */}
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="h-9 w-9 rounded-lg bg-secondary/50 border border-border/70 flex items-center justify-center shrink-0 text-foreground group-hover:text-primary transition-colors">
+                              <Folder className="h-4 w-4" />
                             </div>
-                            <span className="font-bold text-xs text-foreground font-mono shrink-0">
-                              {progress}%
-                            </span>
+                            <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold border-border/60 bg-secondary/30 text-foreground">
+                              {totalTasks} Tasks
+                            </Badge>
                           </div>
-                        </div>
 
-                        {/* Team Members */}
-                        <div className="mt-3">
-                          <div className="text-[11px] font-semibold text-muted-foreground">
-                            Team Members ({members.length})
+                          {/* Project Title & Metadata */}
+                          <h3 className="font-bold text-base sm:text-[17px] text-foreground mt-2.5 group-hover:text-primary transition-colors truncate" title={p.name}>
+                            {p.name}
+                          </h3>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5 font-mono">
+                            <span>{p.project_id_display || `PRJ-${String(idx + 1).padStart(3, '0')}`}</span>
+                            <span className="text-muted-foreground/50">|</span>
+                            <span>Created on {p.created_at ? dayjs(p.created_at).format('DD MMM YYYY') : 'Recent'}</span>
+                          </p>
+
+                          {/* Description */}
+                          {p.description?.trim() && (
+                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1.5 leading-relaxed">
+                              {p.description}
+                            </p>
+                          )}
+
+                          {/* Progress Bar */}
+                          <div className="mt-3 space-y-1">
+                            <div className="flex items-center justify-between gap-3 text-xs">
+                              <div className="flex-1 h-1.5 bg-secondary/60 rounded-full overflow-hidden">
+                                <div
+                                  className={cn("h-full rounded-full transition-all duration-300", getProgressBarColor(idx))}
+                                  style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+                                />
+                              </div>
+                              <span className="font-bold text-xs text-foreground font-mono shrink-0">
+                                {progress}%
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex items-center -space-x-1.5 mt-1.5">
-                            {members.length === 0 ? (
-                              <span className="text-[11px] text-muted-foreground italic">No members assigned</span>
-                            ) : (
-                              <>
-                                {members.slice(0, 4).map((m, mIdx) => {
-                                  const name = m.profile
-                                    ? `${m.profile.first_name || ''} ${m.profile.last_name || ''}`.trim()
-                                    : 'Member'
-                                  const initials = name
-                                    ? name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
-                                    : 'U'
-                                  return (
-                                    <Avatar
-                                      key={m.id || mIdx}
-                                      title={name}
-                                      className="h-7 w-7 rounded-full border-2 border-card bg-secondary text-[10px] font-bold text-foreground transition-transform hover:z-10 hover:scale-105"
+
+                          {/* Team Members */}
+                          <div className="mt-3">
+                            <div className="text-[11px] font-semibold text-muted-foreground">
+                              Team Members ({members.length})
+                            </div>
+                            <div className="flex items-center -space-x-1.5 mt-1.5">
+                              {members.length === 0 ? (
+                                <span className="text-[11px] text-muted-foreground italic">No members assigned</span>
+                              ) : (
+                                <>
+                                  {members.slice(0, 4).map((m, mIdx) => {
+                                    const name = m.profile
+                                      ? `${m.profile.first_name || ''} ${m.profile.last_name || ''}`.trim()
+                                      : 'Member'
+                                    const initials = name
+                                      ? name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+                                      : 'U'
+                                    return (
+                                      <Avatar
+                                        key={m.id || mIdx}
+                                        title={name}
+                                        className="h-7 w-7 rounded-full border-2 border-card bg-secondary text-[10px] font-bold text-foreground transition-transform hover:z-10 hover:scale-105"
+                                      >
+                                        {m.profile?.profile_photo && (
+                                          <AvatarImage src={getProfilePhotoUrl(m.profile.profile_photo) || undefined} alt={name} />
+                                        )}
+                                        <AvatarFallback>{initials}</AvatarFallback>
+                                      </Avatar>
+                                    )
+                                  })}
+                                  {members.length > 4 && (
+                                    <div
+                                      title={members.slice(4).map(m => m.profile ? `${m.profile.first_name} ${m.profile.last_name}`.trim() : 'User').join(', ')}
+                                      className="h-7 w-7 rounded-full border-2 border-card bg-secondary text-[10px] font-bold text-muted-foreground flex items-center justify-center z-10"
                                     >
-                                      {m.profile?.profile_photo && (
-                                        <AvatarImage src={getProfilePhotoUrl(m.profile.profile_photo) || undefined} alt={name} />
-                                      )}
-                                      <AvatarFallback>{initials}</AvatarFallback>
-                                    </Avatar>
-                                  )
-                                })}
-                                {members.length > 4 && (
-                                  <div
-                                    title={members.slice(4).map(m => m.profile ? `${m.profile.first_name} ${m.profile.last_name}`.trim() : 'User').join(', ')}
-                                    className="h-7 w-7 rounded-full border-2 border-card bg-secondary text-[10px] font-bold text-muted-foreground flex items-center justify-center z-10"
-                                  >
-                                    +{members.length - 4}
-                                  </div>
-                                )}
-                              </>
-                            )}
+                                      +{members.length - 4}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-
-                      {/* Full-width View Project Action */}
-                      <Link
-                        href={`/projects/${p.id}`}
-                        className="w-full flex items-center justify-between px-3.5 py-2 rounded-lg border border-border/70 bg-secondary/20 hover:bg-secondary/50 text-foreground text-xs font-semibold transition-all mt-2.5 group-hover:border-foreground/30"
-                      >
-                        <div className="flex items-center gap-2">
-                          <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span>View Project</span>
-                        </div>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" />
-                      </Link>
-                    </CardContent>
-                  </Card>
+                      </CardContent>
+                    </Card>
+                  </Link>
                 )
               })
             )}

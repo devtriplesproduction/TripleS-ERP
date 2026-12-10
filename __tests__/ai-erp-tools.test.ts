@@ -1,0 +1,670 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AuthUser } from '@/lib/auth'
+
+const mockGetMyTasks = vi.fn()
+const mockGetTasks = vi.fn()
+const mockGetMyProjects = vi.fn()
+const mockGetProjects = vi.fn()
+const mockGetEmployeeAttendance = vi.fn()
+const mockGetCompOffBalance = vi.fn()
+const mockGetCompOffOverview = vi.fn()
+const mockResolveEmployeeOnboardingId = vi.fn()
+const mockGetMyMonthlyPayrollAction = vi.fn()
+const mockGetMonthlyPayrollAction = vi.fn()
+const mockGetEODHistory = vi.fn()
+const mockGetEODStreak = vi.fn()
+const mockGetPendingEODs = vi.fn()
+const mockGetAllEODs = vi.fn()
+const mockGetQuickTasksAction = vi.fn()
+const mockGetMyUpscalingItemsAction = vi.fn()
+const mockGetOrganizationUpscalingAuditAction = vi.fn()
+const mockGetDashboardAnnouncements = vi.fn()
+const mockGetHolidaysAction = vi.fn()
+const mockGetTimeTrackingDashboardData = vi.fn()
+const mockGetLedgerlyDashboardPayloadAction = vi.fn()
+const mockGetAccountingDashboardData = vi.fn()
+
+const mockLeaveRows = [
+  {
+    id: 'lv-1',
+    employee_id: 'onb-1',
+    request_type: 'Leave',
+    leave_type: 'Casual Leave',
+    start_date: '2026-12-12',
+    end_date: '2026-12-12',
+    is_half_day: false,
+    status: 'Pending',
+    reason: 'Personal',
+    created_at: '2026-12-01T10:00:00Z',
+  },
+  {
+    id: 'lv-2',
+    employee_id: 'onb-2',
+    request_type: 'Leave',
+    leave_type: 'Sick Leave',
+    start_date: '2026-12-03',
+    end_date: '2026-12-05',
+    is_half_day: false,
+    status: 'Approved',
+    reason: 'Fever',
+    created_at: '2026-12-02T10:00:00Z',
+  },
+  {
+    id: 'lv-3',
+    employee_id: 'onb-1',
+    request_type: 'WFH',
+    leave_type: 'WFH',
+    start_date: '2026-12-04',
+    end_date: '2026-12-04',
+    is_half_day: false,
+    status: 'Rejected',
+    reason: 'Travel',
+    created_at: '2026-12-03T10:00:00Z',
+  },
+]
+
+const mockAdminFrom = vi.fn((table: string) => {
+  if (table === 'leave_requests') {
+    return {
+      select: () => ({
+        eq: () => ({
+          order: () => ({
+            limit: async () => ({
+              data: mockLeaveRows.filter((r) => r.status === 'Pending'),
+            }),
+          }),
+        }),
+        lte: (_col1: string, rangeEnd: string) => ({
+          gte: (_col2: string, rangeStart: string) => ({
+            order: () => ({
+              limit: async () => ({
+                data: mockLeaveRows.filter(
+                  (r) => r.start_date <= rangeEnd && r.end_date >= rangeStart
+                ),
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      }),
+    }
+  }
+  if (table === 'comp_off_ledger') {
+    return {
+      select: () => ({
+        in: () => ({
+          order: () => ({
+            limit: async () => ({
+              data: [
+                {
+                  id: 'co-1',
+                  employee_id: 'onb-2',
+                  transaction_type: 'CREDIT',
+                  hours: 12,
+                  description: 'Sunday work',
+                  created_at: '2026-12-01T10:00:00Z',
+                },
+                {
+                  id: 'co-2',
+                  employee_id: 'onb-2',
+                  transaction_type: 'DEBIT',
+                  hours: 4,
+                  description: 'Used',
+                  created_at: '2026-12-02T10:00:00Z',
+                },
+              ],
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    }
+  }
+  if (table === 'employee_onboarding') {
+    return {
+      select: () => ({
+        neq: () => ({
+          neq: async () => ({
+            data: [
+              {
+                id: 'onb-1',
+                employee_id_number: 'TSP001',
+                first_name: 'Asha',
+                last_name: 'Rao',
+                department: 'Development',
+                role: 'Employee',
+                employment_status: 'Active',
+              },
+              {
+                id: 'onb-2',
+                employee_id_number: 'TSP009',
+                first_name: 'Omkar',
+                last_name: 'Sawant',
+                department: 'Content',
+                role: 'Employee',
+                employment_status: 'Active',
+              },
+            ],
+          }),
+        }),
+      }),
+    }
+  }
+  if (table === 'profiles') {
+    return {
+      select: async () => ({
+        data: [
+          {
+            id: 'prof-1',
+            employee_id: 'TSP001',
+            first_name: 'Asha',
+            last_name: 'Rao',
+            role: 'Employee',
+            department: 'Development',
+          },
+          {
+            id: 'prof-2',
+            employee_id: 'TSP009',
+            first_name: 'Omkar',
+            last_name: 'Sawant',
+            role: 'Employee',
+            department: 'Content',
+          },
+        ],
+      }),
+    }
+  }
+  return {}
+})
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: vi.fn(async () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: { employment_type: 'Full Time' } }) }),
+        in: () => ({ order: () => ({ limit: async () => ({ data: [] }) }) }),
+      }),
+    }),
+  })),
+  createAdminClient: vi.fn(async () => ({
+    from: (table: string) => mockAdminFrom(table),
+  })),
+}))
+
+vi.mock('@/lib/actions/tasks', () => ({
+  getMyTasks: (...args: any[]) => mockGetMyTasks(...args),
+  getTasks: (...args: any[]) => mockGetTasks(...args),
+}))
+
+vi.mock('@/lib/actions/projects', () => ({
+  getMyProjects: (...args: any[]) => mockGetMyProjects(...args),
+  getProjects: (...args: any[]) => mockGetProjects(...args),
+}))
+
+vi.mock('@/lib/actions/attendance', () => ({
+  getEmployeeAttendance: (...args: any[]) => mockGetEmployeeAttendance(...args),
+}))
+
+vi.mock('@/lib/actions/compoff', () => ({
+  getCompOffBalance: (...args: any[]) => mockGetCompOffBalance(...args),
+  getCompOffOverview: (...args: any[]) => mockGetCompOffOverview(...args),
+}))
+
+vi.mock('@/actions/leave.actions', () => ({
+  resolveEmployeeOnboardingId: (...args: any[]) => mockResolveEmployeeOnboardingId(...args),
+}))
+
+vi.mock('@/lib/actions/payroll', () => ({
+  getMyMonthlyPayrollAction: (...args: any[]) => mockGetMyMonthlyPayrollAction(...args),
+  getMonthlyPayrollAction: (...args: any[]) => mockGetMonthlyPayrollAction(...args),
+}))
+
+vi.mock('@/lib/actions/eod', () => ({
+  getEODHistory: (...args: any[]) => mockGetEODHistory(...args),
+  getEODStreak: (...args: any[]) => mockGetEODStreak(...args),
+  getPendingEODs: (...args: any[]) => mockGetPendingEODs(...args),
+  getAllEODs: (...args: any[]) => mockGetAllEODs(...args),
+}))
+
+vi.mock('@/lib/actions/quick-tasks', () => ({
+  getQuickTasksAction: (...args: any[]) => mockGetQuickTasksAction(...args),
+}))
+
+vi.mock('@/lib/actions/upscaling', () => ({
+  getMyUpscalingItemsAction: (...args: any[]) => mockGetMyUpscalingItemsAction(...args),
+  getOrganizationUpscalingAuditAction: (...args: any[]) => mockGetOrganizationUpscalingAuditAction(...args),
+}))
+
+vi.mock('@/lib/actions/announcements', () => ({
+  getDashboardAnnouncements: (...args: any[]) => mockGetDashboardAnnouncements(...args),
+}))
+
+vi.mock('@/actions/holiday.actions', () => ({
+  getHolidaysAction: (...args: any[]) => mockGetHolidaysAction(...args),
+}))
+
+vi.mock('@/lib/actions/time-tracking', () => ({
+  getTimeTrackingDashboardData: (...args: any[]) => mockGetTimeTrackingDashboardData(...args),
+}))
+
+vi.mock('@/lib/actions/ledgerly-accounting', () => ({
+  getLedgerlyDashboardPayloadAction: (...args: any[]) => mockGetLedgerlyDashboardPayloadAction(...args),
+}))
+
+vi.mock('@/lib/actions/accounting', () => ({
+  getAccountingDashboardData: (...args: any[]) => mockGetAccountingDashboardData(...args),
+}))
+
+import { createErpTools } from '@/lib/ai/tools'
+
+const employeeUser: AuthUser = {
+  id: 'emp-user-123',
+  email: 'emp@triples.test',
+  role: 'Employee',
+  employee_id: 'TSP001',
+  employee_name: 'Asha Rao',
+  is_hod: false,
+  department: 'Development',
+}
+
+const contentHodUser: AuthUser = {
+  id: 'hod-user-456',
+  email: 'hod@triples.test',
+  role: 'Employee',
+  employee_id: 'TSP002',
+  employee_name: 'Riya Sharma',
+  is_hod: true,
+  department: 'Content',
+}
+
+const hrUser: AuthUser = {
+  id: 'hr-user-789',
+  email: 'hr@triples.test',
+  role: 'HR',
+  employee_id: 'TSP003',
+  employee_name: 'Neha Patel',
+  is_hod: false,
+  department: 'Management',
+}
+
+const adminUser: AuthUser = {
+  id: 'admin-user-001',
+  email: 'admin@triples.test',
+  role: 'Admin',
+  employee_id: 'ADMIN01',
+  employee_name: 'Vikram Mehta',
+  is_hod: false,
+  department: 'Management',
+}
+
+const SELF_SERVICE_TOOL_NAMES = [
+  'get_my_tasks',
+  'get_my_projects',
+  'get_my_attendance_summary',
+  'get_my_compoff_and_leaves',
+  'get_my_payroll_summary',
+  'get_my_eod_status',
+  'get_my_quick_tasks_and_upscaling',
+  'get_announcements_and_holidays',
+]
+
+describe('createErpTools', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('registers ONLY the 8 self-service tools for an Employee', () => {
+    const tools = createErpTools(employeeUser)
+    const keys = Object.keys(tools).sort()
+
+    expect(keys).toEqual([...SELF_SERVICE_TOOL_NAMES].sort())
+    expect(tools.get_hr_operations_overview).toBeUndefined()
+    expect(tools.get_org_payroll_summary).toBeUndefined()
+    expect(tools.get_time_tracking_today_overview).toBeUndefined()
+    expect(tools.get_accounting_summary).toBeUndefined()
+    expect(tools.get_team_projects_and_tasks_overview).toBeUndefined()
+  })
+
+  it('registers self-service + team project tools for an HOD Employee, without HR/Admin/Accounting tools', () => {
+    const tools = createErpTools(contentHodUser)
+
+    for (const name of SELF_SERVICE_TOOL_NAMES) {
+      expect(tools[name]).toBeDefined()
+    }
+    expect(tools.get_team_projects_and_tasks_overview).toBeDefined()
+    expect(tools.get_hr_operations_overview).toBeUndefined()
+    expect(tools.get_accounting_summary).toBeUndefined()
+  })
+
+  it('registers self-service + HR tools for HR, but excludes Accounting and Time Tracking', () => {
+    const tools = createErpTools(hrUser)
+
+    for (const name of SELF_SERVICE_TOOL_NAMES) {
+      expect(tools[name]).toBeDefined()
+    }
+    expect(tools.get_hr_operations_overview).toBeDefined()
+    expect(tools.get_employee_directory_lookup).toBeDefined()
+    expect(tools.get_org_upscaling_audit_summary).toBeDefined()
+    expect(tools.get_org_payroll_summary).toBeDefined()
+
+    expect(tools.get_accounting_summary).toBeUndefined()
+    expect(tools.get_time_tracking_today_overview).toBeUndefined()
+  })
+
+  it('registers full toolset including Accounting and Time Tracking for Admin', () => {
+    const tools = createErpTools(adminUser)
+
+    for (const name of SELF_SERVICE_TOOL_NAMES) {
+      expect(tools[name]).toBeDefined()
+    }
+    expect(tools.get_hr_operations_overview).toBeDefined()
+    expect(tools.get_employee_directory_lookup).toBeDefined()
+    expect(tools.get_org_upscaling_audit_summary).toBeDefined()
+    expect(tools.get_org_payroll_summary).toBeDefined()
+    expect(tools.get_team_projects_and_tasks_overview).toBeDefined()
+    expect(tools.get_time_tracking_today_overview).toBeDefined()
+    expect(tools.get_accounting_summary).toBeDefined()
+  })
+
+  it('binds get_my_attendance_summary strictly to the signed-in user.id', async () => {
+    mockGetEmployeeAttendance.mockResolvedValue([
+      { date: '2026-12-01', status: 'Present', workedHours: 8, extraHours: 0, compOffMinutes: 0 },
+      { date: '2026-12-02', status: 'WFH', workedHours: 8.5, extraHours: 0.5, compOffMinutes: 30 },
+    ])
+
+    const tools = createErpTools(employeeUser)
+    const result = await tools.get_my_attendance_summary.execute!(
+      { year: 2026, month: 12 },
+      { toolCallId: 'tc-1', messages: [] }
+    )
+
+    expect(mockGetEmployeeAttendance).toHaveBeenCalledTimes(1)
+    expect(mockGetEmployeeAttendance).toHaveBeenCalledWith('emp-user-123', 12, 2026)
+    expect(result).toMatchObject({
+      year: 2026,
+      month: 12,
+      present: 1,
+      wfh: 1,
+      totalWorkedHours: 16.5,
+      totalExtraHours: 0.5,
+    })
+  })
+
+  it('returns compact payroll summary and handles failed action results gracefully', async () => {
+    mockGetMyMonthlyPayrollAction.mockResolvedValueOnce({
+      success: true,
+      isFinalized: true,
+      data: {
+        salary: 600000,
+        grossPay: 50000,
+        totalDeductions: 2000,
+        netPayable: 48000,
+        standardHours: 208,
+        actualWorkedHours: 210,
+        compOffMinutesEarned: 120,
+        daysFullDay: 26,
+        daysHalfDay: 0,
+        daysAbsent: 0,
+        dailyStandardHours: 8,
+      },
+      employee: {
+        employment_type: 'Full Time',
+      },
+    })
+
+    const tools = createErpTools(employeeUser)
+    const okResult = await tools.get_my_payroll_summary.execute!(
+      { year: 2026, month: 12 },
+      { toolCallId: 'tc-2', messages: [] }
+    )
+
+    expect(mockGetMyMonthlyPayrollAction).toHaveBeenCalledWith(2026, 12)
+    expect(okResult).toMatchObject({
+      isFinalized: true,
+      netPayable: 48000,
+      employmentType: 'Full Time',
+      dailyStandardHours: 8,
+    })
+
+    mockGetMyMonthlyPayrollAction.mockResolvedValueOnce({
+      success: false,
+      error: 'Payroll not found',
+    })
+
+    const errResult = await tools.get_my_payroll_summary.execute!(
+      { year: 2026, month: 11 },
+      { toolCallId: 'tc-3', messages: [] }
+    )
+    expect(errResult).toEqual({ error: 'Payroll not found' })
+  })
+
+  it('catches unexpected errors in tool execution and returns { error } instead of throwing', async () => {
+    mockGetMyTasks.mockRejectedValueOnce(new Error('Supabase timeout'))
+
+    const tools = createErpTools(employeeUser)
+    const result = await tools.get_my_tasks.execute!(
+      {},
+      { toolCallId: 'tc-4', messages: [] }
+    )
+
+    expect(result).toEqual({ error: 'Supabase timeout' })
+  })
+
+  it('enriches Admin/HR tools with real employee details without exposing screenshots', async () => {
+    mockGetTimeTrackingDashboardData.mockResolvedValueOnce({
+      success: true,
+      date: '2026-12-10',
+      overview: { totalEmployees: 2, currentlyWorking: 1 },
+      employees: [
+        {
+          id: 'prof-2',
+          employee_id: 'TSP009',
+          name: 'Omkar Sawant',
+          department: 'Content',
+          designation: 'Editor',
+          status: 'Working',
+          clockInTime: '09:30 AM',
+          clockOutTime: '-',
+          workedHours: '4h 15m',
+          activeHours: '3h 50m',
+          workedMinutes: 255,
+          activeMinutes: 230,
+          applications: [{ name: 'Premiere Pro' }],
+          screenshots: [{ id: 'ss-1', url: 'https://secret-screenshot' }],
+        },
+      ],
+    })
+
+    mockGetPendingEODs.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'eod-1',
+          report_date: '2026-12-10',
+          employee_id: 'prof-1',
+          office_hours: 8,
+          status: 'Pending',
+          profiles: { first_name: 'Asha', last_name: 'Rao', employee_id: 'TSP001', department: 'Development' },
+        },
+      ],
+    })
+    mockGetAllEODs.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'eod-1', employee_id: 'prof-1', profiles: { employee_id: 'TSP001' } }],
+    })
+    mockGetCompOffOverview.mockResolvedValueOnce({ summary: { totalEmployeesWithBalance: 1 } })
+
+    mockGetMonthlyPayrollAction.mockResolvedValueOnce({
+      success: true,
+      isFinalized: false,
+      data: [
+        {
+          name: 'Asha Rao',
+          employeeIdNumber: 'TSP001',
+          department: 'Development',
+          employmentType: 'Full Time',
+          salary: 600000,
+          grossPay: 50000,
+          totalDeductions: 1000,
+          netPayable: 49000,
+          daysAbsent: 0,
+          daysHalfDay: 0,
+        },
+        {
+          name: 'Omkar Sawant',
+          employeeIdNumber: 'TSP009',
+          department: 'Content',
+          employmentType: 'Full Time',
+          salary: 480000,
+          grossPay: 40000,
+          totalDeductions: 500,
+          netPayable: 39500,
+          daysAbsent: 1,
+          daysHalfDay: 0,
+        },
+      ],
+    })
+
+    mockGetOrganizationUpscalingAuditAction.mockResolvedValueOnce({
+      success: true,
+      data: {
+        summary: { totalPlansSubmitted: 1, missingThisMonthCount: 1 },
+        missingEmployees: [
+          { employee_name: 'Omkar Sawant', employee_code: 'TSP009', department: 'Content', designation: 'Editor' },
+        ],
+        items: [
+          {
+            employee_name: 'Asha Rao',
+            employee_code: 'TSP001',
+            department: 'Development',
+            title: 'Next.js 16 Patterns',
+            category: 'Frontend',
+            status: 'In Progress',
+            progress_percent: 60,
+            admin_audit_status: 'Pending',
+          },
+        ],
+      },
+    })
+
+    const adminTools = createErpTools(adminUser)
+
+    const ttRes: any = await adminTools.get_time_tracking_today_overview.execute!(
+      { date: '2026-12-10' },
+      { toolCallId: 'tc-tt', messages: [] }
+    )
+    expect(ttRes.employees[0]).toMatchObject({
+      name: 'Omkar Sawant',
+      status: 'Working',
+      currentApp: 'Premiere Pro',
+      efficiency: 90,
+    })
+    expect(ttRes.employees[0].screenshots).toBeUndefined()
+
+    const hrRes: any = await adminTools.get_hr_operations_overview.execute!(
+      {},
+      { toolCallId: 'tc-hr', messages: [] }
+    )
+    expect(hrRes.pendingEodsSample[0].name).toBe('Asha Rao')
+    expect(hrRes.pendingLeavesSample[0].name).toBe('Asha Rao')
+    expect(hrRes.unsubmittedTodayEodEmployees).toEqual([
+      { name: 'Omkar Sawant', employee_id_number: 'TSP009', department: 'Content' },
+    ])
+
+    const payRes: any = await adminTools.get_org_payroll_summary.execute!(
+      { year: 2026, month: 12, employeeSearch: 'Omkar' },
+      { toolCallId: 'tc-pay', messages: [] }
+    )
+    expect(payRes.employees).toHaveLength(1)
+    expect(payRes.employees[0]).toMatchObject({
+      name: 'Omkar Sawant',
+      monthlyBaseSalary: 480000,
+      annualCtcEstimate: 5760000,
+      grossPay: 40000,
+      netPayable: 39500,
+      dailyStandardHours: 8,
+      hasMissingSalary: false,
+      daysAbsent: 1,
+    })
+
+    const upRes: any = await adminTools.get_org_upscaling_audit_summary.execute!(
+      { year: 2026, month: 12 },
+      { toolCallId: 'tc-up', messages: [] }
+    )
+    expect(upRes.missingPlanEmployees).toEqual([
+      { name: 'Omkar Sawant', employeeCode: 'TSP009', department: 'Content', designation: 'Editor' },
+    ])
+    expect(upRes.employeeTopicsSample[0]).toMatchObject({
+      employeeName: 'Asha Rao',
+      title: 'Next.js 16 Patterns',
+      auditStatus: 'Pending',
+    })
+  })
+
+  it('supports parameterized date/employee queries for HR/Admin while excluding them from Employee', async () => {
+    const empTools = createErpTools(employeeUser)
+    expect(empTools.query_leave_and_wfh_requests).toBeUndefined()
+    expect(empTools.query_eod_reports_by_date_or_employee).toBeUndefined()
+    expect(empTools.get_employee_attendance_by_person).toBeUndefined()
+    expect(empTools.get_employee_compoff_details_by_person).toBeUndefined()
+
+    const hrTools = createErpTools(hrUser)
+    const leavesRes: any = await hrTools.query_leave_and_wfh_requests.execute!(
+      { date: '2026-12-04' },
+      { toolCallId: 'tc-ql', messages: [] }
+    )
+
+    expect(leavesRes.totalMatched).toBe(2)
+    expect(leavesRes.requests.map((r: any) => r.status).sort()).toEqual(['Approved', 'Rejected'])
+    expect(leavesRes.requests.map((r: any) => r.employeeName).sort()).toEqual([
+      'Asha Rao',
+      'Omkar Sawant',
+    ])
+
+    mockGetAllEODs.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'eod-dec4',
+          employee_id: 'prof-2',
+          report_date: '2026-12-04',
+          office_hours: 8.5,
+          status: 'Approved',
+          location: 'Office',
+          tasks_accomplished: 'Edited launch video',
+          profiles: { first_name: 'Omkar', last_name: 'Sawant', employee_id: 'TSP009', department: 'Content' },
+        },
+      ],
+    })
+    const eodsRes: any = await hrTools.query_eod_reports_by_date_or_employee.execute!(
+      { date: '2026-12-04' },
+      { toolCallId: 'tc-qe', messages: [] }
+    )
+    expect(eodsRes.totalMatched).toBe(1)
+    expect(eodsRes.reports[0]).toMatchObject({
+      employeeName: 'Omkar Sawant',
+      report_date: '2026-12-04',
+      status: 'Approved',
+    })
+
+    mockGetEmployeeAttendance.mockResolvedValueOnce([
+      { date: '2026-12-04', status: 'Present', workedHours: 8.5, extraHours: 0.5, compOffMinutes: 30 },
+    ])
+    const attRes: any = await hrTools.get_employee_attendance_by_person.execute!(
+      { employeeSearch: 'Omkar', year: 2026, month: 12 },
+      { toolCallId: 'tc-att', messages: [] }
+    )
+    expect(attRes.employee.name).toBe('Omkar Sawant')
+    expect(attRes.summary.present).toBe(1)
+
+    const coRes: any = await hrTools.get_employee_compoff_details_by_person.execute!(
+      { employeeSearch: 'Omkar' },
+      { toolCallId: 'tc-co', messages: [] }
+    )
+    expect(coRes.employee.name).toBe('Omkar Sawant')
+    expect(coRes.earnedHours).toBe(12)
+    expect(coRes.usedHours).toBe(4)
+    expect(coRes.availableHours).toBe(8)
+    expect(coRes.availableDays).toBe(1)
+  })
+})

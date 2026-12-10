@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -192,52 +192,63 @@ export function TaskFormModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [hasRestoredDraft, setHasRestoredDraft] = useState(false)
 
+  const initializedKeyRef = useRef<string | null>(null)
+
   // Initialize or restore draft when modal opens
   useEffect(() => {
-    if (isOpen) {
-      setIsReadOnly(initialReadOnly)
-      const draft = !initialReadOnly ? getDraft<TaskDraftData>(draftKey) : null
-      if (draft) {
-        setTitle(draft.title ?? (taskToEdit?.title || ''))
-        setDescription(draft.description ?? (taskToEdit?.description || ''))
-        setProjectId(draft.projectId ?? (taskToEdit?.project_id || defaultProjectId || ''))
-        setPriority(draft.priority ?? (taskToEdit?.priority || 'MEDIUM'))
-        setStatus(draft.status ?? (isEditing ? (taskToEdit?.status || 'TODO') : defaultStatus))
-        setStartDate(draft.startDate ?? (taskToEdit?.start_date || (isEditing ? '' : getTodayIST())))
-        setDueDate(draft.dueDate ?? (taskToEdit?.due_date || ''))
-        setEstimatedHours(draft.estimatedHours ?? (taskToEdit?.estimated_hours ? String(taskToEdit.estimated_hours) : ''))
-        setSelectedAssignees(draft.selectedAssignees ?? (taskToEdit?.assignees || []).map((a) => a.user_id))
-        setChecklist(draft.checklist ?? (taskToEdit?.checklist || []).map((c, i) => ({
-          id: c.id,
-          title: c.title,
-          is_completed: c.is_completed,
-          order_index: c.order_index ?? i,
-          due_date: c.due_date || null,
-        })))
-        setCurrentStep(draft.currentStep || 1)
-        setHasRestoredDraft(true)
-      } else {
-        setTitle(taskToEdit?.title || '')
-        setDescription(taskToEdit?.description || '')
-        setProjectId(taskToEdit?.project_id || defaultProjectId || '')
-        setPriority(taskToEdit?.priority || 'MEDIUM')
-        setStatus(isEditing ? (taskToEdit?.status || 'TODO') : defaultStatus)
-        setStartDate(taskToEdit?.start_date || (isEditing ? '' : getTodayIST()))
-        setDueDate(taskToEdit?.due_date || '')
-        setEstimatedHours(taskToEdit?.estimated_hours ? String(taskToEdit.estimated_hours) : '')
-        setSelectedAssignees((taskToEdit?.assignees || []).map((a) => a.user_id))
-        setChecklist((taskToEdit?.checklist || []).map((c, i) => ({
-          id: c.id,
-          title: c.title,
-          is_completed: c.is_completed,
-          order_index: c.order_index ?? i,
-          due_date: c.due_date || null,
-        })))
-        setCurrentStep(1)
-        setHasRestoredDraft(false)
-      }
-      setErrorMsg(null)
+    if (!isOpen) {
+      initializedKeyRef.current = null
+      return
     }
+
+    const openKey = taskToEdit?.id || '__new__'
+    if (initializedKeyRef.current === openKey) {
+      return
+    }
+    initializedKeyRef.current = openKey
+
+    setIsReadOnly(initialReadOnly)
+    const draft = !initialReadOnly ? getDraft<TaskDraftData>(draftKey) : null
+    if (draft) {
+      setTitle(draft.title ?? (taskToEdit?.title || ''))
+      setDescription(draft.description ?? (taskToEdit?.description || ''))
+      setProjectId(draft.projectId ?? (taskToEdit?.project_id || defaultProjectId || ''))
+      setPriority(draft.priority ?? (taskToEdit?.priority || 'MEDIUM'))
+      setStatus(draft.status ?? (isEditing ? (taskToEdit?.status || 'TODO') : defaultStatus))
+      setStartDate(draft.startDate ?? (taskToEdit?.start_date || (isEditing ? '' : getTodayIST())))
+      setDueDate(draft.dueDate ?? (taskToEdit?.due_date || ''))
+      setEstimatedHours(draft.estimatedHours ?? (taskToEdit?.estimated_hours ? String(taskToEdit.estimated_hours) : ''))
+      setSelectedAssignees(draft.selectedAssignees ?? (taskToEdit?.assignees || []).map((a) => a.user_id))
+      setChecklist(draft.checklist ?? (taskToEdit?.checklist || []).map((c, i) => ({
+        id: c.id,
+        title: c.title,
+        is_completed: c.is_completed,
+        order_index: c.order_index ?? i,
+        due_date: c.due_date || null,
+      })))
+      setCurrentStep(draft.currentStep || 1)
+      setHasRestoredDraft(true)
+    } else {
+      setTitle(taskToEdit?.title || '')
+      setDescription(taskToEdit?.description || '')
+      setProjectId(taskToEdit?.project_id || defaultProjectId || '')
+      setPriority(taskToEdit?.priority || 'MEDIUM')
+      setStatus(isEditing ? (taskToEdit?.status || 'TODO') : defaultStatus)
+      setStartDate(taskToEdit?.start_date || (isEditing ? '' : getTodayIST()))
+      setDueDate(taskToEdit?.due_date || '')
+      setEstimatedHours(taskToEdit?.estimated_hours ? String(taskToEdit.estimated_hours) : '')
+      setSelectedAssignees((taskToEdit?.assignees || []).map((a) => a.user_id))
+      setChecklist((taskToEdit?.checklist || []).map((c, i) => ({
+        id: c.id,
+        title: c.title,
+        is_completed: c.is_completed,
+        order_index: c.order_index ?? i,
+        due_date: c.due_date || null,
+      })))
+      setCurrentStep(1)
+      setHasRestoredDraft(false)
+    }
+    setErrorMsg(null)
   }, [isOpen, taskToEdit, defaultProjectId, defaultStatus, isEditing, draftKey, initialReadOnly])
 
   // Automatically save draft as user types/edits so accidental clicks outside preserve progress
@@ -367,11 +378,17 @@ export function TaskFormModal({
       try {
         const res = await toggleTaskChecklistItemAction(taskToEdit.id, id, !currentCompleted)
         if (res.success) {
+          const nextChecklist = checklist.map(c => c.id === id ? { ...c, is_completed: !currentCompleted } : c)
           const updated = {
             ...taskToEdit,
-            checklist: checklist.map(c => c.id === id ? { ...c, is_completed: !currentCompleted } : c)
+            checklist: nextChecklist,
+            checklist_completed: nextChecklist.filter(c => c.is_completed).length,
+            checklist_total: nextChecklist.length,
           }
           onSuccess(updated as unknown as Task)
+        } else {
+          toggleChecklistItem(id)
+          toast.error(res.error || 'Failed to update checklist item')
         }
       } catch {
         toggleChecklistItem(id)

@@ -1,0 +1,1374 @@
+import { tool, type ToolSet } from 'ai'
+import { z } from 'zod'
+import type { AuthUser } from '@/lib/auth'
+import { canAccessAccounting } from '@/config/rbac'
+import { isDashboardViewBlocked } from '@/config/dashboard'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { getISTDateString, getWorkPolicy } from '@/lib/utils/time'
+import { getMyTasks, getTasks } from '@/lib/actions/tasks'
+import { getMyProjects, getProjects } from '@/lib/actions/projects'
+import { getEmployeeAttendance } from '@/lib/actions/attendance'
+import { calculateAttendanceSummary } from '@/lib/utils/attendance-summary'
+import { getCompOffBalance, getCompOffOverview } from '@/lib/actions/compoff'
+import { resolveEmployeeOnboardingId } from '@/actions/leave.actions'
+import { getMyMonthlyPayrollAction, getMonthlyPayrollAction } from '@/lib/actions/payroll'
+import { getEODHistory, getEODStreak, getPendingEODs, getAllEODs } from '@/lib/actions/eod'
+import { getQuickTasksAction } from '@/lib/actions/quick-tasks'
+import { getMyUpscalingItemsAction, getOrganizationUpscalingAuditAction } from '@/lib/actions/upscaling'
+import { getDashboardAnnouncements } from '@/lib/actions/announcements'
+import { getHolidaysAction } from '@/actions/holiday.actions'
+import { getTimeTrackingDashboardData } from '@/lib/actions/time-tracking'
+import { getLedgerlyDashboardPayloadAction } from '@/lib/actions/ledgerly-accounting'
+import { getAccountingDashboardData } from '@/lib/actions/accounting'
+
+function getCurrentISTYearMonth(): { year: number; month: number; todayIST: string } {
+  const todayIST = getISTDateString()
+  const [y, m] = todayIST.split('-').map(Number)
+  return { year: y, month: m, todayIST }
+}
+
+function summarizeTask(t: any) {
+  return {
+    id: t.id,
+    title: t.title,
+    project_name: t.project_name || t.project?.name || null,
+    priority: t.priority || null,
+    status: t.status || null,
+    due_date: t.due_date || null,
+    estimated_hours: t.estimated_hours ?? null,
+  }
+}
+
+function toSafeError(err: unknown, fallback: string): { error: string } {
+  if (err instanceof Error && err.message) {
+    return { error: err.message }
+  }
+  return { error: fallback }
+}
+
+interface EmployeeDirectoryEntry {
+  name: string
+  employee_id_number: string | null
+  department: string | null
+  onboarding_id: string | null
+  profile_id: string | null
+  employment_type: string | null
+  role: string | null
+}
+
+async function resolveEmployeeDirectoryMaps(admin: any) {
+  const [onboardingsRes, profilesRes] = await Promise.all([
+    admin
+      .from('employee_onboarding')
+      .select('id, employee_id_number, first_name, last_name, department, role, employment_type, employment_status')
+      .neq('employment_status', 'Terminated')
+      .neq('employment_status', 'Inactive'),
+    admin
+      .from('profiles')
+      .select('id, employee_id, first_name, last_name, role, department'),
+  ])
+
+  const profiles = profilesRes?.data || []
+  const onboardings = onboardingsRes?.data || []
+
+  const profileById = new Map<string, any>()
+  const profileByCode = new Map<string, any>()
+  for (const p of profiles) {
+    profileById.set(String(p.id), p)
+    if (p.employee_id) profileByCode.set(String(p.employee_id), p)
+  }
+
+  const byAnyId = new Map<string, EmployeeDirectoryEntry>()
+  const employees: EmployeeDirectoryEntry[] = []
+
+  for (const o of onboardings) {
+    const prof =
+      (o.employee_id_number ? profileByCode.get(String(o.employee_id_number)) : null) ||
+      profileById.get(String(o.id))
+    const name =
+      `${o.first_name || prof?.first_name || ''} ${o.last_name || prof?.last_name || ''}`.trim() ||
+      o.employee_id_number ||
+      'Employee'
+
+    const entry: EmployeeDirectoryEntry = {
+      name,
+      employee_id_number: o.employee_id_number || prof?.employee_id || null,
+      department: o.department || prof?.department || null,
+      onboarding_id: o.id ? String(o.id) : null,
+      profile_id: prof?.id ? String(prof.id) : null,
+      employment_type: o.employment_type || 'Full Time',
+      role: o.role || prof?.role || null,
+    }
+
+    employees.push(entry)
+    if (entry.onboarding_id) byAnyId.set(entry.onboarding_id, entry)
+    if (entry.profile_id) byAnyId.set(entry.profile_id, entry)
+    if (entry.employee_id_number) byAnyId.set(entry.employee_id_number, entry)
+  }
+
+  for (const p of profiles) {
+    if (byAnyId.has(String(p.id))) continue
+    const name = `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.employee_id || 'Employee'
+    const entry: EmployeeDirectoryEntry = {
+      name,
+      employee_id_number: p.employee_id || null,
+      department: p.department || null,
+      onboarding_id: null,
+      profile_id: String(p.id),
+      employment_type: 'Full Time',
+      role: p.role || null,
+    }
+    byAnyId.set(String(p.id), entry)
+    if (entry.employee_id_number && !byAnyId.has(entry.employee_id_number)) {
+      byAnyId.set(entry.employee_id_number, entry)
+    }
+  }
+
+  const findMatchingEmployees = (search: string): EmployeeDirectoryEntry[] => {
+    const q = search.trim().toLowerCase()
+    if (!q) return employees
+    return employees.filter((e) =>
+      [e.name, e.employee_id_number, e.department]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    )
+  }
+
+  const getMatchedIdSet = (search: string): Set<string> => {
+    const ids = new Set<string>()
+    for (const e of findMatchingEmployees(search)) {
+      if (e.onboarding_id) ids.add(e.onboarding_id)
+      if (e.profile_id) ids.add(e.profile_id)
+      if (e.employee_id_number) ids.add(e.employee_id_number)
+    }
+    return ids
+  }
+
+  return { byAnyId, employees, onboardings, findMatchingEmployees, getMatchedIdSet }
+}
+
+/**
+ * Creates a strictly read-only, role-scoped AI SDK toolset bound to the signed-in user.
+ */
+export function createErpTools(user: AuthUser): ToolSet {
+  const isAdmin = user.role === 'Admin'
+  const isHrOrAdmin = user.role === 'Admin' || user.role === 'HR'
+  const isProjectManagerOrHod =
+    user.role === 'Admin' || user.role === 'Manager' || Boolean(user.is_hod)
+  const isAccountingAllowed =
+    canAccessAccounting(user) && !isDashboardViewBlocked(user, 'ACCOUNTING')
+
+  const tools: ToolSet = {
+    get_my_tasks: tool({
+      description:
+        'Get the current user’s assigned tasks grouped into overdue, today, upcoming, pending, and completed.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const res = await getMyTasks()
+          if (!res?.success || !res.data) {
+            return { error: res?.error || 'Failed to fetch tasks.' }
+          }
+          const d = res.data
+          return {
+            counts: {
+              overdue: d.overdueTasks?.length || 0,
+              today: d.todayTasks?.length || 0,
+              upcoming: d.upcomingTasks?.length || 0,
+              pending: d.pendingTasks?.length || 0,
+              completed: d.completedTasks?.length || 0,
+            },
+            overdueTasks: (d.overdueTasks || []).slice(0, 15).map(summarizeTask),
+            todayTasks: (d.todayTasks || []).slice(0, 15).map(summarizeTask),
+            upcomingTasks: (d.upcomingTasks || []).slice(0, 15).map(summarizeTask),
+            pendingTasks: (d.pendingTasks || []).slice(0, 15).map(summarizeTask),
+            completedTasks: (d.completedTasks || []).slice(0, 10).map(summarizeTask),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch tasks.')
+        }
+      },
+    }),
+
+    get_my_projects: tool({
+      description: 'Get the projects the current user is assigned to or owns.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const res = await getMyProjects()
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch projects.' }
+          }
+          const projects = (res.data || []).slice(0, 25).map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            status: p.status,
+            is_frozen: Boolean(p.is_frozen),
+            department: p.department || null,
+            progress: p.progress ?? p.completion_percentage ?? null,
+          }))
+          return { total: res.data?.length || 0, projects }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch projects.')
+        }
+      },
+    }),
+
+    get_my_attendance_summary: tool({
+      description:
+        'Get the current user’s attendance summary and recent daily statuses for a given month and year (defaults to current IST month).',
+      inputSchema: z.object({
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+      }),
+      execute: async ({ year, month }) => {
+        try {
+          const ist = getCurrentISTYearMonth()
+          const targetYear = year ?? ist.year
+          const targetMonth = month ?? ist.month
+
+          const records = await getEmployeeAttendance(user.id, targetMonth, targetYear)
+          const summary = calculateAttendanceSummary(records || [])
+          const recentDetails = (records || [])
+            .filter((r: any) => r.date <= ist.todayIST || r.status !== 'Not Marked')
+            .slice(-15)
+            .map((r: any) => ({
+              date: r.date,
+              status: r.status,
+              workedHours: r.workedHours,
+              extraHours: r.extraHours,
+            }))
+
+          return {
+            year: targetYear,
+            month: targetMonth,
+            present: summary.present,
+            halfDay: summary.halfDay,
+            leave: summary.leave,
+            wfh: summary.wfh,
+            absent: summary.absent,
+            holidayWork: summary.holidayWork,
+            pending: summary.pending,
+            totalWorkedHours: Number(summary.workedHours.toFixed(2)),
+            totalExtraHours: Number(summary.extraHours.toFixed(2)),
+            recentDetails,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch attendance summary.')
+        }
+      },
+    }),
+
+    get_my_compoff_and_leaves: tool({
+      description:
+        'Get the current user’s Comp-Off balance, work policy (6h Part Time vs 8h Full Time), and leave/WFH requests (supports optional date, startDate, endDate, year, month).',
+      inputSchema: z.object({
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+        date: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+      }),
+      execute: async ({ year, month, date, startDate, endDate }) => {
+        try {
+          const supabase = await createClient()
+          const onboardingId = await resolveEmployeeOnboardingId(user, supabase)
+          const targetEmpId = onboardingId || user.id
+
+          const [compOffHours, empRes, leavesRes] = await Promise.all([
+            getCompOffBalance(targetEmpId),
+            onboardingId
+              ? supabase
+                  .from('employee_onboarding')
+                  .select('employment_type')
+                  .eq('id', onboardingId)
+                  .maybeSingle()
+              : Promise.resolve({ data: null }),
+            supabase
+              .from('leave_requests')
+              .select('id, request_type, leave_type, start_date, end_date, status, is_half_day, is_paid, reason, created_at')
+              .in('employee_id', Array.from(new Set([onboardingId, user.id].filter(Boolean) as string[])))
+              .order('created_at', { ascending: false })
+              .limit(60),
+          ])
+
+          const employmentType = empRes?.data?.employment_type || 'Full Time'
+          const policy = getWorkPolicy(employmentType)
+
+          let leaveRequests = leavesRes?.data || []
+          if (date) {
+            leaveRequests = leaveRequests.filter(
+              (lr: any) => lr.start_date <= date && (lr.end_date || lr.start_date) >= date
+            )
+          } else if (startDate || endDate) {
+            const s = startDate || '0000-01-01'
+            const e = endDate || '9999-12-31'
+            leaveRequests = leaveRequests.filter(
+              (lr: any) => lr.start_date <= e && (lr.end_date || lr.start_date) >= s
+            )
+          } else if (year || month) {
+            leaveRequests = leaveRequests.filter((lr: any) => {
+              const dStr = String(lr.start_date || lr.created_at || '')
+              const parts = dStr.split('-')
+              const y = Number(parts[0])
+              const m = Number(parts[1])
+              if (year && y !== year) return false
+              if (month && m !== month) return false
+              return true
+            })
+          }
+
+          return {
+            compOffBalanceHours: compOffHours,
+            employmentType: policy.employmentType,
+            compOffDayHours: policy.compOffDayHours,
+            halfDaySupported: policy.halfDaySupported,
+            leaveRequests: leaveRequests.slice(0, 20).map((lr: any) => ({
+              id: lr.id,
+              request_type: lr.request_type,
+              leave_type: lr.leave_type,
+              start_date: lr.start_date,
+              end_date: lr.end_date,
+              status: lr.status,
+              is_half_day: Boolean(lr.is_half_day),
+              is_paid: lr.is_paid,
+              reason: lr.reason || null,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch Comp-Off and leave requests.')
+        }
+      },
+    }),
+
+    get_my_payroll_summary: tool({
+      description:
+        'Get the current user’s monthly payroll summary (salary, gross pay, deductions, net payable, worked hours, day counts).',
+      inputSchema: z.object({
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+      }),
+      execute: async ({ year, month }) => {
+        try {
+          const ist = getCurrentISTYearMonth()
+          const targetYear = year ?? ist.year
+          const targetMonth = month ?? ist.month
+
+          const res: any = await getMyMonthlyPayrollAction(targetYear, targetMonth)
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch payroll summary.' }
+          }
+          const p = res.data || {}
+          const emp = res.employee || {}
+          return {
+            year: targetYear,
+            month: targetMonth,
+            isFinalized: Boolean(res.isFinalized),
+            salary: p.salary ?? emp.annualPackage ?? null,
+            grossPay: p.grossPay ?? null,
+            totalDeductions: p.totalDeductions ?? null,
+            netPayable: p.netPayable ?? null,
+            standardHours: p.standardHours ?? null,
+            actualWorkedHours: p.actualWorkedHours ?? null,
+            compOffMinutesEarned: p.compOffMinutesEarned ?? 0,
+            daysFullDay: p.daysFullDay ?? 0,
+            daysHalfDay: p.daysHalfDay ?? 0,
+            daysAbsent: p.daysAbsent ?? 0,
+            employmentType: emp.employment_type || p.employmentType || 'Full Time',
+            dailyStandardHours: p.dailyStandardHours ?? getWorkPolicy(emp.employment_type).standardHours,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch payroll summary.')
+        }
+      },
+    }),
+
+    get_my_eod_status: tool({
+      description:
+        'Get the current user’s EOD submission status for today (IST) or a requested date/range, current EOD streak, and recent EOD logs.',
+      inputSchema: z.object({
+        date: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+      }),
+      execute: async ({ date, startDate, endDate }) => {
+        try {
+          const { todayIST } = getCurrentISTYearMonth()
+          const roleContext = user.role === 'HR' ? 'HR' : 'Employee'
+          const [historyRes, streakRes] = await Promise.all([
+            getEODHistory(user.id, roleContext),
+            getEODStreak(user.id, roleContext),
+          ])
+
+          if (!historyRes?.success) {
+            return { error: historyRes?.error || 'Failed to fetch EOD history.' }
+          }
+
+          const allLogs = Array.isArray(historyRes.data) ? historyRes.data : []
+          const todayLog = allLogs.find((l: any) => l.report_date === todayIST)
+
+          let filteredLogs = allLogs
+          if (date) {
+            filteredLogs = allLogs.filter((l: any) => l.report_date === date)
+          } else if (startDate || endDate) {
+            const s = startDate || '0000-01-01'
+            const e = endDate || '9999-12-31'
+            filteredLogs = allLogs.filter((l: any) => l.report_date >= s && l.report_date <= e)
+          }
+
+          const includeTasks = Boolean(date || startDate || endDate)
+
+          return {
+            todayIST,
+            todayStatus: todayLog ? todayLog.status || 'Submitted' : 'Not Submitted',
+            todayWorkedHours: todayLog?.office_hours ?? null,
+            streak: streakRes?.success ? streakRes.streak ?? 0 : 0,
+            recentLogs: filteredLogs.slice(0, 15).map((l: any) => ({
+              id: l.id,
+              report_date: l.report_date,
+              status: l.status,
+              office_hours: l.office_hours,
+              location: l.location || null,
+              ...(includeTasks && l.tasks_accomplished
+                ? { tasks_accomplished: String(l.tasks_accomplished).slice(0, 300) }
+                : {}),
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch EOD status.')
+        }
+      },
+    }),
+
+    get_my_quick_tasks_and_upscaling: tool({
+      description:
+        'Get the current user’s pending Quick Tasks and monthly Upscaling plan items, checklist completion, and planning window status.',
+      inputSchema: z.object({
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+      }),
+      execute: async ({ year, month }) => {
+        try {
+          const [quickRes, upscalingRes] = await Promise.all([
+            getQuickTasksAction({ status: 'Pending' }),
+            getMyUpscalingItemsAction(year, month),
+          ])
+
+          const myPendingQuickTasks = (quickRes?.success && Array.isArray(quickRes.data) ? quickRes.data : [])
+            .filter((qt: any) => qt.assigned_to === user.id)
+            .slice(0, 20)
+            .map((qt: any) => ({
+              id: qt.id,
+              title: qt.title,
+              priority: qt.priority || null,
+              due_date: qt.due_date || null,
+              status: qt.status,
+            }))
+
+          const upscalingItems =
+            upscalingRes?.success && upscalingRes.data?.items ? upscalingRes.data.items : []
+          const windowInfo =
+            upscalingRes?.success && upscalingRes.data?.window ? upscalingRes.data.window : null
+
+          let totalChecklist = 0
+          let completedChecklist = 0
+          const summarizedUpscaling = upscalingItems.slice(0, 20).map((item: any) => {
+            const checklist = Array.isArray(item.checklist) ? item.checklist : []
+            const doneCount = checklist.filter((c: any) => c.is_completed || c.completed).length
+            totalChecklist += checklist.length
+            completedChecklist += doneCount
+            return {
+              id: item.id,
+              title: item.title,
+              status: item.status,
+              progress: item.progress ?? null,
+              checklistCompleted: doneCount,
+              checklistTotal: checklist.length,
+            }
+          })
+
+          return {
+            pendingQuickTasksCount: myPendingQuickTasks.length,
+            pendingQuickTasks: myPendingQuickTasks,
+            upscalingWindowOpen: Boolean(windowInfo?.isFirstWeekOpen),
+            upscalingChecklistSummary: {
+              completed: completedChecklist,
+              total: totalChecklist,
+            },
+            upscalingItems: summarizedUpscaling,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch Quick Tasks and Upscaling items.')
+        }
+      },
+    }),
+
+    get_announcements_and_holidays: tool({
+      description:
+        'Get recent company announcements and upcoming company holidays (IST).',
+      inputSchema: z.object({
+        upcomingOnly: z.boolean().optional(),
+      }),
+      execute: async ({ upcomingOnly = true }) => {
+        try {
+          const { todayIST } = getCurrentISTYearMonth()
+          const [annRes, holRes] = await Promise.all([
+            getDashboardAnnouncements(),
+            getHolidaysAction(),
+          ])
+
+          const announcements = (annRes?.announcements || []).slice(0, 10).map((a: any) => ({
+            id: a.id,
+            title: a.title,
+            priority: a.priority || null,
+            pinned: Boolean(a.pinned),
+            published_at: a.published_at || a.created_at || null,
+          }))
+
+          let holidays = holRes?.success && Array.isArray(holRes.data) ? holRes.data : []
+          if (upcomingOnly) {
+            holidays = holidays.filter((h: any) => h.date >= todayIST)
+          }
+
+          return {
+            todayIST,
+            unreadAnnouncementsCount: annRes?.unreadCount ?? 0,
+            announcements,
+            holidays: holidays.slice(0, 15).map((h: any) => ({
+              date: h.date,
+              name: h.name,
+              holiday_type: h.holiday_type || 'PAID',
+              is_optional: Boolean(h.is_optional),
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch announcements and holidays.')
+        }
+      },
+    }),
+  }
+
+  if (isHrOrAdmin) {
+    tools.get_hr_operations_overview = tool({
+      description:
+        'HR/Admin only: Get pending EODs, pending leave requests, employees who have not submitted today’s EOD, and Comp-Off overview summary.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const { todayIST } = getCurrentISTYearMonth()
+          const admin = await createAdminClient()
+
+          const [pendingEodsRes, todayEodsRes, pendingLeavesRes, compOffRes, dir] =
+            await Promise.all([
+              getPendingEODs(),
+              getAllEODs({ startDate: todayIST, endDate: todayIST, limit: 200 }),
+              admin
+                .from('leave_requests')
+                .select('id, employee_id, request_type, leave_type, start_date, end_date, status')
+                .eq('status', 'Pending')
+                .order('created_at', { ascending: false })
+                .limit(20),
+              getCompOffOverview().catch(() => null),
+              resolveEmployeeDirectoryMaps(admin),
+            ])
+
+          const pendingEods = pendingEodsRes?.success && Array.isArray(pendingEodsRes.data)
+            ? pendingEodsRes.data
+            : []
+          const todayEods = todayEodsRes?.success && Array.isArray(todayEodsRes.data)
+            ? todayEodsRes.data
+            : []
+          const pendingLeaves = pendingLeavesRes?.data || []
+
+          const submittedIds = new Set<string>()
+          for (const e of todayEods as any[]) {
+            if (e.employee_id) submittedIds.add(String(e.employee_id))
+            const profObj = Array.isArray(e.profiles) ? e.profiles[0] : e.profiles
+            const empCode = profObj?.employee_id
+            if (empCode) submittedIds.add(String(empCode))
+          }
+
+          const unsubmittedTodayEodEmployees = dir.employees
+            .filter((emp) => {
+              const roleLower = String(emp.role || '').trim().toLowerCase()
+              if (roleLower === 'admin' || roleLower === 'super admin' || roleLower === 'super_admin') {
+                return false
+              }
+              if (emp.onboarding_id && submittedIds.has(emp.onboarding_id)) return false
+              if (emp.profile_id && submittedIds.has(emp.profile_id)) return false
+              if (emp.employee_id_number && submittedIds.has(emp.employee_id_number)) return false
+              return true
+            })
+            .slice(0, 50)
+            .map((emp) => ({
+              name: emp.name,
+              employee_id_number: emp.employee_id_number,
+              department: emp.department,
+            }))
+
+          return {
+            todayIST,
+            pendingEodsCount: pendingEods.length,
+            pendingEodsSample: pendingEods.slice(0, 15).map((e: any) => {
+              const meta = dir.byAnyId.get(String(e.employee_id))
+              const profObj = Array.isArray(e.profiles) ? e.profiles[0] : e.profiles
+              const profName = profObj
+                ? `${profObj.first_name || ''} ${profObj.last_name || ''}`.trim()
+                : ''
+              return {
+                id: e.id,
+                report_date: e.report_date,
+                employee_id: e.employee_id,
+                name: profName || meta?.name || null,
+                employee_id_number: profObj?.employee_id || meta?.employee_id_number || null,
+                department: profObj?.department || meta?.department || null,
+                office_hours: e.office_hours,
+                status: e.status,
+              }
+            }),
+            todayEodsCount: todayEods.length,
+            unsubmittedTodayEodCount: unsubmittedTodayEodEmployees.length,
+            unsubmittedTodayEodEmployees,
+            pendingLeavesCount: pendingLeaves.length,
+            pendingLeavesSample: pendingLeaves.slice(0, 15).map((l: any) => {
+              const meta = dir.byAnyId.get(String(l.employee_id))
+              return {
+                ...l,
+                name: meta?.name || null,
+                employee_id_number: meta?.employee_id_number || null,
+                department: meta?.department || null,
+              }
+            }),
+            compOffSummary: compOffRes?.summary || null,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch HR operations overview.')
+        }
+      },
+    })
+
+    tools.query_leave_and_wfh_requests = tool({
+      description:
+        'HR/Admin only: Query Leave and WFH requests by date (YYYY-MM-DD), date range, status (All/Pending/Approved/Rejected/Cancelled), requestType (All/LEAVE/WFH), or employeeSearch.',
+      inputSchema: z.object({
+        date: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        status: z.enum(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled']).optional(),
+        requestType: z.enum(['All', 'LEAVE', 'WFH']).optional(),
+        employeeSearch: z.string().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+      execute: async ({
+        date,
+        startDate,
+        endDate,
+        status = 'All',
+        requestType = 'All',
+        employeeSearch,
+        limit = 50,
+      }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const ist = getCurrentISTYearMonth()
+          const monthStart = `${ist.year}-${String(ist.month).padStart(2, '0')}-01`
+          const lastDay = new Date(ist.year, ist.month, 0).getDate()
+          const monthEnd = `${ist.year}-${String(ist.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+
+          const rangeStart = date || startDate || monthStart
+          const rangeEnd = date || endDate || (startDate ? '9999-12-31' : monthEnd)
+
+          const admin = await createAdminClient()
+          const [leavesRes, dir] = await Promise.all([
+            admin
+              .from('leave_requests')
+              .select(
+                'id, employee_id, request_type, leave_type, start_date, end_date, is_half_day, status, reason, created_at'
+              )
+              .lte('start_date', rangeEnd)
+              .gte('end_date', rangeStart)
+              .order('start_date', { ascending: false })
+              .limit(200),
+            resolveEmployeeDirectoryMaps(admin),
+          ])
+
+          if (leavesRes.error) {
+            return { error: leavesRes.error.message }
+          }
+
+          let rows = leavesRes.data || []
+
+          if (status !== 'All') {
+            const target = status.toLowerCase()
+            rows = rows.filter((r: any) => String(r.status || '').toLowerCase().includes(target))
+          }
+
+          if (requestType !== 'All') {
+            rows = rows.filter(
+              (r: any) => String(r.request_type || 'LEAVE').toUpperCase() === requestType
+            )
+          }
+
+          if (employeeSearch && employeeSearch.trim()) {
+            const matchedIds = dir.getMatchedIdSet(employeeSearch)
+            rows = rows.filter((r: any) => matchedIds.has(String(r.employee_id)))
+          }
+
+          const capped = rows.slice(0, limit).map((r: any) => {
+            const meta = dir.byAnyId.get(String(r.employee_id))
+            return {
+              id: r.id,
+              employeeName: meta?.name || null,
+              employeeIdNumber: meta?.employee_id_number || null,
+              department: meta?.department || null,
+              request_type: r.request_type,
+              leave_type: r.leave_type,
+              start_date: r.start_date,
+              end_date: r.end_date,
+              is_half_day: Boolean(r.is_half_day),
+              status: r.status,
+              reason: r.reason || null,
+              created_at: r.created_at,
+            }
+          })
+
+          return {
+            rangeStart,
+            rangeEnd,
+            statusFilter: status,
+            requestTypeFilter: requestType,
+            totalMatched: rows.length,
+            requests: capped,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to query leave and WFH requests.')
+        }
+      },
+    })
+
+    tools.query_eod_reports_by_date_or_employee = tool({
+      description:
+        'HR/Admin only: Query EOD reports by date (YYYY-MM-DD), date range, status (All/Pending/Approved/Rejected), or employeeSearch.',
+      inputSchema: z.object({
+        date: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+        status: z.enum(['All', 'Pending', 'Approved', 'Rejected']).optional(),
+        employeeSearch: z.string().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+      execute: async ({
+        date,
+        startDate,
+        endDate,
+        status = 'All',
+        employeeSearch,
+        limit = 50,
+      }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const { todayIST } = getCurrentISTYearMonth()
+          const effectiveStart = date || startDate || todayIST
+          const effectiveEnd = date || endDate || (startDate ? undefined : todayIST)
+
+          const admin = await createAdminClient()
+          const [eodsRes, dir] = await Promise.all([
+            getAllEODs({ startDate: effectiveStart, endDate: effectiveEnd, limit: 200 }),
+            resolveEmployeeDirectoryMaps(admin),
+          ])
+
+          if (!eodsRes?.success) {
+            return { error: eodsRes?.error || 'Failed to query EOD reports.' }
+          }
+
+          let rows = Array.isArray(eodsRes.data) ? eodsRes.data : []
+
+          if (status !== 'All') {
+            rows = rows.filter((r: any) => String(r.status || '') === status)
+          }
+
+          if (employeeSearch && employeeSearch.trim()) {
+            const q = employeeSearch.trim().toLowerCase()
+            const matchedIds = dir.getMatchedIdSet(employeeSearch)
+            rows = rows.filter((r: any) => {
+              if (matchedIds.has(String(r.employee_id))) return true
+              const profObj = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles
+              const meta = dir.byAnyId.get(String(r.employee_id))
+              const name = `${profObj?.first_name || ''} ${profObj?.last_name || ''}`.trim() || meta?.name || ''
+              const code = profObj?.employee_id || meta?.employee_id_number || ''
+              const dept = profObj?.department || meta?.department || ''
+              return [name, code, dept].some((v) => String(v).toLowerCase().includes(q))
+            })
+          }
+
+          const reports = rows.slice(0, limit).map((r: any) => {
+            const profObj = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles
+            const meta = dir.byAnyId.get(String(r.employee_id))
+            const profName = profObj
+              ? `${profObj.first_name || ''} ${profObj.last_name || ''}`.trim()
+              : ''
+            return {
+              employeeName: profName || meta?.name || null,
+              employeeIdNumber: profObj?.employee_id || meta?.employee_id_number || null,
+              department: profObj?.department || meta?.department || null,
+              report_date: r.report_date,
+              office_hours: r.office_hours,
+              status: r.status,
+              location: r.location || null,
+              tasks_accomplished: r.tasks_accomplished
+                ? String(r.tasks_accomplished).slice(0, 300)
+                : null,
+            }
+          })
+
+          return {
+            startDate: effectiveStart,
+            endDate: effectiveEnd || effectiveStart,
+            totalMatched: rows.length,
+            reports,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to query EOD reports.')
+        }
+      },
+    })
+
+    tools.get_employee_attendance_by_person = tool({
+      description:
+        'HR/Admin only: Get monthly attendance summary and non-trivial day records (Present, Leave, WFH, Half Day, Absent, Holiday Work) for a specific employee.',
+      inputSchema: z.object({
+        employeeSearch: z.string().min(1),
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+      }),
+      execute: async ({ employeeSearch, year, month }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const ist = getCurrentISTYearMonth()
+          const targetYear = year ?? ist.year
+          const targetMonth = month ?? ist.month
+
+          const admin = await createAdminClient()
+          const dir = await resolveEmployeeDirectoryMaps(admin)
+          const matches = dir.findMatchingEmployees(employeeSearch)
+
+          if (matches.length === 0) {
+            return { error: `No active employee found matching "${employeeSearch}".` }
+          }
+
+          const emp = matches[0]
+          const lookupId = emp.profile_id || emp.onboarding_id
+          if (!lookupId) {
+            return { error: `Employee "${emp.name}" does not have an attendance profile ID.` }
+          }
+
+          const records = await getEmployeeAttendance(lookupId, targetMonth, targetYear)
+          const summary = calculateAttendanceSummary(records || [])
+          const dayRecords = (records || [])
+            .filter((r: any) => r.status !== 'Not Marked' || Number(r.workedHours || 0) > 0)
+            .slice(0, 35)
+            .map((r: any) => ({
+              date: r.date,
+              status: r.status,
+              workedHours: r.workedHours,
+              extraHours: r.extraHours,
+            }))
+
+          return {
+            employee: {
+              name: emp.name,
+              employeeIdNumber: emp.employee_id_number,
+              department: emp.department,
+            },
+            year: targetYear,
+            month: targetMonth,
+            summary: {
+              present: summary.present,
+              halfDay: summary.halfDay,
+              leave: summary.leave,
+              wfh: summary.wfh,
+              absent: summary.absent,
+              holidayWork: summary.holidayWork,
+              pending: summary.pending,
+              totalWorkedHours: Number(summary.workedHours.toFixed(2)),
+              totalExtraHours: Number(summary.extraHours.toFixed(2)),
+            },
+            dayRecords,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch employee attendance.')
+        }
+      },
+    })
+
+    tools.get_employee_compoff_details_by_person = tool({
+      description:
+        'HR/Admin only: Get earned, used, and available Comp-Off balance (hours & days) and recent ledger entries for a specific employee.',
+      inputSchema: z.object({
+        employeeSearch: z.string().min(1),
+      }),
+      execute: async ({ employeeSearch }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const admin = await createAdminClient()
+          const dir = await resolveEmployeeDirectoryMaps(admin)
+          const matches = dir.findMatchingEmployees(employeeSearch)
+
+          if (matches.length === 0) {
+            return { error: `No active employee found matching "${employeeSearch}".` }
+          }
+
+          const emp = matches[0]
+          const candidateIds = Array.from(
+            new Set([emp.onboarding_id, emp.profile_id, emp.employee_id_number].filter(Boolean) as string[])
+          )
+
+          const { data: ledgerRows, error } = await admin
+            .from('comp_off_ledger')
+            .select('id, employee_id, transaction_type, hours, description, created_at')
+            .in('employee_id', candidateIds)
+            .order('created_at', { ascending: false })
+            .limit(100)
+
+          if (error) {
+            return { error: error.message }
+          }
+
+          let earnedHours = 0
+          let debitHours = 0
+          let reversalHours = 0
+          for (const row of ledgerRows || []) {
+            const h = Number(row.hours) || 0
+            if (row.transaction_type === 'CREDIT') earnedHours += h
+            else if (row.transaction_type === 'DEBIT') debitHours += h
+            else if (row.transaction_type === 'REVERSAL') reversalHours += h
+          }
+
+          const usedHours = Math.round(Math.max(0, debitHours - reversalHours) * 100) / 100
+          const earned = Math.round(earnedHours * 100) / 100
+          const availableHours = Math.round(Math.max(0, earned - usedHours) * 100) / 100
+          const policy = getWorkPolicy(emp.employment_type)
+          const availableDays = Math.floor(availableHours / policy.compOffDayHours)
+
+          return {
+            employee: {
+              name: emp.name,
+              employeeIdNumber: emp.employee_id_number,
+              department: emp.department,
+              employmentType: policy.employmentType,
+              compOffDayHours: policy.compOffDayHours,
+            },
+            earnedHours: earned,
+            usedHours,
+            availableHours,
+            availableDays,
+            recentLedger: (ledgerRows || []).slice(0, 15).map((r: any) => ({
+              transaction_type: r.transaction_type,
+              hours: r.hours,
+              description: r.description || null,
+              created_at: r.created_at,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch employee Comp-Off details.')
+        }
+      },
+    })
+
+    tools.get_employee_directory_lookup = tool({
+      description:
+        'HR/Admin only: Search active employees by name, employee ID, or department (never returns passwords, tokens, or photos).',
+      inputSchema: z.object({
+        search: z.string().optional(),
+        department: z.string().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+      execute: async ({ search, department, limit = 20 }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const admin = await createAdminClient()
+          let query = admin
+            .from('employee_onboarding')
+            .select(
+              'id, employee_id_number, first_name, last_name, email, department, designation, division, role, employment_type, employment_status, joining_date, is_hod'
+            )
+            .neq('employment_status', 'Terminated')
+            .neq('employment_status', 'Inactive')
+            .order('first_name', { ascending: true })
+            .limit(100)
+
+          if (department) {
+            query = query.ilike('department', `%${department.trim()}%`)
+          }
+
+          const { data, error } = await query
+          if (error) {
+            return { error: error.message }
+          }
+
+          let rows = data || []
+          if (search && search.trim()) {
+            const q = search.trim().toLowerCase()
+            rows = rows.filter((r: any) => {
+              const name = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase()
+              return (
+                name.includes(q) ||
+                String(r.employee_id_number || '').toLowerCase().includes(q) ||
+                String(r.department || '').toLowerCase().includes(q) ||
+                String(r.email || '').toLowerCase().includes(q)
+              )
+            })
+          }
+
+          return {
+            totalMatched: rows.length,
+            employees: rows.slice(0, limit).map((r: any) => ({
+              id: r.id,
+              employee_id_number: r.employee_id_number,
+              name: `${r.first_name || ''} ${r.last_name || ''}`.trim(),
+              email: r.email,
+              department: r.department,
+              designation: r.designation,
+              role: r.role,
+              employment_type: r.employment_type,
+              is_hod: Boolean(r.is_hod),
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to search employee directory.')
+        }
+      },
+    })
+
+    tools.get_org_upscaling_audit_summary = tool({
+      description:
+        'HR/Admin only: Get organization-wide Upscaling audit summary, employees missing monthly plans, and submitted topic statuses.',
+      inputSchema: z.object({
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+        search: z.string().optional(),
+      }),
+      execute: async ({ year, month, search }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const res: any = await getOrganizationUpscalingAuditAction({ year, month, search })
+          if (!res?.success || !res.data) {
+            return { error: res?.error || 'Failed to fetch upscaling audit summary.' }
+          }
+          const items = Array.isArray(res.data.items) ? res.data.items : []
+          const missingEmployees = Array.isArray(res.data.missingEmployees)
+            ? res.data.missingEmployees
+            : []
+
+          return {
+            summary: res.data.summary || null,
+            missingPlanEmployees: missingEmployees.slice(0, 50).map((m: any) => ({
+              name: m.employee_name || m.name || 'Employee',
+              employeeCode: m.employee_code || null,
+              department: m.department || null,
+              designation: m.designation || null,
+            })),
+            employeeTopicsSample: items.slice(0, 40).map((item: any) => ({
+              employeeName: item.employee_name || null,
+              employeeCode: item.employee_code || null,
+              department: item.department || null,
+              title: item.title,
+              category: item.category || null,
+              status: item.status,
+              progressPercent: item.progress_percent ?? 0,
+              auditStatus:
+                user.role === 'Admin' ? item.admin_audit_status : item.hr_audit_status,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch upscaling audit summary.')
+        }
+      },
+    })
+
+    tools.get_org_payroll_summary = tool({
+      description:
+        'HR/Admin only: Get organization-wide monthly payroll summary and per-employee payroll rows (supports optional employeeSearch filter).',
+      inputSchema: z.object({
+        year: z.number().int().min(2020).max(2100).optional(),
+        month: z.number().int().min(1).max(12).optional(),
+        employeeSearch: z.string().optional(),
+      }),
+      execute: async ({ year, month, employeeSearch }) => {
+        if (user.role !== 'Admin' && user.role !== 'HR') {
+          return { error: 'Unauthorized: HR or Admin access required.' }
+        }
+        try {
+          const ist = getCurrentISTYearMonth()
+          const targetYear = year ?? ist.year
+          const targetMonth = month ?? ist.month
+
+          const res: any = await getMonthlyPayrollAction(targetYear, targetMonth)
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch organization payroll summary.' }
+          }
+          const allRows = Array.isArray(res.data) ? res.data : []
+          const totalGross = allRows.reduce((s: number, r: any) => s + Number(r.grossPay || 0), 0)
+          const totalDeductions = allRows.reduce((s: number, r: any) => s + Number(r.totalDeductions || 0), 0)
+          const totalNet = allRows.reduce((s: number, r: any) => s + Number(r.netPayable || 0), 0)
+          const missingSalary = allRows
+            .filter((r: any) => !r.salary && !r.grossPay)
+            .slice(0, 10)
+            .map((r: any) => r.name || r.employeeName || r.employeeId)
+
+          let filteredRows = allRows
+          if (employeeSearch && employeeSearch.trim()) {
+            const q = employeeSearch.trim().toLowerCase()
+            filteredRows = allRows.filter((r: any) =>
+              [r.name, r.employeeName, r.employeeIdNumber, r.department]
+                .filter(Boolean)
+                .some((v) => String(v).toLowerCase().includes(q))
+            )
+          }
+
+          let mappedEmployees = filteredRows.slice(0, 50).map((r: any) => {
+            const monthlyBaseSalary = Number(r.salary || 0)
+            return {
+              name: r.name || r.employeeName || 'Employee',
+              employeeIdNumber: r.employeeIdNumber || null,
+              department: r.department || null,
+              employmentType: r.employmentType || 'Full Time',
+              dailyStandardHours: r.dailyStandardHours ?? (r.employmentType === 'Part Time' ? 6 : 8),
+              monthlyBaseSalary,
+              annualCtcEstimate: Math.round(monthlyBaseSalary * 12),
+              grossPay: Number(r.grossPay || 0),
+              netPayable: Number(r.netPayable || 0),
+              totalDeductions: Number(r.totalDeductions || 0),
+              daysAbsent: Number(r.daysAbsent || 0),
+              daysHalfDay: Number(r.daysHalfDay || 0),
+              hasMissingSalary: Boolean(r.hasMissingSalary),
+            }
+          })
+
+          // Fallback to employee_onboarding if employeeSearch matched nobody in payroll results
+          if (employeeSearch && employeeSearch.trim() && mappedEmployees.length === 0) {
+            try {
+              const admin = await createAdminClient()
+              const q = employeeSearch.trim().toLowerCase()
+              const { data: onbRows } = await admin
+                .from('employee_onboarding')
+                .select(
+                  'id, employee_id_number, first_name, last_name, department, employment_type, employment_status, salary, basic_salary, stipend'
+                )
+                .neq('employment_status', 'Terminated')
+                .neq('employment_status', 'Inactive')
+                .limit(100)
+
+              const matchedOnb = (onbRows || []).filter((o: any) => {
+                const fullName = `${o.first_name || ''} ${o.last_name || ''}`.trim()
+                return [fullName, o.employee_id_number, o.department]
+                  .filter(Boolean)
+                  .some((v) => String(v).toLowerCase().includes(q))
+              })
+
+              mappedEmployees = matchedOnb.slice(0, 20).map((o: any) => {
+                const isIntern = String(o.employment_type || '').toLowerCase() === 'intern'
+                const annualSalary = Number(o.salary || 0)
+                const monthlyBaseSalary = isIntern
+                  ? Number(o.stipend ?? o.basic_salary ?? 0)
+                  : Number(o.basic_salary || (annualSalary > 0 ? Math.round(annualSalary / 12) : 0))
+                return {
+                  name: `${o.first_name || ''} ${o.last_name || ''}`.trim() || o.employee_id_number || 'Employee',
+                  employeeIdNumber: o.employee_id_number || null,
+                  department: o.department || null,
+                  employmentType: o.employment_type || 'Full Time',
+                  dailyStandardHours: o.employment_type === 'Part Time' ? 6 : 8,
+                  monthlyBaseSalary,
+                  annualCtcEstimate: annualSalary > 0 ? annualSalary : Math.round(monthlyBaseSalary * 12),
+                  stipend: o.stipend ?? null,
+                  grossPay: 0,
+                  netPayable: 0,
+                  totalDeductions: 0,
+                  daysAbsent: 0,
+                  daysHalfDay: 0,
+                  hasMissingSalary: monthlyBaseSalary <= 0,
+                }
+              })
+            } catch {
+              // Ignore onboarding fallback error
+            }
+          }
+
+          return {
+            year: targetYear,
+            month: targetMonth,
+            isFinalized: Boolean(res.isFinalized),
+            eligibleEmployeesCount: allRows.length,
+            totalGrossPay: Math.round(totalGross),
+            totalDeductions: Math.round(totalDeductions),
+            totalNetPayable: Math.round(totalNet),
+            missingSalaryWarnings: missingSalary,
+            employees: mappedEmployees,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch organization payroll summary.')
+        }
+      },
+    })
+  }
+
+  if (isProjectManagerOrHod) {
+    tools.get_team_projects_and_tasks_overview = tool({
+      description:
+        'Admin/Manager/HOD only: Get department/team projects and task counts (active, overdue, and project progress).',
+      inputSchema: z.object({
+        status: z.string().optional(),
+        search: z.string().optional(),
+      }),
+      execute: async ({ status, search }) => {
+        if (user.role !== 'Admin' && user.role !== 'Manager' && !user.is_hod) {
+          return { error: 'Unauthorized: Manager or HOD access required.' }
+        }
+        try {
+          const { todayIST } = getCurrentISTYearMonth()
+          const [projRes, taskRes] = await Promise.all([
+            getProjects({ status, search }),
+            getTasks({ status, search, limit: 50 }),
+          ])
+
+          const projects = projRes?.success && Array.isArray(projRes.data) ? projRes.data : []
+          const tasks = taskRes?.success && Array.isArray(taskRes.data) ? taskRes.data : []
+
+          const overdueCount = tasks.filter(
+            (t: any) => t.due_date && t.due_date < todayIST && t.status !== 'Completed' && t.status !== 'Done'
+          ).length
+          const activeCount = tasks.filter(
+            (t: any) => t.status !== 'Completed' && t.status !== 'Done'
+          ).length
+
+          return {
+            projectsCount: projects.length,
+            projects: projects.slice(0, 20).map((p: any) => ({
+              id: p.id,
+              name: p.name,
+              status: p.status,
+              department: p.department || null,
+              progress: p.progress ?? p.completion_percentage ?? null,
+            })),
+            tasksSampleCount: tasks.length,
+            activeTasksCount: activeCount,
+            overdueTasksCount: overdueCount,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch team projects and tasks.')
+        }
+      },
+    })
+  }
+
+  if (isAdmin) {
+    tools.get_time_tracking_today_overview = tool({
+      description:
+        'Admin only: Get today’s (or specified IST date) time tracking overview and per-employee status, clock-in/out times, worked/active hours, efficiency, and current app.',
+      inputSchema: z.object({
+        date: z.string().optional(),
+      }),
+      execute: async ({ date }) => {
+        if (user.role !== 'Admin') {
+          return { error: 'Unauthorized: Admin access required.' }
+        }
+        try {
+          const targetDate = date || getISTDateString()
+          const res: any = await getTimeTrackingDashboardData({ date: targetDate })
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch time tracking overview.' }
+          }
+          const rawEmployees = Array.isArray(res.employees) ? res.employees : []
+          const employees = rawEmployees.slice(0, 60).map((e: any) => ({
+            id: e.id,
+            employee_id: e.employee_id || null,
+            name: e.name,
+            department: e.department || null,
+            designation: e.designation || null,
+            status: e.status,
+            clockInTime: e.clockInTime || null,
+            clockOutTime: e.clockOutTime || null,
+            workedHours: e.workedHours || '0h 0m',
+            activeHours: e.activeHours || '0h 0m',
+            efficiency:
+              typeof e.workedMinutes === 'number' && e.workedMinutes > 0
+                ? Math.round(((e.activeMinutes || 0) / e.workedMinutes) * 100)
+                : 0,
+            currentApp: e.applications?.[0]?.name || null,
+          }))
+
+          return {
+            date: res.date || targetDate,
+            overview: res.overview || null,
+            trackedEmployeesCount: rawEmployees.length,
+            employees,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch time tracking overview.')
+        }
+      },
+    })
+  }
+
+  if (isAccountingAllowed) {
+    tools.get_accounting_summary = tool({
+      description:
+        'Accounting Admin only: Get company bank balances, income, expenses, net balance, pending receivables, and recurring dues summary.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const [ledgerlyRes, legacyRes] = await Promise.all([
+            getLedgerlyDashboardPayloadAction().catch(() => null),
+            getAccountingDashboardData().catch(() => null),
+          ])
+
+          const lData: any = ledgerlyRes?.success ? ledgerlyRes.data : null
+          const aData: any = legacyRes?.success ? legacyRes.data : null
+
+          if (!lData && !aData) {
+            return {
+              error:
+                ledgerlyRes?.error ||
+                legacyRes?.error ||
+                'Failed to fetch accounting summary.',
+            }
+          }
+
+          return {
+            totalIncome: aData?.totalIncome ?? lData?.kpis?.revenue ?? 0,
+            totalExpenses: aData?.totalExpenses ?? lData?.kpis?.expenses ?? 0,
+            netBalance: aData?.netBalance ?? lData?.kpis?.netProfit ?? 0,
+            bankAccountBalance: aData?.bankAccountBalance ?? 0,
+            activeBankAccountsCount: aData?.activeBankAccountsCount ?? 0,
+            pendingIncomeCount: aData?.pendingIncomeCount ?? 0,
+            pendingExpensesCount: aData?.pendingExpensesCount ?? 0,
+            pendingReceivables: lData?.pendingReceivables ?? null,
+            recurringDuesSummary: lData?.recurringDues ?? null,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch accounting summary.')
+        }
+      },
+    })
+  }
+
+  return tools
+}

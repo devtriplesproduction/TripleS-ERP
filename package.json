@@ -16,10 +16,13 @@
     "db:sync": "node scripts/sync_data_to_local.mjs"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.137",
+    "@ai-sdk/react": "^4.0.199",
     "@base-ui/react": "^1.8.0",
     "@hookform/resolvers": "^5.9.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
+    "ai": "^7.1.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.3.2",
     "date-fns": "^4.4.0",

@@ -8,6 +8,7 @@ import { requireAuth } from '@/lib/auth'
 import { checkEmployeeProjectAccess, checkEmployeeHasTasks } from '@/lib/actions/projects'
 import { isDashboardViewBlocked, parseRequestedDashboardView } from '@/config/dashboard'
 import { canAccessAccounting } from '@/config/rbac'
+import { ErpAssistantFloatingLauncher } from '@/components/ai/ErpAssistantFloatingLauncher'
 
 export default async function ERPLayout({ children }: { children: ReactNode }) {
   const user = await requireAuth()
@@ -63,6 +64,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      <ErpAssistantFloatingLauncher user={user} />
     </SidebarProvider>
   )
 }
