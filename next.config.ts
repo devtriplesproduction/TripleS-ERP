@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true,
+    turbopackPluginRuntimeStrategy: 'workerThreads',
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', 'framer-motion', '@base-ui/react'],
     serverActions: {
       bodySizeLimit: '10mb',
