@@ -59,7 +59,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
         <Sidebar userRole={user.role} isHod={user.is_hod} hasProjectAccess={hasProjectAccess} hasTasks={hasTasks} department={user.department} />
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden w-full">
           <Header user={user} />
-          <main className="flex-1 overflow-y-auto overflow-x-hidden erp-ambient-bg p-4 sm:p-6 lg:p-8 pb-[max(1rem,env(safe-area-inset-bottom))] min-w-0 w-full">
+          <main className="flex-1 overflow-y-auto overflow-x-hidden erp-ambient-bg p-4 sm:p-6 lg:p-8 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] min-w-0 w-full">
             {children}
           </main>
         </div>

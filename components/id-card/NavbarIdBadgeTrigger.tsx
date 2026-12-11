@@ -82,7 +82,7 @@ export function NavbarIdBadgeTrigger({ user }: NavbarIdBadgeTriggerProps) {
         variant="ghost"
         size="sm"
         onClick={() => setIsOpen(true)}
-        className="h-9 px-2 sm:px-2.5 border border-border/70 bg-transparent hover:bg-accent hover:border-border text-muted-foreground hover:text-foreground gap-1.5 text-xs font-semibold shrink-0 cursor-pointer"
+        className="h-8 sm:h-9 px-1.5 sm:px-2.5 border border-border/70 bg-transparent hover:bg-accent hover:border-border text-muted-foreground hover:text-foreground gap-1.5 text-xs font-semibold shrink-0 cursor-pointer"
         title="View Official TripleS ID Badge"
         aria-label="View Official TripleS ID Badge"
       >

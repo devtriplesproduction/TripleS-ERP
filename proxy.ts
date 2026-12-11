@@ -252,6 +252,6 @@ export const config = {
      * - favicon.ico (favicon file)
      * - public files (logo.png etc.)
      */
-    '/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico|\\.well-known|manifest\\.webmanifest|sw\\.js|offline\\.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|apk)$).*)',
   ],
 }

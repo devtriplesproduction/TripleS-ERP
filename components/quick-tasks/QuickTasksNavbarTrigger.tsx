@@ -116,11 +116,11 @@ export function QuickTasksNavbarTrigger({ user }: QuickTasksNavbarTriggerProps) 
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger
-        className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group"
+        className="relative p-1.5 sm:p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group shrink-0"
         aria-label={`Quick Tasks${hasUnreadAssignment ? ' (New task assignment)' : ''}`}
         title="Quick Tasks"
       >
-        <CheckSquare className="h-5 w-5 transition-transform group-hover:scale-105" />
+        <CheckSquare className="h-4.5 w-4.5 sm:h-5 sm:w-5 transition-transform group-hover:scale-105" />
 
         {/* Small red circular indicator for unread task assignment */}
         {hasUnreadAssignment && (

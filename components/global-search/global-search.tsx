@@ -194,7 +194,7 @@ export function GlobalSearch() {
       {/* Mobile search trigger button */}
       <button
         type="button"
-        className="md:hidden flex w-11 h-11 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer"
+        className="md:hidden flex w-8 h-8 rounded-lg items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer"
         onClick={() => setOpen(true)}
         aria-label="Search"
       >

@@ -197,11 +197,11 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger
-          className="relative p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group"
+          className="relative p-1.5 sm:p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group shrink-0"
           aria-label={`Reminders${badge.hasDueReminder ? ' (Reminder due)' : badge.hasActiveDot ? ` (${badge.activeCount} active)` : ''}`}
           title="Set Reminders"
         >
-          <AlarmClock className="h-5 w-5 transition-transform group-hover:scale-105" />
+          <AlarmClock className="h-4.5 w-4.5 sm:h-5 sm:w-5 transition-transform group-hover:scale-105" />
 
           {/* Small dot indicator on reminders icon */}
           {(badge.hasDueReminder || badge.hasActiveDot) && (

@@ -43,7 +43,7 @@ export function ErpAssistantFloatingLauncher({ user }: ErpAssistantFloatingLaunc
   return (
     <>
       {!isOpen && (
-        <div className="fixed bottom-5 right-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-[max(1.25rem,env(safe-area-inset-right))] z-40">
+        <div className="fixed bottom-5 right-5 bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] sm:bottom-[max(1.25rem,env(safe-area-inset-bottom))] sm:right-[max(1.25rem,env(safe-area-inset-right))] z-40">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -52,7 +52,7 @@ export function ErpAssistantFloatingLauncher({ user }: ErpAssistantFloatingLaunc
                   onClick={openDrawer}
                   aria-label="Open Onki AI"
                   aria-expanded={isOpen}
-                  className="inline-flex items-center justify-center rounded-full h-11 w-11 px-0 sm:w-auto sm:px-4 gap-2 bg-card/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-border/80 text-foreground shadow-lg hover:shadow-xl hover:bg-accent/90 hover:-translate-y-0.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                  className="inline-flex items-center justify-center rounded-full h-10 w-10 sm:h-11 px-0 sm:w-auto sm:px-4 gap-2 bg-card/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-border/80 text-foreground shadow-lg hover:shadow-xl hover:bg-accent/90 hover:-translate-y-0.5 transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                 />
               }
             >

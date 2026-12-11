@@ -20,7 +20,7 @@ const GlobalSearch = dynamic(
   () => import('@/components/global-search/global-search').then((mod) => mod.GlobalSearch),
   {
     ssr: false,
-    loading: () => <div className="h-9 w-full max-w-sm rounded-lg bg-muted/40 animate-pulse" />,
+    loading: () => <div className="h-8 w-8 md:h-9 md:w-60 lg:w-80 rounded-lg bg-muted/40 animate-pulse" />,
   }
 )
 import { createClient } from '@/lib/supabase/client'
@@ -70,16 +70,16 @@ export function Header({ user }: HeaderProps) {
   const displayName = user.employee_name || user.email
 
   return (
-    <header className="min-h-16 border-b border-border/70 glass-shell flex flex-wrap items-center justify-between px-3 sm:px-6 pt-[env(safe-area-inset-top)] shrink-0 gap-1.5 sm:gap-4 select-none">
+    <header className="min-h-14 sm:min-h-16 border-b border-border/70 glass-shell flex items-center justify-between px-2 sm:px-6 pt-[env(safe-area-inset-top)] shrink-0 gap-1 sm:gap-4 select-none">
       {/* Left side: Hamburger button on mobile + Collapse toggle on desktop/tablet + Search */}
-      <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
+      <div className="flex items-center gap-0.5 sm:gap-3 shrink-0 md:flex-1 min-w-0">
         <button
           type="button"
           onClick={toggleSidebar}
-          className="md:hidden w-11 h-11 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer"
+          className="md:hidden w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 cursor-pointer"
           aria-label="Open navigation menu"
         >
-          <Menu className="h-5 w-5" />
+          <Menu className="h-4.5 w-4.5" />
         </button>
 
         <Tooltip>
@@ -109,7 +109,7 @@ export function Header({ user }: HeaderProps) {
       </div>
       
       {/* Right side: Reminders, Tasks, Notes, Theme toggle, Notifications, Profile, Signout */}
-      <div className="flex items-center gap-1 sm:gap-3 lg:gap-4 shrink-0">
+      <div className="flex items-center gap-0.5 sm:gap-3 lg:gap-4 min-w-0">
         <RemindersNavbarTrigger user={user} />
 
         <QuickTasksNavbarTrigger user={user} />
@@ -125,8 +125,8 @@ export function Header({ user }: HeaderProps) {
           <NavbarIdBadgeTrigger user={user} />
         )}
         
-        <div className="flex items-center gap-2 sm:gap-3 pl-1 sm:pl-2 border-l border-border">
-          <Avatar className="h-8 w-8 sm:h-9 sm:w-9 border border-border shrink-0 overflow-hidden">
+        <div className="flex items-center gap-1 sm:gap-3 pl-1 sm:pl-2 border-l border-border shrink-0">
+          <Avatar className="h-7 w-7 sm:h-9 sm:w-9 border border-border shrink-0 overflow-hidden">
             {photoUrl && !imageError ? (
               <AvatarImage
                 src={photoUrl}
@@ -145,7 +145,7 @@ export function Header({ user }: HeaderProps) {
           <form action={logoutAction} className="flex items-center">
             <button
               type="submit"
-              className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"
               title="Sign out"
               aria-label="Sign out"
             >
