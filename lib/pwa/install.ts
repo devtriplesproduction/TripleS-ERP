@@ -85,19 +85,21 @@ export function getInitialInstallMode(params: {
   return 'hidden'
 }
 
+export const DEFAULT_ANDROID_APK_URL = '/downloads/TripleS_ERP.apk'
+
 export function getConfiguredAndroidApkUrl(
   rawUrl: string | undefined = process.env.NEXT_PUBLIC_ANDROID_APK_URL
-): string | null {
+): string {
   const trimmed = rawUrl?.trim()
-  if (!trimmed) return null
   if (
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('/')
+    trimmed &&
+    (trimmed.startsWith('https://') ||
+      trimmed.startsWith('http://') ||
+      trimmed.startsWith('/'))
   ) {
     return trimmed
   }
-  return null
+  return DEFAULT_ANDROID_APK_URL
 }
 
 type PromptSubscriber = (prompt: BeforeInstallPromptEvent | null) => void

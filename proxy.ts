@@ -7,11 +7,12 @@ import { isSessionRevokedDistributed } from '@/lib/utils/audit-logger'
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Allow PWA manifest, service worker, and offline fallback
+  // Allow PWA manifest, service worker, offline fallback, and Digital Asset Links
   if (
     pathname === '/manifest.webmanifest' ||
     pathname === '/sw.js' ||
-    pathname === '/offline.html'
+    pathname === '/offline.html' ||
+    pathname.startsWith('/.well-known/')
   ) {
     return NextResponse.next()
   }
@@ -26,7 +27,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
     pathname.startsWith('/favicon') ||
-    pathname.match(/\.(png|jpg|jpeg|gif|svg|ico|webp|css|js)$/)
+    pathname.match(/\.(png|jpg|jpeg|gif|svg|ico|webp|css|js|apk)$/)
   ) {
     return NextResponse.next()
   }

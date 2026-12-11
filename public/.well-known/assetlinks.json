@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.triplesproduction.office.twa",
+        "sha256_cert_fingerprints": ["EF:89:26:F6:25:92:D4:63:43:16:35:89:DF:72:D6:8C:47:E6:9E:11:BC:1B:5E:7F:4B:FC:31:DB:22:3D:D7:6F"]
+      }
+    }]

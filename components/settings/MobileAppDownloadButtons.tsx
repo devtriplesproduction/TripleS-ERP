@@ -89,13 +89,11 @@ export function MobileAppDownloadButtons() {
   const options: MobileOption[] = [
     {
       id: 'android',
-      label: apkUrl ? 'Download for Android (.apk)' : 'Download for Android',
-      subtitle: apkUrl
-        ? 'Android App Installer • APK'
-        : 'Android Phone & Tablet • App Install',
+      label: 'Download for Android (.apk)',
+      subtitle: 'Android Installer (.apk) • 1.2 MB',
       icon: Smartphone,
       href: apkUrl,
-      filename: apkUrl ? 'TripleS-ERP.apk' : undefined,
+      filename: 'TripleS_ERP.apk',
     },
     {
       id: 'ios',
@@ -224,6 +222,9 @@ export function MobileAppDownloadButtons() {
             </button>
           )
         })}
+        <p className="text-[11px] text-muted-foreground/80 px-0.5 pt-0.5 leading-relaxed">
+          Android: Open the downloaded <span className="font-medium text-foreground/80">.apk</span> file to install. iOS: Open in Safari → Share → Add to Home Screen.
+        </p>
       </div>
 
       <Dialog open={guideOpen !== null} onOpenChange={(open) => !open && setGuideOpen(null)}>

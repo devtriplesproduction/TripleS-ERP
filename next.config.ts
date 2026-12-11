@@ -36,6 +36,23 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: '/downloads/TripleS_ERP.apk',
+        headers: [
+          {
+            key: 'Content-Type',
+            value: 'application/vnd.android.package-archive',
+          },
+          {
+            key: 'Content-Disposition',
+            value: 'attachment; filename="TripleS_ERP.apk"',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+        ],
+      },
     ];
   },
   outputFileTracingIncludes: {

@@ -10,6 +10,7 @@ import {
   getInitialInstallMode,
 } from '@/components/pwa/PwaInstallPrompt'
 import {
+  DEFAULT_ANDROID_APK_URL,
   detectMobileOS,
   getConfiguredAndroidApkUrl,
   isIosDeviceUserAgent,
@@ -174,28 +175,29 @@ describe('PWA Install Prompt helpers', () => {
       expect(detectMobileOS(desktopUa, 0)).toBeNull()
     })
 
-    it('accepts safe APK download URLs and rejects unsafe schemes', () => {
-      expect(getConfiguredAndroidApkUrl(undefined)).toBeNull()
-      expect(getConfiguredAndroidApkUrl('')).toBeNull()
-      expect(getConfiguredAndroidApkUrl('javascript:alert(1)')).toBeNull()
+    it('falls back to local TripleS_ERP.apk and rejects unsafe URL schemes', () => {
+      expect(getConfiguredAndroidApkUrl(undefined)).toBe(DEFAULT_ANDROID_APK_URL)
+      expect(getConfiguredAndroidApkUrl('')).toBe(DEFAULT_ANDROID_APK_URL)
+      expect(getConfiguredAndroidApkUrl('javascript:alert(1)')).toBe(DEFAULT_ANDROID_APK_URL)
       expect(
         getConfiguredAndroidApkUrl('https://github.com/org/repo/releases/latest/download/app.apk')
       ).toBe('https://github.com/org/repo/releases/latest/download/app.apk')
-      expect(getConfiguredAndroidApkUrl('/downloads/TripleS-ERP.apk')).toBe(
-        '/downloads/TripleS-ERP.apk'
+      expect(getConfiguredAndroidApkUrl('/downloads/TripleS_ERP.apk')).toBe(
+        '/downloads/TripleS_ERP.apk'
       )
     })
 
-    it('renders both Android and iOS download buttons in Settings card', () => {
+    it('renders default Android APK download link and iOS button in Settings card', () => {
       delete process.env.NEXT_PUBLIC_ANDROID_APK_URL
       const html = renderToStaticMarkup(<MobileAppDownloadButtons />)
-      expect(html).toContain('Download for Android')
+      expect(html).toContain('Download for Android (.apk)')
+      expect(html).toContain('href="/downloads/TripleS_ERP.apk"')
+      expect(html).toContain('download="TripleS_ERP.apk"')
       expect(html).toContain('Download for iOS (iPhone / iPad)')
-      expect(html).toContain('Android Phone &amp; Tablet')
       expect(html).toContain('iPhone &amp; iPad')
     })
 
-    it('renders a direct APK download link when NEXT_PUBLIC_ANDROID_APK_URL is set', () => {
+    it('overrides APK link when NEXT_PUBLIC_ANDROID_APK_URL is explicitly set', () => {
       process.env.NEXT_PUBLIC_ANDROID_APK_URL =
         'https://github.com/devtriplesproduction/triples-erp/releases/latest/download/TripleS-ERP.apk'
       const html = renderToStaticMarkup(<MobileAppDownloadButtons />)
@@ -203,7 +205,7 @@ describe('PWA Install Prompt helpers', () => {
       expect(html).toContain(
         'href="https://github.com/devtriplesproduction/triples-erp/releases/latest/download/TripleS-ERP.apk"'
       )
-      expect(html).toContain('download="TripleS-ERP.apk"')
+      expect(html).toContain('download="TripleS_ERP.apk"')
     })
   })
 })
