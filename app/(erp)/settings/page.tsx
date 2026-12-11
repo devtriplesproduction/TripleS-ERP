@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge'
 import { UserChangePasswordButton } from '@/components/settings/UserChangePasswordModal'
 import { UserProfileIdCardButton } from '@/components/id-card/UserProfileIdCardButton'
 import { TimeTrackerDownloadButtons } from '@/components/settings/TimeTrackerDownloadButtons'
-import { Settings, User, Briefcase, Mail, Building, Key, Clock, CreditCard } from 'lucide-react'
+import { MobileAppDownloadButtons } from '@/components/settings/MobileAppDownloadButtons'
+import { Settings, User, Briefcase, Mail, Building, Key, Clock, CreditCard, Smartphone } from 'lucide-react'
 
 export const metadata: Metadata = {
   title: 'Settings & Profile | TripleS ERP',
@@ -17,7 +18,7 @@ export default async function SettingsPage() {
   const user = await requireRole('/settings')
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-10">
+    <div className="space-y-6 max-w-6xl mx-auto pb-20 sm:pb-14">
       <PageHeader
         title="Settings & Profile"
         subtitle="Profile and security"
@@ -109,6 +110,22 @@ export default async function SettingsPage() {
             </CardHeader>
             <CardContent>
               <TimeTrackerDownloadButtons />
+            </CardContent>
+          </Card>
+
+          {/* Mobile App Download / Install (Android & iOS) */}
+          <Card size="sm" className="shadow-sm border border-border/60">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Smartphone className="h-4 w-4 text-primary" />
+                TripleS ERP Mobile App
+              </CardTitle>
+              <CardDescription>
+                Android &amp; iOS (iPhone / iPad)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <MobileAppDownloadButtons />
             </CardContent>
           </Card>
 

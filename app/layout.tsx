@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner"
 import NextTopLoader from 'nextjs-toploader';
+import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
@@ -16,11 +17,22 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F7F7" },
+  ],
 };
 
 export const metadata: Metadata = {
   title: "TripleS ERP",
   description: "TripleS Enterprise Resource Planning System",
+  applicationName: "TripleS ERP",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "TripleS ERP",
+  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
@@ -83,6 +95,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           enableSystem
           disableTransitionOnChange
         >
+          <PwaRegistrar />
           {children}
           <Toaster />
         </ThemeProvider>

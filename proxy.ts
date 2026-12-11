@@ -7,6 +7,15 @@ import { isSessionRevokedDistributed } from '@/lib/utils/audit-logger'
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  // Allow PWA manifest, service worker, and offline fallback
+  if (
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/sw.js' ||
+    pathname === '/offline.html'
+  ) {
+    return NextResponse.next()
+  }
+
   // Allow public routes
   if (isPublicRoute(pathname)) {
     return NextResponse.next()

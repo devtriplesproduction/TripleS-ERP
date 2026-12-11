@@ -9,6 +9,7 @@ import { checkEmployeeProjectAccess, checkEmployeeHasTasks } from '@/lib/actions
 import { isDashboardViewBlocked, parseRequestedDashboardView } from '@/config/dashboard'
 import { canAccessAccounting } from '@/config/rbac'
 import { ErpAssistantFloatingLauncher } from '@/components/ai/ErpAssistantFloatingLauncher'
+import { PwaInstallPrompt } from '@/components/pwa/PwaInstallPrompt'
 
 export default async function ERPLayout({ children }: { children: ReactNode }) {
   const user = await requireAuth()
@@ -60,6 +61,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden w-full">
           <Header user={user} />
           <main className="flex-1 overflow-y-auto overflow-x-hidden erp-ambient-bg p-4 sm:p-6 lg:p-8 pb-[max(1rem,env(safe-area-inset-bottom))] min-w-0 w-full">
+            <PwaInstallPrompt />
             {children}
           </main>
         </div>
