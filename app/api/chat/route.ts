@@ -164,7 +164,7 @@ export const POST = withApiTiming('/api/chat', async (req: NextRequest) => {
       system,
       messages: modelMessages,
       tools,
-      stopWhen: stepCountIs(5),
+      stopWhen: stepCountIs(8),
       abortSignal: req.signal,
       onFinish: async ({ text, steps }) => {
         if (!sessionId || !text?.trim() || !latestUserText.trim()) return

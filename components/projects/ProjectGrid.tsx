@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Project, ProjectDashboardStats, Client } from '@/types/project-management'
 import { AssignableEmployee } from '@/lib/actions/team'
 import { canViewProjectBudget } from '@/lib/permissions/project-management'
@@ -44,7 +44,7 @@ export function ProjectGrid({
 }: ProjectGridProps) {
   const [projects, setProjects] = useState<Project[]>(initialProjects)
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('ALL')
+  const [departmentFilter, setDepartmentFilter] = useState('ALL')
   const [priorityFilter, setPriorityFilter] = useState('ALL')
   const [clientFilter, setClientFilter] = useState('ALL')
   const [viewMode, setViewMode] = useState<'GRID' | 'LIST'>('GRID')
@@ -57,17 +57,33 @@ export function ProjectGrid({
   const isAdmin = roleLower === 'admin' || roleLower === 'super admin' || roleLower === 'super_admin'
   const effectiveCanViewBudget = canViewBudget ?? canViewProjectBudget({ role: currentUserRole })
 
+  const departmentOptions = useMemo(() => {
+    const uniqueDepartments = Array.from(
+      new Set(
+        projects
+          .map((p) => (p.department || '').trim())
+          .filter(Boolean)
+      )
+    ).sort((a, b) => a.localeCompare(b))
+
+    return [
+      { value: 'ALL', label: 'All Departments' },
+      ...uniqueDepartments.map((dept) => ({ value: dept, label: dept })),
+    ]
+  }, [projects])
+
   const filteredProjects = projects.filter((p) => {
     const matchesSearch =
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       (p.client_name || '').toLowerCase().includes(search.toLowerCase()) ||
       p.project_id_display.toLowerCase().includes(search.toLowerCase())
 
-    const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter
+    const matchesDepartment =
+      departmentFilter === 'ALL' || (p.department || '').trim() === departmentFilter
     const matchesPriority = priorityFilter === 'ALL' || p.priority === priorityFilter
     const matchesClient = clientFilter === 'ALL' || p.client_id === clientFilter
 
-    return matchesSearch && matchesStatus && matchesPriority && matchesClient
+    return matchesSearch && matchesDepartment && matchesPriority && matchesClient
   })
 
   const totalPages = Math.max(1, Math.ceil(filteredProjects.length / pageSize))
@@ -124,20 +140,13 @@ export function ProjectGrid({
 
         {/* Right: Filters on left, then Segmented View Switcher on far right */}
         <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
-          {/* All Statuses Filter */}
+          {/* All Departments Filter */}
           <Dropdown
-            value={statusFilter}
-            onChange={(val) => { setStatusFilter(val || 'ALL'); setCurrentPage(1); }}
-            options={[
-              { value: 'ALL', label: 'All Statuses' },
-              { value: 'PLANNING', label: 'Planning' },
-              { value: 'IN_PROGRESS', label: 'In Progress' },
-              { value: 'ON_HOLD', label: 'On Hold' },
-              { value: 'COMPLETED', label: 'Completed' },
-              { value: 'CANCELLED', label: 'Cancelled' },
-            ]}
+            value={departmentFilter}
+            onChange={(val) => { setDepartmentFilter(val || 'ALL'); setCurrentPage(1); }}
+            options={departmentOptions}
             className="w-auto space-y-0 shrink-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg glass font-normal min-w-[125px]"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg glass font-normal min-w-[145px]"
           />
 
           {/* All Clients Filter */}

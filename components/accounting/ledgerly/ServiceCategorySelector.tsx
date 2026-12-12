@@ -8,13 +8,19 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { CONTENT_SERVICES, ALL_DEVELOPMENT_SERVICES } from '@/lib/constants/project-services'
-import { getLedgerlyServicesAction, type LedgerlyServiceItem } from '@/lib/actions/ledgerly-accounting'
+import {
+  getLedgerlyServicesAction,
+  getAccountingCategorySettingsAction,
+  type LedgerlyServiceItem,
+} from '@/lib/actions/ledgerly-accounting'
 
 interface ServiceCategorySelectorProps {
   value: string
   onChange: (value: string) => void
   className?: string
 }
+
+type ServiceDepartmentOption = 'Content' | 'Development' | 'General'
 
 export function ServiceCategorySelector({
   value,
@@ -24,13 +30,21 @@ export function ServiceCategorySelector({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [dynamicServices, setDynamicServices] = useState<LedgerlyServiceItem[] | null>(null)
-  const [department, setDepartment] = useState<'Content' | 'Development'>('Content')
+  const [generalIncomeCategories, setGeneralIncomeCategories] = useState<string[]>([])
+  const [department, setDepartment] = useState<ServiceDepartmentOption>('Content')
 
   useEffect(() => {
     let active = true
-    getLedgerlyServicesAction().then((res) => {
-      if (active && res.success && res.data) {
-        setDynamicServices(res.data.services.filter((s) => s.status === 'Active'))
+    Promise.all([
+      getLedgerlyServicesAction(),
+      getAccountingCategorySettingsAction(),
+    ]).then(([svcRes, catRes]) => {
+      if (!active) return
+      if (svcRes.success && svcRes.data) {
+        setDynamicServices(svcRes.data.services.filter((s) => s.status === 'Active'))
+      }
+      if (catRes.success && catRes.data?.income) {
+        setGeneralIncomeCategories(catRes.data.income)
       }
     })
     return () => {
@@ -59,10 +73,17 @@ export function ServiceCategorySelector({
       setDepartment('Development')
     } else if (contentServices.some((s) => s.toLowerCase() === lower)) {
       setDepartment('Content')
+    } else if (generalIncomeCategories.some((s) => s.toLowerCase() === lower)) {
+      setDepartment('General')
     }
-  }, [value, contentServices, devServices])
+  }, [value, contentServices, devServices, generalIncomeCategories])
 
-  const activeDeptServices = department === 'Content' ? contentServices : devServices
+  const activeDeptServices =
+    department === 'Content'
+      ? contentServices
+      : department === 'Development'
+        ? devServices
+        : generalIncomeCategories
   const q = search.trim().toLowerCase()
   const filteredServices = useMemo(
     () => activeDeptServices.filter((s) => s.toLowerCase().includes(q)),
@@ -70,9 +91,14 @@ export function ServiceCategorySelector({
   )
 
   const handleDepartmentChange = (nextDept: string | null) => {
-    if (nextDept !== 'Content' && nextDept !== 'Development') return
+    if (nextDept !== 'Content' && nextDept !== 'Development' && nextDept !== 'General') return
     setDepartment(nextDept)
-    const nextList = nextDept === 'Content' ? contentServices : devServices
+    const nextList =
+      nextDept === 'Content'
+        ? contentServices
+        : nextDept === 'Development'
+          ? devServices
+          : generalIncomeCategories
     if (nextList.length > 0 && !nextList.some((s) => s.toLowerCase() === value.toLowerCase())) {
       onChange(nextList[0])
     } else if (nextList.length === 0) {
@@ -91,6 +117,9 @@ export function ServiceCategorySelector({
           <SelectContent className="z-[200]">
             <SelectItem value="Content">Content</SelectItem>
             <SelectItem value="Development">Development</SelectItem>
+            {generalIncomeCategories.length > 0 && (
+              <SelectItem value="General">General</SelectItem>
+            )}
           </SelectContent>
         </Select>
       </div>

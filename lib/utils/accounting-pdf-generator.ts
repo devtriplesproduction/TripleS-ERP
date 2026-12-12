@@ -18,6 +18,7 @@ import {
   AccountingCompanySettings,
 } from '@/types/accounting'
 import { numberToWordsINR } from './gst-calculator'
+import { TSP_LOGO_DATA_URL } from './tsp-logo-data'
 
 const PRIMARY_COLOR: [number, number, number] = [17, 24, 39] // Zinc 900
 const ACCENT_COLOR: [number, number, number] = [16, 185, 129] // Emerald 600
@@ -73,226 +74,242 @@ function drawDocumentHeader(
 }
 
 /**
- * 1. GENERATE GST TAX INVOICE PDF
+ * Draws the official Triple S Production brand logo (text + circular emblem)
+ */
+function drawBrandLogo(doc: jsPDF, darkColor: [number, number, number]) {
+  const startX = 14
+  const baselineY = 21
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(17)
+  doc.setTextColor(...darkColor)
+  doc.text('Triple S', startX, baselineY)
+
+  const logoSize = 9.2
+  const tripleSWidth = doc.getTextWidth('Triple S')
+  const logoX = startX + tripleSWidth + 2.2
+  const logoY = baselineY - 6.8
+  doc.addImage(TSP_LOGO_DATA_URL, 'PNG', logoX, logoY, logoSize, logoSize)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(13.5)
+  doc.setTextColor(...darkColor)
+  doc.text('Production', logoX + logoSize + 2.2, baselineY)
+}
+
+/**
+ * 1. GENERATE INVOICE PDF
+ * Follows the Triple S Production Invoice template.
  */
 export function generateInvoicePDF(
   invoice: Invoice,
   company: Partial<AccountingCompanySettings>
 ): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  const isInterState = invoice.supply_type === 'INTER_STATE'
-  const isTaxInvoice = invoice.invoice_type === 'TAX_INVOICE'
-  const docTitle = isTaxInvoice ? 'TAX INVOICE' : invoice.invoice_type === 'PROFORMA' ? 'PROFORMA INVOICE' : 'BILL OF SUPPLY'
+  const DARK: [number, number, number] = [23, 23, 23]
+  const MUTED: [number, number, number] = [64, 64, 64]
+  const GRID: [number, number, number] = [100, 100, 100]
+  const companyMeta = company as Partial<AccountingCompanySettings> & {
+    address?: string
+    phone?: string
+  }
 
-  drawDocumentHeader(doc, docTitle, invoice.invoice_number, invoice.invoice_date, company)
+  // 1. Top Header Row
+  drawBrandLogo(doc, DARK)
 
-  let y = 38
-
-  // Company and Client Detail Boxes
-  // Box 1: Seller Details (Left)
-  doc.setFillColor(...BG_LIGHT)
-  doc.roundedRect(14, y, 88, 38, 1.5, 1.5, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(14, y, 88, 38, 1.5, 1.5, 'S')
-
-  doc.setFontSize(8)
+  const titlePrefix =
+    invoice.invoice_type === 'PROFORMA'
+      ? 'Proforma Invoice'
+      : invoice.invoice_type === 'BILL_OF_SUPPLY'
+        ? 'Bill of Supply'
+        : 'Invoice'
   doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('ISSUED BY (SUPPLIER)', 18, y + 6)
+  doc.setFontSize(17)
+  doc.setTextColor(...DARK)
+  doc.text(`${titlePrefix}: ${invoice.invoice_number}`, 196, 21, { align: 'right' })
 
-  doc.setFontSize(8.5)
-  doc.setFont('helvetica', 'bold')
-  doc.text(invoice.company_name || company.company_name || 'Triple S Production', 18, y + 12)
+  doc.setDrawColor(...DARK)
+  doc.setLineWidth(0.35)
+  doc.line(14, 27, 196, 27)
 
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text(doc.splitTextToSize(invoice.company_address || company.company_address || 'Industrial Area, Phase II, New Delhi', 80), 18, y + 17)
-  doc.text(`GSTIN: ${invoice.company_gstin || company.gstin || company.tax_gst_number || '07AAAAA0000A1Z5'}`, 18, y + 29)
-  doc.text(`PAN: ${invoice.company_pan || company.pan_number || 'AAAAA0000A'}`, 18, y + 34)
-
-  // Box 2: Buyer Details (Right)
-  doc.setFillColor(...BG_LIGHT)
-  doc.roundedRect(108, y, 88, 38, 1.5, 1.5, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(108, y, 88, 38, 1.5, 1.5, 'S')
-
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('BILLED TO (BUYER / RECIPIENT)', 112, y + 6)
-
-  doc.setFontSize(8.5)
-  doc.setFont('helvetica', 'bold')
-  doc.text(invoice.client_name, 112, y + 12)
-
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  const clientAddr = invoice.billing_address || 'Registered Client Office'
-  doc.text(doc.splitTextToSize(clientAddr, 80), 112, y + 17)
-  doc.text(`GSTIN: ${invoice.client_gstin || 'Unregistered / Consumer'}`, 112, y + 29)
-  doc.text(`Place of Supply: ${invoice.place_of_supply} (${invoice.supply_type})`, 112, y + 34)
-
-  y += 42
-
-  // Invoice Meta Information Bar
-  doc.setFillColor(241, 245, 249)
-  doc.rect(14, y, 182, 10, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.rect(14, y, 182, 10, 'S')
-
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text(`Invoice Date: ${invoice.invoice_date}`, 18, y + 6.5)
-  doc.text(`Due Date: ${invoice.due_date}`, 70, y + 6.5)
-  doc.text(`Reverse Charge: ${invoice.is_reverse_charge ? 'YES' : 'NO'}`, 122, y + 6.5)
-  doc.text(`Status: ${invoice.status}`, 168, y + 6.5)
-
-  y += 14
-
-  // Table Header
-  doc.setFillColor(...PRIMARY_COLOR)
-  doc.rect(14, y, 182, 7.5, 'F')
+  // 2. Dark Meta Box (top-right)
+  doc.setFillColor(...DARK)
+  doc.rect(118, 31, 78, 18, 'F')
   doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7.5)
-
-  doc.text('#', 16, y + 5)
-  doc.text('Description of Service / Goods', 23, y + 5)
-  doc.text('HSN/SAC', 90, y + 5)
-  doc.text('Qty', 110, y + 5, { align: 'right' })
-  doc.text('Rate', 128, y + 5, { align: 'right' })
-  doc.text('Taxable', 148, y + 5, { align: 'right' })
-  doc.text(isInterState ? 'IGST' : 'CGST+SGST', 170, y + 5, { align: 'right' })
-  doc.text('Total', 194, y + 5, { align: 'right' })
-
-  y += 7.5
-
-  // Table Body Line Items
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
-  doc.setTextColor(...PRIMARY_COLOR)
+  doc.setFontSize(9.5)
+  doc.text('Invoice Date:', 122, 38)
+  doc.text(formatDateDDMMYYYY(invoice.invoice_date), 192, 38, { align: 'right' })
+  doc.text('Due Date:', 122, 45)
+  doc.text(formatDateDDMMYYYY(invoice.due_date), 192, 45, { align: 'right' })
 
-  const items = invoice.items || []
-  items.forEach((item, idx) => {
-    // Check page overflow
-    if (y > 240) {
-      doc.addPage()
-      drawDocumentHeader(doc, docTitle, invoice.invoice_number, invoice.invoice_date, company)
-      y = 42
-    }
+  // 3. Invoice From / Bill To
+  let y = 58
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Invoice From:', 14, y)
+  doc.text('Bill To:', 118, y)
 
-    const rowBg = idx % 2 === 0 ? 255 : 249
-    doc.setFillColor(rowBg, rowBg, rowBg)
-    doc.rect(14, y, 182, 7, 'F')
-    doc.setDrawColor(241, 245, 249)
-    doc.line(14, y + 7, 196, y + 7)
+  y += 8
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10.5)
+  doc.setTextColor(...DARK)
+  doc.text(invoice.company_name || company.company_name || 'Triple S Production', 14, y)
+  doc.text(invoice.client_name || 'Client', 118, y)
 
-    const taxDisplay = isInterState
-      ? `${formatINR(item.igst_amount)} (${item.igst_rate}%)`
-      : `${formatINR(item.cgst_amount + item.sgst_amount)} (${item.gst_rate}%)`
+  y += 5.5
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
 
-    doc.text(String(idx + 1), 16, y + 5)
-    doc.text(doc.splitTextToSize(item.description, 65)[0] || '', 23, y + 5)
-    doc.text(item.hsn_sac || '998311', 90, y + 5)
-    doc.text(String(item.quantity), 110, y + 5, { align: 'right' })
-    doc.text(formatINR(item.rate), 128, y + 5, { align: 'right' })
-    doc.text(formatINR(item.taxable_amount), 148, y + 5, { align: 'right' })
-    doc.text(taxDisplay, 170, y + 5, { align: 'right' })
-    doc.text(formatINR(item.line_total), 194, y + 5, { align: 'right' })
+  const fromAddress = invoice.company_address || company.company_address || companyMeta.address
+  const fromLines = fromAddress
+    ? doc.splitTextToSize(fromAddress, 82)
+    : ['2nd Floor Rajdhani Towers, Rajwada', 'Satara, Maharashtra, India 415002']
+  fromLines.push(companyMeta.phone || '+91 8956183973')
+  fromLines.push(company.email || 'info@triplesproduction.com')
+  fromLines.push('www.triplesproduction.com')
 
-    y += 7
+  fromLines.forEach((line: string, i: number) => {
+    doc.text(line, 14, y + i * 5)
   })
 
-  // Summary and Totals Section
-  y += 4
-  if (y > 230) {
-    doc.addPage()
-    drawDocumentHeader(doc, docTitle, invoice.invoice_number, invoice.invoice_date, company)
-    y = 42
+  const toLines: string[] = invoice.billing_address
+    ? doc.splitTextToSize(invoice.billing_address, 78)
+    : []
+  if (invoice.client_gstin) {
+    toLines.push(`GSTIN: ${invoice.client_gstin}`)
+  }
+  if (invoice.place_of_supply) {
+    toLines.push(`Place of Supply: ${invoice.place_of_supply}`)
+  }
+  toLines.forEach((line, i) => {
+    doc.text(line, 118, y + i * 5)
+  })
+
+  // 4. Services Table
+  y = 104
+  const colX1 = 14
+  const colX2 = 32
+  const colX3 = 148
+  const colX4 = 196
+  const headerH = 10
+  const rowH = 11
+
+  doc.setFillColor(...DARK)
+  doc.rect(colX1, y, colX4 - colX1, headerH, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.setTextColor(255, 255, 255)
+  doc.text('Sr.No', (colX1 + colX2) / 2, y + 6.5, { align: 'center' })
+  doc.text('Service', (colX2 + colX3) / 2, y + 6.5, { align: 'center' })
+  doc.text('Amount', (colX3 + colX4) / 2, y + 6.5, { align: 'center' })
+
+  y += headerH
+
+  const items = invoice.items || []
+  const totalRows = Math.max(5, items.length)
+  doc.setDrawColor(...GRID)
+  doc.setLineWidth(0.25)
+
+  for (let i = 0; i < totalRows; i++) {
+    const rowTop = y + i * rowH
+    doc.rect(colX1, rowTop, colX2 - colX1, rowH, 'S')
+    doc.rect(colX2, rowTop, colX3 - colX2, rowH, 'S')
+    doc.rect(colX3, rowTop, colX4 - colX3, rowH, 'S')
+
+    const item = items[i]
+    if (item) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      doc.setTextColor(...DARK)
+      doc.text(`${i + 1}.`, (colX1 + colX2) / 2, rowTop + 7, { align: 'center' })
+      const serviceLabel =
+        item.quantity > 1
+          ? `${item.description} (${item.quantity} ${item.unit || 'Nos'})`
+          : item.description
+      const clippedService = doc.splitTextToSize(serviceLabel, colX3 - colX2 - 8)[0] || serviceLabel
+      doc.text(clippedService, colX2 + 5, rowTop + 7)
+      doc.text(formatReceiptINR(item.line_total), (colX3 + colX4) / 2, rowTop + 7, {
+        align: 'center',
+      })
+    }
   }
 
-  // Left Box: Bank Details & Amount in Words
-  doc.setFillColor(...BG_LIGHT)
-  doc.roundedRect(14, y, 108, 48, 1.5, 1.5, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(14, y, 108, 48, 1.5, 1.5, 'S')
+  y += totalRows * rowH
 
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('BANK SETTLEMENT DETAILS', 18, y + 6)
-
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  const bank = invoice.company_bank_details
-  doc.text(`Bank Name: ${bank?.bank_name || 'HDFC Bank'}`, 18, y + 12)
-  doc.text(`Account Name: ${bank?.account_name || invoice.company_name || 'Triple S Production'}`, 18, y + 17)
-  doc.text(`Account Number: ${bank?.account_number || '50200012345678'}`, 18, y + 22)
-  doc.text(`IFSC Code: ${bank?.ifsc_code || 'HDFC0001234'}`, 18, y + 27)
-
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('Total Amount in Words:', 18, y + 34)
+  // 5. Contact Note (left) & Subtotal / Amount to Pay Box (right)
   doc.setFont('helvetica', 'italic')
-  doc.setFontSize(7)
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text(doc.splitTextToSize(numberToWordsINR(invoice.grand_total), 100), 18, y + 39)
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text('For questions concerning this Invoice', 14, y + 6)
+  doc.text(`please contact ${companyMeta.phone || '+91 8956183973'}`, 14, y + 11.5)
 
-  // Right Box: Totals Breakdown Table
-  const rx = 126
-  doc.setFillColor(255, 255, 255)
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(rx, y, 70, 48, 1.5, 1.5, 'S')
+  const totalGst = Number(invoice.cgst_amount || 0) + Number(invoice.sgst_amount || 0) + Number(invoice.igst_amount || 0)
+  const summaryBoxH = totalGst > 0 ? 26 : 20
 
-  const drawTotalLine = (label: string, value: string, isBold = false, isAccent = false, rowY: number) => {
-    doc.setFont('helvetica', isBold ? 'bold' : 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(isAccent ? ACCENT_COLOR[0] : isBold ? PRIMARY_COLOR[0] : MUTED_COLOR[0], isAccent ? ACCENT_COLOR[1] : isBold ? PRIMARY_COLOR[1] : MUTED_COLOR[1], isAccent ? ACCENT_COLOR[2] : isBold ? PRIMARY_COLOR[2] : MUTED_COLOR[2])
-    doc.text(label, rx + 4, rowY)
-    doc.text(value, rx + 66, rowY, { align: 'right' })
-  }
-
-  drawTotalLine('Subtotal (Gross):', `INR ${formatINR(invoice.subtotal)}`, false, false, y + 6)
-  if (invoice.discount_total > 0) {
-    drawTotalLine('Discount:', `- INR ${formatINR(invoice.discount_total)}`, false, false, y + 12)
-  }
-  drawTotalLine('Taxable Value:', `INR ${formatINR(invoice.taxable_value)}`, false, false, y + 17)
-
-  if (isInterState) {
-    drawTotalLine('IGST:', `INR ${formatINR(invoice.igst_amount)}`, false, false, y + 22)
-  } else {
-    drawTotalLine('CGST:', `INR ${formatINR(invoice.cgst_amount)}`, false, false, y + 22)
-    drawTotalLine('SGST:', `INR ${formatINR(invoice.sgst_amount)}`, false, false, y + 27)
-  }
-
-  if (invoice.round_off !== 0) {
-    drawTotalLine('Round Off:', `INR ${formatINR(invoice.round_off)}`, false, false, y + 33)
-  }
-
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.line(rx, y + 36, rx + 70, y + 36)
-  drawTotalLine('GRAND TOTAL:', `INR ${formatINR(invoice.grand_total)}`, true, true, y + 42)
-
-  // Footer: Terms & Authorized Signatory
-  y += 54
-  doc.setFontSize(7)
+  doc.setFillColor(...DARK)
+  doc.rect(112, y, 84, summaryBoxH, 'F')
+  doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text('Terms: Payment is due strictly by the specified due date. Late interest @ 18% p.a. applicable post grace period.', 14, y)
-  doc.text('This is a computer-generated tax invoice verified under the Indian Goods and Services Tax Act.', 14, y + 4)
+  doc.setFontSize(10)
+  doc.text('Subtotal', 117, y + 7.5)
+  doc.text(formatReceiptINR(invoice.taxable_value ?? invoice.subtotal), 190, y + 7.5, {
+    align: 'right',
+  })
 
+  if (totalGst > 0) {
+    doc.text('GST', 117, y + 14)
+    doc.text(formatReceiptINR(totalGst), 190, y + 14, { align: 'right' })
+  }
+
+  const payRowY = totalGst > 0 ? y + 21 : y + 15
   doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('FOR TRIPLE S PRODUCTION', 196, y, { align: 'right' })
+  doc.text('Amount to Pay', 117, payRowY)
+  doc.text(formatReceiptINR(invoice.grand_total), 190, payRowY, { align: 'right' })
+
+  // 6. Bank Details (left) & Authorised Signature (right)
+  const bankY = Math.max(y + summaryBoxH + 14, 206)
+  const bank = invoice.company_bank_details
   doc.setFont('helvetica', 'normal')
-  doc.text('Authorized Signatory', 196, y + 10, { align: 'right' })
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Bank details-', 14, bankY)
+  doc.setFontSize(9.5)
+  doc.text(`Name- ${bank?.account_name || 'TRIPLE S PRODUCTION'}`, 14, bankY + 7)
+  doc.text(`Account No- ${bank?.account_number || '43997272573'}`, 14, bankY + 12)
+  doc.text(`IFSC - ${bank?.ifsc_code || 'SBIN0000473'}`, 14, bankY + 17)
+  doc.text(`Branch - ${bank?.bank_name || 'Satara'}`, 14, bankY + 22)
+
+  const sigY = bankY + 12
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Suansh Patukale (CEO)', 196, sigY, { align: 'right' })
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10.5)
+  doc.setTextColor(...DARK)
+  doc.text('Authorised Signature', 196, sigY + 6, { align: 'right' })
+
+  // 7. Thank You Footer
+  const footerY = Math.max(bankY + 42, 266)
+  doc.setFont('times', 'bolditalic')
+  doc.setFontSize(22)
+  doc.setTextColor(...DARK)
+  doc.text('Thank You', 105, footerY, { align: 'center' })
+
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text('We look forward to building a great and long-term relationship.', 105, footerY + 7, {
+    align: 'center',
+  })
 
   return doc
 }
+
+
 
 /**
  * 2. GENERATE QUOTATION / ESTIMATE PDF
@@ -429,139 +446,227 @@ export function generateQuotationPDF(
   return doc
 }
 
+
+
+
+
+function formatReceiptINR(val?: number): string {
+  if (val === undefined || isNaN(val)) return 'Rs. 0/-'
+  const hasDecimals = Math.abs(val % 1) > 0.001
+  const formatted = val.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  })
+  return `Rs. ${formatted}/-`
+}
+
+function formatDateDDMMYYYY(dateStr?: string): string {
+  if (!dateStr) return ''
+  const parts = dateStr.split('-')
+  if (parts.length === 3 && parts[0].length === 4) {
+    return `${parts[2]}-${parts[1]}-${parts[0]}`
+  }
+  return dateStr
+}
+
 /**
  * 3. GENERATE PAYMENT RECEIPT / MONEY RECEIPT PDF
+ * Follows the Triple S Production Payment Receipt template.
  */
 export function generatePaymentReceiptPDF(
   receipt: PaymentReceipt,
   company: Partial<AccountingCompanySettings>
 ): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  const isAdvance = receipt.receipt_type === 'ADVANCE_RECEIPT_VOUCHER'
-  const title = isAdvance ? 'ADVANCE RECEIPT VOUCHER' : 'OFFICIAL PAYMENT RECEIPT'
+  const DARK: [number, number, number] = [23, 23, 23]
+  const MUTED: [number, number, number] = [64, 64, 64]
+  const GRID: [number, number, number] = [100, 100, 100]
 
-  drawDocumentHeader(doc, title, receipt.receipt_number, receipt.receipt_date, company)
+  // 1. Top Header Row
+  drawBrandLogo(doc, DARK)
 
-  let y = 38
-
-  // Receipt Acknowledgement Card
-  doc.setFillColor(...BG_LIGHT)
-  doc.roundedRect(14, y, 182, 34, 2, 2, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(14, y, 182, 34, 2, 2, 'S')
-
-  doc.setFontSize(9)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text('Received with thanks from:', 18, y + 8)
-
-  doc.setFontSize(13)
   doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text(receipt.client_name, 18, y + 16)
+  doc.setFontSize(17)
+  doc.setTextColor(...DARK)
+  doc.text(`Payment Receipt: ${receipt.receipt_number}`, 196, 21, { align: 'right' })
 
-  doc.setFontSize(9)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text('The sum of INR:', 18, y + 24)
+  // Divider line
+  doc.setDrawColor(...DARK)
+  doc.setLineWidth(0.35)
+  doc.line(14, 27, 196, 27)
 
-  doc.setFontSize(12)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...ACCENT_COLOR)
-  doc.text(`INR ${formatINR(receipt.amount_received)}`, 52, y + 24)
-
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'italic')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text(`(${numberToWordsINR(receipt.amount_received)})`, 18, y + 30)
-
-  y += 40
-
-  // Payment Details Grid
-  doc.setFillColor(255, 255, 255)
-  doc.roundedRect(14, y, 182, 32, 1.5, 1.5, 'S')
-
-  const drawCol = (label: string, val: string, xPos: number) => {
-    doc.setFontSize(7.5)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...MUTED_COLOR)
-    doc.text(label, xPos, y + 8)
-    doc.setFontSize(8.5)
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(...PRIMARY_COLOR)
-    doc.text(val, xPos, y + 16)
-  }
-
-  drawCol('PAYMENT INSTRUMENT', receipt.payment_method, 20)
-  drawCol('TRANSACTION REF', receipt.payment_reference || 'DIRECT-BANK', 68)
-  drawCol('DEPOSITED IN', receipt.bank_account_name || 'HDFC Bank', 120)
-  drawCol('TDS DEDUCTED', `INR ${formatINR(receipt.tds_amount)}`, 164)
-
-  y += 38
-
-  // Allocations Section
-  doc.setFontSize(8.5)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('INVOICE ALLOCATIONS & SETTLEMENTS', 14, y)
-
-  y += 4
-  doc.setFillColor(...PRIMARY_COLOR)
-  doc.rect(14, y, 182, 7, 'F')
+  // 2. Dark Meta Box (top-right)
+  doc.setFillColor(...DARK)
+  doc.rect(118, 31, 78, 18, 'F')
   doc.setTextColor(255, 255, 255)
-  doc.setFontSize(7.5)
-  doc.text('Invoice Ref', 18, y + 5)
-  doc.text('Settled Amount (INR)', 120, y + 5, { align: 'right' })
-  doc.text('TDS Allocated (INR)', 160, y + 5, { align: 'right' })
-  doc.text('Allocation Date', 192, y + 5, { align: 'right' })
-
-  y += 7
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  doc.setTextColor(...PRIMARY_COLOR)
+  doc.setFontSize(9.5)
+  doc.text('Payment Date:', 122, 38)
+  doc.text(formatDateDDMMYYYY(receipt.receipt_date), 192, 38, { align: 'right' })
+  doc.text('Mode of Payment:', 122, 45)
+  doc.text(String(receipt.payment_method || 'Online'), 192, 45, { align: 'right' })
 
+  // 3. Receipt From / Receipt To
+  let y = 58
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Receipt From:', 14, y)
+  doc.text('Receipt To:', 118, y)
+
+  y += 8
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10.5)
+  doc.setTextColor(...DARK)
+  doc.text(company.company_name || 'Triple S Production', 14, y)
+  doc.text(receipt.client_name || 'Client', 118, y)
+
+  y += 5.5
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+
+  const companyMeta = company as Partial<AccountingCompanySettings> & {
+    address?: string
+    phone?: string
+  }
+  const fromLines = companyMeta.address
+    ? doc.splitTextToSize(companyMeta.address, 82)
+    : ['2nd Floor Rajdhani Towers, Rajwada', 'Satara, Maharashtra, India 415002']
+  fromLines.push(companyMeta.phone || '+91 8956183973')
+  fromLines.push(company.email || 'info@triplesproduction.com')
+  fromLines.push('www.triplesproduction.com')
+
+  fromLines.forEach((line: string, i: number) => {
+    doc.text(line, 14, y + i * 5)
+  })
+
+  const toLines: string[] = []
+  if (receipt.payment_reference) {
+    toLines.push(`Ref: ${receipt.payment_reference}`)
+  }
+  if (receipt.bank_account_name) {
+    toLines.push(`Deposited In: ${receipt.bank_account_name}`)
+  }
+  if (receipt.tds_amount > 0) {
+    toLines.push(`TDS Deducted: ${formatReceiptINR(receipt.tds_amount)}`)
+  }
+  toLines.forEach((line, i) => {
+    doc.text(line, 118, y + i * 5)
+  })
+
+  // 4. Services Table
+  y = 104
+  const colX1 = 14
+  const colX2 = 32
+  const colX3 = 148
+  const colX4 = 196
+  const headerH = 10
+  const rowH = 11
+
+  doc.setFillColor(...DARK)
+  doc.rect(colX1, y, colX4 - colX1, headerH, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.setTextColor(255, 255, 255)
+  doc.text('Sr.No', (colX1 + colX2) / 2, y + 6.5, { align: 'center' })
+  doc.text('Service', (colX2 + colX3) / 2, y + 6.5, { align: 'center' })
+  doc.text('Amount', (colX3 + colX4) / 2, y + 6.5, { align: 'center' })
+
+  y += headerH
+
+  const rows: Array<{ service: string; amount: number }> = []
   const allocs = receipt.allocations || []
-  if (allocs.length === 0) {
-    doc.setFillColor(...BG_LIGHT)
-    doc.rect(14, y, 182, 8, 'F')
-    doc.text('Unadjusted Customer Advance (Held against future tax invoices)', 18, y + 5.5)
-    y += 8
-  } else {
-    allocs.forEach((a, i) => {
-      doc.setFillColor(i % 2 === 0 ? 255 : 249, i % 2 === 0 ? 255 : 249, i % 2 === 0 ? 255 : 249)
-      doc.rect(14, y, 182, 7.5, 'F')
-      doc.text(a.invoice_number || a.invoice_id, 18, y + 5)
-      doc.text(formatINR(a.allocated_amount), 120, y + 5, { align: 'right' })
-      doc.text(formatINR(a.tds_allocated), 160, y + 5, { align: 'right' })
-      doc.text(receipt.receipt_date, 192, y + 5, { align: 'right' })
-      y += 7.5
+  allocs.forEach((a) => {
+    rows.push({
+      service: a.invoice_number ? `Invoice ${a.invoice_number}` : a.invoice_id,
+      amount: Number(a.allocated_amount || 0),
+    })
+  })
+  if (receipt.advance_amount > 0) {
+    rows.push({
+      service: receipt.notes?.trim() || 'Advance Payment (On Account)',
+      amount: Number(receipt.advance_amount),
+    })
+  }
+  if (rows.length === 0) {
+    rows.push({
+      service: receipt.notes?.trim() || 'Payment Received',
+      amount: Number(receipt.amount_received || 0),
     })
   }
 
-  if (receipt.advance_amount > 0) {
-    doc.setFillColor(240, 253, 244)
-    doc.rect(14, y, 182, 7.5, 'F')
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...ACCENT_COLOR)
-    doc.text('Retained as Customer Advance:', 18, y + 5)
-    doc.text(`INR ${formatINR(receipt.advance_amount)}`, 120, y + 5, { align: 'right' })
-    y += 7.5
+  const totalRows = Math.max(5, rows.length)
+  doc.setDrawColor(...GRID)
+  doc.setLineWidth(0.25)
+
+  for (let i = 0; i < totalRows; i++) {
+    const rowTop = y + i * rowH
+    doc.rect(colX1, rowTop, colX2 - colX1, rowH, 'S')
+    doc.rect(colX2, rowTop, colX3 - colX2, rowH, 'S')
+    doc.rect(colX3, rowTop, colX4 - colX3, rowH, 'S')
+
+    const item = rows[i]
+    if (item) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      doc.setTextColor(...DARK)
+      doc.text(`${i + 1}.`, (colX1 + colX2) / 2, rowTop + 7, { align: 'center' })
+      const clippedService = doc.splitTextToSize(item.service, colX3 - colX2 - 8)[0] || item.service
+      doc.text(clippedService, colX2 + 5, rowTop + 7)
+      doc.text(formatReceiptINR(item.amount), (colX3 + colX4) / 2, rowTop + 7, { align: 'center' })
+    }
   }
 
-  // Signatory
-  y += 18
-  doc.setFontSize(7.5)
+  y += totalRows * rowH
+
+  // 5. Contact Note (left) & Subtotal / Amount Paid Box (right)
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text('For questions concerning this Invoice', 14, y + 6)
+  doc.text(`please contact ${companyMeta.phone || '+91 8956183973'}`, 14, y + 11.5)
+
+  doc.setFillColor(...DARK)
+  doc.rect(112, y, 84, 20, 'F')
+  doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text('Receipts are subject to realization of cheque / electronic clearance.', 14, y)
+  doc.setFontSize(10)
+  doc.text('Subtotal', 117, y + 7.5)
+  doc.text(formatReceiptINR(receipt.amount_received), 190, y + 7.5, { align: 'right' })
   doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('FOR TRIPLE S PRODUCTION', 196, y, { align: 'right' })
+  doc.text('Amount Paid', 117, y + 15)
+  doc.text(formatReceiptINR(receipt.amount_received), 190, y + 15, { align: 'right' })
+
+  // 6. Authorised Signature
+  const sigY = Math.max(y + 42, 225)
   doc.setFont('helvetica', 'normal')
-  doc.text('Accounts Dept. (Receipts Desk)', 196, y + 10, { align: 'right' })
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Suansh Patukale (CEO)', 196, sigY, { align: 'right' })
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10.5)
+  doc.setTextColor(...DARK)
+  doc.text('Authorised Signature', 196, sigY + 6, { align: 'right' })
+
+  // 7. Thank You Footer
+  const footerY = Math.max(sigY + 26, 266)
+  doc.setFont('times', 'bolditalic')
+  doc.setFontSize(22)
+  doc.setTextColor(...DARK)
+  doc.text('Thank You', 105, footerY, { align: 'center' })
+
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text('We look forward to building a great and long-term relationship.', 105, footerY + 7, {
+    align: 'center',
+  })
 
   return doc
 }
+
+
 
 /**
  * 4. GENERATE PAYMENT VOUCHER (EXPENSE DISBURSEMENT) PDF
@@ -623,6 +728,8 @@ export function generatePaymentVoucherPDF(
   return doc
 }
 
+
+
 /**
  * 5. GENERATE CREDIT NOTE PDF
  */
@@ -662,4 +769,171 @@ export function generateCreditNotePDF(
 
   return doc
 }
+
+export interface MonthlyStatementRow {
+  date: string
+  label: string
+  category: string
+  status: string
+  amount: number
+}
+
+/**
+ * 6. GENERATE MONTHLY FINANCIAL STATEMENT PDF (P&L / Income / Expense)
+ */
+export function generateMonthlyStatementPDF(input: {
+  type: 'pnl' | 'income' | 'expense'
+  year: number
+  monthLabel: string
+  incomeRows: MonthlyStatementRow[]
+  expenseRows: MonthlyStatementRow[]
+}): jsPDF {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  const DARK: [number, number, number] = [23, 23, 23]
+  const MUTED: [number, number, number] = [100, 116, 139]
+
+  const title =
+    input.type === 'pnl'
+      ? 'P&L Statement'
+      : input.type === 'income'
+        ? 'Income Report'
+        : 'Expense Report'
+
+  // Header
+  drawBrandLogo(doc, DARK)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(15)
+  doc.setTextColor(...DARK)
+  doc.text(title, 196, 18, { align: 'right' })
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text(`${input.monthLabel} ${input.year}`, 196, 23.5, { align: 'right' })
+
+  doc.setDrawColor(...DARK)
+  doc.setLineWidth(0.35)
+  doc.line(14, 27, 196, 27)
+
+  const totalIncome = input.incomeRows.reduce((s, r) => s + Number(r.amount || 0), 0)
+  const totalExpense = input.expenseRows.reduce((s, r) => s + Number(r.amount || 0), 0)
+  const netProfit = totalIncome - totalExpense
+  const margin = totalIncome > 0 ? ((netProfit / totalIncome) * 100).toFixed(1) : '0.0'
+
+  let y = 35
+  const cards =
+    input.type === 'pnl'
+      ? [
+          { label: 'Total Income', value: `INR ${formatINR(totalIncome)}` },
+          { label: 'Total Expenses', value: `INR ${formatINR(totalExpense)}` },
+          { label: `Net Profit (${margin}%)`, value: `INR ${formatINR(netProfit)}` },
+        ]
+      : input.type === 'income'
+        ? [
+            { label: 'Total Income', value: `INR ${formatINR(totalIncome)}` },
+            { label: 'Transactions', value: `${input.incomeRows.length}` },
+            { label: 'Period', value: `${input.monthLabel} ${input.year}` },
+          ]
+        : [
+            { label: 'Total Expenses', value: `INR ${formatINR(totalExpense)}` },
+            { label: 'Transactions', value: `${input.expenseRows.length}` },
+            { label: 'Period', value: `${input.monthLabel} ${input.year}` },
+          ]
+
+  const cardW = 58
+  cards.forEach((c, idx) => {
+    const cx = 14 + idx * (cardW + 4)
+    doc.setFillColor(...BG_LIGHT)
+    doc.roundedRect(cx, y, cardW, 18, 2, 2, 'F')
+    doc.setDrawColor(...BORDER_COLOR)
+    doc.roundedRect(cx, y, cardW, 18, 2, 2, 'S')
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(...MUTED)
+    doc.text(c.label.toUpperCase(), cx + 4, y + 6.5)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    doc.setTextColor(...DARK)
+    doc.text(c.value, cx + 4, y + 13.5)
+  })
+
+  y += 26
+
+  const drawTableSection = (heading: string, rows: MonthlyStatementRow[]) => {
+    if (y > 260) {
+      doc.addPage()
+      y = 18
+    }
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10.5)
+    doc.setTextColor(...DARK)
+    doc.text(heading, 14, y)
+    y += 4
+
+    doc.setFillColor(...DARK)
+    doc.rect(14, y, 182, 8, 'F')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.5)
+    doc.setTextColor(255, 255, 255)
+    doc.text('DATE', 17, y + 5.5)
+    doc.text('NAME / DETAILS', 42, y + 5.5)
+    doc.text('CATEGORY', 115, y + 5.5)
+    doc.text('STATUS', 150, y + 5.5)
+    doc.text('AMOUNT (INR)', 193, y + 5.5, { align: 'right' })
+    y += 8
+
+    if (rows.length === 0) {
+      doc.setDrawColor(...BORDER_COLOR)
+      doc.rect(14, y, 182, 10, 'S')
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...MUTED)
+      doc.text('No records found for this period.', 105, y + 6.5, { align: 'center' })
+      y += 14
+      return
+    }
+
+    rows.forEach((r, idx) => {
+      if (y > 276) {
+        doc.addPage()
+        y = 18
+      }
+      if (idx % 2 === 1) {
+        doc.setFillColor(...BG_LIGHT)
+        doc.rect(14, y, 182, 7.5, 'F')
+      }
+      doc.setDrawColor(...BORDER_COLOR)
+      doc.setLineWidth(0.15)
+      doc.line(14, y + 7.5, 196, y + 7.5)
+
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.setTextColor(...DARK)
+      doc.text(String(r.date || '').slice(0, 10), 17, y + 5.2)
+      const labelClip = doc.splitTextToSize(r.label || '-', 70)[0] || '-'
+      doc.text(labelClip, 42, y + 5.2)
+      const catClip = doc.splitTextToSize(r.category || '-', 32)[0] || '-'
+      doc.text(catClip, 115, y + 5.2)
+      doc.text(String(r.status || '-').toUpperCase(), 150, y + 5.2)
+      doc.text(formatINR(r.amount), 193, y + 5.2, { align: 'right' })
+      y += 7.5
+    })
+    y += 8
+  }
+
+  if (input.type === 'pnl' || input.type === 'income') {
+    drawTableSection('Income Transactions', input.incomeRows)
+  }
+  if (input.type === 'pnl' || input.type === 'expense') {
+    drawTableSection('Expense Transactions', input.expenseRows)
+  }
+
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(8)
+  doc.setTextColor(...MUTED)
+  doc.text('Generated by TripleS ERP Accounting', 14, 287)
+
+  return doc
+}
+
+
 

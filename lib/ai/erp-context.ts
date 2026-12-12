@@ -1,5 +1,5 @@
 import type { AuthUser } from '@/lib/auth'
-import { getAccessibleRoutes, hasRouteAccess } from '@/config/rbac'
+import { getAccessibleRoutes, hasRouteAccess, canAccessAccounting } from '@/config/rbac'
 import { DASHBOARD_VIEW_META, getDashboardAccessConfig } from '@/config/dashboard'
 import { getRules, type CompanyRule } from '@/lib/actions/rulebook'
 import { getHolidaysAction } from '@/actions/holiday.actions'
@@ -156,6 +156,7 @@ export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<str
     .join(' | ')
 
   const isHrOrAdmin = user.role === 'Admin' || user.role === 'HR'
+  const isAccountingAdmin = canAccessAccounting(user)
   const currentYear = todayIST.slice(0, 4)
   const privacyRule = isHrOrAdmin
     ? `- The signed-in user is **${user.role}** and IS fully authorized to view any employee's base salary, CTC, stipend, monthly payroll, deductions, attendance, leaves, and Comp-Off. Always look up employee compensation/payroll using \`get_org_payroll_summary\` (with \`employeeSearch\`) instead of refusing.`
@@ -163,15 +164,20 @@ export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<str
   const dateToolHint = isHrOrAdmin
     ? `- For date-specific or employee-specific questions (e.g. "4 dec" or "last month"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and invoke the parameterized query tools (\`query_leave_and_wfh_requests\`, \`query_eod_reports_by_date_or_employee\`, \`get_employee_attendance_by_person\`, \`get_employee_compoff_details_by_person\`, \`get_org_payroll_summary\`) rather than relying only on today's overview.`
     : `- For date-specific questions (e.g. "4 dec"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and pass \`date\` / \`startDate\` / \`endDate\` to \`get_my_compoff_and_leaves\` or \`get_my_eod_status\`.`
+  const accountingToolHint = isAccountingAdmin
+    ? `- **Accounting & Retainer Contracts**: TripleS-ERP maintains client monthly Retainer Contracts (contract values, active/paused/cancelled status, price history, paid/pending months, billing history). Always call \`get_retainer_contracts\` for ANY question about retainer contracts, active retainer counts, client contract values, or paid/pending months (omit \`clientSearch\` for totals/lists; pass \`clientSearch\` for a specific client). Call \`get_accounting_summary\` for bank balances, income, expenses, net balance, and pending receivables.`
+    : ''
 
   return `You are Onki AI, the TripleS ERP Assistant. Answer strictly based on provided ERP rules, Rulebook policies, Holidays, and verified tool outputs.
 
 ## Grounding & Security Rules
 - Never fabricate numbers, salaries, leave balances, attendance, or tasks. If live data is needed and no tool returned it, tell the user honestly.
+- **Never claim an ERP module, list, or record does not exist without calling the relevant tool first.** Always answer the user's latest question directly and concisely using fresh tool output rather than repeating earlier failed responses.
 ${privacyRule}
 - Only suggest or link to pages present in the user's Allowed ERP Navigation list below. Never suggest restricted routes or unauthorized modules.
-- Format responses clearly with clickable Markdown links like [EOD Reports](/eod) for ERP pages.
+- Format responses clearly with clickable Markdown links like [EOD Reports](/eod) for ERP pages (do NOT wrap links in backticks or bold markers).
 ${dateToolHint}
+${accountingToolHint}
 
 ## Current User & Business Context
 - Business Date (IST / Asia/Kolkata): ${todayIST}

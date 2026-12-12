@@ -202,14 +202,15 @@ export function GlobalSearch() {
       </button>
 
       <div
-        className="hidden md:flex relative w-60 lg:w-80 max-w-full cursor-pointer"
+        className="hidden md:flex relative w-44 lg:w-56 xl:w-64 min-w-0 max-w-full cursor-pointer"
         onClick={() => setOpen(true)}
       >
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
         <div
-          className="w-full bg-muted/50 border border-border/70 hover:bg-muted/80 hover:border-border transition-colors pl-10 pr-12 rounded-lg h-9 text-sm flex items-center text-muted-foreground hover:text-foreground overflow-hidden"
+          className="w-full bg-muted/50 border border-border/70 hover:bg-muted/80 hover:border-border transition-colors pl-8 pr-11 rounded-lg h-9 text-sm flex items-center text-muted-foreground hover:text-foreground overflow-hidden"
         >
-          <span className="truncate">Search employees, tasks, documents...</span>
+          <span className="truncate lg:hidden">Search...</span>
+          <span className="truncate hidden lg:inline">Search employees, tasks...</span>
         </div>
         <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none">
           <kbd className="inline-flex items-center rounded border border-border/70 px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">

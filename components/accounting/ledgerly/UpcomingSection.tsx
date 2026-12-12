@@ -12,8 +12,8 @@ interface UpcomingSectionProps {
 
 export function UpcomingSection({ transactions }: UpcomingSectionProps) {
   return (
-    <Card className="flex flex-col h-full w-full bg-card border border-border rounded-xl overflow-hidden shadow-xs">
-      <CardHeader className="px-5 py-4 border-b border-border">
+    <Card className="flex flex-col h-full w-full bg-card border border-border rounded-xl overflow-hidden shadow-xs py-0 gap-0">
+      <CardHeader className="px-5 py-3 border-b border-border">
         <CardTitle className="text-base font-semibold text-foreground">Recent Transactions</CardTitle>
       </CardHeader>
 

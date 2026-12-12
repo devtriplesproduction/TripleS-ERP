@@ -14,13 +14,14 @@ import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip
 import { NotesNavbarTrigger } from '@/components/notes/NotesNavbarTrigger'
 import { RemindersNavbarTrigger } from '@/components/reminders/RemindersNavbarTrigger'
 import { QuickTasksNavbarTrigger } from '@/components/quick-tasks/QuickTasksNavbarTrigger'
+import { MeetingsNavbarWidget } from '@/components/meetings/MeetingsNavbarWidget'
 import { NavbarIdBadgeTrigger } from '@/components/id-card/NavbarIdBadgeTrigger'
 
 const GlobalSearch = dynamic(
   () => import('@/components/global-search/global-search').then((mod) => mod.GlobalSearch),
   {
     ssr: false,
-    loading: () => <div className="h-8 w-8 md:h-9 md:w-60 lg:w-80 rounded-lg bg-muted/40 animate-pulse" />,
+    loading: () => <div className="h-8 w-8 md:h-9 md:w-44 lg:w-56 xl:w-64 rounded-lg bg-muted/40 animate-pulse" />,
   }
 )
 import { createClient } from '@/lib/supabase/client'
@@ -108,8 +109,10 @@ export function Header({ user }: HeaderProps) {
         <GlobalSearch />
       </div>
       
-      {/* Right side: Reminders, Tasks, Notes, Theme toggle, Notifications, Profile, Signout */}
-      <div className="flex items-center gap-0.5 sm:gap-3 lg:gap-4 min-w-0">
+      {/* Right side: Meetings, Reminders, Tasks, Notes, Theme toggle, Notifications, Profile, Signout */}
+      <div className="flex items-center gap-0.5 sm:gap-2 lg:gap-3 shrink-0">
+        <MeetingsNavbarWidget />
+
         <RemindersNavbarTrigger user={user} />
 
         <QuickTasksNavbarTrigger user={user} />

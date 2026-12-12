@@ -23,6 +23,7 @@ const mockGetHolidaysAction = vi.fn()
 const mockGetTimeTrackingDashboardData = vi.fn()
 const mockGetLedgerlyDashboardPayloadAction = vi.fn()
 const mockGetAccountingDashboardData = vi.fn()
+const mockGetRetainerContracts = vi.fn()
 
 const mockLeaveRows = [
   {
@@ -253,6 +254,7 @@ vi.mock('@/lib/actions/ledgerly-accounting', () => ({
 
 vi.mock('@/lib/actions/accounting', () => ({
   getAccountingDashboardData: (...args: any[]) => mockGetAccountingDashboardData(...args),
+  getRetainerContracts: (...args: any[]) => mockGetRetainerContracts(...args),
 }))
 
 import { createErpTools } from '@/lib/ai/tools'
@@ -666,5 +668,58 @@ describe('createErpTools', () => {
     expect(coRes.usedHours).toBe(4)
     expect(coRes.availableHours).toBe(8)
     expect(coRes.availableDays).toBe(1)
+  })
+
+  it('registers get_retainer_contracts strictly for Admin and returns paid/pending month counts', async () => {
+    expect(createErpTools(employeeUser).get_retainer_contracts).toBeUndefined()
+    expect(createErpTools(hrUser).get_retainer_contracts).toBeUndefined()
+
+    mockGetRetainerContracts.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'ret-1',
+          contract_name: 'Malee House Monthly Retainer',
+          client_name: 'Malee House',
+          service: 'Social Media & Content',
+          monthly_price: 50000,
+          start_date: '2026-08-01',
+          status: 'Active',
+          price_versions: [{ monthly_price: 50000, effective_date: '2026-08-01', is_current: true }],
+          billing_history: [
+            { month_label: 'August 2026', month_code: '2026-08', amount: 50000, status: 'Paid', paid_date: '2026-08-05' },
+            { month_label: 'September 2026', month_code: '2026-09', amount: 50000, status: 'Paid', paid_date: '2026-09-05' },
+            { month_label: 'October 2026', month_code: '2026-10', amount: 50000, status: 'Pending' },
+          ],
+        },
+        {
+          id: 'ret-2',
+          contract_name: 'Paused Client Retainer',
+          client_name: 'Other Client',
+          service: 'SEO',
+          monthly_price: 20000,
+          start_date: '2026-07-01',
+          status: 'Paused',
+          billing_history: [],
+        },
+      ],
+    })
+
+    const adminTools = createErpTools(adminUser)
+    const res: any = await adminTools.get_retainer_contracts.execute!(
+      { clientSearch: 'maleehouse' },
+      { toolCallId: 'tc-ret', messages: [] }
+    )
+    expect(res.totalAllContractsCount).toBe(2)
+    expect(res.totalActiveContractsCount).toBe(1)
+    expect(res.totalMatched).toBe(1)
+    expect(res.contracts[0]).toMatchObject({
+      clientName: 'Malee House',
+      monthlyPrice: 50000,
+      paidMonthsCount: 2,
+      pendingMonthsCount: 1,
+      totalPaidAmount: 100000,
+      totalPendingAmount: 50000,
+    })
   })
 })

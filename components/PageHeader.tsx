@@ -66,7 +66,7 @@ export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIc
 
 export function PageHeader({
   title,
-  subtitle,
+  subtitle: _subtitle,
   icon: PropIcon,
   hideIcon = false,
   iconClassName = "text-foreground",
@@ -94,11 +94,6 @@ export function PageHeader({
           <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight line-clamp-2 sm:truncate font-sans">
             {title}
           </h1>
-          {subtitle && (
-            <div className="text-xs sm:text-sm text-muted-foreground font-normal mt-0.5 leading-snug">
-              {subtitle}
-            </div>
-          )}
         </div>
       </div>
       {actions && (

@@ -471,15 +471,15 @@ export function InvoicesView({
           <table className="w-full text-left text-xs min-w-[850px]">
             <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               <tr>
-                <th className="py-3 px-4">Invoice #</th>
-                <th className="py-3 px-4">Client</th>
-                <th className="py-3 px-4">Project</th>
-                <th className="py-3 px-3">Date</th>
-                <th className="py-3 px-3">Due Date</th>
-                <th className="py-3 px-3 text-right">Grand Total (₹)</th>
-                <th className="py-3 px-3 text-right">Amount Due (₹)</th>
-                <th className="py-3 px-3 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4 whitespace-nowrap">Invoice #</th>
+                <th className="py-3 px-4 whitespace-nowrap">Client</th>
+                <th className="py-3 px-4 whitespace-nowrap">Project</th>
+                <th className="py-3 px-3 whitespace-nowrap">Date</th>
+                <th className="py-3 px-3 whitespace-nowrap">Due Date</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Grand Total (₹)</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Amount Due (₹)</th>
+                <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -501,7 +501,7 @@ export function InvoicesView({
 
                   return (
                     <tr key={inv.id} className="hover:bg-muted/20 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-foreground">
+                      <td className="py-3 px-4 font-mono font-bold text-foreground whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span>{inv.invoice_number}</span>
                           {inv.invoice_type !== 'TAX_INVOICE' && (
@@ -511,22 +511,22 @@ export function InvoicesView({
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 font-medium text-foreground">
+                      <td className="py-3 px-4 font-medium text-foreground whitespace-nowrap max-w-[180px] truncate" title={inv.client_name}>
                         {inv.client_name}
                       </td>
-                      <td className="py-3 px-4 text-muted-foreground">
+                      <td className="py-3 px-4 text-muted-foreground whitespace-nowrap max-w-[160px] truncate" title={inv.project_name || undefined}>
                         {inv.project_name || '—'}
                       </td>
-                      <td className="py-3 px-3 text-muted-foreground">
+                      <td className="py-3 px-3 text-muted-foreground whitespace-nowrap">
                         {inv.invoice_date}
                       </td>
-                      <td className={cn('py-3 px-3 font-medium', isOverdue ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-muted-foreground')}>
+                      <td className={cn('py-3 px-3 font-medium whitespace-nowrap', isOverdue ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-muted-foreground')}>
                         {inv.due_date}
                       </td>
-                      <td className="py-3 px-3 text-right font-medium text-foreground">
+                      <td className="py-3 px-3 text-right font-medium text-foreground whitespace-nowrap font-mono">
                         ₹{inv.grand_total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
-                      <td className="py-3 px-3 text-right font-bold text-foreground">
+                      <td className="py-3 px-3 text-right font-bold text-foreground whitespace-nowrap font-mono">
                         {inv.amount_due > 0 ? (
                           <span className={isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}>
                             ₹{inv.amount_due.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -535,10 +535,11 @@ export function InvoicesView({
                           <span className="text-emerald-600 dark:text-emerald-400">₹0.00</span>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-center">
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
                         {getStatusBadge(inv)}
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1">
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -603,6 +604,7 @@ export function InvoicesView({
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
+                        </div>
                       </td>
                     </tr>
                   )
@@ -707,9 +709,31 @@ export function InvoicesView({
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-center gap-2 pt-3 border-t border-border">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-border">
               <Button variant="outline" size="sm" onClick={() => setEmailModalDoc(null)}>
                 Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const docLabel = emailModalDoc.type === 'RECEIPT' ? 'Payment Receipt' : 'Invoice'
+                  const subject = `${docLabel} ${emailModalDoc.number} from Triple S Production`
+                  const bodyLines = [
+                    `Dear ${emailModalDoc.clientName},`,
+                    '',
+                    `Please find ${docLabel.toLowerCase()} ${emailModalDoc.number} for Rs. ${emailModalDoc.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}.`,
+                    customEmailNote.trim() ? `\n${customEmailNote.trim()}` : '',
+                    '',
+                    'Warm regards,',
+                    'Triple S Production',
+                  ].filter((l) => l !== undefined)
+                  const mailtoUrl = `mailto:${encodeURIComponent(recipientEmail.trim())}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`
+                  window.open(mailtoUrl, '_blank')
+                }}
+              >
+                Open in Email App
               </Button>
               <Button
                 size="sm"

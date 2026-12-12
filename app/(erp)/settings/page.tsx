@@ -7,6 +7,8 @@ import { UserChangePasswordButton } from '@/components/settings/UserChangePasswo
 import { UserProfileIdCardButton } from '@/components/id-card/UserProfileIdCardButton'
 import { TimeTrackerDownloadButtons } from '@/components/settings/TimeTrackerDownloadButtons'
 import { MobileAppDownloadButtons } from '@/components/settings/MobileAppDownloadButtons'
+import { AccentColorCard } from '@/components/settings/AccentColorCard'
+import { getUserAccentPreferenceAction } from '@/lib/actions/preferences'
 import { Settings, User, Briefcase, Mail, Building, Key, Clock, CreditCard, Smartphone } from 'lucide-react'
 
 export const metadata: Metadata = {
@@ -15,7 +17,10 @@ export const metadata: Metadata = {
 }
 
 export default async function SettingsPage() {
-  const user = await requireRole('/settings')
+  const [user, accentColor] = await Promise.all([
+    requireRole('/settings'),
+    getUserAccentPreferenceAction(),
+  ])
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-20 sm:pb-14">
@@ -26,8 +31,9 @@ export default async function SettingsPage() {
       />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-        {/* User Profile Overview */}
-        <Card size="sm" className="md:col-span-2 shadow-sm border border-border/60">
+        {/* User Profile Overview & Appearance */}
+        <div className="md:col-span-2 space-y-6">
+        <Card size="sm" className="shadow-sm border border-border/60">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="text-xl flex items-center gap-2">
@@ -94,6 +100,9 @@ export default async function SettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        <AccentColorCard initialAccent={accentColor} />
+        </div>
 
         {/* Preferences & Security Sidebar */}
         <div className="space-y-4">

@@ -9,6 +9,8 @@ import { checkEmployeeProjectAccess, checkEmployeeHasTasks } from '@/lib/actions
 import { isDashboardViewBlocked, parseRequestedDashboardView } from '@/config/dashboard'
 import { canAccessAccounting } from '@/config/rbac'
 import { ErpAssistantFloatingLauncher } from '@/components/ai/ErpAssistantFloatingLauncher'
+import { AccentColorSync } from '@/components/theme/AccentColorProvider'
+import { getUserAccentPreferenceAction } from '@/lib/actions/preferences'
 
 export default async function ERPLayout({ children }: { children: ReactNode }) {
   const user = await requireAuth()
@@ -53,8 +55,11 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
     hasTasks = tasksRes
   }
 
+  const accentColor = await getUserAccentPreferenceAction()
+
   return (
     <SidebarProvider>
+      <AccentColorSync initialAccent={accentColor} />
       <div className="flex h-dvh overflow-hidden erp-ambient-bg">
         <Sidebar userRole={user.role} isHod={user.is_hod} hasProjectAccess={hasProjectAccess} hasTasks={hasTasks} department={user.department} />
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden w-full">

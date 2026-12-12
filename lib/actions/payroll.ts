@@ -263,12 +263,47 @@ export async function finalizeMonthlyPayrollAction(
       return { success: false, error: finalizeRes.error || 'Failed to finalize payroll.' }
     }
 
+    // Non-blocking automated payslip PDF generation, email dispatch (strictly from hr@triplesproduction.com),
+    // and real-time PAYSLIP_READY notifications. Failures MUST NOT roll back or fail finalization.
+    let emailsSent = 0
+    let emailsFailed = 0
+    let emailsSkipped = 0
+    let notificationsSent = 0
+    let dispatchWarning: string | undefined
+
+    try {
+      const { dispatchPayslipsForPayrollRun } = await import('@/lib/services/payslip-email.service')
+      const dispatchSummary = await dispatchPayslipsForPayrollRun({
+        payrollRunId: finalizeRes.run?.id || null,
+        year,
+        month,
+        payrollResults: results,
+        triggeredBy: user.id,
+      })
+      emailsSent = dispatchSummary.emailsSent
+      emailsFailed = dispatchSummary.emailsFailed
+      emailsSkipped = dispatchSummary.emailsSkipped
+      notificationsSent = dispatchSummary.notificationsSent
+      if (dispatchSummary.configError) {
+        dispatchWarning = dispatchSummary.configError
+      }
+    } catch (dispatchErr: any) {
+      dispatchWarning = dispatchErr?.message || 'Payslip dispatch encountered an error.'
+      console.warn('[PayrollAction] Non-blocking payslip dispatch warning:', dispatchWarning)
+    }
+
     safeRevalidatePath('/payroll')
+    safeRevalidatePath('/accounting/dashboard')
 
     return {
       success: true,
       message: `Payroll for ${year}-${String(month).padStart(2, '0')} successfully finalized and locked.`,
-      run: finalizeRes.run
+      run: finalizeRes.run,
+      emailsSent,
+      emailsFailed,
+      emailsSkipped,
+      notificationsSent,
+      ...(dispatchWarning ? { dispatchWarning } : {}),
     }
   } catch (error: any) {
     return { success: false, error: error.message }

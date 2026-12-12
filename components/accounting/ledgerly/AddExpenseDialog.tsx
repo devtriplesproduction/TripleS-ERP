@@ -11,23 +11,12 @@ import { Plus, IndianRupee } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { createExpenseAction } from '@/lib/actions/accounting'
+import { ExpenseCategorySelect } from './ExpenseCategorySelect'
 import type { PaymentMethod } from '@/types/accounting'
 
 interface AddExpenseDialogProps {
   onSuccess: () => void
 }
-
-const EXPENSE_CATEGORIES = [
-  { value: 'Fixed Cost', label: 'Fixed Cost' },
-  { value: 'Variable Cost', label: 'Variable Cost' },
-  { value: 'Recurring', label: 'Recurring' },
-  { value: 'Subscriptions', label: 'Subscriptions' },
-  { value: 'Software & Tools', label: 'Software & Tools' },
-  { value: 'Rent & Utilities', label: 'Rent & Utilities' },
-  { value: 'Marketing & Ads', label: 'Marketing & Ads' },
-  { value: 'Payroll & Freelancers', label: 'Payroll & Freelancers' },
-  { value: 'Travel & Meals', label: 'Travel & Meals' },
-]
 
 export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
   const [open, setOpen] = useState(false)
@@ -104,21 +93,11 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
           <div className="grid gap-4 py-2">
             <div className="grid gap-1.5">
               <Label className="text-xs text-muted-foreground">Category</Label>
-              <Select
+              <ExpenseCategorySelect
                 value={formData.category}
-                onValueChange={(val) => val && setFormData({ ...formData, category: val })}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="z-[200]">
-                  {EXPENSE_CATEGORIES.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onChange={(val) => setFormData({ ...formData, category: val })}
+                contentClassName="z-[200]"
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

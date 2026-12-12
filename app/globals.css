@@ -435,6 +435,21 @@
     font-weight: 500;
   }
 
+  html[data-accent] .glass-sidebar-active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 9999px;
+    background-color: var(--glass-sidebar-indicator);
+  }
+
+  html[data-accent] .glass-sidebar-active svg {
+    color: var(--primary);
+  }
+
   .btn-primary-glow {
     background-color: var(--primary);
     color: var(--primary-foreground);

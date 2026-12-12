@@ -15,6 +15,14 @@ import { Label } from '@/components/ui/label'
 import { DatePicker } from '@/components/ui/date-picker'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { ExpenseCategorySelect } from './ExpenseCategorySelect'
+import {
   getRecurringExpenses,
   createRecurringExpenseAction,
   updateRecurringExpenseAction,
@@ -49,6 +57,7 @@ export function LedgerlyRecurringExpensesView({
     category: 'Software',
     start_month: format(new Date(), 'yyyy-MM-dd'),
     due_day: '1',
+    payment_mode: 'manual' as 'manual' | 'autopay',
   })
 
   const refreshRules = async () => {
@@ -67,6 +76,7 @@ export function LedgerlyRecurringExpensesView({
       category: 'Software',
       start_month: format(new Date(), 'yyyy-MM-dd'),
       due_day: '1',
+      payment_mode: 'manual',
     })
   }
 
@@ -79,6 +89,7 @@ export function LedgerlyRecurringExpensesView({
       category: rule.category,
       start_month: rule.first_payment_date || format(new Date(), 'yyyy-MM-dd'),
       due_day: rule.due_day_of_month.toString(),
+      payment_mode: rule.payment_mode === 'autopay' ? 'autopay' : 'manual',
     })
     setIsAddModalOpen(true)
   }
@@ -104,6 +115,7 @@ export function LedgerlyRecurringExpensesView({
           category: formData.category.trim() || 'Software',
           first_payment_date: formData.start_month,
           due_day_of_month: Math.min(28, Math.max(1, dueDayVal)),
+          payment_mode: formData.payment_mode,
         })
         if (!res.success) {
           toast.error(res.error || 'Error updating rule')
@@ -118,6 +130,7 @@ export function LedgerlyRecurringExpensesView({
           category: formData.category.trim() || 'Software',
           first_payment_date: formData.start_month,
           due_day_of_month: Math.min(28, Math.max(1, dueDayVal)),
+          payment_mode: formData.payment_mode,
           status: 'Active',
         })
         if (!res.success) {
@@ -228,8 +241,22 @@ export function LedgerlyRecurringExpensesView({
                     </span>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {rule.due_day_of_month}
-                    {getOrdinal(rule.due_day_of_month)} of every month
+                    <div className="flex flex-col gap-1">
+                      <span>
+                        {rule.due_day_of_month}
+                        {getOrdinal(rule.due_day_of_month)} of every month
+                      </span>
+                      <span
+                        className={cn(
+                          'inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-[10px] font-medium',
+                          rule.payment_mode === 'autopay'
+                            ? 'border-sky-500/20 bg-sky-500/10 text-sky-400'
+                            : 'border-border bg-muted/60 text-muted-foreground'
+                        )}
+                      >
+                        {rule.payment_mode === 'autopay' ? 'Auto Pay' : 'Manual Pay'}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge
@@ -336,10 +363,9 @@ export function LedgerlyRecurringExpensesView({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Category</Label>
-                <Input
-                  placeholder="e.g. Software, Rent"
+                <ExpenseCategorySelect
                   value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  onChange={(val) => setFormData({ ...formData, category: val })}
                 />
               </div>
             </div>
@@ -364,6 +390,24 @@ export function LedgerlyRecurringExpensesView({
                   onChange={(e) => setFormData({ ...formData, due_day: e.target.value })}
                 />
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Payment Method</Label>
+              <Select
+                value={formData.payment_mode}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, payment_mode: val as 'manual' | 'autopay' })
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select payment method" />
+                </SelectTrigger>
+                <SelectContent className="z-[220]">
+                  <SelectItem value="manual">Manual Pay (You log it when paid)</SelectItem>
+                  <SelectItem value="autopay">Auto Pay (Automatically marked paid)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">

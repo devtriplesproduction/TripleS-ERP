@@ -17,6 +17,8 @@ let lastCloudSyncAt = 0
 let inFlightCloudSync: Promise<boolean> | null = null
 let inFlightCloudPush: Promise<void> | null = null
 let cloudPushSeq = 0
+let hasPendingCloudPush = false
+let lastKnownPayload: string | null = null
 
 function sleepSync(ms: number): void {
   try {
@@ -145,6 +147,10 @@ export async function pushAccountingStoreToCloud(store: unknown): Promise<void> 
         console.error('[AccountingStore] Cloud upload failed:', error.message)
       } else {
         lastCloudSyncAt = Date.now()
+        if (cloudPushSeq === seq) {
+          hasPendingCloudPush = false
+          lastKnownPayload = null
+        }
       }
     } catch (err) {
       console.error('[AccountingStore] Cloud upload error:', err)
@@ -164,6 +170,13 @@ export async function syncAccountingStoreFromCloud(force = false): Promise<boole
     await inFlightCloudPush
   }
   const localExists = fs.existsSync(ACCOUNTING_STORE_PATH)
+  // Never overwrite newer local writes that have not finished uploading to cloud yet
+  if (hasPendingCloudPush && localExists) {
+    if (lastKnownPayload) {
+      await pushAccountingStoreToCloud(lastKnownPayload)
+    }
+    return false
+  }
   if (!force && localExists && Date.now() - lastCloudSyncAt < 2000) {
     return false
   }
@@ -214,6 +227,8 @@ export function writeAccountingStoreRaw(
 
   if (filePath === ACCOUNTING_STORE_PATH) {
     lastCloudSyncAt = Date.now()
+    hasPendingCloudPush = true
+    lastKnownPayload = payload
     try {
       after(() => pushAccountingStoreToCloud(payload))
     } catch {

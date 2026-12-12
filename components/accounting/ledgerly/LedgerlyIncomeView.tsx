@@ -22,6 +22,7 @@ import { MonthFilter } from './MonthFilter'
 import { RevenueTrendsDialog } from './RevenueTrendsDialog'
 import {
   getIncomeRecords,
+  getRetainerContracts,
   createIncomeAction,
   updateIncomeAction,
   deleteIncomeAction,
@@ -38,6 +39,8 @@ interface IncomeItem {
   description: string
   status: string
   payment_method: PaymentMethod
+  isScheduled?: boolean
+  contractId?: string
 }
 
 interface LedgerlyIncomeViewProps {
@@ -157,10 +160,94 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
     try {
       const fromStr = format(dateRange.from, 'yyyy-MM-dd')
       const toStr = format(dateRange.to, 'yyyy-MM-dd')
-      const res = await getIncomeRecords({ startDate: fromStr, endDate: toStr })
-      if (res.success && res.data) {
-        setIncomeData(res.data.map(mapIncomeRecord))
+      const [res, retainersRes] = await Promise.all([
+        getIncomeRecords({ startDate: fromStr, endDate: toStr }),
+        getRetainerContracts().catch(() => ({ success: false, data: [] })),
+      ])
+
+      const recorded: IncomeItem[] = res.success && res.data ? res.data.map(mapIncomeRecord) : []
+
+      // Append recurring income entries (both paid and upcoming/scheduled) within the selected date range
+      const scheduled: IncomeItem[] = []
+      const contracts = retainersRes.success && retainersRes.data ? retainersRes.data : []
+      const recordedDescSet = new Set(
+        recorded.map((r) => `${(r.client || '').toLowerCase()}|${(r.description || '').toLowerCase()}|${r.date}`)
+      )
+
+      for (const contract of contracts) {
+        if (contract.status !== 'Active') continue
+        for (const bill of contract.billing_history || []) {
+          if (bill.status === 'Paid') {
+            const billDate = bill.period_start || bill.paid_date || bill.period_end
+            if (!billDate || billDate < fromStr || billDate > toStr) continue
+            const desc = `${contract.contract_name} — ${bill.month_label}${bill.notes ? ` (${bill.notes})` : ''}`
+            const dedupeKey = `${(contract.client_name || '').toLowerCase()}|${desc.toLowerCase()}|${billDate}`
+            // Avoid duplicating if an exact individual record for this same month date already exists
+            if (recordedDescSet.has(dedupeKey)) continue
+            const hasExactBillRecord = recorded.some(
+              (r) =>
+                r.id === `inc-ret-bill-${bill.id}` ||
+                (r.description || '').includes(`${contract.contract_name} — ${bill.month_label}`)
+            )
+            if (hasExactBillRecord) continue
+            scheduled.push({
+              id: `ret-paid-${contract.id}-${bill.id}`,
+              date: billDate,
+              client: contract.client_name || 'Client',
+              client_id: contract.client_id || null,
+              category: contract.service || 'Retainer',
+              amount: Number(bill.amount || contract.monthly_price || 0),
+              description: desc,
+              status: 'RECEIVED',
+              payment_method: 'Bank Transfer',
+              isScheduled: true,
+              contractId: contract.id,
+            })
+            continue
+          }
+          const unpaidMilestones = (bill.milestones || []).filter((ms) => ms.status !== 'PAID')
+          if (unpaidMilestones.length > 0) {
+            for (const ms of unpaidMilestones) {
+              const msDate = ms.expected_date || ms.date || bill.period_start
+              if (!msDate || msDate < fromStr || msDate > toStr) continue
+              scheduled.push({
+                id: `sched-${contract.id}-${ms.id}`,
+                date: msDate,
+                client: contract.client_name || 'Client',
+                client_id: contract.client_id || null,
+                category: contract.service || 'Retainer',
+                amount: Number(ms.amount || 0),
+                description: `${contract.contract_name} - ${ms.milestone_label}`,
+                status: 'UPCOMING / SCHEDULED',
+                payment_method: 'Bank Transfer',
+                isScheduled: true,
+                contractId: contract.id,
+              })
+            }
+          } else {
+            const billDate = bill.period_start || bill.period_end
+            if (!billDate || billDate < fromStr || billDate > toStr) continue
+            scheduled.push({
+              id: `sched-${contract.id}-${bill.id}`,
+              date: billDate,
+              client: contract.client_name || 'Client',
+              client_id: contract.client_id || null,
+              category: contract.service || 'Retainer',
+              amount: Number(bill.amount || contract.monthly_price || 0),
+              description: `${contract.contract_name} - ${bill.month_label}`,
+              status: 'UPCOMING / SCHEDULED',
+              payment_method: 'Bank Transfer',
+              isScheduled: true,
+              contractId: contract.id,
+            })
+          }
+        }
       }
+
+      const merged = [...recorded, ...scheduled].sort(
+        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      )
+      setIncomeData(merged)
     } finally {
       setIsLoading(false)
     }
@@ -196,7 +283,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
       amount: item.amount.toString(),
       description: item.description || '',
       date: item.date.slice(0, 10),
-      status: item.status,
+      status: item.status === 'RECEIVED' ? 'RECEIVED' : 'PENDING',
       payment_method: item.payment_method || 'Bank Transfer',
     })
     setIsModalOpen(true)
@@ -230,7 +317,9 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
 
     setIsSubmitting(true)
     try {
-      if (isEditing && currentId) {
+      const isSyntheticRecurring =
+        Boolean(currentId && (currentId.startsWith('sched-') || currentId.startsWith('ret-paid-')))
+      if (isEditing && currentId && !isSyntheticRecurring) {
         const res = await updateIncomeAction({
           id: currentId,
           income_date: formData.date,
@@ -279,7 +368,9 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
       item.description.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
-  const paginatedIncome = filteredIncome.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
+  const totalPages = Math.max(1, Math.ceil(filteredIncome.length / ITEMS_PER_PAGE))
+  const safePage = Math.min(page, totalPages)
+  const paginatedIncome = filteredIncome.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
   return (
     <div className="space-y-6">
@@ -400,11 +491,13 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
                       </TableCell>
                       <TableCell className="text-right">
                         <span
-                          className={`text-[10px] font-bold ${
+                          className={
                             item.status === 'RECEIVED'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }`}
+                              ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400'
+                              : item.isScheduled
+                                ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap'
+                                : 'text-[10px] font-bold text-amber-600 dark:text-amber-400'
+                          }
                         >
                           {item.status}
                         </span>
@@ -414,6 +507,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
                           type="button"
                           variant="ghost"
                           size="icon-sm"
+                          title="Edit income"
                           onClick={() => openEditModal(item)}
                         >
                           <Pencil size={14} />
@@ -430,19 +524,19 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
 
       <Pagination
         total={filteredIncome.length}
-        page={page}
+        page={safePage}
         pageSize={ITEMS_PER_PAGE}
         onPageChange={setPage}
         itemLabel="income records"
       />
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:max-w-[460px]">
+        <DialogContent className="sm:max-w-[460px] gap-2.5">
           <DialogHeader>
             <DialogTitle>{isEditing ? 'Edit Income' : 'Record Income'}</DialogTitle>
           </DialogHeader>
 
-          <div className="grid gap-4 py-2">
+          <div className="grid gap-3.5 py-0">
             <div className="grid gap-1.5">
               <Label className="text-xs text-muted-foreground">Client</Label>
               <ClientDropdownSelector

@@ -19,7 +19,7 @@ import { getDashboardAnnouncements } from '@/lib/actions/announcements'
 import { getHolidaysAction } from '@/actions/holiday.actions'
 import { getTimeTrackingDashboardData } from '@/lib/actions/time-tracking'
 import { getLedgerlyDashboardPayloadAction } from '@/lib/actions/ledgerly-accounting'
-import { getAccountingDashboardData } from '@/lib/actions/accounting'
+import { getAccountingDashboardData, getRetainerContracts } from '@/lib/actions/accounting'
 
 function getCurrentISTYearMonth(): { year: number; month: number; todayIST: string } {
   const todayIST = getISTDateString()
@@ -1335,15 +1335,19 @@ export function createErpTools(user: AuthUser): ToolSet {
           return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
         }
         try {
-          const [ledgerlyRes, legacyRes] = await Promise.all([
+          const [ledgerlyRes, legacyRes, retainersRes] = await Promise.all([
             getLedgerlyDashboardPayloadAction().catch(() => null),
             getAccountingDashboardData().catch(() => null),
+            getRetainerContracts().catch(() => null),
           ])
 
           const lData: any = ledgerlyRes?.success ? ledgerlyRes.data : null
           const aData: any = legacyRes?.success ? legacyRes.data : null
+          const retainerRows = retainersRes?.success && Array.isArray(retainersRes.data)
+            ? retainersRes.data
+            : []
 
-          if (!lData && !aData) {
+          if (!lData && !aData && retainerRows.length === 0) {
             return {
               error:
                 ledgerlyRes?.error ||
@@ -1362,9 +1366,106 @@ export function createErpTools(user: AuthUser): ToolSet {
             pendingExpensesCount: aData?.pendingExpensesCount ?? 0,
             pendingReceivables: lData?.pendingReceivables ?? null,
             recurringDuesSummary: lData?.recurringDues ?? null,
+            totalRetainerContractsCount: retainerRows.length,
+            activeRetainerContractsCount: retainerRows.filter((c: any) => c.status === 'Active').length,
           }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch accounting summary.')
+        }
+      },
+    })
+
+    tools.get_retainer_contracts = tool({
+      description:
+        'Accounting Admin only: Search client monthly retainer contracts, monthly contract values, price history, paid/pending months count, and billing history.',
+      inputSchema: z.object({
+        clientSearch: z.string().optional(),
+        status: z.enum(['All', 'Active', 'Paused', 'Cancelled']).optional(),
+      }),
+      execute: async ({ clientSearch, status = 'All' }) => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const res: any = await getRetainerContracts()
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch retainer contracts.' }
+          }
+
+          const allRows = Array.isArray(res.data) ? res.data : []
+          const totalAllContractsCount = allRows.length
+          const totalActiveContractsCount = allRows.filter((c: any) => c.status === 'Active').length
+
+          let rows = allRows
+
+          if (status !== 'All') {
+            rows = rows.filter((c: any) => c.status === status)
+          }
+
+          if (clientSearch && clientSearch.trim()) {
+            const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+            const qRaw = clientSearch.trim().toLowerCase()
+            const qNorm = normalize(qRaw)
+            rows = rows.filter((c: any) =>
+              [c.client_name, c.contract_name, c.service]
+                .filter(Boolean)
+                .some((v) => {
+                  const s = String(v)
+                  return s.toLowerCase().includes(qRaw) || (qNorm.length > 0 && normalize(s).includes(qNorm))
+                })
+            )
+          }
+
+          const contracts = rows.slice(0, 30).map((c: any) => {
+            const history = Array.isArray(c.billing_history) ? c.billing_history : []
+            const paidRecords = history.filter((b: any) => b.status === 'Paid')
+            const pendingRecords = history.filter((b: any) => b.status === 'Pending')
+            const totalPaidAmount = paidRecords.reduce(
+              (sum: number, b: any) => sum + Number(b.amount || 0),
+              0
+            )
+            const totalPendingAmount = pendingRecords.reduce(
+              (sum: number, b: any) => sum + Number(b.amount || 0),
+              0
+            )
+
+            return {
+              id: c.id,
+              contractName: c.contract_name,
+              clientName: c.client_name,
+              service: c.service || null,
+              monthlyPrice: Number(c.monthly_price || 0),
+              startDate: c.start_date || null,
+              status: c.status,
+              paidMonthsCount: paidRecords.length,
+              pendingMonthsCount: pendingRecords.length,
+              totalPaidAmount: Math.round(totalPaidAmount),
+              totalPendingAmount: Math.round(totalPendingAmount),
+              priceVersions: Array.isArray(c.price_versions)
+                ? c.price_versions.map((pv: any) => ({
+                    monthlyPrice: Number(pv.monthly_price || 0),
+                    effectiveDate: pv.effective_date,
+                    isCurrent: Boolean(pv.is_current),
+                  }))
+                : [],
+              billingHistory: history.slice(0, 24).map((b: any) => ({
+                monthLabel: b.month_label,
+                monthCode: b.month_code,
+                amount: Number(b.amount || 0),
+                status: b.status,
+                paidDate: b.paid_date || null,
+              })),
+            }
+          })
+
+          return {
+            totalAllContractsCount,
+            totalActiveContractsCount,
+            totalMatched: rows.length,
+            contracts,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch retainer contracts.')
         }
       },
     })

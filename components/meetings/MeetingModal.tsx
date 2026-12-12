@@ -1,0 +1,569 @@
+'use client'
+
+import { useState, useEffect, useMemo } from 'react'
+import {
+  Video,
+  MapPin,
+  Loader2,
+  Users,
+  X,
+  Plus,
+  Sparkles,
+  Search,
+  Globe,
+  Lock,
+} from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Switch } from '@/components/ui/switch'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { cn } from '@/lib/utils'
+import { createMeetingAction, updateMeetingAction } from '@/lib/actions/meetings'
+import { getISTDateKey, toISTDateTimeParts } from '@/lib/utils/meetings'
+import type {
+  ErpMeeting,
+  GoogleIntegrationStatus,
+  MeetingMode,
+  MeetingParticipantOption,
+  MeetingVisibility,
+} from '@/types/meetings'
+import { toast } from 'sonner'
+
+interface MeetingModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  meeting?: ErpMeeting | null
+  initialDate?: string | null
+  participants: MeetingParticipantOption[]
+  googleStatus: GoogleIntegrationStatus
+  currentUserId: string
+  onSaved: (meeting: ErpMeeting) => void
+}
+
+function getDefaultTimeRange(): { date: string; start: string; end: string } {
+  const now = new Date()
+  const parts = toISTDateTimeParts(now.toISOString())
+  const [hStr, mStr] = parts.time.split(':')
+  const h = Number(hStr) || 10
+  const m = Number(mStr) || 0
+  const roundedMin = m < 30 ? 30 : 0
+  const startH = m < 30 ? h : (h + 1) % 24
+  const endH = (startH + 1) % 24
+  return {
+    date: getISTDateKey(now),
+    start: `${String(startH).padStart(2, '0')}:${String(roundedMin).padStart(2, '0')}`,
+    end: `${String(endH).padStart(2, '0')}:${String(roundedMin).padStart(2, '0')}`,
+  }
+}
+
+export function MeetingModal({
+  open,
+  onOpenChange,
+  meeting,
+  initialDate,
+  participants,
+  googleStatus,
+  currentUserId,
+  onSaved,
+}: MeetingModalProps) {
+  const isEditing = Boolean(meeting)
+  const canAutoMeet = googleStatus.connected && googleStatus.configured
+
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [mode, setMode] = useState<MeetingMode>('ONLINE')
+  const [date, setDate] = useState('')
+  const [startTime, setStartTime] = useState('10:00')
+  const [endTime, setEndTime] = useState('11:00')
+  const [autoCreateMeet, setAutoCreateMeet] = useState(true)
+  const [meetLink, setMeetLink] = useState('')
+  const [location, setLocation] = useState('')
+  const [visibility, setVisibility] = useState<MeetingVisibility>('PARTICIPANTS_ONLY')
+  const [selectedParticipantIds, setSelectedParticipantIds] = useState<string[]>([])
+  const [externalEmailInput, setExternalEmailInput] = useState('')
+  const [externalEmails, setExternalEmails] = useState<string[]>([])
+  const [agendaNotes, setAgendaNotes] = useState('')
+  const [participantSearch, setParticipantSearch] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    if (meeting) {
+      const startParts = toISTDateTimeParts(meeting.start_time)
+      const endParts = toISTDateTimeParts(meeting.end_time)
+      setTitle(meeting.title)
+      setDescription(meeting.description || '')
+      setMode(meeting.meeting_mode)
+      setDate(startParts.date)
+      setStartTime(startParts.time)
+      setEndTime(endParts.time)
+      setAutoCreateMeet(canAutoMeet && !meeting.meet_link && meeting.meeting_mode === 'ONLINE')
+      setMeetLink(meeting.meet_link || '')
+      setLocation(meeting.location || '')
+      setVisibility(meeting.visibility)
+      setSelectedParticipantIds(meeting.participant_ids || [])
+      setExternalEmails(meeting.external_attendee_emails || [])
+      setAgendaNotes(meeting.agenda_notes || '')
+    } else {
+      const defaults = getDefaultTimeRange()
+      setTitle('')
+      setDescription('')
+      setMode('ONLINE')
+      setDate(initialDate || defaults.date)
+      setStartTime(defaults.start)
+      setEndTime(defaults.end)
+      setAutoCreateMeet(canAutoMeet)
+      setMeetLink('')
+      setLocation('')
+      setVisibility('PARTICIPANTS_ONLY')
+      setSelectedParticipantIds([])
+      setExternalEmails([])
+      setAgendaNotes('')
+    }
+    setExternalEmailInput('')
+    setParticipantSearch('')
+  }, [open, meeting, initialDate, canAutoMeet])
+
+  const filteredParticipants = useMemo(() => {
+    const q = participantSearch.trim().toLowerCase()
+    return participants
+      .filter((p) => p.id !== currentUserId)
+      .filter(
+        (p) =>
+          !q ||
+          p.name.toLowerCase().includes(q) ||
+          p.email.toLowerCase().includes(q) ||
+          (p.personal_email && p.personal_email.toLowerCase().includes(q)) ||
+          (p.department && p.department.toLowerCase().includes(q))
+      )
+  }, [participants, currentUserId, participantSearch])
+
+  const toggleParticipant = (id: string) => {
+    setSelectedParticipantIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    )
+  }
+
+  const addExternalEmail = () => {
+    const candidates = externalEmailInput
+      .split(/[\s,;]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean)
+    if (candidates.length === 0) return
+
+    const valid = candidates.filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    if (valid.length === 0) {
+      toast.error('Please enter a valid email address')
+      return
+    }
+    setExternalEmails((prev) => Array.from(new Set([...prev, ...valid])))
+    setExternalEmailInput('')
+  }
+
+  const removeExternalEmail = (email: string) => {
+    setExternalEmails((prev) => prev.filter((item) => item !== email))
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!title.trim()) {
+      toast.error('Please enter a meeting title')
+      return
+    }
+    if (!date || !startTime || !endTime) {
+      toast.error('Please select date, start time, and end time')
+      return
+    }
+    if (mode === 'OFFLINE' && !location.trim()) {
+      toast.error('Please enter a room or location for in-person meetings')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const payload = {
+        title: title.trim(),
+        description: description.trim() || null,
+        meeting_mode: mode,
+        date,
+        start_time: startTime,
+        end_time: endTime,
+        auto_create_meet: mode === 'ONLINE' && canAutoMeet ? autoCreateMeet : false,
+        meet_link: mode === 'ONLINE' && !(canAutoMeet && autoCreateMeet) ? meetLink.trim() || null : null,
+        location: mode === 'OFFLINE' ? location.trim() : null,
+        participant_ids: selectedParticipantIds,
+        external_attendee_emails: externalEmails,
+        visibility,
+        agenda_notes: agendaNotes.trim() || null,
+      }
+
+      const res = isEditing && meeting
+        ? await updateMeetingAction(meeting.id, payload)
+        : await createMeetingAction(payload)
+
+      if (!res.success || !res.data) {
+        toast.error(res.error || 'Failed to save meeting')
+        return
+      }
+
+      if (res.warning) {
+        toast.warning(res.warning)
+      } else {
+        toast.success(isEditing ? 'Meeting updated' : 'Meeting scheduled')
+      }
+
+      window.dispatchEvent(new CustomEvent('erp-meetings-updated'))
+      onSaved(res.data)
+      onOpenChange(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Something went wrong')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[640px] max-h-[90vh] flex flex-col overflow-hidden glass-popover border-border/70 p-0 gap-0">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Fixed Header */}
+          <div className="shrink-0 px-5 pt-4 pb-3 border-b border-border/60 space-y-3">
+            <DialogHeader className="pr-8 gap-0.5">
+              <DialogTitle className="text-base sm:text-lg font-bold leading-tight">
+                {isEditing ? 'Edit Meeting' : 'Schedule Meeting'}
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Online Google Meet or in-person meeting (IST).
+              </DialogDescription>
+            </DialogHeader>
+
+            {/* Mode Toggle */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-muted/40 border border-border/60">
+              <button
+                type="button"
+                onClick={() => setMode('ONLINE')}
+                className={cn(
+                  'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer',
+                  mode === 'ONLINE'
+                    ? 'bg-background text-foreground border border-border/80 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground border border-transparent'
+                )}
+              >
+                <Video className="h-4 w-4 shrink-0" />
+                <span>Online (Google Meet)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('OFFLINE')}
+                className={cn(
+                  'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer',
+                  mode === 'OFFLINE'
+                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground border border-transparent'
+                )}
+              >
+                <MapPin className="h-4 w-4 shrink-0" />
+                <span>Offline (In-Person)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Scrollable Form Body */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+
+            {/* Title */}
+            <div className="space-y-1.5">
+              <Label htmlFor="meeting-title">Meeting Title *</Label>
+              <Input
+                id="meeting-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Weekly Sprint Sync or Client Review"
+                required
+              />
+            </div>
+
+            {/* Date & Time (IST) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-date">Date (IST) *</Label>
+                <Input
+                  id="meeting-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-start">Start Time *</Label>
+                <Input
+                  id="meeting-start"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="meeting-end">End Time *</Label>
+                <Input
+                  id="meeting-end"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Dynamic Online / Offline fields */}
+            {mode === 'ONLINE' ? (
+              <div className="rounded-xl border border-border/60 bg-muted/25 p-3.5 space-y-3">
+                {canAutoMeet ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Sparkles className="h-4 w-4 text-foreground shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">Auto-create Google Meet link</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          Generates a live link via {googleStatus.googleEmail}
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      checked={autoCreateMeet}
+                      onCheckedChange={setAutoCreateMeet}
+                      aria-label="Auto-create Google Meet link"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Google Calendar is not connected. Paste an existing Meet / Zoom link below, or connect Google Calendar from the meetings bar to auto-generate links.
+                  </p>
+                )}
+
+                {(!canAutoMeet || !autoCreateMeet) && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="meeting-link">Meeting URL (optional)</Label>
+                    <Input
+                      id="meeting-link"
+                      type="url"
+                      value={meetLink}
+                      onChange={(e) => setMeetLink(e.target.value)}
+                      placeholder="https://meet.google.com/abc-defg-hij"
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3.5 space-y-1.5">
+                <Label htmlFor="meeting-location">Location / Conference Room *</Label>
+                <Input
+                  id="meeting-location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Conference Room A, Floor 2 / Client Office"
+                  required={mode === 'OFFLINE'}
+                />
+              </div>
+            )}
+
+            {/* Participants Multi-Select */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>ERP Team Participants ({selectedParticipantIds.length})</span>
+                </Label>
+                {selectedParticipantIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedParticipantIds([])}
+                    className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={participantSearch}
+                  onChange={(e) => setParticipantSearch(e.target.value)}
+                  placeholder="Search team members by name, email, or department..."
+                  className="pl-8 h-8 text-xs"
+                />
+              </div>
+
+              <div className="max-h-36 overflow-y-auto rounded-lg border border-border/60 bg-background/40 divide-y divide-border/40">
+                {filteredParticipants.length === 0 ? (
+                  <p className="text-xs text-muted-foreground p-3 text-center">No matching employees</p>
+                ) : (
+                  filteredParticipants.slice(0, 40).map((p) => {
+                    const checked = selectedParticipantIds.includes(p.id)
+                    const initials = p.name
+                      .split(' ')
+                      .map((s) => s[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => toggleParticipant(p.id)}
+                        className={cn(
+                          'w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer',
+                          checked ? 'bg-primary/10 text-foreground' : 'hover:bg-accent/50'
+                        )}
+                      >
+                        <Avatar className="h-6 w-6 border border-border shrink-0">
+                          {p.avatar_url && <AvatarImage src={p.avatar_url} alt={p.name} />}
+                          <AvatarFallback className="text-[10px]">{initials}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium truncate">{p.name}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">
+                            {p.email}
+                            {p.department ? ` • ${p.department}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            'h-4 w-4 rounded border flex items-center justify-center text-[10px] shrink-0',
+                            checked
+                              ? 'bg-primary border-primary text-primary-foreground'
+                              : 'border-border'
+                          )}
+                        >
+                          {checked ? '✓' : ''}
+                        </span>
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* External Attendees */}
+            <div className="space-y-1.5">
+              <Label htmlFor="external-email">External Attendee Emails (optional)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="external-email"
+                  value={externalEmailInput}
+                  onChange={(e) => setExternalEmailInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      addExternalEmail()
+                    }
+                  }}
+                  placeholder="client@example.com"
+                  className="text-sm"
+                />
+                <Button type="button" variant="outline" size="icon" onClick={addExternalEmail} aria-label="Add external email">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              {externalEmails.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {externalEmails.map((email) => (
+                    <span
+                      key={email}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-muted/60 border border-border/60"
+                    >
+                      <span>{email}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeExternalEmail(email)}
+                        className="text-muted-foreground hover:text-foreground cursor-pointer"
+                        aria-label={`Remove ${email}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Visibility */}
+            <div className="space-y-1.5">
+              <Label>Visibility</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibility('PARTICIPANTS_ONLY')}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
+                    visibility === 'PARTICIPANTS_ONLY'
+                      ? 'bg-accent border-primary/40 text-foreground'
+                      : 'border-border/60 text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  <span>Participants Only</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibility('ORGANIZATION')}
+                  className={cn(
+                    'flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
+                    visibility === 'ORGANIZATION'
+                      ? 'bg-accent border-primary/40 text-foreground'
+                      : 'border-border/60 text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                  <span>Entire Organization</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Description & Agenda */}
+            <div className="space-y-1.5">
+              <Label htmlFor="meeting-desc">Agenda / Notes (optional)</Label>
+              <Textarea
+                id="meeting-desc"
+                value={agendaNotes}
+                onChange={(e) => setAgendaNotes(e.target.value)}
+                placeholder="Key talking points, links, or preparation notes..."
+                rows={3}
+              />
+            </div>
+
+          </div>
+
+          {/* Fixed Centered Footer Actions */}
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 flex items-center justify-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+              className="min-w-[120px]"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting} className="gap-2 min-w-[160px]">
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isEditing ? 'Save Changes' : 'Schedule Meeting'}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

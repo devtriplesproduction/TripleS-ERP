@@ -8,13 +8,13 @@ import fs from 'fs'
 import path from 'path'
 import { readTicketNotificationsStore } from '@/lib/utils/tickets-store'
 
-export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket'
+export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY'
 
 export interface ERPNotificationItem {
   id: string
   rawId: string
   type: NotificationType
-  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket'
+  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready'
   title: string
   description: string
   creatorName: string
@@ -566,6 +566,42 @@ export async function getUserNotificationsAction(options?: {
           }
         }
       }
+      // Fetch PAYSLIP_READY notifications from notifications table (independent of ticket table flag)
+      try {
+        const { data: dbPayslips, error: payslipErr } = await supabase
+          .from('notifications')
+          .select('id, user_id, message, type, is_read, created_at')
+          .eq('user_id', user.id)
+          .eq('type', 'PAYSLIP_READY')
+          .order('created_at', { ascending: false })
+          .limit(20)
+
+        if (!payslipErr && dbPayslips && dbPayslips.length > 0) {
+          for (const ps of dbPayslips) {
+            const psCreatedIso = ps.created_at || nowIso
+            candidates.push({
+              item: {
+                id: `payslip_${ps.id}`,
+                rawId: ps.id,
+                type: 'PAYSLIP_READY',
+                typeLabel: 'Payslip Ready',
+                title: 'Salary Slip Ready',
+                description: ps.message || 'Your salary slip is ready to view and download.',
+                creatorName: 'TripleS Production HR',
+                date: ps.created_at,
+                createdAt: psCreatedIso,
+                link: '/payroll',
+                priority: 'high',
+                meta: ps,
+              },
+              initialReadAt: ps.is_read ? psCreatedIso : null,
+            })
+          }
+        }
+      } catch {
+        // Non-fatal if notifications table is unmigrated
+      }
+
       const localTicketNotifs = readTicketNotificationsStore(user.id)
 
       const mergedTicketNotifs: any[] = [...dbTicketNotifs]

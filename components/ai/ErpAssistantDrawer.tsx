@@ -43,6 +43,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_org_payroll_summary: 'Fetching organization payroll summary…',
   get_time_tracking_today_overview: 'Checking today’s time tracking…',
   get_accounting_summary: 'Fetching accounting summary…',
+  get_retainer_contracts: 'Checking retainer contracts…',
 }
 
 export function getStarterPromptsForUser(user: AuthUser): string[] {
@@ -668,15 +669,25 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
 
                     {text ? (
                       <SafeMarkdownContent content={text} />
-                    ) : (
-                      isStreaming &&
-                      toolActivities.length === 0 && (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          Thinking…
+                    ) : isStreaming && toolActivities.length === 0 ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Thinking…
+                      </span>
+                    ) : !isStreaming && toolActivities.length === 0 ? (
+                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                          I couldn&apos;t generate a response for that request. Please try again.
                         </span>
-                      )
-                    )}
+                        <button
+                          type="button"
+                          onClick={() => void regenerate()}
+                          className="font-medium underline underline-offset-2 text-foreground hover:opacity-80 shrink-0 cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : null}
 
                     {text && (
                       <div className="flex justify-end pt-1 border-t border-border/40">

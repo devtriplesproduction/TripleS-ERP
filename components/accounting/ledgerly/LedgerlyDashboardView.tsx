@@ -15,12 +15,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DatePicker } from '@/components/ui/date-picker'
 import { CONTENT_SERVICES } from '@/lib/constants/project-services'
 import { ServiceCategorySelector } from './ServiceCategorySelector'
+import { ExpenseCategorySelect } from './ExpenseCategorySelect'
 import { ClientDropdownSelector } from './ClientDropdownSelector'
 import { Counter } from './Counter'
 import { RevenueAreaChart } from './RevenueAreaChart'
 import { IncomeExpenseBarChart } from './IncomeExpenseBarChart'
 import { FinancialSchedule } from './FinancialSchedule'
 import { UpcomingSection } from './UpcomingSection'
+import { PayrollCommunicationsPanel } from '@/components/accounting/PayrollCommunicationsPanel'
 import { createIncomeAction, createExpenseAction } from '@/lib/actions/accounting'
 import {
   getLedgerlyDashboardPayloadAction,
@@ -42,6 +44,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
   const [greeting, setGreeting] = useState('')
   const [currentDate, setCurrentDate] = useState('')
   const [forecastRange, setForecastRange] = useState('30')
+  const [kpiPeriod, setKpiPeriod] = useState<'lifetime' | 'monthly'>('lifetime')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [formData, setFormData] = useState({
@@ -174,7 +177,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
       )}
 
       <Dialog open={isAddTransactionOpen} onOpenChange={setIsAddTransactionOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[500px] gap-2.5">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Wallet className="h-4 w-4 text-primary" />
@@ -183,7 +186,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
             <p className="text-xs text-muted-foreground">Record income or an expense</p>
           </DialogHeader>
 
-          <form onSubmit={handleAddTransaction} className="space-y-4 pt-2">
+          <form onSubmit={handleAddTransaction} className="space-y-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="type" className="text-xs font-medium text-muted-foreground">
@@ -195,7 +198,12 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
                     if (!val) return
                     const newType = val as 'income' | 'expense'
                     const newStatus = newType === 'income' ? 'RECEIVED' : 'PAID'
-                    setFormData({ ...formData, type: newType, status: newStatus })
+                    setFormData({
+                      ...formData,
+                      type: newType,
+                      status: newStatus,
+                      category: newType === 'income' ? RESET_CATEGORY : 'Variable Cost',
+                    })
                   }}
                 >
                   <SelectTrigger className="w-full">
@@ -271,14 +279,12 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     Category
                   </Label>
-                  <Input
-                    id="category"
-                    placeholder="General"
+                  <ExpenseCategorySelect
                     value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    onChange={(val) => setFormData({ ...formData, category: val })}
                   />
                 </div>
 
@@ -370,61 +376,106 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
       </Dialog>
 
       {/* Top 3 KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-card border border-border rounded-xl shadow-xs">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              <span>Total Revenue</span>
-              <TrendingUp className="h-4 w-4 text-emerald-500" />
-            </div>
-            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-              <Counter value={financials.revenue} prefix="₹" />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">Inferred from Income</p>
-          </CardContent>
-        </Card>
+      {(() => {
+        const activeFinancials =
+          kpiPeriod === 'monthly'
+            ? payload.monthlyFinancials || { revenue: 0, expenses: 0, netProfit: 0, margin: 0 }
+            : financials
 
-        <Card className="bg-card border border-border rounded-xl shadow-xs">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              <span>Total Expenses</span>
-              <Activity className="h-4 w-4 text-muted-foreground" />
-            </div>
-            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-              <Counter value={financials.expenses} prefix="₹" />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">Real-time operational costs</p>
-          </CardContent>
-        </Card>
+        const toggleKpiPeriod = () =>
+          setKpiPeriod((prev) => (prev === 'lifetime' ? 'monthly' : 'lifetime'))
 
-        <Card className="bg-card border border-border rounded-xl shadow-xs">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-              <span>Net Profit</span>
-              <Wallet className="h-4 w-4 text-primary" />
-            </div>
-            <div
-              className={cn(
-                'mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight',
-                financials.netProfit >= 0
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
-              )}
-            >
-              <Counter value={financials.netProfit} prefix="₹" />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              {financials.margin.toFixed(1)}% Margin
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                  <span>Total Revenue</span>
+                  <TrendingUp className="h-4 w-4 text-emerald-500" />
+                </div>
+                <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                  <Counter value={activeFinancials.revenue} prefix="₹" />
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleKpiPeriod}
+                  title="Click to switch between Monthly and Lifetime"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border mt-2.5 transition-colors cursor-pointer',
+                    kpiPeriod === 'monthly'
+                      ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                  )}
+                >
+                  {kpiPeriod === 'monthly' ? 'Monthly' : 'Lifetime'}
+                </button>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                  <span>Total Expenses</span>
+                  <Activity className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                  <Counter value={activeFinancials.expenses} prefix="₹" />
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleKpiPeriod}
+                  title="Click to switch between Monthly and Lifetime"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border mt-2.5 transition-colors cursor-pointer',
+                    kpiPeriod === 'monthly'
+                      ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                  )}
+                >
+                  {kpiPeriod === 'monthly' ? 'Monthly' : 'Lifetime'}
+                </button>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+                  <span>Net Profit</span>
+                  <Wallet className="h-4 w-4 text-primary" />
+                </div>
+                <div
+                  className={cn(
+                    'mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight',
+                    activeFinancials.netProfit >= 0
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  )}
+                >
+                  <Counter value={activeFinancials.netProfit} prefix="₹" />
+                </div>
+                <div className="flex items-center gap-2 mt-2.5">
+                  <span
+                    className={cn(
+                      'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',
+                      activeFinancials.netProfit >= 0
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                        : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                    )}
+                  >
+                    {activeFinancials.margin.toFixed(1)}% Margin
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        )
+      })()}
 
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-3 space-y-6 flex flex-col">
-          <Card className="bg-card border border-border rounded-xl shadow-xs flex-1 flex flex-col overflow-hidden">
-            <CardHeader className="px-5 py-4 border-b border-border flex flex-row items-center justify-between space-y-0">
+          <Card className="bg-card border border-border rounded-xl shadow-xs flex-1 flex flex-col overflow-hidden py-0 gap-0">
+            <CardHeader className="px-5 py-3 border-b border-border flex flex-row items-center justify-between space-y-0">
               <CardTitle className="text-base font-semibold text-foreground">
                 Cashflow Forecast
               </CardTitle>
@@ -442,18 +493,18 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
                 ))}
               </div>
             </CardHeader>
-            <CardContent className="flex-1 p-4">
+            <CardContent className="flex-1 flex flex-col p-3">
               <RevenueAreaChart range={forecastRange} />
             </CardContent>
           </Card>
 
-          <Card className="bg-card border border-border rounded-xl shadow-xs flex-1 flex flex-col overflow-hidden">
-            <CardHeader className="px-5 py-4 border-b border-border">
+          <Card className="bg-card border border-border rounded-xl shadow-xs flex-1 flex flex-col overflow-hidden py-0 gap-0">
+            <CardHeader className="px-5 py-3 border-b border-border">
               <CardTitle className="text-base font-semibold text-foreground">
                 Performance Trend
               </CardTitle>
             </CardHeader>
-            <CardContent className="flex-1 p-4">
+            <CardContent className="flex-1 flex flex-col p-3">
               <IncomeExpenseBarChart initialData={performanceTrend} />
             </CardContent>
           </Card>
@@ -473,6 +524,9 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           </div>
         </div>
       </div>
+
+      {/* Payroll & Salary Slip Communication Center (Admin / HR only) */}
+      <PayrollCommunicationsPanel />
     </div>
   )
 }

@@ -186,4 +186,18 @@ describe('ErpAssistantFloatingLauncher & ErpAssistantDrawer', () => {
     )
     expect(unavailableHtml).toContain('API key not configured on server')
   })
+
+  it('shows a helpful fallback and Retry button instead of a blank bubble when assistant finishes with no text', () => {
+    mockUseChatReturn.status = 'ready'
+    mockUseChatReturn.messages = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'check maleehouse' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'tool-get_accounting_summary', state: 'output-available' }] },
+    ]
+
+    const html = renderToStaticMarkup(
+      <ErpAssistantDrawer user={adminUser} open={true} onClose={vi.fn()} />
+    )
+    expect(html).toContain('generate a response')
+    expect(html).toContain('Retry')
+  })
 })

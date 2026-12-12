@@ -26,6 +26,8 @@ import {
   FileEdit,
   FileText,
   GraduationCap,
+  Ticket,
+  CalendarClock,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
@@ -81,12 +83,14 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     { label: 'Services', href: '/accounting/services', icon: <Briefcase className="h-4 w-4 shrink-0" /> },
     { label: 'Income', href: '/accounting/income', icon: <ArrowDownLeft className="h-4 w-4 shrink-0" /> },
     { label: 'Expenses', href: '/accounting/expenses', icon: <ArrowUpRight className="h-4 w-4 shrink-0" /> },
+    { label: 'Vendor Payments', href: '/accounting/vendors', icon: <Building2 className="h-4 w-4 shrink-0" /> },
     { label: 'Invoices', href: '/accounting/invoices', icon: <FileText className="h-4 w-4 shrink-0" /> },
     { label: 'Quotations', href: '/accounting/quotations', icon: <FileEdit className="h-4 w-4 shrink-0" /> },
     { label: 'Recurring Income', href: '/accounting/recurring', icon: <Calendar className="h-4 w-4 shrink-0" /> },
     { label: 'Recurring Expenses', href: '/accounting/recurring-expenses', icon: <CreditCard className="h-4 w-4 shrink-0" /> },
     { label: 'Receivables', href: '/accounting/receivables', icon: <Receipt className="h-4 w-4 shrink-0" /> },
     { label: 'Reports', href: '/accounting/reports', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
+    { label: 'Settings', href: '/accounting/settings', icon: <Settings className="h-4 w-4 shrink-0" /> },
   ]
 
   const accountingNavItem: NavItem = {
@@ -97,7 +101,9 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     children: accountingChildren,
   }
 
-  const allItems: NavItem[] = []
+  const allItems: NavItem[] = [
+    { label: 'Meetings', href: '/meetings', icon: <CalendarClock className="h-5 w-5 shrink-0" /> },
+  ]
 
   if (userRole === 'Employee' || userRole === 'Manager') {
     if (hasTasks) {
@@ -118,6 +124,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Holiday', href: holidayHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Announcements', href: '/announcements', icon: <Megaphone className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Rulebook', href: '/rulebook', icon: <Book className="h-5 w-5 shrink-0" /> })
+    allItems.push({ label: 'Support Tickets', href: '/support-tickets', icon: <Ticket className="h-5 w-5 shrink-0" /> })
   } else if (userRole === 'HR') {
     allItems.push({ label: 'Employees', href: employeesHref, icon: <Users className="h-5 w-5 shrink-0" /> })
     if (isHod || hasProjectAccess) {
@@ -132,6 +139,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Holiday', href: holidayHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Announcements', href: '/announcements', icon: <Megaphone className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Rulebook', href: '/rulebook', icon: <Book className="h-5 w-5 shrink-0" /> })
+    allItems.push({ label: 'Support Tickets', href: '/support-tickets', icon: <Ticket className="h-5 w-5 shrink-0" /> })
   } else if (canAccessAccounting({ role: userRole })) {
     allItems.push({ label: 'Employees', href: employeesHref, icon: <Users className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Time Tracking', href: '/time-tracking', icon: <Clock className="h-5 w-5 shrink-0" /> })
@@ -147,6 +155,7 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Holiday', href: holidayHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Announcements', href: '/announcements', icon: <Megaphone className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Rulebook', href: '/rulebook', icon: <Book className="h-5 w-5 shrink-0" /> })
+    allItems.push({ label: 'Support Tickets', href: '/support-tickets', icon: <Ticket className="h-5 w-5 shrink-0" /> })
   }
 
   return allItems.filter(item => hasRouteAccess(userRole, item.href, isHod, department))
@@ -189,7 +198,7 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
 
   const renderDotIcon = (isActive: boolean) => (
     <div className="w-5 flex justify-center shrink-0">
-      <div className={cn("w-1.5 h-1.5 rounded-full", isActive ? "bg-foreground" : "bg-muted-foreground/50")} />
+      <div className={cn("w-1.5 h-1.5 rounded-full", isActive ? "bg-primary" : "bg-muted-foreground/50")} />
     </div>
   )
 

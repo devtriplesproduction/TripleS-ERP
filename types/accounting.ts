@@ -849,6 +849,7 @@ export interface RecurringExpenseRule {
   category: string
   first_payment_date: string
   due_day_of_month: number
+  payment_mode?: 'manual' | 'autopay'
   status: 'Active' | 'Paused' | 'Cancelled'
   expense_scope?: ExpenseScope
   project_id?: string | null
@@ -865,6 +866,7 @@ export interface CreateRecurringExpenseInput {
   category: string
   first_payment_date: string
   due_day_of_month: number
+  payment_mode?: 'manual' | 'autopay'
   status?: 'Active' | 'Paused' | 'Cancelled'
   expense_scope?: ExpenseScope
   project_id?: string | null

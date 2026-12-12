@@ -5,6 +5,7 @@ import fs from 'fs'
 import path from 'path'
 import { revalidatePath } from 'next/cache'
 import {
+  ACCOUNTING_STORE_PATH,
   readAccountingStoreRaw,
   writeAccountingStoreRaw,
 } from '@/lib/utils/accounting-store'
@@ -69,6 +70,12 @@ export interface LedgerlyDashboardPayload {
     netProfit: number
     margin: number
   }
+  monthlyFinancials?: {
+    revenue: number
+    expenses: number
+    netProfit: number
+    margin: number
+  }
   performanceTrend: LedgerlyBarPoint[]
   receivables: LedgerlyScheduleItem[]
   payables: LedgerlyScheduleItem[]
@@ -93,11 +100,13 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
   }
 
   try {
-    const [incomeRes, expensesRes, invoicesRes, receivablesRes, clientsRes] = await Promise.all([
+    const [incomeRes, expensesRes, invoicesRes, receivablesRes, retainersRes, recurringExpRes, clientsRes] = await Promise.all([
       getIncomeRecords(),
       getExpenseRecords(),
       getInvoices(),
       getReceivables(),
+      getRetainerContracts(),
+      getRecurringExpenses(),
       getClients().catch(() => ({ success: false, data: [] })),
     ])
 
@@ -105,6 +114,8 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
     const expenseList = expensesRes.data || []
     const invoiceList = invoicesRes.data || []
     const receivableList = receivablesRes.data || []
+    const retainerList = retainersRes.data || []
+    const recurringExpenseList = recurringExpRes.data || []
 
     // 1. KPI Financials (Cash Basis: all received income vs paid expenses)
     const revenue = incomeList.reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
@@ -113,6 +124,21 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
       .reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
     const netProfit = revenue - expenses
     const margin = revenue > 0 ? (netProfit / revenue) * 100 : 0
+
+    // 1b. Current Month Financials
+    const currentMonthPrefix = format(new Date(), 'yyyy-MM')
+    const monthRevenue = incomeList
+      .filter((item) => (item.income_date || '').startsWith(currentMonthPrefix))
+      .reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
+    const monthExpenses = expenseList
+      .filter(
+        (e) =>
+          (e.expense_date || '').startsWith(currentMonthPrefix) &&
+          (!e.cheque_status || e.cheque_status === 'Cleared' || e.payment_method !== 'Cheque')
+      )
+      .reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
+    const monthNetProfit = monthRevenue - monthExpenses
+    const monthMargin = monthRevenue > 0 ? (monthNetProfit / monthRevenue) * 100 : 0
 
     // 2. Performance Trend (Last 12 Months)
     const today = new Date()
@@ -189,6 +215,45 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
         })
       })
 
+    // Include pending/expected milestones & billing cycles from Active Recurring Income contracts
+    retainerList
+      .filter((c) => c.status === 'Active')
+      .forEach((contract) => {
+        ;(contract.billing_history || []).forEach((bill) => {
+          if (bill.status === 'Paid') return
+          const unpaidMilestones = (bill.milestones || []).filter((ms) => ms.status !== 'PAID')
+          if (unpaidMilestones.length > 0) {
+            unpaidMilestones.forEach((ms) => {
+              const rawDate = ms.expected_date || ms.date || bill.period_start || todayStr
+              scheduleReceivables.push({
+                id: ms.id,
+                title: contract.client_name || 'Client',
+                subtitle: `${contract.contract_name} • ${ms.milestone_label}`,
+                amount: Number(ms.amount || 0),
+                due: toSafeDate(rawDate)?.toLocaleDateString() || rawDate,
+                rawDate,
+                status: rawDate < todayStr ? 'OVERDUE' : 'EXPECTED',
+                type: 'receivable',
+                source: 'receivable',
+              })
+            })
+          } else {
+            const rawDate = bill.period_end || bill.period_start || todayStr
+            scheduleReceivables.push({
+              id: bill.id,
+              title: contract.client_name || 'Client',
+              subtitle: `${contract.contract_name} • ${bill.month_label}`,
+              amount: Number(bill.amount || contract.monthly_price || 0),
+              due: toSafeDate(rawDate)?.toLocaleDateString() || rawDate,
+              rawDate,
+              status: rawDate < todayStr ? 'OVERDUE' : 'EXPECTED',
+              type: 'receivable',
+              source: 'receivable',
+            })
+          }
+        })
+      })
+
     scheduleReceivables.sort((a, b) => a.rawDate.localeCompare(b.rawDate))
 
     const schedulePayables: LedgerlyScheduleItem[] = expenseList
@@ -207,8 +272,43 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
           source: 'expense' as const,
         }
       })
-      .sort((a, b) => a.rawDate.localeCompare(b.rawDate))
-      .slice(0, 50)
+
+    // Include active Recurring Expense rules in Dashboard Payables widget
+    recurringExpenseList
+      .filter((r) => r.status === 'Active' && Number(r.monthly_amount) > 0)
+      .forEach((rule) => {
+        const dueDay = Math.min(Math.max(1, Number(rule.due_day_of_month) || 1), 28)
+        const baseNow = new Date()
+        let dueDate = new Date(baseNow.getFullYear(), baseNow.getMonth(), dueDay)
+        let rawDate = format(dueDate, 'yyyy-MM-dd')
+
+        if (rule.first_payment_date && rule.first_payment_date > rawDate) {
+          rawDate = rule.first_payment_date
+        } else if (rawDate < todayStr && rule.payment_mode === 'autopay') {
+          dueDate = new Date(baseNow.getFullYear(), baseNow.getMonth() + 1, dueDay)
+          rawDate = format(dueDate, 'yyyy-MM-dd')
+        }
+
+        schedulePayables.push({
+          id: rule.id,
+          title: rule.internal_name || rule.vendor_name || 'Recurring Expense',
+          subtitle: `${rule.category || 'Expense'} • ${rule.payment_mode === 'autopay' ? 'Auto Pay' : 'Manual Pay'}`,
+          amount: Number(rule.monthly_amount || 0),
+          due: toSafeDate(rawDate)?.toLocaleDateString() || rawDate,
+          rawDate,
+          status:
+            rule.payment_mode === 'autopay'
+              ? 'AUTOPAY'
+              : rawDate < todayStr
+                ? 'PENDING'
+                : 'SCHEDULED',
+          type: 'payable',
+          source: 'expense',
+        })
+      })
+
+    schedulePayables.sort((a, b) => a.rawDate.localeCompare(b.rawDate))
+    const topPayables = schedulePayables.slice(0, 50)
 
     // 4. Recent Transactions (Past/Received Income + Paid Expenses)
     const formattedIncome: LedgerlyRecentTx[] = incomeList
@@ -248,9 +348,15 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
       success: true,
       data: {
         financials: { revenue, expenses, netProfit, margin },
+        monthlyFinancials: {
+          revenue: monthRevenue,
+          expenses: monthExpenses,
+          netProfit: monthNetProfit,
+          margin: monthMargin,
+        },
         performanceTrend,
         receivables: scheduleReceivables.slice(0, 50),
-        payables: schedulePayables,
+        payables: topPayables,
         recentTransactions,
         clients,
       },
@@ -654,6 +760,7 @@ export interface LedgerlyReportPayload {
     status: 'RECEIVED' | 'PENDING' | 'OVERDUE'
     category: string
     client_name: string
+    department?: string
   }>
   rawExpenses: Array<{
     id: string
@@ -718,16 +825,53 @@ export async function getLedgerlyReportsDataAction(
         status: (e.cheque_status === 'Pending' ? 'PENDING' : 'PAID') as 'PAID' | 'PENDING',
       }))
 
+    const serviceDeptMap = new Map<string, string>()
+    readServicesStore().forEach((svc) => {
+      const dept = (svc.department || '').trim()
+      if (dept) {
+        const formatted = dept.charAt(0).toUpperCase() + dept.slice(1).toLowerCase()
+        serviceDeptMap.set(svc.name.trim().toLowerCase(), formatted)
+      }
+    })
+
+    const resolveDept = (cat: string): string => {
+      const key = (cat || '').trim().toLowerCase()
+      if (!key) return 'General'
+      const mapped = serviceDeptMap.get(key)
+      if (mapped) return mapped
+      const inferred = inferServiceDepartment(cat)
+      if (inferred) return inferred
+      if (
+        /\b(web|website|app|pwa|software|erp|crm|dev|development|hosting|domain|api|portal|ecommerce|e-commerce|wordpress|shopify|next|react|maintenance|tech)\b/i.test(
+          key
+        )
+      ) {
+        return 'Development'
+      }
+      if (
+        /\b(content|video|reel|photo|photoshoot|shoot|graphic|design|seo|ads|meta|social|marketing|creative|copy|media|campaign|branding|youtube|instagram|edit|editing|podcast)\b/i.test(
+          key
+        )
+      ) {
+        return 'Content'
+      }
+      return 'Other'
+    }
+
     const periodIncome: LedgerlyReportPayload['rawIncome'] = allIncome
       .filter((i) => i.income_date >= reportStart && i.income_date <= reportEnd)
-      .map((i) => ({
-        id: i.id,
-        amount: Number(i.total_amount ?? i.amount ?? 0),
-        date: i.income_date,
-        status: (i.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED') as 'RECEIVED' | 'PENDING' | 'OVERDUE',
-        category: i.category || 'General',
-        client_name: i.customer_name || 'General',
-      }))
+      .map((i) => {
+        const category = i.category || 'General'
+        return {
+          id: i.id,
+          amount: Number(i.total_amount ?? i.amount ?? 0),
+          date: i.income_date,
+          status: (i.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED') as 'RECEIVED' | 'PENDING' | 'OVERDUE',
+          category,
+          client_name: i.customer_name || 'General',
+          department: resolveDept(category),
+        }
+      })
 
     // Include outstanding/overdue receivables and open invoices for Collection Status chart
     receivables
@@ -884,4 +1028,151 @@ export async function putLedgerlyReceivableOnHoldAction(input: {
   const res = await toggleReceivableHoldAction(input.id)
   revalidatePath('/accounting/receivables')
   return { success: res.success, error: res.error }
+}
+
+// ==========================================
+// Income & Expense Category Dropdown Settings
+// ==========================================
+
+export interface AccountingCategorySettings {
+  income: string[]
+  expense: string[]
+}
+
+const DEFAULT_INCOME_CATEGORIES: string[] = [
+  'Retainer Services',
+  'Project Milestone',
+  'Consulting',
+  'Maintenance & Support',
+  'Other Income',
+]
+
+const DEFAULT_EXPENSE_CATEGORIES: string[] = [
+  'Fixed Cost',
+  'Variable Cost',
+  'Recurring',
+  'Subscriptions',
+  'Software & Tools',
+  'Rent & Utilities',
+  'Electricity / Light Bill',
+  'Marketing & Ads',
+  'Payroll & Freelancers',
+  'Travel & Meals',
+  'Office Supplies',
+  'General',
+]
+
+function normalizeCategoryList(list: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(list)) return [...fallback]
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const item of list) {
+    const trimmed = typeof item === 'string' ? item.trim() : ''
+    if (!trimmed) continue
+    const key = trimmed.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    result.push(trimmed)
+  }
+  return result
+}
+
+function readCategorySettingsFromStore(): { store: Record<string, any>; categories: AccountingCategorySettings } {
+  const store = readAccountingStoreRaw<Record<string, any>>(ACCOUNTING_STORE_PATH) || {}
+  const rawCats = store.accountingCategories || {}
+  const categories: AccountingCategorySettings = {
+    income: normalizeCategoryList(rawCats.income, DEFAULT_INCOME_CATEGORIES),
+    expense: normalizeCategoryList(rawCats.expense, DEFAULT_EXPENSE_CATEGORIES),
+  }
+  return { store, categories }
+}
+
+function revalidateCategoryPaths() {
+  revalidatePath('/accounting/settings')
+  revalidatePath('/accounting/dashboard')
+  revalidatePath('/accounting/income')
+  revalidatePath('/accounting/expenses')
+  revalidatePath('/accounting/recurring-expenses')
+}
+
+export async function getAccountingCategorySettingsAction(): Promise<{
+  success: boolean
+  data?: AccountingCategorySettings
+  error?: string
+}> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const { categories } = readCategorySettingsFromStore()
+    return { success: true, data: categories }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load category settings' }
+  }
+}
+
+export async function addAccountingCategoryAction(input: {
+  type: 'income' | 'expense'
+  name: string
+}): Promise<{ success: boolean; data?: AccountingCategorySettings; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  const trimmed = (input.name || '').trim()
+  if (!trimmed) {
+    return { success: false, error: 'Category name is required' }
+  }
+
+  try {
+    const { store, categories } = readCategorySettingsFromStore()
+    const list = categories[input.type]
+    if (list.some((item) => item.toLowerCase() === trimmed.toLowerCase())) {
+      return { success: false, error: `"${trimmed}" already exists` }
+    }
+
+    const updated: AccountingCategorySettings = {
+      ...categories,
+      [input.type]: [...list, trimmed],
+    }
+    store.accountingCategories = updated
+    writeAccountingStoreRaw(store, ACCOUNTING_STORE_PATH)
+    revalidateCategoryPaths()
+    return { success: true, data: updated }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to add category' }
+  }
+}
+
+export async function deleteAccountingCategoryAction(input: {
+  type: 'income' | 'expense'
+  name: string
+}): Promise<{ success: boolean; data?: AccountingCategorySettings; error?: string }> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  try {
+    const { store, categories } = readCategorySettingsFromStore()
+    const targetLower = (input.name || '').trim().toLowerCase()
+    const updatedList = categories[input.type].filter((item) => item.toLowerCase() !== targetLower)
+    if (updatedList.length === 0) {
+      return { success: false, error: 'At least one category is required' }
+    }
+
+    const updated: AccountingCategorySettings = {
+      ...categories,
+      [input.type]: updatedList,
+    }
+    store.accountingCategories = updated
+    writeAccountingStoreRaw(store, ACCOUNTING_STORE_PATH)
+    revalidateCategoryPaths()
+    return { success: true, data: updated }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to remove category' }
+  }
 }

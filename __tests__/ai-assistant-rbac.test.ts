@@ -175,7 +175,10 @@ vi.mock('@/lib/actions/announcements', () => ({ getDashboardAnnouncements: vi.fn
 vi.mock('@/actions/holiday.actions', () => ({ getHolidaysAction: vi.fn() }))
 vi.mock('@/lib/actions/time-tracking', () => ({ getTimeTrackingDashboardData: vi.fn() }))
 vi.mock('@/lib/actions/ledgerly-accounting', () => ({ getLedgerlyDashboardPayloadAction: vi.fn() }))
-vi.mock('@/lib/actions/accounting', () => ({ getAccountingDashboardData: vi.fn() }))
+vi.mock('@/lib/actions/accounting', () => ({
+  getAccountingDashboardData: vi.fn(),
+  getRetainerContracts: vi.fn(),
+}))
 
 import { createErpTools } from '@/lib/ai/tools'
 import {

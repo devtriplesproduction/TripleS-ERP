@@ -9,9 +9,12 @@
  *    to SMTP, Resend, or SendGrid if configured via environment variables.
  */
 
-import fs from 'fs'
-import path from 'path'
 import { getTodayIST } from '@/lib/utils/date'
+import {
+  ACCOUNTING_STORE_PATH,
+  readAccountingStoreRaw,
+  writeAccountingStoreRaw,
+} from '@/lib/utils/accounting-store'
 
 export interface EmailDispatchLog {
   id: string
@@ -47,18 +50,15 @@ export interface EmailDispatchResult {
   error?: string
 }
 
-const STORE_PATH = path.join(process.cwd(), 'scratch', 'accounting_store.json')
-
 function appendToEmailLog(log: EmailDispatchLog): void {
   try {
-    if (!fs.existsSync(STORE_PATH)) return
-    const raw = fs.readFileSync(STORE_PATH, 'utf-8')
-    const store = JSON.parse(raw)
+    const store = readAccountingStoreRaw<Record<string, any>>(ACCOUNTING_STORE_PATH)
+    if (!store) return
     if (!Array.isArray(store.email_logs)) {
       store.email_logs = []
     }
     store.email_logs.unshift(log)
-    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf-8')
+    writeAccountingStoreRaw(store, ACCOUNTING_STORE_PATH)
   } catch (err) {
     console.warn('[AccountingEmailService] Failed to write log to store:', err)
   }
@@ -151,11 +151,52 @@ ${company}`
   }
 
   try {
-    // If SMTP or external provider is configured in environment:
-    // (e.g. process.env.RESEND_API_KEY or process.env.SMTP_HOST)
-    // We would dispatch here.
-    // In local / standard configuration, we simulate and log cleanly:
-    console.log(`[AccountingEmailService] Dispatching email to <${opts.recipientEmail}> [${subject}]`)
+    const resendApiKey = process.env.RESEND_API_KEY?.trim()
+    if (!resendApiKey) {
+      const errorMsg =
+        'Email service is not configured (RESEND_API_KEY missing). Add RESEND_API_KEY to your environment variables or use "Open in Email App".'
+      appendToEmailLog({
+        id: logId,
+        timestamp,
+        document_type: opts.documentType,
+        document_id: opts.documentId,
+        document_number: opts.documentNumber,
+        recipient_email: opts.recipientEmail,
+        recipient_name: opts.recipientName,
+        subject,
+        body_text: body,
+        status: 'FAILED',
+        error: errorMsg,
+      })
+      return {
+        success: false,
+        status: 'FAILED',
+        logId,
+        error: errorMsg,
+      }
+    }
+
+    const fromAddress =
+      process.env.RESEND_FROM_EMAIL?.trim() || `${company} <onboarding@resend.dev>`
+
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromAddress,
+        to: [opts.recipientEmail],
+        subject,
+        text: body,
+      }),
+    })
+
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => '')
+      throw new Error(`Resend API error (${response.status}): ${errBody || response.statusText}`)
+    }
 
     const logEntry: EmailDispatchLog = {
       id: logId,
@@ -211,9 +252,8 @@ ${company}`
  */
 export async function getDocumentEmailLogs(documentId: string): Promise<EmailDispatchLog[]> {
   try {
-    if (!fs.existsSync(STORE_PATH)) return []
-    const raw = fs.readFileSync(STORE_PATH, 'utf-8')
-    const store = JSON.parse(raw)
+    const store = readAccountingStoreRaw<Record<string, any>>(ACCOUNTING_STORE_PATH)
+    if (!store) return []
     const logs: EmailDispatchLog[] = Array.isArray(store.email_logs) ? store.email_logs : []
     return logs.filter((l) => l.document_id === documentId)
   } catch (err) {

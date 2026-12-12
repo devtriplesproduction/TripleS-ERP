@@ -120,6 +120,12 @@ export function LedgerlyRecurringIncomeView({
     }
   }
 
+  const activeContracts = contracts.filter((c) => c.status === 'Active')
+  const totalMonthlyRecurring = activeContracts.reduce(
+    (sum, c) => sum + Number(c.monthly_price || 0),
+    0
+  )
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -127,10 +133,20 @@ export function LedgerlyRecurringIncomeView({
         subtitle="Manage long-term client engagements and billing versions."
         icon={Calendar}
         actions={
-          <Button type="button" onClick={() => setIsAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            New Contract
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3.5 shadow-xs">
+              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                Monthly Total ({activeContracts.length} Active)
+              </span>
+              <span className="text-sm font-semibold text-emerald-500 tabular-nums whitespace-nowrap">
+                ₹{totalMonthlyRecurring.toLocaleString('en-IN')}/mo
+              </span>
+            </div>
+            <Button type="button" onClick={() => setIsAddOpen(true)}>
+              <Plus className="h-4 w-4" />
+              New Contract
+            </Button>
+          </div>
         }
       />
 
@@ -139,9 +155,9 @@ export function LedgerlyRecurringIncomeView({
           <Card
             key={contract.id}
             onClick={() => router.push(`/accounting/recurring/${contract.id}`)}
-            className="bg-card border border-border rounded-xl hover:border-primary/40 transition-all group relative cursor-pointer shadow-xs"
+            className="bg-card border border-border rounded-xl hover:border-primary/40 transition-all group relative cursor-pointer shadow-xs py-0"
           >
-            <CardContent className="p-5">
+            <CardContent className="p-4">
               <div className="absolute top-4 right-4">
                 <Button
                   type="button"
@@ -187,10 +203,13 @@ export function LedgerlyRecurringIncomeView({
                 <div className="flex items-center text-xs text-muted-foreground">
                   <Calendar size={13} className="mr-2 opacity-70" />
                   <span>
-                    Created{' '}
-                    {isNaN(new Date(contract.created_at).getTime())
-                      ? contract.start_date
-                      : format(new Date(contract.created_at), 'MMM d, yyyy')}
+                    Starts{' '}
+                    {contract.start_date && !isNaN(new Date(contract.start_date).getTime())
+                      ? format(new Date(contract.start_date), 'MMM d, yyyy')
+                      : contract.start_date ||
+                        (isNaN(new Date(contract.created_at).getTime())
+                          ? ''
+                          : format(new Date(contract.created_at), 'MMM d, yyyy'))}
                   </span>
                 </div>
               </div>
@@ -216,11 +235,11 @@ export function LedgerlyRecurringIncomeView({
       )}
 
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-[460px]">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[460px] gap-2">
+          <DialogHeader className="pb-2">
             <DialogTitle>Create Retainer Contract</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreateContract} className="space-y-4 pt-2">
+          <form onSubmit={handleCreateContract} className="space-y-3.5">
             <div className="grid gap-1.5">
               <Label className="text-xs text-muted-foreground">Contract Name</Label>
               <Input
@@ -272,14 +291,14 @@ export function LedgerlyRecurringIncomeView({
               </div>
             </div>
 
-            <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
+            <div className="flex items-center justify-center gap-2.5 pt-4 mt-2 border-t border-border">
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Creating...' : 'Create Contract'}
               </Button>
-            </DialogFooter>
+            </div>
           </form>
         </DialogContent>
       </Dialog>

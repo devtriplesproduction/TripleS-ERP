@@ -1,0 +1,62 @@
+import { NextResponse } from 'next/server'
+import { cookies } from 'next/headers'
+import { getCurrentUser } from '@/lib/auth'
+import {
+  exchangeCodeForGoogleTokens,
+  saveGoogleIntegration,
+} from '@/lib/services/google-calendar.service'
+import { verifyOAuthState } from '@/lib/utils/token-crypto'
+
+const OAUTH_STATE_COOKIE = 'erp_google_oauth_state'
+
+function redirectWithCleanup(request: Request, query: string) {
+  const response = NextResponse.redirect(new URL(`/meetings?${query}`, request.url))
+  response.cookies.set(OAUTH_STATE_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/integrations/google',
+    maxAge: 0,
+  })
+  return response
+}
+
+export async function GET(request: Request) {
+  const user = await getCurrentUser()
+  if (!user) {
+    return NextResponse.redirect(new URL('/login', request.url))
+  }
+
+  const { searchParams } = new URL(request.url)
+  const oauthError = searchParams.get('error')
+  if (oauthError) {
+    return redirectWithCleanup(request, 'google=cancelled')
+  }
+
+  const code = searchParams.get('code')
+  const state = searchParams.get('state')
+
+  const cookieStore = await cookies()
+  const expectedNonce = cookieStore.get(OAUTH_STATE_COOKIE)?.value
+
+  if (!code || !verifyOAuthState(state, user.id, expectedNonce)) {
+    return redirectWithCleanup(request, 'google=invalid_state')
+  }
+
+  try {
+    const tokens = await exchangeCodeForGoogleTokens(code)
+    await saveGoogleIntegration({
+      userId: user.id,
+      googleEmail: tokens.googleEmail,
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      expiresAtIso: tokens.expiresAtIso,
+      scope: tokens.scope,
+    })
+
+    return redirectWithCleanup(request, 'google=connected')
+  } catch (err) {
+    console.error('[Google OAuth Callback] Error:', err instanceof Error ? err.message : err)
+    return redirectWithCleanup(request, 'google=error')
+  }
+}

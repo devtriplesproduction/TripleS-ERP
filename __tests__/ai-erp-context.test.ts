@@ -170,6 +170,7 @@ describe('buildErpAssistantSystemPrompt', () => {
     expect(prompt).toContain('[Time Tracking](/time-tracking)')
     expect(prompt).toContain('Admin View (ADMIN)')
     expect(prompt).toContain('Accounting (ACCOUNTING)')
+    expect(prompt).toContain('get_retainer_contracts')
     expect(prompt).toContain("IS fully authorized to view any employee's base salary")
   })
 
@@ -183,6 +184,7 @@ describe('buildErpAssistantSystemPrompt', () => {
 
     const empPrompt = await buildErpAssistantSystemPrompt(baseEmployee)
     expect(empPrompt).toContain("NOT authorized to view any other employee's salary")
+    expect(empPrompt).not.toContain('get_retainer_contracts')
 
     const mgrPrompt = await buildErpAssistantSystemPrompt({
       ...baseEmployee,

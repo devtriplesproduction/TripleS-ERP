@@ -95,7 +95,9 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
       item.category.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
-  const paginatedExpenses = filteredExpenses.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
+  const totalPages = Math.max(1, Math.ceil(filteredExpenses.length / ITEMS_PER_PAGE))
+  const safePage = Math.min(page, totalPages)
+  const paginatedExpenses = filteredExpenses.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
   return (
     <div className="space-y-6">
@@ -231,7 +233,7 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
 
       <Pagination
         total={filteredExpenses.length}
-        page={page}
+        page={safePage}
         pageSize={ITEMS_PER_PAGE}
         onPageChange={setPage}
         itemLabel="expenses"

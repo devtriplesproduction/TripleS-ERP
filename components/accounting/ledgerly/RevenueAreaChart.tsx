@@ -59,9 +59,9 @@ export function RevenueAreaChart({ range = '30' }: { range?: string }) {
   }
 
   return (
-    <div className="h-full w-full min-h-[300px]">
-      <ResponsiveContainer width="100%" height={300}>
-        <AreaChart data={data} margin={{ top: 20, right: 30, left: 30, bottom: 20 }}>
+    <div className="flex-1 w-full h-full min-h-[260px]">
+      <ResponsiveContainer width="100%" height="100%" minHeight={260}>
+        <AreaChart data={data} margin={{ top: 12, right: 20, left: 20, bottom: 4 }}>
           <defs>
             <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.22} />
@@ -80,7 +80,7 @@ export function RevenueAreaChart({ range = '30' }: { range?: string }) {
             tickLine={false}
             axisLine={false}
             tick={{ fill: 'var(--muted-foreground)' }}
-            dy={10}
+            dy={6}
           />
           <YAxis hide domain={[0, 'auto']} />
           <Tooltip content={<CustomTooltip />} />

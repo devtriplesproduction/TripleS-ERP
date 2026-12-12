@@ -51,8 +51,8 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
   }
 
   return (
-    <Card className="flex flex-col h-full w-full bg-card border border-border rounded-xl overflow-hidden shadow-xs">
-      <CardHeader className="px-5 py-4 border-b border-border space-y-3">
+    <Card className="flex flex-col h-full w-full bg-card border border-border rounded-xl overflow-hidden shadow-xs py-0 gap-0">
+      <CardHeader className="px-5 py-3 border-b border-border space-y-2.5">
         <CardTitle className="text-base font-semibold text-foreground">Financial Schedule</CardTitle>
 
         <div className="grid grid-cols-2 gap-1 p-1 bg-muted/50 rounded-lg border border-border">
@@ -139,9 +139,11 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
                     'text-[10px] uppercase tracking-wider font-semibold',
                     item.status === 'OVERDUE'
                       ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
-                      : item.status === 'PENDING' || item.status === 'DELAYED'
-                        ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                        : 'text-muted-foreground border-border'
+                      : item.status === 'AUTOPAY'
+                        ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
+                        : item.status === 'PENDING' || item.status === 'DELAYED'
+                          ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                          : 'text-muted-foreground border-border'
                   )}
                 >
                   {item.status}

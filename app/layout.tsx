@@ -5,6 +5,8 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner"
 import NextTopLoader from 'nextjs-toploader';
 import { PwaRegistrar } from "@/components/pwa/PwaRegistrar";
+import { AccentColorProvider } from "@/components/theme/AccentColorProvider";
+import { getAccentPreHydrationScript } from "@/lib/theme/accent-colors";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
@@ -86,6 +88,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             `,
           }}
         />
+        {/* Zero-flash pre-hydration accent color bootstrapper */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: getAccentPreHydrationScript(),
+          }}
+        />
       </head>
       <body className="min-h-dvh flex flex-col overflow-x-hidden">
         <NextTopLoader color="var(--primary)" showSpinner={false} />
@@ -95,9 +103,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           enableSystem
           disableTransitionOnChange
         >
-          <PwaRegistrar />
-          {children}
-          <Toaster />
+          <AccentColorProvider>
+            <PwaRegistrar />
+            {children}
+            <Toaster />
+          </AccentColorProvider>
         </ThemeProvider>
       </body>
     </html>

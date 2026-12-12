@@ -5333,13 +5333,43 @@ function ensureRetainerDefaults(contract: RetainerContract): RetainerContract {
   }
 
   if (!contract.billing_history || contract.billing_history.length === 0) {
-    const months = [
-      { code: 'JUL', name: 'July 2026', start: '2026-07-01', end: '2026-07-31', status: 'Paid' as const },
-      { code: 'AUG', name: 'August 2026', start: '2026-08-01', end: '2026-08-31', status: 'Paid' as const },
-      { code: 'SEP', name: 'September 2026', start: '2026-09-01', end: '2026-09-30', status: 'Paid' as const },
-      { code: 'OCT', name: 'October 2026', start: '2026-10-01', end: '2026-10-31', status: 'Paid' as const },
-      { code: 'NOV', name: 'November 2026', start: '2026-11-01', end: '2026-11-30', status: contract.status === 'Active' ? 'Paid' as const : 'Pending' as const },
+    const startStr = contract.start_date || new Date().toISOString().slice(0, 10)
+    const [sy, sm] = startStr.split('-').map(Number)
+    const startYear = Number.isFinite(sy) ? sy : new Date().getFullYear()
+    const startMonth = Number.isFinite(sm) && sm >= 1 && sm <= 12 ? sm : new Date().getMonth() + 1
+
+    const now = new Date()
+    // Generate through NEXT month so upcoming recurring income is scheduled automatically
+    const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+    const endYear = nextMonthDate.getFullYear()
+    const endMonth = nextMonthDate.getMonth() + 1
+
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
     ]
+    const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+
+    const months: Array<{ code: string; name: string; start: string; end: string; status: 'Pending' }> = []
+    let cy = startYear
+    let cm = startMonth
+    const limit = 24
+    while (months.length < limit && (cy < endYear || (cy === endYear && cm <= endMonth) || months.length === 0)) {
+      const lastDay = new Date(cy, cm, 0).getDate()
+      const mm = String(cm).padStart(2, '0')
+      months.push({
+        code: monthCodes[cm - 1],
+        name: `${monthNames[cm - 1]} ${cy}`,
+        start: `${cy}-${mm}-01`,
+        end: `${cy}-${mm}-${String(lastDay).padStart(2, '0')}`,
+        status: 'Pending',
+      })
+      cm += 1
+      if (cm > 12) {
+        cm = 1
+        cy += 1
+      }
+    }
 
     contract.billing_history = months.map((m, idx) => {
       const billId = `bill-${contract.id}-${idx + 1}`
@@ -5351,12 +5381,12 @@ function ensureRetainerDefaults(contract: RetainerContract): RetainerContract {
         period_end: m.end,
         amount: contract.monthly_price,
         status: m.status,
-        paid_date: m.status === 'Paid' ? m.end : undefined,
+        paid_date: undefined,
         milestones: generateDefaultMilestonesForBilling(
           billId,
           contract.monthly_price,
           m.start,
-          m.status === 'Paid',
+          false,
           contract.payment_structure
         ),
       }
@@ -5375,6 +5405,45 @@ function ensureRetainerDefaults(contract: RetainerContract): RetainerContract {
       }
       return b
     })
+
+    // Ensure at least NEXT month exists in billing_history
+    const now = new Date()
+    const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+    const nextYm = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`
+    const hasNextMonth = contract.billing_history.some((b) =>
+      String(b.period_start || '').startsWith(nextYm)
+    )
+    if (!hasNextMonth) {
+      const monthNames = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ]
+      const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+      const ny = nextMonthDate.getFullYear()
+      const nm = nextMonthDate.getMonth() + 1
+      const lastDay = new Date(ny, nm, 0).getDate()
+      const mm = String(nm).padStart(2, '0')
+      const periodStart = `${ny}-${mm}-01`
+      const periodEnd = `${ny}-${mm}-${String(lastDay).padStart(2, '0')}`
+      const billId = `bill-${contract.id}-${ny}${mm}`
+      contract.billing_history.push({
+        id: billId,
+        month_label: `${monthNames[nm - 1]} ${ny}`,
+        month_code: monthCodes[nm - 1],
+        period_start: periodStart,
+        period_end: periodEnd,
+        amount: contract.monthly_price,
+        status: 'Upcoming',
+        paid_date: undefined,
+        milestones: generateDefaultMilestonesForBilling(
+          billId,
+          contract.monthly_price,
+          periodStart,
+          false,
+          contract.payment_structure
+        ),
+      })
+    }
   }
 
   return contract
@@ -5406,9 +5475,16 @@ export async function getRetainerContractById(id: string): Promise<AccountingAct
     const idx = store.retainers.findIndex((r) => r.id === id)
     if (idx === -1) return { success: false, error: 'Contract not found' }
 
-    const contract = ensureRetainerDefaults(store.retainers[idx])
-    store.retainers[idx] = contract
-    writeStore(store)
+    const rawContract = store.retainers[idx]
+    const hadVersions = Array.isArray(rawContract.price_versions) && rawContract.price_versions.length > 0
+    const hadBilling = Array.isArray(rawContract.billing_history) && rawContract.billing_history.length > 0
+    const hadMilestones = hadBilling && rawContract.billing_history!.every((b) => Array.isArray(b.milestones) && b.milestones.length > 0)
+
+    const contract = ensureRetainerDefaults(rawContract)
+    if (!hadVersions || !hadBilling || !hadMilestones) {
+      store.retainers[idx] = contract
+      writeStore(store)
+    }
 
     return { success: true, data: contract }
   } catch (err: any) {
@@ -5468,6 +5544,8 @@ export async function addRetainerPriceVersionAction(input: {
     store.retainers[idx] = contract
     writeStore(store)
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
     safeRevalidatePath(`/accounting/retainers/${contractId}`)
 
     return { success: true, data: contract }
@@ -5500,30 +5578,206 @@ export async function toggleRetainerBillingRecordStatusAction(input: {
 
     const currStatus = contract.billing_history[billIdx].status
     const nextStatus = currStatus === 'Paid' ? 'Pending' : 'Paid'
-    contract.billing_history[billIdx].status = nextStatus
+    const paidDate = new Date().toISOString().split('T')[0]
+    const nowIso = new Date().toISOString()
+    const bill = contract.billing_history[billIdx]
+    bill.status = nextStatus
     if (nextStatus === 'Paid') {
-      contract.billing_history[billIdx].paid_date = new Date().toISOString().split('T')[0]
+      bill.paid_date = paidDate
     } else {
-      contract.billing_history[billIdx].paid_date = undefined
+      bill.paid_date = undefined
     }
 
     // Synchronize all child milestones
-    if (contract.billing_history[billIdx].milestones) {
-      contract.billing_history[billIdx].milestones = contract.billing_history[billIdx].milestones!.map((m) => ({
+    const msIds = new Set((bill.milestones || []).map((m) => `inc-ret-ms-${m.id}`))
+    if (bill.milestones) {
+      bill.milestones = bill.milestones.map((m) => ({
         ...m,
         status: nextStatus === 'Paid' ? 'PAID' : 'PENDING',
-        paid_date: nextStatus === 'Paid' ? new Date().toISOString().split('T')[0] : null,
+        paid_date: nextStatus === 'Paid' ? paidDate : null,
       }))
     }
 
-    contract.updated_at = new Date().toISOString()
+    // Sync Income record so paid recurring income shows on Dashboard & Income page
+    if (!store.income) store.income = []
+    const billIncomeId = `inc-ret-bill-${billingId}`
+    store.income = store.income.filter((inc) => inc.id !== billIncomeId && !msIds.has(inc.id))
+    if (nextStatus === 'Paid') {
+      const amount = Math.round(Number(bill.amount || contract.monthly_price || 0) * 100) / 100
+      if (amount > 0) {
+        store.income.unshift({
+          id: billIncomeId,
+          income_number: `INC-RET-${Date.now().toString().slice(-6)}`,
+          income_date: paidDate,
+          client_id: contract.client_id || null,
+          customer_name: contract.client_name,
+          campaign_project: contract.contract_name,
+          income_scope: 'RETAINER',
+          income_nature: 'OPERATING',
+          description: `${contract.contract_name} — ${bill.month_label}`,
+          category: contract.service || 'Retainer Services',
+          amount,
+          tax_type: 'NONE',
+          tax_rate: 0,
+          tax_amount: 0,
+          total_amount: amount,
+          payment_method: 'Bank Transfer',
+          payment_date: paidDate,
+          cheque_status: 'Cleared',
+          notes: `Auto-recorded from recurring contract ${contract.contract_name}`,
+          created_at: nowIso,
+          updated_at: nowIso,
+        } as any)
+      }
+    }
+
+    contract.updated_at = nowIso
     store.retainers[idx] = contract
     writeStore(store)
     safeRevalidatePath(`/accounting/retainers/${contractId}`)
+    safeRevalidatePath(`/accounting/recurring/${contractId}`)
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/income')
+    safeRevalidatePath('/accounting/dashboard')
+    safeRevalidatePath('/accounting/reports')
 
     return { success: true, data: contract }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to toggle billing status' }
+  }
+}
+
+export async function payRetainerBulkPackageAction(input: {
+  contractId: string
+  months: number
+  startDate: string
+  paymentDate: string
+  totalPrice: number
+  paymentMethod: string
+}): Promise<AccountingActionResponse<RetainerContract>> {
+  const __accountingAuth = await requireAccountingAdmin()
+  if (!__accountingAuth.authorized) {
+    return __accountingAuth.response
+  }
+  try {
+    const months = Math.max(1, Math.min(60, Math.round(Number(input.months) || 0)))
+    const totalPrice = Math.round(Number(input.totalPrice || 0) * 100) / 100
+    if (!input.contractId) return { success: false, error: 'Contract ID is required' }
+    if (!totalPrice || totalPrice <= 0) return { success: false, error: 'Valid package price is required' }
+    if (!input.startDate) return { success: false, error: 'Start date is required' }
+
+    const store = readStore()
+    if (!store.retainers) return { success: false, error: 'Contract not found' }
+
+    const idx = store.retainers.findIndex((r) => r.id === input.contractId)
+    if (idx === -1) return { success: false, error: 'Contract not found' }
+
+    const contract = ensureRetainerDefaults(store.retainers[idx])
+    if (!contract.billing_history) contract.billing_history = []
+
+    const [sy, sm] = input.startDate.split('-').map(Number)
+    let cy = Number.isFinite(sy) ? sy : new Date().getFullYear()
+    let cm = Number.isFinite(sm) && sm >= 1 && sm <= 12 ? sm : new Date().getMonth() + 1
+
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ]
+    const monthCodes = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+    const perMonthAmount = Math.round((totalPrice / months) * 100) / 100
+    const paidDate = input.paymentDate || new Date().toISOString().split('T')[0]
+
+    for (let i = 0; i < months; i++) {
+      const mm = String(cm).padStart(2, '0')
+      const ym = `${cy}-${mm}`
+      const lastDay = new Date(cy, cm, 0).getDate()
+      const periodStart = `${ym}-01`
+      const periodEnd = `${ym}-${String(lastDay).padStart(2, '0')}`
+      const existingIdx = contract.billing_history.findIndex((b) =>
+        String(b.period_start || '').startsWith(ym)
+      )
+
+      if (existingIdx >= 0) {
+        const existing = contract.billing_history[existingIdx]
+        contract.billing_history[existingIdx] = {
+          ...existing,
+          amount: perMonthAmount,
+          status: 'Paid',
+          paid_date: paidDate,
+          notes: `Bulk Package (${months} Months)`,
+          milestones: (existing.milestones || []).map((m) => ({
+            ...m,
+            status: 'PAID',
+            paid_date: paidDate,
+          })),
+        }
+      } else {
+        const billId = `bill-${contract.id}-pkg-${ym}-${Date.now()}-${i}`
+        contract.billing_history.push({
+          id: billId,
+          month_label: `${monthNames[cm - 1]} ${cy}`,
+          month_code: monthCodes[cm - 1],
+          period_start: periodStart,
+          period_end: periodEnd,
+          amount: perMonthAmount,
+          status: 'Paid',
+          paid_date: paidDate,
+          notes: `Bulk Package (${months} Months)`,
+          milestones: generateDefaultMilestonesForBilling(
+            billId,
+            perMonthAmount,
+            periodStart,
+            true,
+            contract.payment_structure
+          ),
+        })
+      }
+
+      cm += 1
+      if (cm > 12) {
+        cm = 1
+        cy += 1
+      }
+    }
+
+    // Record bulk package payment in Income
+    const nowIso = new Date().toISOString()
+    if (!store.income) store.income = []
+    store.income.unshift({
+      id: `inc-pkg-${Date.now()}`,
+      income_number: `INC-PKG-${Date.now().toString().slice(-6)}`,
+      income_date: paidDate,
+      client_id: contract.client_id || null,
+      customer_name: contract.client_name,
+      campaign_project: contract.contract_name,
+      income_scope: 'RETAINER',
+      income_nature: 'OPERATING',
+      description: `${contract.contract_name} — ${months}-Month Bulk Package`,
+      category: contract.service || 'Retainer Services',
+      amount: totalPrice,
+      tax_type: 'NONE',
+      tax_rate: 0,
+      tax_amount: 0,
+      total_amount: totalPrice,
+      payment_method: (input.paymentMethod || 'Bank Transfer') as any,
+      payment_date: paidDate,
+      cheque_status: 'Cleared',
+      notes: `Bulk package payment starting ${input.startDate}`,
+      created_at: nowIso,
+      updated_at: nowIso,
+    } as any)
+
+    contract.updated_at = nowIso
+    store.retainers[idx] = contract
+    writeStore(store)
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath(`/accounting/recurring/${input.contractId}`)
+    safeRevalidatePath('/accounting/income')
+    safeRevalidatePath('/accounting/dashboard')
+
+    return { success: true, data: contract }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to record bulk package payment' }
   }
 }
 
@@ -5587,6 +5841,8 @@ export async function updateRetainerMilestoneAction(input: {
     writeStore(store)
 
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
     safeRevalidatePath(`/accounting/retainers/${contractId}`)
 
     return { success: true, data: contract }
@@ -5622,23 +5878,64 @@ export async function toggleRetainerMilestoneStatusAction(input: {
 
     const ms = billing.milestones![msIdx]
     const nextStatus: RetainerMilestoneStatus = ms.status === 'PAID' ? 'PENDING' : 'PAID'
+    const paidDate = new Date().toISOString().slice(0, 10)
+    const nowIso = new Date().toISOString()
     ms.status = nextStatus
-    ms.paid_date = nextStatus === 'PAID' ? new Date().toISOString().slice(0, 10) : null
+    ms.paid_date = nextStatus === 'PAID' ? paidDate : null
+
+    // Sync Income record for this milestone so it shows on Dashboard & Income page
+    if (!store.income) store.income = []
+    const msIncomeId = `inc-ret-ms-${milestoneId}`
+    const billIncomeId = `inc-ret-bill-${billingId}`
+    store.income = store.income.filter((inc) => inc.id !== msIncomeId && inc.id !== billIncomeId)
+    if (nextStatus === 'PAID') {
+      const amount = Math.round(Number(ms.amount || 0) * 100) / 100
+      if (amount > 0) {
+        store.income.unshift({
+          id: msIncomeId,
+          income_number: `INC-RET-${Date.now().toString().slice(-6)}`,
+          income_date: paidDate,
+          client_id: contract.client_id || null,
+          customer_name: contract.client_name,
+          campaign_project: contract.contract_name,
+          income_scope: 'RETAINER',
+          income_nature: 'OPERATING',
+          description: `${contract.contract_name} — ${billing.month_label} (${ms.milestone_label})`,
+          category: contract.service || 'Retainer Services',
+          amount,
+          tax_type: 'NONE',
+          tax_rate: 0,
+          tax_amount: 0,
+          total_amount: amount,
+          payment_method: 'Bank Transfer',
+          payment_date: paidDate,
+          cheque_status: 'Cleared',
+          notes: `Auto-recorded from recurring contract ${contract.contract_name}`,
+          created_at: nowIso,
+          updated_at: nowIso,
+        } as any)
+      }
+    }
 
     // Sync parent billing cycle status:
     const allPaid = billing.milestones!.every((m) => m.status === 'PAID')
     if (allPaid) {
       billing.status = 'Paid'
-      billing.paid_date = new Date().toISOString().slice(0, 10)
+      billing.paid_date = paidDate
     } else {
       billing.status = 'Pending'
     }
 
-    contract.updated_at = new Date().toISOString()
+    contract.updated_at = nowIso
     store.retainers[idx] = contract
     writeStore(store)
 
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath(`/accounting/recurring/${contractId}`)
+    safeRevalidatePath('/accounting/income')
+    safeRevalidatePath('/accounting/dashboard')
+    safeRevalidatePath('/accounting/reports')
     safeRevalidatePath(`/accounting/retainers/${contractId}`)
 
     return { success: true, data: contract }
@@ -5708,6 +6005,8 @@ export async function addRetainerMilestoneAction(input: {
     writeStore(store)
 
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
     safeRevalidatePath(`/accounting/retainers/${contractId}`)
 
     return { success: true, data: contract }
@@ -5760,6 +6059,8 @@ export async function deleteRetainerMilestoneAction(input: {
     writeStore(store)
 
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
     safeRevalidatePath(`/accounting/retainers/${contractId}`)
 
     return { success: true, data: contract }
@@ -5812,8 +6113,84 @@ export async function createRetainerContractAction(
 
     const populatedContract = ensureRetainerDefaults(newContract)
     store.retainers.unshift(populatedContract)
+
+    // Auto-generate a one-month-ahead Draft Invoice for the recurring contract
+    if (!store.invoices) store.invoices = []
+    const nowDate = new Date()
+    const nextMonthDate = new Date(nowDate.getFullYear(), nowDate.getMonth() + 1, 1)
+    const nextMonthStart = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}-01`
+    const nextMonthDue = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}-10`
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ]
+    const nextMonthLabel = `${monthNames[nextMonthDate.getMonth()]} ${nextMonthDate.getFullYear()}`
+    const invSeq = String((store.invoices.length || 0) + 1).padStart(4, '0')
+    const invId = `inv-ret-${Date.now()}`
+    const invAmount = Math.round(Number(populatedContract.monthly_price || 0) * 100) / 100
+    const comp = store.companySettings || { company_name: 'Triple S Production', state: 'Maharashtra' }
+
+    store.invoices.unshift({
+      id: invId,
+      invoice_number: `INV-RET-${nextMonthDate.getFullYear()}-${invSeq}`,
+      invoice_type: 'TAX_INVOICE',
+      client_id: populatedContract.client_id || null,
+      client_name: populatedContract.client_name,
+      retainer_id: populatedContract.id,
+      invoice_date: nextMonthStart,
+      due_date: nextMonthDue,
+      supply_type: 'INTRA_STATE',
+      place_of_supply: (comp as any).state || 'Maharashtra',
+      is_reverse_charge: false,
+      company_name: comp.company_name || 'Triple S Production',
+      company_gstin: comp.gstin || null,
+      company_pan: (comp as any).pan || null,
+      company_address: comp.company_address || null,
+      subtotal: invAmount,
+      discount_total: 0,
+      taxable_value: invAmount,
+      cgst_amount: 0,
+      sgst_amount: 0,
+      igst_amount: 0,
+      total_tax: 0,
+      round_off: 0,
+      grand_total: invAmount,
+      amount_paid: 0,
+      amount_due: invAmount,
+      tds_deducted: 0,
+      status: 'DRAFT',
+      notes: `Scheduled recurring invoice for ${populatedContract.contract_name} (${nextMonthLabel})`,
+      created_at: now,
+      updated_at: now,
+      items: [
+        {
+          id: `item-${invId}-1`,
+          invoice_id: invId,
+          description: `${populatedContract.service} — ${nextMonthLabel}`,
+          quantity: 1,
+          unit: 'Month',
+          unit_price: invAmount,
+          discount_percent: 0,
+          discount_amount: 0,
+          taxable_value: invAmount,
+          gst_rate: 0,
+          cgst_rate: 0,
+          cgst_amount: 0,
+          sgst_rate: 0,
+          sgst_amount: 0,
+          igst_rate: 0,
+          igst_amount: 0,
+          line_total: invAmount,
+          sort_order: 1,
+        } as any,
+      ],
+    })
+
     writeStore(store)
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/invoices')
+    safeRevalidatePath('/accounting/dashboard')
 
     return { success: true, data: populatedContract }
   } catch (err: any) {
@@ -5870,6 +6247,8 @@ export async function updateRetainerContractAction(
     store.retainers[idx] = updated
     writeStore(store)
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
 
     return { success: true, data: updated }
   } catch (err: any) {
@@ -5895,6 +6274,8 @@ export async function toggleRetainerStatusAction(id: string): Promise<Accounting
 
     writeStore(store)
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
 
     return { success: true, data: store.retainers[idx] }
   } catch (err: any) {
@@ -5917,6 +6298,8 @@ export async function deleteRetainerContractAction(id: string): Promise<Accounti
     store.retainers.splice(idx, 1)
     writeStore(store)
     safeRevalidatePath('/accounting/retainers')
+    safeRevalidatePath('/accounting/recurring')
+    safeRevalidatePath('/accounting/dashboard')
 
     return { success: true, data: { id } }
   } catch (err: any) {
@@ -5973,6 +6356,7 @@ export async function createRecurringExpenseAction(
       category: input.category.trim(),
       first_payment_date: input.first_payment_date || now.split('T')[0],
       due_day_of_month: input.due_day_of_month ? Number(input.due_day_of_month) : 1,
+      payment_mode: input.payment_mode === 'autopay' ? 'autopay' : 'manual',
       status: input.status || 'Active',
       expense_scope: input.expense_scope || 'IN_HOUSE_OVERHEAD',
       project_id: input.project_id || null,
@@ -5984,6 +6368,7 @@ export async function createRecurringExpenseAction(
     store.recurringExpenses.unshift(newRule)
     writeStore(store)
     safeRevalidatePath('/accounting/recurring-expenses')
+    safeRevalidatePath('/accounting/dashboard')
 
     return { success: true, data: newRule }
   } catch (err: any) {
@@ -6036,6 +6421,7 @@ export async function updateRecurringExpenseAction(
       category: input.category !== undefined ? input.category.trim() : current.category,
       first_payment_date: input.first_payment_date !== undefined ? input.first_payment_date : current.first_payment_date,
       due_day_of_month: input.due_day_of_month !== undefined ? Number(input.due_day_of_month) : current.due_day_of_month,
+      payment_mode: input.payment_mode !== undefined ? input.payment_mode : current.payment_mode || 'manual',
       status: input.status !== undefined ? input.status : current.status,
       expense_scope: input.expense_scope !== undefined ? input.expense_scope : current.expense_scope,
       project_id: input.project_id !== undefined ? input.project_id : current.project_id,
@@ -6046,6 +6432,7 @@ export async function updateRecurringExpenseAction(
     store.recurringExpenses[idx] = updated
     writeStore(store)
     safeRevalidatePath('/accounting/recurring-expenses')
+    safeRevalidatePath('/accounting/dashboard')
 
     return { success: true, data: updated }
   } catch (err: any) {

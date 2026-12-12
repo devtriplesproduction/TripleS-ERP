@@ -114,7 +114,7 @@ export function EmployeePagination({
   return (
     <div
       className={cn(
-        'mt-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 py-2 px-1',
+        'mt-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 py-2 px-1 pb-16 sm:pb-2 sm:pr-40',
         className
       )}
     >

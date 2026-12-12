@@ -168,7 +168,7 @@ describe('POST /api/chat', () => {
     const streamArgs = mockStreamText.mock.calls[0][0]
     expect(streamArgs.system).toBe('SYSTEM_PROMPT_FOR_ASHA')
     expect(streamArgs.tools).toEqual({ get_my_tasks: { description: 'tasks' } })
-    expect(streamArgs.stopWhen).toBe('stepCountIs(5)')
+    expect(streamArgs.stopWhen).toBe('stepCountIs(8)')
     expect(streamArgs.abortSignal).toBeDefined()
     expect(mockToUIMessageStreamResponse).toHaveBeenCalledWith({
       onError: formatStreamErrorMessage,

@@ -3,10 +3,10 @@
 import { useState, useEffect } from 'react'
 import { Download, PieChart, TrendingUp, Calendar, BarChart3 } from 'lucide-react'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ExpensePieChart } from './ExpensePieChart'
 import { NetProfitLineChart } from './NetProfitLineChart'
@@ -14,6 +14,7 @@ import { CashflowRunway } from './CashflowRunway'
 import { OutstandingTracker } from './OutstandingTracker'
 import { ProfitMarginTrend } from './ProfitMarginTrend'
 import { SourceBreakdown } from './SourceBreakdown'
+import { generateMonthlyStatementPDF } from '@/lib/utils/accounting-pdf-generator'
 import {
   getLedgerlyReportsDataAction,
   type LedgerlyReportPayload,
@@ -30,10 +31,58 @@ const RANGE_LABELS: Record<'12m' | '6m' | '3m' | 'ytd', string> = {
   ytd: 'This Fiscal Year',
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
+
 export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
+  const now = new Date()
   const [data, setData] = useState<LedgerlyReportPayload>(initialData)
   const [dateRange, setDateRange] = useState<'12m' | '6m' | '3m' | 'ytd'>('12m')
   const [loading, setLoading] = useState(false)
+  const [statementYear, setStatementYear] = useState<string>(String(now.getFullYear()))
+  const [statementMonth, setStatementMonth] = useState<string>(String(now.getMonth() + 1).padStart(2, '0'))
+
+  const yearOptions = Array.from({ length: 5 }, (_, i) => String(now.getFullYear() - i))
+
+  const handleDownloadStatementPDF = (type: 'pnl' | 'income' | 'expense') => {
+    const prefix = `${statementYear}-${statementMonth}`
+    const monthLabel = MONTH_NAMES[Math.max(0, Number(statementMonth) - 1)] || 'Month'
+
+    const incomeRows = data.rawIncome
+      .filter((i) => String(i.date || '').startsWith(prefix))
+      .map((i) => ({
+        date: i.date,
+        label: i.client_name || i.category || 'Income',
+        category: i.category || 'Income',
+        status: i.status || 'Received',
+        amount: Number(i.amount || 0),
+      }))
+
+    const expenseRows = data.rawExpenses
+      .filter((e) => String(e.date || '').startsWith(prefix))
+      .map((e) => ({
+        date: e.date,
+        label: e.category || 'Expense',
+        category: e.category || 'Expense',
+        status: e.status || 'Paid',
+        amount: Number(e.amount || 0),
+      }))
+
+    const doc = generateMonthlyStatementPDF({
+      type,
+      year: Number(statementYear),
+      monthLabel,
+      incomeRows,
+      expenseRows,
+    })
+
+    const fileSlug =
+      type === 'pnl' ? 'PL-Statement' : type === 'income' ? 'Income-Report' : 'Expense-Report'
+    doc.save(`${fileSlug}-${monthLabel}-${statementYear}.pdf`)
+    toast.success(`Downloaded ${fileSlug.replace('-', ' ')} (${monthLabel} ${statementYear})`)
+  }
 
   useEffect(() => {
     let active = true
@@ -50,26 +99,6 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
       active = false
     }
   }, [dateRange])
-
-  const handleDownloadCSV = (reportName: string) => {
-    const rows: string[][] = [['Type', 'Date', 'Category / Client', 'Status', 'Amount (INR)']]
-    data.rawIncome.forEach((i) => {
-      rows.push(['Income', i.date, `${i.client_name} (${i.category})`, i.status, i.amount.toString()])
-    })
-    data.rawExpenses.forEach((e) => {
-      rows.push(['Expense', e.date, e.category, e.status, e.amount.toString()])
-    })
-
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${reportName.toLowerCase().replace(/\s+/g, '-')}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast.success(`Downloaded ${reportName}`)
-  }
 
   return (
     <div className="space-y-6">
@@ -173,58 +202,119 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
         )}
       </div>
 
-      {/* Statements Table */}
-      <Card className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
-        <CardHeader className="px-5 py-4 border-b border-border">
-          <CardTitle className="text-base font-semibold text-foreground">Available Statements</CardTitle>
+      {/* Download Financial Statements */}
+      <Card className="bg-card border border-border rounded-xl shadow-xs py-0 gap-0">
+        <CardHeader className="px-6 py-5 border-b border-border">
+          <CardTitle className="text-base font-semibold text-foreground">
+            Download Financial Statements
+          </CardTitle>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Generate and download monthly financial reports
+          </p>
         </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border">
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground pl-6">
-                  Report Name
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Period
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Format
-                </TableHead>
-                <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground pr-6">
-                  Action
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {[
-                { name: `P&L Statement (${RANGE_LABELS[dateRange]})`, period: RANGE_LABELS[dateRange] },
-                { name: `Cashflow & Burn Summary (${RANGE_LABELS[dateRange]})`, period: RANGE_LABELS[dateRange] },
-                { name: `Revenue & Expense Ledger (${RANGE_LABELS[dateRange]})`, period: RANGE_LABELS[dateRange] },
-              ].map((rep) => (
-                <TableRow key={rep.name} className="border-border hover:bg-muted/30">
-                  <TableCell className="font-semibold text-foreground flex items-center gap-3 pl-6">
-                    <div className="h-8 w-8 rounded-md bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
-                      CSV
+        <CardContent className="p-6 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Select Year</span>
+              <Select value={statementYear} onValueChange={(v) => v && setStatementYear(v)}>
+                <SelectTrigger className="w-full h-10">
+                  <SelectValue placeholder="Select year" />
+                </SelectTrigger>
+                <SelectContent className="z-[200]">
+                  {yearOptions.map((y) => (
+                    <SelectItem key={y} value={y}>
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">Select Month</span>
+              <Select value={statementMonth} onValueChange={(v) => v && setStatementMonth(v)}>
+                <SelectTrigger className="w-full h-10">
+                  <SelectValue placeholder="Select month">
+                    {MONTH_NAMES[Math.max(0, Number(statementMonth) - 1)]}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="z-[200]">
+                  {MONTH_NAMES.map((name, idx) => (
+                    <SelectItem key={name} value={String(idx + 1).padStart(2, '0')}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                key: 'pnl' as const,
+                title: 'P&L Statement',
+                description: 'Income vs Expenses breakdown with net profit',
+                icon: TrendingUp,
+                iconWrap: 'bg-orange-500/15 text-orange-400',
+                badge: 'border-orange-500/30 bg-orange-500/10 text-orange-400',
+                btn: 'bg-orange-500 hover:bg-orange-600 text-white',
+              },
+              {
+                key: 'income' as const,
+                title: 'Income Report',
+                description: 'Detailed income transactions and receivables',
+                icon: TrendingUp,
+                iconWrap: 'bg-emerald-500/15 text-emerald-400',
+                badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+                btn: 'bg-emerald-500 hover:bg-emerald-600 text-white',
+              },
+              {
+                key: 'expense' as const,
+                title: 'Expense Report',
+                description: 'Complete expense audit with categories',
+                icon: PieChart,
+                iconWrap: 'bg-rose-500/15 text-rose-400',
+                badge: 'border-rose-500/30 bg-rose-500/10 text-rose-400',
+                btn: 'bg-rose-500 hover:bg-rose-600 text-white',
+              },
+            ].map((item) => {
+              const Icon = item.icon
+              return (
+                <div
+                  key={item.key}
+                  className="flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-5 gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className={cn('h-9 w-9 rounded-full flex items-center justify-center', item.iconWrap)}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider',
+                          item.badge
+                        )}
+                      >
+                        PDF
+                      </span>
                     </div>
-                    {rep.name}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">{rep.period}</TableCell>
-                  <TableCell className="text-muted-foreground text-sm">CSV Export</TableCell>
-                  <TableCell className="text-right pr-6">
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      onClick={() => handleDownloadCSV(rep.name)}
-                    >
-                      <Download size={16} />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                      <p className="text-xs text-muted-foreground mt-1">{item.description}</p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    className={cn('w-full font-semibold', item.btn)}
+                    onClick={() => handleDownloadStatementPDF(item.key)}
+                  >
+                    <Download className="h-4 w-4" />
+                    Download
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
         </CardContent>
       </Card>
     </div>

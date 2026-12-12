@@ -160,15 +160,12 @@ export function LedgerlyServicesView({
       />
 
       <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
-        <DialogContent className="sm:max-w-[500px]">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[500px] gap-2">
+          <DialogHeader className="pb-2">
             <DialogTitle>{isEditing ? 'Edit Service' : 'Add Service Category'}</DialogTitle>
-            <p className="text-xs text-muted-foreground">
-              Add a department-wise service category (Content or Development) for income entries and reports.
-            </p>
           </DialogHeader>
 
-          <form onSubmit={handleSaveService} className="grid gap-4 pt-2">
+          <form onSubmit={handleSaveService} className="grid gap-3.5">
             <div className="space-y-1.5">
               <Label htmlFor="service-dept" className="text-xs font-medium text-muted-foreground">
                 Department *
@@ -204,9 +201,6 @@ export function LedgerlyServicesView({
                 required
                 autoFocus
               />
-              <p className="text-xs text-muted-foreground">
-                This will appear in income entry forms and reports
-              </p>
             </div>
 
             <div className="space-y-1.5">

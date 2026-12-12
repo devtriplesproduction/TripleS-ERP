@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
   Ticket,
+  Wallet,
   X,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -44,7 +45,7 @@ export function NotificationBell() {
   const [unreadCount, setUnreadCount] = useState<number>(0)
   const [isMounted, setIsMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'all' | 'rulebook' | 'holiday' | 'announcement' | 'ticket'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'PAYSLIP_READY' | 'rulebook' | 'holiday' | 'announcement' | 'ticket'>('all')
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<ERPNotificationItem | null>(null)
   const [isMarkingAll, setIsMarkingAll] = useState(false)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -137,6 +138,41 @@ export function NotificationBell() {
       )
       .subscribe()
 
+    // Dedicated real-time listener for the signed-in user's personal notifications (e.g. PAYSLIP_READY)
+    let userNotifChannel: ReturnType<typeof supabase.channel> | null = null
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        const uid = data?.user?.id
+        if (!uid || !isMountedRef.current) return
+        userNotifChannel = supabase
+          .channel(`user-notifications-${uid}`)
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'notifications',
+              filter: `user_id=eq.${uid}`,
+            },
+            (payload: any) => {
+              const row = payload?.new
+              if (row?.type === 'PAYSLIP_READY') {
+                toast.success('Payslip Ready', {
+                  description: row.message || 'Your salary slip is ready to view and download.',
+                  action: {
+                    label: 'View Payslip',
+                    onClick: () => router.push('/payroll'),
+                  },
+                })
+              }
+              loadNotifications()
+            }
+          )
+          .subscribe()
+      })
+      .catch(() => {})
+
     // 2. Cross-tab BroadcastChannel listener
     let bc: BroadcastChannel | null = null
     try {
@@ -157,10 +193,11 @@ export function NotificationBell() {
     return () => {
       isMountedRef.current = false
       supabase.removeChannel(channel)
+      if (userNotifChannel) supabase.removeChannel(userNotifChannel)
       if (bc) bc.close()
       window.removeEventListener('erp-notification-update', handleCustomUpdate)
     }
-  }, [loadNotifications])
+  }, [loadNotifications, router])
 
   // Handle clicking on a notification item or View
   const handleItemClick = async (notif: ERPNotificationItem) => {
@@ -331,6 +368,12 @@ export function NotificationBell() {
           badgeColor: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
           iconBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
         }
+      case 'PAYSLIP_READY':
+        return {
+          icon: Wallet,
+          badgeColor: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+          iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        }
       case 'ticket':
         return {
           icon: Ticket,
@@ -396,6 +439,7 @@ export function NotificationBell() {
             {(
               [
                 { key: 'all', label: 'All' },
+                { key: 'PAYSLIP_READY', label: 'Payslips' },
                 { key: 'ticket', label: 'Tickets' },
                 { key: 'rulebook', label: 'Policies' },
                 { key: 'holiday', label: 'Holidays' },

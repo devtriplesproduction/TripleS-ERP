@@ -11,6 +11,7 @@ import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { Trash2, IndianRupee } from 'lucide-react'
 import { toast } from 'sonner'
 import { updateExpenseAction, deleteExpenseAction } from '@/lib/actions/accounting'
+import { ExpenseCategorySelect } from './ExpenseCategorySelect'
 import type { PaymentMethod } from '@/types/accounting'
 
 export interface LedgerlyExpenseRow {
@@ -137,21 +138,11 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
             <Label className="text-xs text-muted-foreground">Category</Label>
-            <Select
+            <ExpenseCategorySelect
               value={formData.category}
-              onValueChange={(val) => val && setFormData({ ...formData, category: val })}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="z-[200]">
-                {EXPENSE_CATEGORIES.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={(val) => setFormData({ ...formData, category: val })}
+              contentClassName="z-[200]"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

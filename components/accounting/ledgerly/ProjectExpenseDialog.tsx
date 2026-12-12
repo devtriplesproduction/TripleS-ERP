@@ -16,19 +16,8 @@ import {
   updateExpenseAction,
   deleteExpenseAction,
 } from '@/lib/actions/accounting'
+import { ExpenseCategorySelect } from './ExpenseCategorySelect'
 import type { ExpenseRecord, PaymentMethod } from '@/types/accounting'
-
-const EXPENSE_CATEGORIES = [
-  'Fixed Cost',
-  'Variable Cost',
-  'Recurring',
-  'Subscriptions',
-  'Software & Tools',
-  'Rent & Utilities',
-  'Marketing & Ads',
-  'Payroll & Freelancers',
-  'Travel & Meals',
-]
 
 interface ProjectExpenseDialogProps {
   isOpen: boolean
@@ -174,21 +163,11 @@ export function ProjectExpenseDialog({
         <div className="grid gap-4 py-2">
           <div className="grid gap-1.5">
             <Label className="text-xs text-muted-foreground">Category</Label>
-            <Select
+            <ExpenseCategorySelect
               value={formData.category}
-              onValueChange={(val) => val && setFormData({ ...formData, category: val })}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="z-[200]">
-                {EXPENSE_CATEGORIES.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={(val) => setFormData({ ...formData, category: val })}
+              contentClassName="z-[200]"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
