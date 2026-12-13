@@ -506,7 +506,7 @@ export function PayrollCommunicationsPanel() {
                           ) : (
                             <Send className="h-3 w-3" />
                           )}
-                          Resend Slip
+                          {row.email_status === 'PENDING' ? 'Send Slip' : 'Resend Slip'}
                         </Button>
                       </div>
                     </td>

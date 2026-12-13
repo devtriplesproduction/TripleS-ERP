@@ -33,6 +33,7 @@ const mockEmployeeRows = [
     employee_id_number: 'TSP-001',
     first_name: 'Aarav',
     last_name: 'Deshmukh',
+    personal_email: 'aarav.personal@gmail.com',
     email: 'aarav@triplesproduction.com',
     auth_user_id: 'user-1',
     department: 'Production',
@@ -47,6 +48,7 @@ const mockEmployeeRows = [
     employee_id_number: 'TSP-002',
     first_name: 'Meera',
     last_name: 'Kulkarni',
+    personal_email: null,
     email: null,
     auth_user_id: 'user-2',
     department: 'Design',
@@ -63,9 +65,18 @@ vi.mock('@/lib/supabase/server', () => {
     const chain: any = {
       select: () => chain,
       eq: () => chain,
-      in: () => {
+      in: (col?: string) => {
         if (table === 'employee_onboarding') {
           return Promise.resolve({ data: mockEmployeeRows, error: null })
+        }
+        if (table === 'profiles' && col === 'employee_id') {
+          return Promise.resolve({
+            data: [
+              { id: 'user-1', employee_id: 'TSP-001', personal_email: 'aarav.personal@gmail.com', email: 'aarav@triplesproduction.com' },
+              { id: 'user-2', employee_id: 'TSP-002', personal_email: null, email: null },
+            ],
+            error: null,
+          })
         }
         return Promise.resolve({ data: [], error: null })
       },
@@ -328,7 +339,7 @@ describe('Automated Salary Slip Notification & Email Distribution', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     const body = JSON.parse(fetchSpy.mock.calls[0][1].body)
     expect(body.from).toBe('TripleS Production HR <hr@triplesproduction.com>')
-    expect(body.to).toEqual(['aarav@triplesproduction.com'])
+    expect(body.to).toEqual(['aarav.personal@gmail.com'])
     expect(body.subject).toContain('November 2026')
     expect(body.attachments[0].filename).toBe('TripleS_Payslip_TSP-001_November_2026.pdf')
     expect(mockSendBulkNotifications).toHaveBeenCalledWith(

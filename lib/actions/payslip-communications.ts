@@ -12,6 +12,7 @@ import {
 import {
   dispatchPayslipsForPayrollRun,
   getPayslipEmailConfigStatus,
+  resolveEmployeeContacts,
   type DispatchPayslipsSummary,
 } from '@/lib/services/payslip-email.service'
 import { generatePayslipPdfBase64 } from '@/lib/services/payslip-pdf.service'
@@ -74,22 +75,63 @@ export async function getPayslipDispatchOverviewAction(
     const finalized = await isPayrollFinalized(safeYear, safeMonth)
     const config = getPayslipEmailConfigStatus()
     const dispatches = await getPayslipDispatchesForMonth(safeYear, safeMonth)
-
-    let totalEmployees = dispatches.length
-    if (finalized && dispatches.length === 0) {
-      const finalizedItems = await getFinalizedPayroll(safeYear, safeMonth)
-      totalEmployees = finalizedItems ? finalizedItems.filter((i) => i.hasPayrollData || i.netPayable > 0).length : 0
+    const dispatchMap = new Map<string, PayslipDispatchRecord>()
+    for (const d of dispatches) {
+      dispatchMap.set(d.employee_id, d)
     }
 
-    const emailsSent = dispatches.filter((d) => d.email_status === 'SENT').length
-    const emailsFailed = dispatches.filter((d) => d.email_status === 'FAILED').length
-    const emailsSkipped = dispatches.filter((d) => d.email_status === 'SKIPPED').length
-    const emailsPending = Math.max(
-      dispatches.filter((d) => d.email_status === 'PENDING').length,
-      Math.max(0, totalEmployees - dispatches.length)
-    )
-    const notificationsSent = dispatches.filter((d) => d.notification_status === 'SENT').length
-    const notificationsFailed = dispatches.filter((d) => d.notification_status === 'FAILED').length
+    let mergedDispatches: PayslipDispatchRecord[] = [...dispatches]
+    let totalEmployees = dispatches.length
+
+    if (finalized) {
+      const finalizedItems = await getFinalizedPayroll(safeYear, safeMonth)
+      const eligibleItems = (finalizedItems || []).filter(
+        (i) => i.hasPayrollData || Number(i.netPayable || 0) > 0
+      )
+
+      const missingItems = eligibleItems.filter((item) => !dispatchMap.has(item.employeeId))
+      if (missingItems.length > 0) {
+        const contacts = await resolveEmployeeContacts(missingItems.map((m) => m.employeeId))
+
+        const nowIso = new Date().toISOString()
+        const pendingRows: PayslipDispatchRecord[] = missingItems.map((item) => {
+          const contact = contacts.get(item.employeeId)
+          return {
+            id: `pending-${safeYear}-${safeMonth}-${item.employeeId}`,
+            payroll_run_id: null,
+            year: safeYear,
+            month: safeMonth,
+            employee_id: item.employeeId,
+            user_id: contact?.auth_user_id || null,
+            employee_name: item.name || contact?.name || 'Employee',
+            recipient_email: contact?.email || null,
+            sender_email: MANDATORY_PAYSLIP_SENDER_EMAIL,
+            net_salary: Number(item.netPayable || 0),
+            email_status: 'PENDING',
+            notification_status: 'PENDING',
+            error_message: null,
+            sent_at: null,
+            retried_count: 0,
+            triggered_by: null,
+            created_at: nowIso,
+            updated_at: nowIso,
+          }
+        })
+
+        mergedDispatches = [...dispatches, ...pendingRows].sort((a, b) =>
+          (a.employee_name || '').localeCompare(b.employee_name || '')
+        )
+      }
+
+      totalEmployees = Math.max(eligibleItems.length, mergedDispatches.length)
+    }
+
+    const emailsSent = mergedDispatches.filter((d) => d.email_status === 'SENT').length
+    const emailsFailed = mergedDispatches.filter((d) => d.email_status === 'FAILED').length
+    const emailsSkipped = mergedDispatches.filter((d) => d.email_status === 'SKIPPED').length
+    const emailsPending = mergedDispatches.filter((d) => d.email_status === 'PENDING').length
+    const notificationsSent = mergedDispatches.filter((d) => d.notification_status === 'SENT').length
+    const notificationsFailed = mergedDispatches.filter((d) => d.notification_status === 'FAILED').length
 
     return {
       success: true,
@@ -99,7 +141,7 @@ export async function getPayslipDispatchOverviewAction(
       config,
       summary: {
         totalEmployees,
-        slipsGenerated: finalized ? Math.max(totalEmployees, dispatches.length) : 0,
+        slipsGenerated: finalized ? totalEmployees : 0,
         emailsSent,
         emailsFailed,
         emailsSkipped,
@@ -107,7 +149,7 @@ export async function getPayslipDispatchOverviewAction(
         notificationsSent,
         notificationsFailed,
       },
-      dispatches,
+      dispatches: mergedDispatches,
     }
   } catch (err: unknown) {
     return {

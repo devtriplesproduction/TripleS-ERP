@@ -282,7 +282,7 @@ export interface EmployeeContactInfo {
   monthlyBasic: number
 }
 
-async function resolveEmployeeContacts(
+export async function resolveEmployeeContacts(
   employeeIds: string[]
 ): Promise<Map<string, EmployeeContactInfo>> {
   const map = new Map<string, EmployeeContactInfo>()
@@ -290,61 +290,157 @@ async function resolveEmployeeContacts(
 
   try {
     const supabase = await createAdminClient()
-    const { data: onboardingRows } = await supabase
-      .from('employee_onboarding')
-      .select(
-        'id, employee_id_number, first_name, last_name, email, auth_user_id, department, designation, employment_type, basic_salary, salary, stipend'
-      )
-      .in('id', employeeIds)
 
-    const authUserIds: string[] = []
-    const empNumbers: string[] = []
-
-    for (const row of onboardingRows || []) {
-      const fullName = `${row.first_name || ''} ${row.last_name || ''}`.trim() || null
-      const info: EmployeeContactInfo = {
-        id: row.id,
-        employee_id_number: row.employee_id_number || null,
-        name: fullName,
-        email: row.email ? String(row.email).trim() : null,
-        auth_user_id: row.auth_user_id || null,
-        department: row.department || null,
-        designation: row.designation || null,
-        employment_type: row.employment_type || null,
-        monthlyBasic: Number(row.stipend ?? row.basic_salary ?? 0) || 0,
+    // 1. Query profiles directly (Contact & Emergency Contact stores personal_email here,
+    //    and payroll_items.employee_id may reference profiles.id directly)
+    let profileByIdRows: any[] = []
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, employee_id, first_name, last_name, personal_email, email, department, designation, employment_type')
+        .in('id', employeeIds)
+      if (!error && Array.isArray(data)) {
+        profileByIdRows = data
+      } else if (error) {
+        console.warn('[PayslipEmailService] profiles lookup warning:', error.message)
       }
-      map.set(row.id, info)
-      if (row.auth_user_id) authUserIds.push(row.auth_user_id)
-      if (row.employee_id_number) empNumbers.push(row.employee_id_number)
+    } catch {
+      // ignore
     }
 
-    // Backfill missing email or auth_user_id from profiles table
-    if (authUserIds.length > 0 || empNumbers.length > 0) {
-      const profileRows: any[] = []
-      if (authUserIds.length > 0) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('id, email, employee_id')
-          .in('id', authUserIds)
-        if (data) profileRows.push(...data)
+    for (const p of profileByIdRows) {
+      const fullName = `${p.first_name || ''} ${p.last_name || ''}`.trim() || null
+      const preferredEmail = p.personal_email
+        ? String(p.personal_email).trim()
+        : p.email
+          ? String(p.email).trim()
+          : null
+      map.set(p.id, {
+        id: p.id,
+        employee_id_number: p.employee_id || null,
+        name: fullName,
+        email: preferredEmail,
+        auth_user_id: p.id,
+        department: p.department || null,
+        designation: p.designation || null,
+        employment_type: p.employment_type || null,
+        monthlyBasic: 0,
+      })
+    }
+
+    // 2. Query employee_onboarding (without assuming auth_user_id exists on older schemas)
+    let onboardingRows: any[] = []
+    try {
+      const { data, error } = await supabase
+        .from('employee_onboarding')
+        .select(
+          'id, employee_id_number, first_name, last_name, personal_email, email, department, designation, employment_type, salary'
+        )
+        .in('id', employeeIds)
+      if (!error && Array.isArray(data)) {
+        onboardingRows = data
+      } else if (error) {
+        console.warn('[PayslipEmailService] employee_onboarding lookup warning:', error.message)
       }
-      if (empNumbers.length > 0) {
+    } catch {
+      // ignore
+    }
+
+    const empNumbersToLookup: string[] = []
+    const emailsToLookup: string[] = []
+    const workEmailByEmpId = new Map<string, string>()
+    const personalEmailByEmpId = new Map<string, string>()
+
+    for (const row of onboardingRows) {
+      const fullName = `${row.first_name || ''} ${row.last_name || ''}`.trim() || null
+      const existing = map.get(row.id)
+      const onboardingPersonal = row.personal_email ? String(row.personal_email).trim() : null
+      const onboardingWork = row.email ? String(row.email).trim() : null
+      if (onboardingWork) workEmailByEmpId.set(row.id, onboardingWork.toLowerCase())
+      if (onboardingPersonal) personalEmailByEmpId.set(row.id, onboardingPersonal.toLowerCase())
+
+      // Priority: existing profiles.personal_email > onboarding.personal_email > existing profiles.email > onboarding.email
+      const existingProfile = profileByIdRows.find((p) => p.id === row.id)
+      const profilePersonal = existingProfile?.personal_email
+        ? String(existingProfile.personal_email).trim()
+        : null
+      const profileWork = existingProfile?.email ? String(existingProfile.email).trim() : null
+
+      const preferredEmail =
+        profilePersonal || onboardingPersonal || profileWork || onboardingWork || null
+
+      map.set(row.id, {
+        id: row.id,
+        employee_id_number: existing?.employee_id_number || row.employee_id_number || null,
+        name: existing?.name || fullName,
+        email: preferredEmail,
+        auth_user_id: existing?.auth_user_id || null,
+        department: existing?.department || row.department || null,
+        designation: existing?.designation || row.designation || null,
+        employment_type: existing?.employment_type || row.employment_type || null,
+        monthlyBasic: existing?.monthlyBasic || Number(row.salary || 0) || 0,
+      })
+
+      if (!existing?.auth_user_id && row.employee_id_number) {
+        empNumbersToLookup.push(row.employee_id_number)
+      }
+      if (!existing?.auth_user_id && onboardingWork) {
+        emailsToLookup.push(onboardingWork)
+      }
+      if (!existing?.auth_user_id && onboardingPersonal) {
+        emailsToLookup.push(onboardingPersonal)
+      }
+    }
+
+    // 3. Backfill auth_user_id and personal_email from profiles by employee_id, work email, or personal email
+    if (empNumbersToLookup.length > 0 || emailsToLookup.length > 0) {
+      const uniqueEmails = Array.from(new Set(emailsToLookup))
+      const extraProfiles: any[] = []
+      if (empNumbersToLookup.length > 0) {
         const { data } = await supabase
           .from('profiles')
-          .select('id, email, employee_id')
-          .in('employee_id', empNumbers)
-        if (data) profileRows.push(...data)
+          .select('id, employee_id, personal_email, email')
+          .in('employee_id', empNumbersToLookup)
+        if (Array.isArray(data)) extraProfiles.push(...data)
+      }
+      if (uniqueEmails.length > 0) {
+        const [{ data: byEmail }, { data: byPersonal }] = await Promise.all([
+          supabase
+            .from('profiles')
+            .select('id, employee_id, personal_email, email')
+            .in('email', uniqueEmails),
+          supabase
+            .from('profiles')
+            .select('id, employee_id, personal_email, email')
+            .in('personal_email', uniqueEmails),
+        ])
+        if (Array.isArray(byEmail)) extraProfiles.push(...byEmail)
+        if (Array.isArray(byPersonal)) extraProfiles.push(...byPersonal)
       }
 
       for (const info of map.values()) {
-        const match = profileRows.find(
-          (p) =>
-            (info.auth_user_id && p.id === info.auth_user_id) ||
-            (info.employee_id_number && p.employee_id === info.employee_id_number)
-        )
+        const workEmail = workEmailByEmpId.get(info.id)
+        const personalEmail = personalEmailByEmpId.get(info.id) || info.email?.toLowerCase()
+        const match = extraProfiles.find((p) => {
+          const pEmail = p.email ? String(p.email).trim().toLowerCase() : null
+          const pPersonal = p.personal_email ? String(p.personal_email).trim().toLowerCase() : null
+          return (
+            (info.employee_id_number && p.employee_id === info.employee_id_number) ||
+            (workEmail && pEmail && pEmail === workEmail) ||
+            (personalEmail && pPersonal && pPersonal === personalEmail) ||
+            (personalEmail && pEmail && pEmail === personalEmail) ||
+            (workEmail && pPersonal && pPersonal === workEmail)
+          )
+        })
         if (match) {
-          if (!info.email && match.email) info.email = String(match.email).trim()
-          if (!info.auth_user_id && match.id) info.auth_user_id = match.id
+          if (match.personal_email) {
+            info.email = String(match.personal_email).trim()
+          } else if (!info.email && match.email) {
+            info.email = String(match.email).trim()
+          }
+          if (!info.auth_user_id && match.id) {
+            info.auth_user_id = match.id
+          }
         }
       }
     }

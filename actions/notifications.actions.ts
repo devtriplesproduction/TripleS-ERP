@@ -566,8 +566,15 @@ export async function getUserNotificationsAction(options?: {
           }
         }
       }
-      // Fetch PAYSLIP_READY notifications from notifications table (independent of ticket table flag)
+      // Fetch PAYSLIP_READY notifications from notifications table AND payroll_payslip_dispatches
+      // (guarantees employees see Payslip Ready even if notifications table is unmigrated in Supabase)
       try {
+        const payslipMonthsSeen = new Set<string>()
+        const MONTH_NAMES = [
+          'January', 'February', 'March', 'April', 'May', 'June',
+          'July', 'August', 'September', 'October', 'November', 'December',
+        ]
+
         const { data: dbPayslips, error: payslipErr } = await supabase
           .from('notifications')
           .select('id, user_id, message, type, is_read, created_at')
@@ -579,6 +586,7 @@ export async function getUserNotificationsAction(options?: {
         if (!payslipErr && dbPayslips && dbPayslips.length > 0) {
           for (const ps of dbPayslips) {
             const psCreatedIso = ps.created_at || nowIso
+            if (ps.message) payslipMonthsSeen.add(String(ps.message).toLowerCase())
             candidates.push({
               item: {
                 id: `payslip_${ps.id}`,
@@ -598,8 +606,38 @@ export async function getUserNotificationsAction(options?: {
             })
           }
         }
+
+        const { getPayslipDispatchesForUser } = await import('@/lib/services/payslip-dispatch.service')
+        const userDispatches = await getPayslipDispatchesForUser(user.id, user.employee_id)
+        for (const d of userDispatches) {
+          // Only notify when a slip was dispatched / attempted (not pure unsent draft)
+          if (d.email_status !== 'SENT' && d.notification_status !== 'SENT') continue
+          const mName = MONTH_NAMES[Math.max(1, Math.min(12, d.month)) - 1] || String(d.month)
+          const message = `Your salary slip for ${mName} ${d.year} is ready to view and download.`
+          if (payslipMonthsSeen.has(message.toLowerCase())) continue
+          payslipMonthsSeen.add(message.toLowerCase())
+
+          const createdAtIso = d.sent_at || d.updated_at || d.created_at || nowIso
+          candidates.push({
+            item: {
+              id: `payslip_dispatch_${d.year}_${d.month}`,
+              rawId: d.id,
+              type: 'PAYSLIP_READY',
+              typeLabel: 'Payslip Ready',
+              title: `Salary Slip Ready — ${mName} ${d.year}`,
+              description: message,
+              creatorName: 'TripleS Production HR',
+              date: createdAtIso,
+              createdAt: createdAtIso,
+              link: '/payroll',
+              priority: 'high',
+              meta: { year: d.year, month: d.month, net_salary: d.net_salary, email_status: d.email_status },
+            },
+            initialReadAt: null,
+          })
+        }
       } catch {
-        // Non-fatal if notifications table is unmigrated
+        // Non-fatal if notifications / dispatch tables are unavailable
       }
 
       const localTicketNotifs = readTicketNotificationsStore(user.id)

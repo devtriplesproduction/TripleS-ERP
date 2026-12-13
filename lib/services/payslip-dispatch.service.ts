@@ -105,6 +105,60 @@ export async function getPayslipDispatchesForMonth(
     .sort((a, b) => (a.employee_name || '').localeCompare(b.employee_name || ''))
 }
 
+export async function getPayslipDispatchesForUser(
+  userId: string,
+  employeeId?: string | null
+): Promise<PayslipDispatchRecord[]> {
+  const matchSet = new Set<string>([userId])
+  if (employeeId) matchSet.add(employeeId)
+
+  const results: PayslipDispatchRecord[] = []
+  const seenKey = new Set<string>()
+  const pushUnique = (row: PayslipDispatchRecord) => {
+    const key = `${row.year}-${row.month}-${row.employee_id}`
+    if (!seenKey.has(key)) {
+      seenKey.add(key)
+      results.push(row)
+    }
+  }
+
+  try {
+    const supabase = await createAdminClient()
+    const filters = [`user_id.eq.${userId}`, `employee_id.eq.${userId}`]
+    if (employeeId) {
+      filters.push(`employee_id.eq.${employeeId}`)
+    }
+    const { data, error } = await supabase
+      .from('payroll_payslip_dispatches')
+      .select('*')
+      .or(filters.join(','))
+      .order('updated_at', { ascending: false })
+      .limit(24)
+
+    if (!error && Array.isArray(data)) {
+      for (const row of data as PayslipDispatchRecord[]) {
+        pushUnique(row)
+      }
+    }
+  } catch {
+    // Fall back to JSON store below
+  }
+
+  // Always merge local fallback store (safe for local dev when table is unmigrated)
+  for (const row of readFallbackDispatches()) {
+    if (
+      (row.user_id && matchSet.has(row.user_id)) ||
+      (row.employee_id && matchSet.has(row.employee_id))
+    ) {
+      pushUnique(row)
+    }
+  }
+
+  return results.sort(
+    (a, b) => new Date(b.updated_at || b.created_at).getTime() - new Date(a.updated_at || a.created_at).getTime()
+  )
+}
+
 export async function getPayslipDispatchByEmployee(
   year: number,
   month: number,
