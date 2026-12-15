@@ -477,7 +477,13 @@ export function TicketDetailDialog({
                           disabled={isAssigning}
                         >
                           <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
-                            <SelectValue placeholder="Unassigned" />
+                            <SelectValue>
+                              {selectedDev === 'UNASSIGNED'
+                                ? 'Unassigned'
+                                : (detail?.developers || []).find((d) => d.id === selectedDev)?.name ||
+                                  ticket.assignee_name ||
+                                  'Unassigned'}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="UNASSIGNED">Unassigned</SelectItem>
@@ -499,7 +505,7 @@ export function TicketDetailDialog({
                         disabled={isUpdatingStatus}
                       >
                         <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
-                          <SelectValue />
+                          <SelectValue>{formatTicketStatusLabel(selectedStatus)}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {ERP_TICKET_WORK_STATUSES.map((st) => (
@@ -520,7 +526,9 @@ export function TicketDetailDialog({
                           disabled={isUpdatingStatus}
                         >
                           <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
-                            <SelectValue />
+                            <SelectValue>
+                              {selectedPriority.charAt(0) + selectedPriority.slice(1).toLowerCase()}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             {ERP_TICKET_PRIORITIES.map((p) => (
@@ -542,7 +550,9 @@ export function TicketDetailDialog({
                           disabled={isUpdatingStatus}
                         >
                           <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
-                            <SelectValue />
+                            <SelectValue>
+                              {selectedSeverity.charAt(0) + selectedSeverity.slice(1).toLowerCase()}
+                            </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             {ERP_TICKET_SEVERITIES.map((s) => (

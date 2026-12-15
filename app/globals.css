@@ -435,17 +435,6 @@
     font-weight: 500;
   }
 
-  html[data-accent] .glass-sidebar-active::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 22%;
-    bottom: 22%;
-    width: 3px;
-    border-radius: 9999px;
-    background-color: var(--glass-sidebar-indicator);
-  }
-
   html[data-accent] .glass-sidebar-active svg {
     color: var(--primary);
   }
@@ -629,4 +618,55 @@
 #nprogress .spinner-icon {
   border-top-color: var(--primary) !important;
   border-left-color: var(--primary) !important;
+}
+
+/* ============================================================================
+   Mobile Viewport & Responsive Media Queries (< 768px)
+   Strictly scoped so Desktop & Tablet (>= 768px) remain 100% untouched.
+   ============================================================================ */
+@media (max-width: 767px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  main,
+  .erp-mobile-container {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form controls inside modals and forms */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Enforce comfortable touch targets on primary mobile controls */
+  [data-slot="button"],
+  .mobile-tap-target {
+    min-height: 40px;
+  }
+
+  /* Keep modals/dialogs cleanly within mobile viewport */
+  [data-slot="dialog-content"] {
+    max-width: calc(100vw - 1rem);
+    max-height: 88dvh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  [data-slot="dialog-content"] {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 375px) {
+  header.glass-shell {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
 }

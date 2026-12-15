@@ -78,16 +78,16 @@ export function PageHeader({
 
   return (
     <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 w-full min-w-0 select-none", className)}>
-      <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 sm:min-w-[200px] flex-1">
+      <div className="flex items-center gap-3 min-w-0 flex-1">
         {!hideIcon && (
           <div
             suppressHydrationWarning
             className={cn(
-              "w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl glass-card flex items-center justify-center shrink-0",
+              "w-9 h-9 rounded-xl glass-card flex items-center justify-center shrink-0",
               containerClassName
             )}
           >
-            <IconComponent className={cn("w-5 h-5 text-foreground stroke-[1.75]", iconClassName)} />
+            <IconComponent className={cn("w-4 h-4 text-foreground stroke-[1.75]", iconClassName)} />
           </div>
         )}
         <div className="min-w-0 flex-1">

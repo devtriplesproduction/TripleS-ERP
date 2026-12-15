@@ -421,9 +421,9 @@ export function UnifiedDashboardView({
         </div>
       ) : effectiveShowSwitcher ? (
         <div className="p-3 bg-card border border-border rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-primary/10 rounded-xl border border-primary/20 text-primary">
-              <LayoutDashboard className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+              <LayoutDashboard className="w-4 h-4 stroke-[1.75]" />
             </div>
             <div>
               <div className="flex items-center gap-2">

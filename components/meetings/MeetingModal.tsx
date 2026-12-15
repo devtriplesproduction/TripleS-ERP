@@ -10,8 +10,6 @@ import {
   Plus,
   Sparkles,
   Search,
-  Globe,
-  Lock,
 } from 'lucide-react'
 import {
   Dialog,
@@ -25,6 +23,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
+import { DatePicker } from '@/components/ui/date-picker'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import { createMeetingAction, updateMeetingAction } from '@/lib/actions/meetings'
@@ -34,7 +40,6 @@ import type {
   GoogleIntegrationStatus,
   MeetingMode,
   MeetingParticipantOption,
-  MeetingVisibility,
 } from '@/types/meetings'
 import { toast } from 'sonner'
 
@@ -65,6 +70,40 @@ function getDefaultTimeRange(): { date: string; start: string; end: string } {
   }
 }
 
+const TIME_OPTIONS = Array.from({ length: 96 }, (_, idx) => {
+  const totalMin = idx * 15
+  const h = Math.floor(totalMin / 60)
+  const m = totalMin % 60
+  const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+  const period = h >= 12 ? 'PM' : 'AM'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  const label = `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`
+  return { value, label }
+})
+
+function formatTimeOptionLabel(value: string): string {
+  const found = TIME_OPTIONS.find((t) => t.value === value)
+  if (found) return found.label
+  const [hStr, mStr] = value.split(':')
+  const h = Number(hStr)
+  const m = Number(mStr)
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return value
+  const period = h >= 12 ? 'PM' : 'AM'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`
+}
+
+function addOneHourSameDay(timeStr: string): string {
+  const [hStr, mStr] = timeStr.split(':')
+  const h = Number(hStr)
+  const m = Number(mStr)
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '23:59'
+  const nextTotal = Math.min(h * 60 + m + 60, 23 * 60 + 59)
+  const nextH = Math.floor(nextTotal / 60)
+  const nextM = nextTotal % 60
+  return `${String(nextH).padStart(2, '0')}:${String(nextM).padStart(2, '0')}`
+}
+
 export function MeetingModal({
   open,
   onOpenChange,
@@ -83,11 +122,8 @@ export function MeetingModal({
   const [mode, setMode] = useState<MeetingMode>('ONLINE')
   const [date, setDate] = useState('')
   const [startTime, setStartTime] = useState('10:00')
-  const [endTime, setEndTime] = useState('11:00')
   const [autoCreateMeet, setAutoCreateMeet] = useState(true)
   const [meetLink, setMeetLink] = useState('')
-  const [location, setLocation] = useState('')
-  const [visibility, setVisibility] = useState<MeetingVisibility>('PARTICIPANTS_ONLY')
   const [selectedParticipantIds, setSelectedParticipantIds] = useState<string[]>([])
   const [externalEmailInput, setExternalEmailInput] = useState('')
   const [externalEmails, setExternalEmails] = useState<string[]>([])
@@ -99,17 +135,13 @@ export function MeetingModal({
     if (!open) return
     if (meeting) {
       const startParts = toISTDateTimeParts(meeting.start_time)
-      const endParts = toISTDateTimeParts(meeting.end_time)
       setTitle(meeting.title)
       setDescription(meeting.description || '')
       setMode(meeting.meeting_mode)
       setDate(startParts.date)
       setStartTime(startParts.time)
-      setEndTime(endParts.time)
       setAutoCreateMeet(canAutoMeet && !meeting.meet_link && meeting.meeting_mode === 'ONLINE')
       setMeetLink(meeting.meet_link || '')
-      setLocation(meeting.location || '')
-      setVisibility(meeting.visibility)
       setSelectedParticipantIds(meeting.participant_ids || [])
       setExternalEmails(meeting.external_attendee_emails || [])
       setAgendaNotes(meeting.agenda_notes || '')
@@ -120,11 +152,8 @@ export function MeetingModal({
       setMode('ONLINE')
       setDate(initialDate || defaults.date)
       setStartTime(defaults.start)
-      setEndTime(defaults.end)
       setAutoCreateMeet(canAutoMeet)
       setMeetLink('')
-      setLocation('')
-      setVisibility('PARTICIPANTS_ONLY')
       setSelectedParticipantIds([])
       setExternalEmails([])
       setAgendaNotes('')
@@ -179,30 +208,26 @@ export function MeetingModal({
       toast.error('Please enter a meeting title')
       return
     }
-    if (!date || !startTime || !endTime) {
-      toast.error('Please select date, start time, and end time')
-      return
-    }
-    if (mode === 'OFFLINE' && !location.trim()) {
-      toast.error('Please enter a room or location for in-person meetings')
+    if (!date || !startTime) {
+      toast.error('Please select date and time')
       return
     }
 
     setSubmitting(true)
     try {
+      const computedEndTime = addOneHourSameDay(startTime)
       const payload = {
         title: title.trim(),
         description: description.trim() || null,
         meeting_mode: mode,
         date,
         start_time: startTime,
-        end_time: endTime,
+        end_time: computedEndTime,
         auto_create_meet: mode === 'ONLINE' && canAutoMeet ? autoCreateMeet : false,
         meet_link: mode === 'ONLINE' && !(canAutoMeet && autoCreateMeet) ? meetLink.trim() || null : null,
-        location: mode === 'OFFLINE' ? location.trim() : null,
+        location: null,
         participant_ids: selectedParticipantIds,
         external_attendee_emails: externalEmails,
-        visibility,
         agenda_notes: agendaNotes.trim() || null,
       }
 
@@ -236,44 +261,46 @@ export function MeetingModal({
       <DialogContent className="sm:max-w-[640px] max-h-[90vh] flex flex-col overflow-hidden glass-popover border-border/70 p-0 gap-0">
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Fixed Header */}
-          <div className="shrink-0 px-5 pt-4 pb-3 border-b border-border/60 space-y-3">
-            <DialogHeader className="pr-8 gap-0.5">
-              <DialogTitle className="text-base sm:text-lg font-bold leading-tight">
-                {isEditing ? 'Edit Meeting' : 'Schedule Meeting'}
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Online Google Meet or in-person meeting (IST).
-              </DialogDescription>
-            </DialogHeader>
+          <div className="shrink-0 px-5 pt-4 pb-3 border-b border-border/60">
+            <div className="flex items-start justify-between gap-3 pr-9">
+              <DialogHeader className="gap-0.5 text-left">
+                <DialogTitle className="text-base sm:text-lg font-bold leading-tight">
+                  {isEditing ? 'Edit Meeting' : 'Schedule Meeting'}
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Online Google Meet or in-person meeting (IST).
+                </DialogDescription>
+              </DialogHeader>
 
-            {/* Mode Toggle */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-muted/40 border border-border/60">
-              <button
-                type="button"
-                onClick={() => setMode('ONLINE')}
-                className={cn(
-                  'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer',
-                  mode === 'ONLINE'
-                    ? 'bg-background text-foreground border border-border/80 shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground border border-transparent'
-                )}
-              >
-                <Video className="h-4 w-4 shrink-0" />
-                <span>Online (Google Meet)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('OFFLINE')}
-                className={cn(
-                  'flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all cursor-pointer',
-                  mode === 'OFFLINE'
-                    ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground border border-transparent'
-                )}
-              >
-                <MapPin className="h-4 w-4 shrink-0" />
-                <span>Offline (In-Person)</span>
-              </button>
+              {/* Compact Mode Toggle near X button */}
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/60 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMode('ONLINE')}
+                  className={cn(
+                    'flex items-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    mode === 'ONLINE'
+                      ? 'bg-background text-foreground border border-border/80 shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground border border-transparent'
+                  )}
+                >
+                  <Video className="h-3.5 w-3.5 shrink-0" />
+                  <span>Online</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('OFFLINE')}
+                  className={cn(
+                    'flex items-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    mode === 'OFFLINE'
+                      ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground border border-transparent'
+                  )}
+                >
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  <span>Offline</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -293,41 +320,39 @@ export function MeetingModal({
             </div>
 
             {/* Date & Time (IST) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="meeting-date">Date (IST) *</Label>
-                <Input
-                  id="meeting-date"
-                  type="date"
+                <DatePicker
                   value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
+                  onChange={(next) => {
+                    if (next) setDate(next)
+                  }}
+                  displayFormat="DD MMM YYYY"
+                  className="h-10 rounded-lg"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="meeting-start">Start Time *</Label>
-                <Input
-                  id="meeting-start"
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="meeting-end">End Time *</Label>
-                <Input
-                  id="meeting-end"
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  required
-                />
+                <Label>Time *</Label>
+                <Select value={startTime} onValueChange={(v) => v && setStartTime(v)}>
+                  <SelectTrigger className="!h-10 py-0 text-xs w-full rounded-lg">
+                    <SelectValue placeholder="Select time">
+                      {formatTimeOptionLabel(startTime)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {TIME_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
-            {/* Dynamic Online / Offline fields */}
-            {mode === 'ONLINE' ? (
+            {/* Dynamic Online field */}
+            {mode === 'ONLINE' && (
               <div className="rounded-xl border border-border/60 bg-muted/25 p-3.5 space-y-3">
                 {canAutoMeet ? (
                   <div className="flex items-center justify-between gap-3">
@@ -348,7 +373,7 @@ export function MeetingModal({
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Google Calendar is not connected. Paste an existing Meet / Zoom link below, or connect Google Calendar from the meetings bar to auto-generate links.
+                    Google Calendar is not connected. Paste an existing Meet / Zoom link below, or connect Google Calendar in Settings to auto-generate links.
                   </p>
                 )}
 
@@ -364,17 +389,6 @@ export function MeetingModal({
                     />
                   </div>
                 )}
-              </div>
-            ) : (
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3.5 space-y-1.5">
-                <Label htmlFor="meeting-location">Location / Conference Room *</Label>
-                <Input
-                  id="meeting-location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g., Conference Room A, Floor 2 / Client Office"
-                  required={mode === 'OFFLINE'}
-                />
               </div>
             )}
 
@@ -471,9 +485,16 @@ export function MeetingModal({
                     }
                   }}
                   placeholder="client@example.com"
-                  className="text-sm"
+                  className="h-10 text-sm"
                 />
-                <Button type="button" variant="outline" size="icon" onClick={addExternalEmail} aria-label="Add external email">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 shrink-0"
+                  onClick={addExternalEmail}
+                  aria-label="Add external email"
+                >
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
@@ -497,39 +518,6 @@ export function MeetingModal({
                   ))}
                 </div>
               )}
-            </div>
-
-            {/* Visibility */}
-            <div className="space-y-1.5">
-              <Label>Visibility</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setVisibility('PARTICIPANTS_ONLY')}
-                  className={cn(
-                    'flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
-                    visibility === 'PARTICIPANTS_ONLY'
-                      ? 'bg-accent border-primary/40 text-foreground'
-                      : 'border-border/60 text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  <Lock className="h-3.5 w-3.5 shrink-0" />
-                  <span>Participants Only</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVisibility('ORGANIZATION')}
-                  className={cn(
-                    'flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer',
-                    visibility === 'ORGANIZATION'
-                      ? 'bg-accent border-primary/40 text-foreground'
-                      : 'border-border/60 text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  <Globe className="h-3.5 w-3.5 shrink-0" />
-                  <span>Entire Organization</span>
-                </button>
-              </div>
             </div>
 
             {/* Description & Agenda */}

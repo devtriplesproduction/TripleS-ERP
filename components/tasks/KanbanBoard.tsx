@@ -244,7 +244,7 @@ export function KanbanBoard({
 
       {/* Active View Container */}
       {viewMode === 'kanban' && (
-        <div className="w-full overflow-x-auto pb-6 pt-2 no-scrollbar">
+        <div className="w-full overflow-x-auto snap-x snap-mandatory md:snap-none pb-6 pt-2 no-scrollbar">
           <div className="flex items-start gap-4 min-w-max">
             {COLUMNS.map((col) => {
               const colTasks = filteredTasks.filter((t) => t.status === col.status)

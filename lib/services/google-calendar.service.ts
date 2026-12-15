@@ -18,6 +18,14 @@ export const GOOGLE_CALENDAR_SCOPES = [
   'email',
 ].join(' ')
 
+export const GOOGLE_GMAIL_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.send',
+  'openid',
+  'email',
+].join(' ')
+
 const TOKEN_REFRESH_BUFFER_MS = 2 * 60 * 1000 // Refresh 2 min before expiry
 
 export interface GoogleOAuthConfig {
@@ -113,7 +121,7 @@ export function isGoogleOAuthConfigured(): boolean {
 /**
  * Builds the Google OAuth 2.0 consent redirect URL.
  */
-export function buildGoogleConsentUrl(state: string): string {
+export function buildGoogleConsentUrl(state: string, includeGmail: boolean = false): string {
   const config = getGoogleOAuthConfig()
   if (!config) {
     throw new Error('Google OAuth environment variables are not configured')
@@ -123,7 +131,7 @@ export function buildGoogleConsentUrl(state: string): string {
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: 'code',
-    scope: GOOGLE_CALENDAR_SCOPES,
+    scope: includeGmail ? GOOGLE_GMAIL_SCOPES : GOOGLE_CALENDAR_SCOPES,
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',
@@ -358,6 +366,40 @@ export async function getGoogleIntegrationStatus(userId: string): Promise<Google
       syncEnabled: false,
       lastSyncedAt: null,
     }
+  }
+}
+
+export async function getGoogleGmailStatus(userId: string): Promise<{
+  configured: boolean
+  connected: boolean
+  hasGmail: boolean
+  googleEmail: string | null
+}> {
+  const configured = isGoogleOAuthConfigured()
+  try {
+    const admin = await createAdminClient()
+    const { data, error } = await admin
+      .from('user_google_integrations')
+      .select('google_email, scope, sync_enabled')
+      .eq('user_id', userId)
+      .maybeSingle()
+
+    if (error || !data || !data.sync_enabled) {
+      return { configured, connected: false, hasGmail: false, googleEmail: null }
+    }
+
+    const scopeStr = String(data.scope || '')
+    const hasRead = scopeStr.includes('gmail.readonly') || scopeStr.includes('mail.google.com')
+    const hasSend = scopeStr.includes('gmail.send') || scopeStr.includes('mail.google.com')
+
+    return {
+      configured,
+      connected: true,
+      hasGmail: hasRead && hasSend,
+      googleEmail: data.google_email || null,
+    }
+  } catch {
+    return { configured, connected: false, hasGmail: false, googleEmail: null }
   }
 }
 

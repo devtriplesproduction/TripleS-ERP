@@ -8,6 +8,7 @@ import {
 import { verifyOAuthState } from '@/lib/utils/token-crypto'
 
 const OAUTH_STATE_COOKIE = 'erp_google_oauth_state'
+const OAUTH_NEXT_COOKIE = 'erp_google_oauth_next'
 
 function getPublicOrigin(request: Request): string {
   const configured = process.env.GOOGLE_OAUTH_REDIRECT_URI?.trim()
@@ -28,9 +29,21 @@ function getPublicOrigin(request: Request): string {
   return new URL(request.url).origin
 }
 
-function redirectWithCleanup(request: Request, query: string) {
-  const response = NextResponse.redirect(new URL(`/meetings?${query}`, getPublicOrigin(request)))
+function redirectWithCleanup(request: Request, query: string, nextPath: string = '/settings') {
+  const safePath =
+    nextPath.startsWith('/sales') || nextPath.startsWith('/meetings') || nextPath.startsWith('/settings')
+      ? nextPath
+      : '/settings'
+  const sep = safePath.includes('?') ? '&' : '?'
+  const response = NextResponse.redirect(new URL(`${safePath}${sep}${query}`, getPublicOrigin(request)))
   response.cookies.set(OAUTH_STATE_COOKIE, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/api/integrations/google',
+    maxAge: 0,
+  })
+  response.cookies.set(OAUTH_NEXT_COOKIE, '', {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
@@ -46,20 +59,21 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/login', getPublicOrigin(request)))
   }
 
+  const cookieStore = await cookies()
+  const expectedNonce = cookieStore.get(OAUTH_STATE_COOKIE)?.value
+  const nextPath = cookieStore.get(OAUTH_NEXT_COOKIE)?.value || '/meetings'
+
   const { searchParams } = new URL(request.url)
   const oauthError = searchParams.get('error')
   if (oauthError) {
-    return redirectWithCleanup(request, 'google=cancelled')
+    return redirectWithCleanup(request, 'google=cancelled', nextPath)
   }
 
   const code = searchParams.get('code')
   const state = searchParams.get('state')
 
-  const cookieStore = await cookies()
-  const expectedNonce = cookieStore.get(OAUTH_STATE_COOKIE)?.value
-
   if (!code || !verifyOAuthState(state, user.id, expectedNonce)) {
-    return redirectWithCleanup(request, 'google=invalid_state')
+    return redirectWithCleanup(request, 'google=invalid_state', nextPath)
   }
 
   try {
@@ -73,9 +87,9 @@ export async function GET(request: Request) {
       scope: tokens.scope,
     })
 
-    return redirectWithCleanup(request, 'google=connected')
+    return redirectWithCleanup(request, 'google=connected', nextPath)
   } catch (err) {
     console.error('[Google OAuth Callback] Error:', err instanceof Error ? err.message : err)
-    return redirectWithCleanup(request, 'google=error')
+    return redirectWithCleanup(request, 'google=error', nextPath)
   }
 }

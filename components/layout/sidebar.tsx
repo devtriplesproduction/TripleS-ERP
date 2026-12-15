@@ -28,11 +28,14 @@ import {
   GraduationCap,
   Ticket,
   CalendarClock,
+  TrendingUp,
+  Kanban,
+  Bell,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { type AppRole, hasRouteAccess, canAccessAccounting } from '@/config/rbac'
+import { type AppRole, hasRouteAccess, canAccessAccounting, canAccessSales, canAccessProjectManagement } from '@/config/rbac'
 import { useSidebar } from './sidebar-context'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
@@ -70,7 +73,11 @@ interface NavItem {
  * 6. Payroll
  * Followed by other modules (Project Management, Accounting, Content Management, Rulebook, Announcements) per RBAC.
  */
-function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: boolean, hasTasks?: boolean, department?: string | null): NavItem[] {
+export interface MobileNavItem extends NavItem {
+  action?: 'open-notifications'
+}
+
+export function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: boolean, hasTasks?: boolean, department?: string | null): NavItem[] {
   const employeesHref = '/employees'
   const eodHref = '/eod'
   const leaveHref = '/leave'
@@ -99,6 +106,20 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     icon: <Landmark className="h-5 w-5 shrink-0" />,
     moduleKey: 'accounting',
     children: accountingChildren,
+  }
+
+  const salesChildren: NavItem[] = [
+    { label: 'Dashboard & Follow-ups', href: '/sales', icon: <LayoutDashboard className="h-4 w-4 shrink-0" /> },
+    { label: 'Leads & Pipeline', href: '/sales/pipeline', icon: <Kanban className="h-4 w-4 shrink-0" /> },
+    { label: 'Sales Reports', href: '/sales/reports', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
+  ]
+
+  const salesNavItem: NavItem = {
+    label: 'Sales CRM',
+    href: '/sales',
+    icon: <TrendingUp className="h-5 w-5 shrink-0" />,
+    moduleKey: 'sales',
+    children: salesChildren,
   }
 
   const allItems: NavItem[] = [
@@ -146,6 +167,9 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
     allItems.push({ label: 'Projects', href: '/projects', icon: <FolderKanban className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Tasks Board', href: '/tasks', icon: <CheckSquare className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Clients', href: '/clients', icon: <Briefcase className="h-5 w-5 shrink-0" /> })
+    if (canAccessSales({ role: userRole })) {
+      allItems.push(salesNavItem)
+    }
     allItems.push(accountingNavItem)
     allItems.push({ label: 'Payroll', href: payrollHref, icon: <CreditCard className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Review EOD', href: eodHref, icon: <ClipboardList className="h-5 w-5 shrink-0" /> })
@@ -159,6 +183,111 @@ function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: 
   }
 
   return allItems.filter(item => hasRouteAccess(userRole, item.href, isHod, department))
+}
+
+/**
+ * Mobile navigation allowlist (< 768px drawer only).
+ * Restricts mobile drawer to the 11 core mobile modules while preserving RBAC.
+ */
+export function getMobileNavItems(
+  userRole: AppRole,
+  isHod?: boolean,
+  hasProjectAccess?: boolean,
+  hasTasks?: boolean,
+  department?: string | null
+): MobileNavItem[] {
+  const items: MobileNavItem[] = []
+  const hasPmAccess = canAccessProjectManagement(userRole, isHod)
+
+  // 1. Taskboard
+  if (hasPmAccess) {
+    items.push({
+      label: 'Taskboard',
+      href: '/tasks',
+      icon: <CheckSquare className="h-5 w-5 shrink-0" />,
+    })
+  } else if (hasTasks || userRole === 'HR') {
+    items.push({
+      label: 'Taskboard',
+      href: '/my-tasks',
+      icon: <CheckSquare className="h-5 w-5 shrink-0" />,
+    })
+  }
+
+  // 2. Projectboard
+  if (hasPmAccess || hasProjectAccess) {
+    items.push({
+      label: 'Projectboard',
+      href: '/projects',
+      icon: <FolderKanban className="h-5 w-5 shrink-0" />,
+    })
+  }
+
+  // 3. Deadlines
+  items.push({
+    label: 'Deadlines',
+    href: '/deadlines',
+    icon: <Clock className="h-5 w-5 shrink-0" />,
+  })
+
+  // 4. Notifications
+  items.push({
+    label: 'Notifications',
+    href: '/announcements',
+    icon: <Bell className="h-5 w-5 shrink-0" />,
+    action: 'open-notifications',
+  })
+
+  // 5. Meeting Schedule Reminder
+  items.push({
+    label: 'Meetings & Reminders',
+    href: '/meetings',
+    icon: <CalendarClock className="h-5 w-5 shrink-0" />,
+  })
+
+  // 6. Leave Apply
+  items.push({
+    label: 'Leave Apply',
+    href: '/leave',
+    icon: <Calendar className="h-5 w-5 shrink-0" />,
+  })
+
+  // 7. Rulebook
+  items.push({
+    label: 'Rulebook',
+    href: '/rulebook',
+    icon: <Book className="h-5 w-5 shrink-0" />,
+  })
+
+  // 8. Holiday
+  items.push({
+    label: 'Holiday',
+    href: '/holidays',
+    icon: <Calendar className="h-5 w-5 shrink-0" />,
+  })
+
+  // 9. Announcements
+  items.push({
+    label: 'Announcements',
+    href: '/announcements',
+    icon: <Megaphone className="h-5 w-5 shrink-0" />,
+  })
+
+  // 10. Attendance
+  items.push({
+    label: 'Attendance',
+    href: '/attendance',
+    icon: <ClipboardList className="h-5 w-5 shrink-0" />,
+  })
+
+  // 11. Upscaling
+  items.push({
+    label: 'Upscaling',
+    href: '/upscaling',
+    icon: <GraduationCap className="h-5 w-5 shrink-0" />,
+  })
+
+  return items.filter((item) => hasRouteAccess(userRole, item.href, isHod, department))
 }
 
 export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, department }: SidebarProps) {
@@ -176,12 +305,17 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
     if (pathname.startsWith('/accounting')) {
       return 'accounting'
     }
+    if (pathname.startsWith('/sales')) {
+      return 'sales'
+    }
     return null
   })
 
   useEffect(() => {
     if (pathname.startsWith('/accounting')) {
       setOpenModule('accounting')
+    } else if (pathname.startsWith('/sales')) {
+      setOpenModule('sales')
     }
   }, [pathname])
 
@@ -190,9 +324,18 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
   }
 
   const visibleItems = getRoleNavItems(userRole, isHod, hasProjectAccess, hasTasks, department)
+  const mobileVisibleItems = getMobileNavItems(userRole, isHod, hasProjectAccess, hasTasks, department)
 
   const isItemActive = (href: string) => {
     if (!href) return false
+    if (href === '/sales') {
+      return (
+        pathname === '/sales' ||
+        (pathname.startsWith('/sales/') &&
+          !pathname.startsWith('/sales/pipeline') &&
+          !pathname.startsWith('/sales/reports'))
+      )
+    }
     return pathname === href || pathname.startsWith(href + '/')
   }
 
@@ -477,47 +620,28 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
             <span className="truncate flex-1">Dashboard</span>
           </Link>
 
-          {visibleItems.map((item) => {
-            if (item.children && item.moduleKey) {
+          {mobileVisibleItems.map((item) => {
+            if (item.action === 'open-notifications') {
               return (
-                <div key={item.moduleKey} className="space-y-1">
-                  <div
-                    className={cn(
-                      "flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg cursor-pointer whitespace-nowrap",
-                      openModule === item.moduleKey ? "text-foreground" : "glass-sidebar-item text-muted-foreground hover:text-foreground"
-                    )}
-                    onClick={() => toggleModule(item.moduleKey!)}
-                  >
-                    <span className="w-5 h-5 flex items-center justify-center shrink-0">
-                      {item.icon}
-                    </span>
-                    <span className="flex-1 truncate">{item.label}</span>
-                    <ChevronDown className={cn("h-4 w-4 transition-transform shrink-0", openModule === item.moduleKey ? "" : "-rotate-90")} />
-                  </div>
-
-                  {openModule === item.moduleKey && (
-                    <div className="pt-1 pb-2 space-y-1 pl-2">
-                      {item.children.map((child) => (
-                        <Link
-                          key={child.href}
-                          href={child.href as any}
-                          onClick={closeSidebar}
-                          className={cn(
-                            "flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg whitespace-nowrap",
-                            isItemActive(child.href)
-                              ? "glass-sidebar-active"
-                              : "glass-sidebar-item text-muted-foreground hover:text-foreground"
-                          )}
-                        >
-                          <span className="w-4 h-4 flex items-center justify-center shrink-0">
-                            {child.icon || renderDotIcon(isItemActive(child.href))}
-                          </span>
-                          <span className="truncate">{child.label}</span>
-                        </Link>
-                      ))}
-                    </div>
+                <button
+                  key={`${item.label}-${item.action}`}
+                  type="button"
+                  onClick={() => {
+                    closeSidebar()
+                    if (typeof window !== 'undefined') {
+                      window.dispatchEvent(new CustomEvent('erp-open-notifications'))
+                    }
+                  }}
+                  className={cn(
+                    "w-full text-left flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg mt-1 whitespace-nowrap cursor-pointer",
+                    "glass-sidebar-item text-muted-foreground hover:text-foreground"
                   )}
-                </div>
+                >
+                  <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                    {item.icon}
+                  </span>
+                  <span className="truncate flex-1">{item.label}</span>
+                </button>
               )
             }
 

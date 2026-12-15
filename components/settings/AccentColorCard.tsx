@@ -116,7 +116,11 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
       }
       setAccent(res.accentColor)
       setSelectedAccent(res.accentColor)
-      toast.success(successMessage)
+      if (res.persistedToDb === false) {
+        toast.success(`${successMessage} (saved on this browser)`)
+      } else {
+        toast.success(successMessage)
+      }
     } catch {
       setAccent(previous)
       setSelectedAccent(previous)
@@ -371,10 +375,6 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
                 borderColor: tintedBorder,
               }}
             >
-              <span
-                className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full"
-                style={{ backgroundColor: effectivePrimaryHex }}
-              />
               <LayoutDashboard
                 className="h-3.5 w-3.5"
                 style={{ color: isDefaultActive ? 'var(--foreground)' : effectivePrimaryHex }}

@@ -1,18 +1,11 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { Calendar as CalendarIcon, Clock } from 'lucide-react'
 import { Calendar } from '@/components/ui/calendar'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { formatDateReadable, parseDate, toISODateString } from '@/lib/utils/date'
+import { formatDateReadable, getTodayIST, parseDate, toISODateString } from '@/lib/utils/date'
 
 export function formatTime12h(time24: string): string {
   const [hStr = '09', mStr = '00'] = (time24 || '09:00').split(':')
@@ -72,6 +65,25 @@ interface DateTimeInlinePanelProps {
   onDone: () => void
 }
 
+function getCurrentISTTime24(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date())
+    const h = parts.find((p) => p.type === 'hour')?.value || '09'
+    const m = parts.find((p) => p.type === 'minute')?.value || '00'
+    return `${h}:${m}`
+  } catch {
+    return '09:00'
+  }
+}
+
+const SCROLL_COL_CLASS =
+  'h-[108px] overflow-y-auto overscroll-contain space-y-0.5 pr-0.5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border/60 hover:[&::-webkit-scrollbar-thumb]:bg-border'
+
 export function DateTimeInlinePanel({
   date,
   time,
@@ -103,6 +115,26 @@ export function DateTimeInlinePanel({
     []
   )
 
+  const hourListRef = useRef<HTMLDivElement>(null)
+  const minuteListRef = useRef<HTMLDivElement>(null)
+
+  const centerSelectedItems = () => {
+    const hourEl = hourListRef.current?.querySelector<HTMLElement>('[data-selected="true"]')
+    const minEl = minuteListRef.current?.querySelector<HTMLElement>('[data-selected="true"]')
+    hourEl?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+    minEl?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior })
+  }
+
+  useEffect(() => {
+    centerSelectedItems()
+  }, [])
+
+  const handleSetNow = () => {
+    onDateChange(getTodayIST())
+    onTimeChange(getCurrentISTTime24())
+    requestAnimationFrame(centerSelectedItems)
+  }
+
   return (
     <div className="rounded-xl border border-border/80 bg-background/95 p-2 shadow-lg animate-in fade-in-0 zoom-in-98 duration-150">
       <div className="flex flex-col sm:flex-row items-stretch gap-2.5">
@@ -122,57 +154,94 @@ export function DateTimeInlinePanel({
         </div>
 
         {/* Right side: 12-hour Time Selection */}
-        <div className="flex-1 flex flex-col justify-between border-t sm:border-t-0 sm:border-l border-border/50 pt-2 sm:pt-0.5 sm:pl-2.5 min-w-[130px]">
-          <div className="space-y-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Time</span>
+        <div className="flex-1 flex flex-col justify-between gap-2 border-t sm:border-t-0 sm:border-l border-border/50 pt-2 sm:pt-0.5 sm:pl-2.5 min-w-[144px]">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Time</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSetNow}
+                className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
+              >
+                Now
+              </button>
             </div>
 
-            <div className="flex items-center gap-1">
-              <Select
-                value={hour12Str}
-                onValueChange={(val) => val && onTimeChange(to24h(Number(val), minuteStr, period))}
-              >
-                <SelectTrigger size="sm" className="h-7 px-2 text-xs font-semibold tabular-nums rounded-md flex-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="z-[150] max-h-48 min-w-[64px]">
-                  {hours12.map((h) => (
-                    <SelectItem key={h} value={h} className="text-xs tabular-nums">
-                      {h}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <span className="text-muted-foreground font-bold">:</span>
-              <Select
-                value={minuteStr}
-                onValueChange={(val) => val && onTimeChange(to24h(Number(hour12Str), val, period))}
-              >
-                <SelectTrigger size="sm" className="h-7 px-2 text-xs font-semibold tabular-nums rounded-md flex-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="z-[150] max-h-48 min-w-[64px]">
-                  {minutes60.map((m) => (
-                    <SelectItem key={m} value={m} className="text-xs tabular-nums">
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {/* Dual Scrollable Hour & Minute Columns */}
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-1">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 pb-0.5">
+                <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/70 text-center">
+                  Hr
+                </span>
+                <span className="w-2" />
+                <span className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground/70 text-center">
+                  Min
+                </span>
+              </div>
+
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+                <div ref={hourListRef} className={SCROLL_COL_CLASS}>
+                  {hours12.map((h) => {
+                    const isSelected = h === hour12Str
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        data-selected={isSelected}
+                        onClick={() => onTimeChange(to24h(Number(h), minuteStr, period))}
+                        className={cn(
+                          'h-7 w-full rounded-md text-xs font-semibold tabular-nums flex items-center justify-center transition-colors cursor-pointer',
+                          isSelected
+                            ? 'bg-foreground text-background shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                        )}
+                      >
+                        {h}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <span className="text-xs font-bold text-muted-foreground/60 select-none">:</span>
+
+                <div ref={minuteListRef} className={SCROLL_COL_CLASS}>
+                  {minutes60.map((m) => {
+                    const isSelected = m === minuteStr
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        data-selected={isSelected}
+                        onClick={() => onTimeChange(to24h(Number(hour12Str), m, period))}
+                        className={cn(
+                          'h-7 w-full rounded-md text-xs font-semibold tabular-nums flex items-center justify-center transition-colors cursor-pointer',
+                          isSelected
+                            ? 'bg-foreground text-background shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                        )}
+                      >
+                        {m}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
 
-            <div className="flex h-7 w-full rounded-md border border-input bg-input-bg p-0.5 text-[10px] font-semibold">
+            {/* AM / PM Segmented Toggle */}
+            <div className="grid grid-cols-2 rounded-lg border border-border/60 bg-muted/30 p-0.5 gap-0.5">
               {(['AM', 'PM'] as const).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => onTimeChange(to24h(Number(hour12Str), minuteStr, p))}
                   className={cn(
-                    'flex-1 rounded transition-colors cursor-pointer',
+                    'h-6 rounded-md text-[11px] font-semibold transition-colors cursor-pointer',
                     period === p
-                      ? 'bg-foreground text-background'
+                      ? 'bg-foreground text-background shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -182,16 +251,14 @@ export function DateTimeInlinePanel({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={onDone}
-              className="h-7 w-full text-xs rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
-            >
-              Done
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={onDone}
+            className="h-7 w-full text-xs font-medium rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+          >
+            Done
+          </Button>
         </div>
       </div>
     </div>

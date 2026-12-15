@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { getCurrentUser } from '@/lib/auth'
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import {
   DEFAULT_ACCENT_ID,
   isValidAccentPreference,
@@ -23,20 +23,21 @@ const accentPreferenceSchema = z
 export interface AccentPreferenceResult {
   success: boolean
   accentColor: string
+  persistedToDb?: boolean
   error?: string
 }
 
 /**
- * Returns the authenticated user's persisted accent color preference.
- * Falls back gracefully to `'default'` when unauthenticated, unset, or if
- * the preference table has not yet been migrated.
+ * Returns the authenticated user's persisted accent color preference, or `null`
+ * when no preference row exists yet (or the table has not been migrated), so
+ * existing browser-local preferences are preserved until a DB value is saved.
  */
-export async function getUserAccentPreferenceAction(): Promise<string> {
+export async function getUserAccentPreferenceAction(): Promise<string | null> {
   try {
     const user = await getCurrentUser()
-    if (!user) return DEFAULT_ACCENT_ID
+    if (!user) return null
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('user_ui_preferences')
       .select('accent_color')
@@ -44,12 +45,12 @@ export async function getUserAccentPreferenceAction(): Promise<string> {
       .maybeSingle()
 
     if (error || !data?.accent_color) {
-      return DEFAULT_ACCENT_ID
+      return null
     }
 
     return normalizeAccentPreference(data.accent_color)
   } catch {
-    return DEFAULT_ACCENT_ID
+    return null
   }
 }
 
@@ -82,7 +83,7 @@ export async function updateUserAccentPreferenceAction(
   const normalized = parsed.data
 
   try {
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { error } = await supabase
       .from('user_ui_preferences')
       .upsert(
@@ -94,6 +95,20 @@ export async function updateUserAccentPreferenceAction(
       )
 
     if (error) {
+      const isMissingTable =
+        error.code === 'PGRST205' ||
+        error.code === '42P01' ||
+        error.message?.includes('Could not find the table')
+
+      if (isMissingTable) {
+        console.warn('[Preferences] user_ui_preferences table not migrated yet; saved locally only.')
+        return {
+          success: true,
+          accentColor: normalized,
+          persistedToDb: false,
+        }
+      }
+
       console.error('[Preferences] Failed to save accent color:', error.message)
       return {
         success: false,
@@ -106,6 +121,7 @@ export async function updateUserAccentPreferenceAction(
     return {
       success: true,
       accentColor: normalized,
+      persistedToDb: true,
     }
   } catch (err) {
     console.error('[Preferences] Unexpected error saving accent color:', err)

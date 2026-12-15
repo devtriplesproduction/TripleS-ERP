@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useCallback } from 'react'
+import { Fragment, useState, useMemo, useCallback } from 'react'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import {
@@ -9,13 +9,21 @@ import {
   Plus,
   Search,
   CheckCircle2,
-  Clock,
   Ticket,
-  UserCheck,
   RotateCcw,
   Wrench,
   Lock,
+  ChevronDown,
+  Flag,
 } from 'lucide-react'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -48,7 +56,7 @@ import {
   formatTicketStatusLabel,
 } from './ticket-badges'
 import { RaiseTicketModal } from './RaiseTicketModal'
-import { TicketDetailDialog } from './TicketDetailDialog'
+import { TicketExpandedDetails } from './TicketExpandedDetails'
 
 dayjs.extend(relativeTime)
 
@@ -78,8 +86,7 @@ export function SupportTicketsClient({
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const [isRaiseOpen, setIsRaiseOpen] = useState(false)
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null)
-  const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null)
 
   const refreshTickets = useCallback(async () => {
     setIsRefreshing(true)
@@ -165,9 +172,8 @@ export function SupportTicketsClient({
     setPriorityFilter('ALL')
   }
 
-  const handleOpenTicket = (id: string) => {
-    setSelectedTicketId(id)
-    setIsDetailOpen(true)
+  const handleToggleTicket = (id: string) => {
+    setExpandedTicketId((prev) => (prev === id ? null : id))
   }
 
   const handleCreated = async () => {
@@ -179,14 +185,10 @@ export function SupportTicketsClient({
   }
 
   const handleTicketDeleted = async () => {
-    setSelectedTicketId(null)
+    setExpandedTicketId(null)
     await refreshTickets()
   }
 
-  const mySubmissionsCount = useMemo(
-    () => tickets.filter((t) => t.submitted_by === viewer.userId).length,
-    [tickets, viewer.userId]
-  )
   const assignedToMeCount = useMemo(
     () => tickets.filter((t) => t.assigned_to === viewer.userId).length,
     [tickets, viewer.userId]
@@ -217,9 +219,6 @@ export function SupportTicketsClient({
                       className="gap-1.5 data-active:border-primary/40"
                     >
                       All Tickets
-                      <span className="text-[11px] font-semibold text-primary tabular-nums">
-                        {tickets.length}
-                      </span>
                     </TabsTrigger>
                     <TabsTrigger
                       value="features"
@@ -242,9 +241,6 @@ export function SupportTicketsClient({
                   className="gap-1.5 data-active:border-primary/40"
                 >
                   My Submissions
-                  <span className="text-[11px] font-semibold text-primary tabular-nums">
-                    {mySubmissionsCount}
-                  </span>
                 </TabsTrigger>
                 {(viewer.isDevMember || assignedToMeCount > 0) && (
                   <TabsTrigger
@@ -252,9 +248,6 @@ export function SupportTicketsClient({
                     className="gap-1.5 data-active:border-primary/40"
                   >
                     Assigned to Me
-                    <span className="text-[11px] font-semibold text-primary tabular-nums">
-                      {assignedToMeCount}
-                    </span>
                   </TabsTrigger>
                 )}
               </TabsList>
@@ -494,81 +487,182 @@ export function SupportTicketsClient({
       ) : (
         <div
           className={cn(
-            'rounded-xl border border-border/60 bg-card/80 dark:bg-card/70 divide-y divide-border/50 overflow-hidden shadow-sm',
+            'rounded-xl border border-border/60 bg-card/80 dark:bg-card/70 overflow-hidden shadow-sm',
             isRefreshing && 'opacity-70 transition-opacity'
           )}
         >
-          {filteredTickets.map((ticket) => {
-            const isLockedFeature =
-              ticket.type === 'FEATURE_REQUEST' && ticket.approval_status !== 'APPROVED'
-            const isBug = ticket.type === 'BUG_REPORT'
+          {/* Desktop Clean Table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/60 hover:bg-transparent">
+                  <TableHead className="w-[96px] pl-4 text-xs font-medium text-muted-foreground">ID</TableHead>
+                  <TableHead className="text-xs font-medium text-muted-foreground">Ticket</TableHead>
+                  <TableHead className="w-[120px] text-xs font-medium text-muted-foreground">Module</TableHead>
+                  <TableHead className="w-[105px] text-xs font-medium text-muted-foreground">Priority</TableHead>
+                  <TableHead className="w-[180px] text-xs font-medium text-muted-foreground">Status</TableHead>
+                  <TableHead className="w-[150px] text-xs font-medium text-muted-foreground">Assignee</TableHead>
+                  <TableHead className="w-[110px] text-xs font-medium text-muted-foreground">Created</TableHead>
+                  <TableHead className="w-[40px] pr-4" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTickets.map((ticket) => {
+                  const isLockedFeature =
+                    ticket.type === 'FEATURE_REQUEST' && ticket.approval_status !== 'APPROVED'
+                  const isBug = ticket.type === 'BUG_REPORT'
+                  const isExpanded = expandedTicketId === ticket.id
+                  const priorityColor =
+                    ticket.priority === 'CRITICAL'
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : ticket.priority === 'HIGH'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : ticket.priority === 'MEDIUM'
+                          ? 'text-sky-600 dark:text-sky-400'
+                          : 'text-muted-foreground'
 
-            return (
-              <button
-                key={ticket.id}
-                type="button"
-                onClick={() => handleOpenTicket(ticket.id)}
-                className="group w-full min-w-0 text-left px-4 py-3 hover:bg-muted/30 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring flex flex-col gap-1.5"
-              >
-                {/* Row 1: Code + Title | Primary Status Pill */}
-                <div className="flex items-center justify-between gap-3 min-w-0">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="font-mono text-xs text-muted-foreground shrink-0">
-                      {ticket.ticket_code}
-                    </span>
-                    <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors truncate">
-                      {ticket.title}
-                    </h3>
-                  </div>
+                  return (
+                    <Fragment key={ticket.id}>
+                      <TableRow
+                        onClick={() => handleToggleTicket(ticket.id)}
+                        className={cn(
+                          'cursor-pointer border-border/50 transition-colors',
+                          isExpanded ? 'bg-muted/25' : 'hover:bg-muted/20'
+                        )}
+                      >
+                        <TableCell className="pl-4 font-mono text-xs text-muted-foreground">
+                          {ticket.ticket_code}
+                        </TableCell>
+                        <TableCell className="max-w-[320px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {isBug ? (
+                              <Bug className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                            ) : (
+                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+                            )}
+                            <span className="font-medium text-foreground truncate">
+                              {ticket.title}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {ticket.module_area}
+                        </TableCell>
+                        <TableCell>
+                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <Flag className={cn('h-3 w-3 fill-current', priorityColor)} />
+                            {ticket.priority.charAt(0) + ticket.priority.slice(1).toLowerCase()}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {isLockedFeature ? (
+                            <TicketApprovalBadge approvalStatus={ticket.approval_status} />
+                          ) : (
+                            <TicketWorkStatusBadge status={ticket.status} />
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground truncate max-w-[150px]">
+                          {ticket.assignee_name || '—'}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground tabular-nums">
+                          {dayjs(ticket.created_at).fromNow()}
+                        </TableCell>
+                        <TableCell className="pr-4 text-right">
+                          <ChevronDown
+                            className={cn(
+                              'h-4 w-4 text-muted-foreground transition-transform duration-200 inline-block',
+                              isExpanded && 'rotate-180 text-primary'
+                            )}
+                          />
+                        </TableCell>
+                      </TableRow>
 
-                  <div className="shrink-0">
-                    {isLockedFeature ? (
-                      <TicketApprovalBadge approvalStatus={ticket.approval_status} />
-                    ) : (
-                      <TicketWorkStatusBadge status={ticket.status} />
-                    )}
-                  </div>
-                </div>
-
-                {/* Row 2: Subtle inline metadata | Time */}
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 font-medium',
-                        isBug ? 'text-rose-600 dark:text-rose-400' : 'text-primary'
+                      {isExpanded && (
+                        <TableRow className="hover:bg-transparent border-border/50">
+                          <TableCell colSpan={8} className="p-0">
+                            <TicketExpandedDetails
+                              ticketId={ticket.id}
+                              viewer={viewer}
+                              onTicketUpdated={handleTicketUpdated}
+                              onTicketDeleted={handleTicketDeleted}
+                            />
+                          </TableCell>
+                        </TableRow>
                       )}
-                    >
-                      {isBug ? <Bug className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
-                      {isBug ? 'Bug' : 'Feature'}
-                    </span>
-                    <span>·</span>
-                    <span>{ticket.module_area}</span>
-                    <span>·</span>
-                    <span>{ticket.submitter_name}</span>
-                    <span>·</span>
-                    <span>
-                      {ticket.priority.charAt(0) + ticket.priority.slice(1).toLowerCase()}
-                    </span>
-                    {ticket.assignee_name && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 text-foreground">
-                          <UserCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                          {ticket.assignee_name}
-                        </span>
-                      </>
-                    )}
-                  </div>
+                    </Fragment>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
 
-                  <span className="inline-flex items-center gap-1 shrink-0 text-[11px]">
-                    <Clock className="h-3 w-3" />
-                    {dayjs(ticket.created_at).fromNow()}
-                  </span>
+          {/* Mobile Compact List */}
+          <div className="md:hidden divide-y divide-border/50">
+            {filteredTickets.map((ticket) => {
+              const isLockedFeature =
+                ticket.type === 'FEATURE_REQUEST' && ticket.approval_status !== 'APPROVED'
+              const isBug = ticket.type === 'BUG_REPORT'
+              const isExpanded = expandedTicketId === ticket.id
+
+              return (
+                <div key={ticket.id} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleTicket(ticket.id)}
+                    aria-expanded={isExpanded}
+                    className={cn(
+                      'w-full min-w-0 text-left px-4 py-3 flex items-center justify-between gap-3 cursor-pointer',
+                      isExpanded ? 'bg-muted/25' : 'hover:bg-muted/20'
+                    )}
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {isBug ? (
+                          <Bug className="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        )}
+                        <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                          {ticket.ticket_code}
+                        </span>
+                        <span className="text-sm font-medium text-foreground truncate">
+                          {ticket.title}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground flex items-center gap-2">
+                        <span>{ticket.module_area}</span>
+                        <span>·</span>
+                        <span>{dayjs(ticket.created_at).fromNow()}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isLockedFeature ? (
+                        <TicketApprovalBadge approvalStatus={ticket.approval_status} />
+                      ) : (
+                        <TicketWorkStatusBadge status={ticket.status} />
+                      )}
+                      <ChevronDown
+                        className={cn(
+                          'h-4 w-4 text-muted-foreground transition-transform duration-200',
+                          isExpanded && 'rotate-180 text-primary'
+                        )}
+                      />
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <TicketExpandedDetails
+                      ticketId={ticket.id}
+                      viewer={viewer}
+                      onTicketUpdated={handleTicketUpdated}
+                      onTicketDeleted={handleTicketDeleted}
+                    />
+                  )}
                 </div>
-              </button>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -577,16 +671,6 @@ export function SupportTicketsClient({
         open={isRaiseOpen}
         onOpenChange={setIsRaiseOpen}
         onCreated={handleCreated}
-      />
-
-      {/* Ticket Detail Dialog */}
-      <TicketDetailDialog
-        ticketId={selectedTicketId}
-        open={isDetailOpen}
-        onOpenChange={setIsDetailOpen}
-        viewer={viewer}
-        onTicketUpdated={handleTicketUpdated}
-        onTicketDeleted={handleTicketDeleted}
       />
     </div>
   )

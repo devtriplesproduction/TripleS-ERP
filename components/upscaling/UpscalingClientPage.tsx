@@ -297,7 +297,7 @@ export function UpscalingClientPage({
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             {isHR && (
-              <TabsList className="glass-card border border-border/60 p-1">
+              <TabsList className="glass-card border border-border/60 p-1 max-w-full overflow-x-auto no-scrollbar">
                 <TabsTrigger value="my-upscaling" className="gap-1.5">
                   <BookOpen className="h-4 w-4" />
                   My Upscaling

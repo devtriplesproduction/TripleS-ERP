@@ -35,6 +35,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/meetings',
     '/quick-tasks',
     '/upscaling',
+    '/deadlines',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/hr/onboarding',
@@ -52,6 +53,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/holidays',
     '/payroll',
     '/accounting',
+    '/sales',
     '/content-management',
     '/time-tracking',
     '/projects',
@@ -67,6 +69,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/meetings',
     '/quick-tasks',
     '/upscaling',
+    '/deadlines',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/admin-eod',
@@ -95,6 +98,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/meetings',
     '/quick-tasks',
     '/upscaling',
+    '/deadlines',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/hr/employee-leave',
@@ -121,6 +125,7 @@ export const ROLE_ROUTE_MAP: Record<AppRole, string[]> = {
     '/meetings',
     '/quick-tasks',
     '/upscaling',
+    '/deadlines',
     '/settings',
     // Legacy paths for seamless backward-compatible redirects
     '/hr/employee-leave',
@@ -153,6 +158,14 @@ export function canAccessAccounting(user?: { role?: string | null } | null): boo
 }
 
 /**
+ * Centralized Sales CRM module permission check.
+ * Sales CRM module (routes, sidebar, APIs/server actions) is strictly Admin / Super Admin only for now.
+ */
+export function canAccessSales(user?: { role?: string | null } | null): boolean {
+  return isAdminRole(user?.role)
+}
+
+/**
  * Check if a given role has permission to access a specific pathname.
  */
 export function hasRouteAccess(
@@ -168,6 +181,11 @@ export function hasRouteAccess(
   // Accounting module routes are strictly limited to Admin / Super Admin
   if (pathname === '/accounting' || pathname.startsWith('/accounting/')) {
     return canAccessAccounting({ role })
+  }
+
+  // Sales CRM module routes are strictly limited to Admin / Super Admin
+  if (pathname === '/sales' || pathname.startsWith('/sales/')) {
+    return canAccessSales({ role })
   }
 
   // Special Content Management access for Admin, Manager, HODs, and Content department members

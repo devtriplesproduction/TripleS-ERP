@@ -206,11 +206,12 @@ export function useAccentColor(): AccentColorContextValue {
  * Lightweight client bridge mounted inside `app/(erp)/layout.tsx` to hydrate
  * the user's DB-saved accent color across browsers and devices.
  */
-export function AccentColorSync({ initialAccent }: { initialAccent: string }) {
+export function AccentColorSync({ initialAccent }: { initialAccent: string | null }) {
   const { syncFromServer } = useAccentColor()
   const syncedRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
+    if (!initialAccent) return
     const normalized = normalizeAccentPreference(initialAccent)
     if (syncedRef.current === normalized) return
     syncedRef.current = normalized

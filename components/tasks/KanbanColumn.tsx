@@ -56,7 +56,7 @@ export function KanbanColumn({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        "flex flex-col min-w-[295px] w-[310px] max-w-[330px] shrink-0 rounded-2xl bg-card border p-3.5 transition-all duration-200 shadow-xs",
+        "snap-start md:snap-align-none flex flex-col min-w-[280px] sm:min-w-[295px] w-[85vw] sm:w-[310px] max-w-[330px] shrink-0 rounded-2xl bg-card border p-3.5 transition-all duration-200 shadow-xs",
         isOver
           ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-md"
           : "border-border/70 hover:border-border"

@@ -220,7 +220,7 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
         <PopoverContent
           align="end"
           sideOffset={8}
-          className="w-[calc(100vw-1.5rem)] sm:w-[440px] max-w-[440px] p-0 shadow-2xl glass-popover rounded-2xl overflow-hidden"
+          className="w-[calc(100vw-1rem)] sm:w-[440px] max-w-[440px] max-h-[75dvh] sm:max-h-none overflow-y-auto p-0 shadow-2xl glass-popover rounded-2xl overflow-x-hidden"
         >
           {isOpen && <RemindersPopoverPanel onClose={() => setIsOpen(false)} />}
         </PopoverContent>

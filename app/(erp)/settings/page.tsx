@@ -8,7 +8,9 @@ import { UserProfileIdCardButton } from '@/components/id-card/UserProfileIdCardB
 import { TimeTrackerDownloadButtons } from '@/components/settings/TimeTrackerDownloadButtons'
 import { MobileAppDownloadButtons } from '@/components/settings/MobileAppDownloadButtons'
 import { AccentColorCard } from '@/components/settings/AccentColorCard'
+import { GoogleCalendarSettingsCard } from '@/components/settings/GoogleCalendarSettingsCard'
 import { getUserAccentPreferenceAction } from '@/lib/actions/preferences'
+import { getGoogleIntegrationStatus } from '@/lib/services/google-calendar.service'
 import { Settings, User, Briefcase, Mail, Building, Key, Clock, CreditCard, Smartphone } from 'lucide-react'
 
 export const metadata: Metadata = {
@@ -17,9 +19,10 @@ export const metadata: Metadata = {
 }
 
 export default async function SettingsPage() {
-  const [user, accentColor] = await Promise.all([
-    requireRole('/settings'),
+  const user = await requireRole('/settings')
+  const [accentColor, googleStatus] = await Promise.all([
     getUserAccentPreferenceAction(),
+    getGoogleIntegrationStatus(user.id),
   ])
 
   return (
@@ -101,7 +104,9 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
 
-        <AccentColorCard initialAccent={accentColor} />
+        <AccentColorCard initialAccent={accentColor ?? undefined} />
+
+        <GoogleCalendarSettingsCard initialStatus={googleStatus} />
         </div>
 
         {/* Preferences & Security Sidebar */}

@@ -184,11 +184,16 @@ export function NotificationBell() {
       // Fallback if not supported
     }
 
-    // 3. In-tab custom event listener
+    // 3. In-tab custom event listeners
     const handleCustomUpdate = () => {
       loadNotifications()
     }
+    const handleOpenNotifications = () => {
+      setIsOpen(true)
+      loadNotifications()
+    }
     window.addEventListener('erp-notification-update', handleCustomUpdate)
+    window.addEventListener('erp-open-notifications', handleOpenNotifications)
 
     return () => {
       isMountedRef.current = false
@@ -196,6 +201,7 @@ export function NotificationBell() {
       if (userNotifChannel) supabase.removeChannel(userNotifChannel)
       if (bc) bc.close()
       window.removeEventListener('erp-notification-update', handleCustomUpdate)
+      window.removeEventListener('erp-open-notifications', handleOpenNotifications)
     }
   }, [loadNotifications, router])
 
@@ -406,7 +412,7 @@ export function NotificationBell() {
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-88 sm:w-96 p-0 shadow-xl glass-popover overflow-hidden"
+          className="w-[calc(100vw-1rem)] sm:w-96 max-h-[75dvh] sm:max-h-none overflow-y-auto p-0 shadow-xl glass-popover overflow-x-hidden"
           align="end"
           sideOffset={8}
         >

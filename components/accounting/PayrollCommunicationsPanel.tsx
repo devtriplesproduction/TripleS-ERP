@@ -1,10 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
   Mail,
   Send,
-  RefreshCw,
   FileText,
   CheckCircle2,
   AlertTriangle,
@@ -18,11 +17,12 @@ import {
   XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { MonthYearPicker } from '@/components/common/MonthYearPicker'
 import {
   getPayslipDispatchOverviewAction,
   resendFailedPayslipsAction,
@@ -70,11 +70,6 @@ export function PayrollCommunicationsPanel() {
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [previewingId, setPreviewingId] = useState<string | null>(null)
   const [overview, setOverview] = useState<PayslipDispatchOverviewResponse | null>(null)
-
-  const yearOptions = useMemo(() => {
-    const cur = new Date().getFullYear()
-    return [cur - 1, cur, cur + 1]
-  }, [])
 
   const loadOverview = useCallback(async (targetYear: number, targetMonth: number) => {
     setLoading(true)
@@ -237,74 +232,39 @@ export function PayrollCommunicationsPanel() {
 
   return (
     <Card className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
-      <CardHeader className="px-5 py-4 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Mail className="h-4 w-4 text-primary" />
-              Payroll &amp; Salary Slip Communications
-            </CardTitle>
-            <Badge variant="outline" className="text-[11px] font-medium gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/5">
-              <ShieldCheck className="h-3 w-3" />
-              Sender: hr@triplesproduction.com
-            </Badge>
-          </div>
-          <CardDescription className="text-xs">
-            Automated digital payslip PDF dispatch and real-time employee notification audit log.
-          </CardDescription>
+      <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <CardTitle className="text-base font-semibold flex items-center gap-2 whitespace-nowrap leading-none">
+            <Mail className="h-4 w-4 text-primary shrink-0" />
+            <span>Payroll &amp; Salary Slip Communications</span>
+          </CardTitle>
+          <Badge variant="outline" className="h-6 text-[11px] font-medium inline-flex items-center gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-500/5 whitespace-nowrap">
+            <ShieldCheck className="h-3 w-3 shrink-0" />
+            Sender: hr@triplesproduction.com
+          </Badge>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Select value={String(month)} onValueChange={(v) => setMonth(Number(v))}>
-            <SelectTrigger className="w-[130px] h-9 text-xs">
-              <SelectValue>{MONTHS[month - 1]}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {MONTHS.map((m, idx) => (
-                <SelectItem key={m} value={String(idx + 1)}>
-                  {m}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-            <SelectTrigger className="w-[90px] h-9 text-xs">
-              <SelectValue>{String(year)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {yearOptions.map((y) => (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => loadOverview(year, month)}
-            disabled={loading}
-            className="h-9 gap-1.5 text-xs"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+          <MonthYearPicker
+            value={{ month, year }}
+            onChange={({ month: m, year: y }) => {
+              setMonth(m)
+              setYear(y)
+            }}
+          />
 
           <Button
             type="button"
             size="sm"
             onClick={handleBulkRetry}
             disabled={!isFinalized || isBulkRetrying || loading}
-            className="h-9 gap-1.5 text-xs"
+            className="h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap"
           >
             {isBulkRetrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             Send / Resend All Failed
           </Button>
         </div>
-      </CardHeader>
+      </div>
 
       <CardContent className="p-5 space-y-5">
         {/* Resend / Sender Configuration Banner */}
@@ -336,9 +296,6 @@ export function PayrollCommunicationsPanel() {
                 <span className="text-muted-foreground">Draft / Unfinalized</span>
               )}
             </div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">
-              {MONTHS[month - 1]} {year}
-            </div>
           </div>
 
           <div className="rounded-lg border border-border bg-muted/20 p-3">
@@ -347,7 +304,6 @@ export function PayrollCommunicationsPanel() {
               Digital Slips
             </div>
             <div className="text-lg font-bold mt-1">{summary?.slipsGenerated ?? 0}</div>
-            <div className="text-[11px] text-muted-foreground">Generated PDFs</div>
           </div>
 
           <div className="rounded-lg border border-border bg-muted/20 p-3">
@@ -358,7 +314,6 @@ export function PayrollCommunicationsPanel() {
             <div className="text-lg font-bold mt-1 text-emerald-600 dark:text-emerald-400">
               {summary?.emailsSent ?? 0}
             </div>
-            <div className="text-[11px] text-muted-foreground truncate">hr@triplesproduction.com</div>
           </div>
 
           <div className="rounded-lg border border-border bg-muted/20 p-3">
@@ -368,9 +323,6 @@ export function PayrollCommunicationsPanel() {
             </div>
             <div className="text-lg font-bold mt-1 text-rose-600 dark:text-rose-400">
               {failedOrPendingCount}
-            </div>
-            <div className="text-[11px] text-muted-foreground">
-              {summary?.emailsSkipped ?? 0} skipped (no email)
             </div>
           </div>
 
@@ -382,7 +334,6 @@ export function PayrollCommunicationsPanel() {
             <div className="text-lg font-bold mt-1 text-blue-600 dark:text-blue-400">
               {summary?.notificationsSent ?? 0}
             </div>
-            <div className="text-[11px] text-muted-foreground">Realtime delivered</div>
           </div>
         </div>
 
@@ -423,39 +374,37 @@ export function PayrollCommunicationsPanel() {
                 <th className="text-left font-semibold px-3.5 py-2.5">Employee</th>
                 <th className="text-left font-semibold px-3.5 py-2.5">Registered Email</th>
                 <th className="text-right font-semibold px-3.5 py-2.5">Net Pay</th>
-                <th className="text-left font-semibold px-3.5 py-2.5">Sender</th>
                 <th className="text-left font-semibold px-3.5 py-2.5">Email Status</th>
                 <th className="text-left font-semibold px-3.5 py-2.5">Notification</th>
                 <th className="text-left font-semibold px-3.5 py-2.5">Timestamp</th>
                 <th className="text-right font-semibold px-3.5 py-2.5">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border [&>tr>td]:align-middle">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
                     Loading dispatch records...
                   </td>
                 </tr>
               ) : !isFinalized ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     Payroll for {MONTHS[month - 1]} {year} is not finalized yet. Salary slips are only generated and dispatched after finalization.
                   </td>
                 </tr>
               ) : filteredDispatches.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     No dispatch records match your current filter.
                   </td>
                 </tr>
               ) : (
                 filteredDispatches.map((row) => (
                   <tr key={row.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-3.5 py-2.5 whitespace-nowrap">
                       <div className="font-semibold text-foreground">{row.employee_name || 'Employee'}</div>
-                      <div className="text-[11px] text-muted-foreground font-mono">{row.employee_id}</div>
                     </td>
                     <td className="px-3.5 py-2.5 text-muted-foreground">
                       {row.recipient_email || <span className="italic text-amber-600 dark:text-amber-400">No email registered</span>}
@@ -467,9 +416,6 @@ export function PayrollCommunicationsPanel() {
                     </td>
                     <td className="px-3.5 py-2.5 text-right font-semibold font-mono whitespace-nowrap">
                       {formatINR(row.net_salary)}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-                      {row.sender_email}
                     </td>
                     <td className="px-3.5 py-2.5">{renderEmailBadge(row.email_status)}</td>
                     <td className="px-3.5 py-2.5">{renderNotifBadge(row.notification_status)}</td>

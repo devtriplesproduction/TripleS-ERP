@@ -1,0 +1,576 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DatePicker } from '@/components/ui/date-picker'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { AlertTriangle, ExternalLink, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import {
+  SALES_CURRENCIES,
+  SALES_LOST_REASONS,
+  SALES_REQUIREMENTS,
+  SALES_SOURCES,
+  SALES_STATUSES,
+  type SalesCurrency,
+  type SalesDuplicateMatch,
+  type SalesLead,
+  type SalesLostReason,
+  type SalesOwnerOption,
+  type SalesRequirement,
+  type SalesSource,
+  type SalesStatus,
+} from '@/types/sales'
+import {
+  getTodayISTDateString,
+  isOpenSalesStatus,
+} from '@/lib/validations/sales'
+import {
+  checkSalesLeadDuplicatesAction,
+  createSalesLeadAction,
+  updateSalesLeadAction,
+} from '@/lib/actions/sales'
+
+interface LeadFormModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  lead?: SalesLead | null
+  owners: SalesOwnerOption[]
+  onSuccess?: (lead: SalesLead) => void
+}
+
+export function LeadFormModal({
+  open,
+  onOpenChange,
+  lead,
+  owners,
+  onSuccess,
+}: LeadFormModalProps) {
+  const isEdit = Boolean(lead)
+  const [submitting, setSubmitting] = useState(false)
+
+  const [name, setName] = useState('')
+  const [businessName, setBusinessName] = useState('')
+  const [contactNo, setContactNo] = useState('')
+  const [email, setEmail] = useState('')
+  const [whatsappSame, setWhatsappSame] = useState(false)
+  const [whatsappNo, setWhatsappNo] = useState('')
+  const [location, setLocation] = useState('')
+  const [requirements, setRequirements] = useState<SalesRequirement[]>(['Website Development'])
+  const [extraDetails, setExtraDetails] = useState('')
+  const [linkedinUrl, setLinkedinUrl] = useState('')
+  const [source, setSource] = useState<SalesSource>('LinkedIn')
+  const [status, setStatus] = useState<SalesStatus>('New')
+  const [ownerId, setOwnerId] = useState('')
+  const [nextFollowUpDate, setNextFollowUpDate] = useState(getTodayISTDateString())
+  const [finalDealValue, setFinalDealValue] = useState('')
+  const [finalDealCurrency, setFinalDealCurrency] = useState<SalesCurrency>('INR')
+  const [lostReason, setLostReason] = useState<SalesLostReason | ''>('')
+  const [lostReasonNote, setLostReasonNote] = useState('')
+
+  const [duplicates, setDuplicates] = useState<SalesDuplicateMatch[]>([])
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    if (lead) {
+      setName(lead.name)
+      setBusinessName(lead.business_name || '')
+      setContactNo(lead.contact_no || '')
+      setEmail(lead.email || '')
+      setWhatsappSame(lead.whatsapp_same_as_contact)
+      setWhatsappNo(lead.whatsapp_no || '')
+      setLocation(lead.location)
+      setRequirements(lead.requirements?.length ? lead.requirements : ['Other'])
+      setExtraDetails(lead.extra_details || '')
+      setLinkedinUrl(lead.linkedin_url || '')
+      setSource(lead.source)
+      setStatus(lead.status)
+      setOwnerId(lead.owner_id || '')
+      setNextFollowUpDate(lead.next_follow_up_date || getTodayISTDateString())
+      setFinalDealValue(lead.final_deal_value != null ? String(lead.final_deal_value) : '')
+      setFinalDealCurrency(lead.final_deal_currency || lead.latest_quote_currency || 'INR')
+      setLostReason(lead.lost_reason || '')
+      setLostReasonNote(lead.lost_reason_note || '')
+      setDuplicates([])
+      setConfirmDuplicate(false)
+    } else {
+      setName('')
+      setBusinessName('')
+      setContactNo('')
+      setEmail('')
+      setWhatsappSame(true)
+      setWhatsappNo('')
+      setLocation('')
+      setRequirements(['Website Development'])
+      setExtraDetails('')
+      setLinkedinUrl('')
+      setSource('LinkedIn')
+      setStatus('New')
+      setOwnerId(owners[0]?.id || '')
+      setNextFollowUpDate(getTodayISTDateString())
+      setFinalDealValue('')
+      setFinalDealCurrency('INR')
+      setLostReason('')
+      setLostReasonNote('')
+      setDuplicates([])
+      setConfirmDuplicate(false)
+    }
+  }, [open, lead, owners])
+
+  // Live debounced duplicate check
+  useEffect(() => {
+    if (!open) return
+    const trimmedPhone = contactNo.trim()
+    const trimmedEmail = email.trim()
+    if (!trimmedPhone && !trimmedEmail) {
+      setDuplicates([])
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      const res = await checkSalesLeadDuplicatesAction({
+        contactNo: trimmedPhone || null,
+        email: trimmedEmail || null,
+        excludeLeadId: lead?.id || null,
+      })
+      if (res.success) {
+        setDuplicates(res.duplicates)
+      }
+    }, 350)
+
+    return () => clearTimeout(timer)
+  }, [open, contactNo, email, lead?.id])
+
+  const toggleRequirement = (req: SalesRequirement) => {
+    setRequirements((prev) =>
+      prev.includes(req) ? prev.filter((r) => r !== req) : [...prev, req]
+    )
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!contactNo.trim() && !email.trim()) {
+      toast.error('Please enter at least a Contact No or Email address.')
+      return
+    }
+    if (requirements.length === 0) {
+      toast.error('Please select at least one service requirement.')
+      return
+    }
+    if (isOpenSalesStatus(status) && !nextFollowUpDate) {
+      toast.error('Next follow-up date is mandatory for open leads.')
+      return
+    }
+    if (duplicates.length > 0 && !isEdit && !confirmDuplicate) {
+      toast.error('Duplicate lead detected. Confirm "Save Anyway" or open the existing lead.')
+      return
+    }
+
+    const selectedOwner = owners.find((o) => o.id === ownerId)
+
+    setSubmitting(true)
+    try {
+      const payload = {
+        name,
+        business_name: businessName || null,
+        contact_no: contactNo || null,
+        email: email || null,
+        whatsapp_same_as_contact: whatsappSame,
+        whatsapp_no: whatsappSame ? contactNo || null : whatsappNo || null,
+        location,
+        requirements,
+        extra_details: extraDetails || null,
+        linkedin_url: linkedinUrl || null,
+        source,
+        status,
+        owner_id: ownerId || null,
+        owner_name: selectedOwner?.name || null,
+        next_follow_up_date: isOpenSalesStatus(status) ? nextFollowUpDate : null,
+        final_deal_value: status === 'Won' && finalDealValue ? Number(finalDealValue) : null,
+        final_deal_currency: status === 'Won' ? finalDealCurrency : null,
+        lost_reason: status === 'Lost' ? lostReason || null : null,
+        lost_reason_note: status === 'Lost' ? lostReasonNote || null : null,
+        confirm_duplicate: confirmDuplicate,
+      }
+
+      const res = isEdit && lead
+        ? await updateSalesLeadAction(lead.id, payload)
+        : await createSalesLeadAction(payload)
+
+      if (!res.success || !res.data) {
+        if ('duplicates' in res && Array.isArray(res.duplicates) && res.duplicates.length > 0) {
+          setDuplicates(res.duplicates)
+        }
+        toast.error(res.error || 'Failed to save lead')
+        return
+      }
+
+      toast.success(isEdit ? 'Lead updated' : `Lead ${res.data.lead_code} created`)
+      onOpenChange(false)
+      onSuccess?.(res.data)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
+        <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0">
+          <DialogTitle>{isEdit ? `Edit Lead ${lead?.lead_code}` : 'Add New Sales Lead'}</DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+          {duplicates.length > 0 && !isEdit && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-sm">
+              <div className="flex items-start gap-2 text-amber-800 dark:text-amber-200 font-medium">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>Possible Duplicate Lead Detected ({duplicates.length})</span>
+              </div>
+              <div className="space-y-1.5 pl-6">
+                {duplicates.map((dup) => (
+                  <div
+                    key={dup.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs bg-background/60 rounded px-2.5 py-1.5 border border-border/50"
+                  >
+                    <div>
+                      <span className="font-semibold">{dup.lead_code}</span> — {dup.name}
+                      {dup.business_name ? ` (${dup.business_name})` : ''} •{' '}
+                      <span className="text-muted-foreground">Status: {dup.status}</span>
+                    </div>
+                    <Link
+                      href={`/sales/${dup.id}`}
+                      className="inline-flex items-center gap-1 text-primary hover:underline font-medium"
+                      onClick={() => onOpenChange(false)}
+                    >
+                      Open Existing <ExternalLink className="h-3 w-3" />
+                    </Link>
+                  </div>
+                ))}
+                <label className="flex items-center gap-2 pt-1 cursor-pointer text-xs font-medium text-foreground">
+                  <Checkbox
+                    checked={confirmDuplicate}
+                    onCheckedChange={(val) => setConfirmDuplicate(Boolean(val))}
+                  />
+                  <span>Confirm Save Anyway (create separate lead)</span>
+                </label>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="lead-name">Lead Name *</Label>
+              <Input
+                id="lead-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Rohan Sharma"
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lead-business">Business Name</Label>
+              <Input
+                id="lead-business"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                placeholder="e.g. Sharma Foods Pvt Ltd"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="lead-phone">Contact No (Phone / Mobile)</Label>
+              <Input
+                id="lead-phone"
+                value={contactNo}
+                onChange={(e) => setContactNo(e.target.value)}
+                placeholder="+91 98765 43210"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lead-email">Email Address</Label>
+              <Input
+                id="lead-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="rohan@company.com"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="lead-whatsapp">WhatsApp No</Label>
+                <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+                  <Checkbox
+                    checked={whatsappSame}
+                    onCheckedChange={(val) => setWhatsappSame(Boolean(val))}
+                  />
+                  Same as Contact No
+                </label>
+              </div>
+              <Input
+                id="lead-whatsapp"
+                value={whatsappSame ? contactNo : whatsappNo}
+                onChange={(e) => setWhatsappNo(e.target.value)}
+                disabled={whatsappSame}
+                placeholder="+91 98765 43210"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="lead-location">Location (City & Country) *</Label>
+              <Input
+                id="lead-location"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. Mumbai, India"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Service Requirements *</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {SALES_REQUIREMENTS.map((req) => {
+                const active = requirements.includes(req)
+                return (
+                  <button
+                    key={req}
+                    type="button"
+                    onClick={() => toggleRequirement(req)}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background/60 text-muted-foreground border-border hover:text-foreground'
+                    }`}
+                  >
+                    {req}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label>Lead Source *</Label>
+              <Select
+                value={source}
+                onValueChange={(val) => {
+                  if (val) setSource(val as SalesSource)
+                }}
+              >
+                <SelectTrigger className="w-full h-9">
+                  <SelectValue placeholder="Select source" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SALES_SOURCES.map((src) => (
+                    <SelectItem key={src} value={src}>
+                      {src}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Status *</Label>
+              <Select
+                value={status}
+                onValueChange={(val) => {
+                  if (val) setStatus(val as SalesStatus)
+                }}
+              >
+                <SelectTrigger className="w-full h-9">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SALES_STATUSES.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {st}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Owner</Label>
+              <Select
+                value={ownerId || '__default__'}
+                onValueChange={(val) => setOwnerId(val === '__default__' || !val ? '' : val)}
+              >
+                <SelectTrigger className="w-full h-9">
+                  <SelectValue>
+                    {ownerId
+                      ? owners.find((o) => o.id === ownerId)?.name || 'Current Admin'
+                      : 'Current Admin'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {owners.length === 0 && (
+                    <SelectItem value="__default__">Current Admin</SelectItem>
+                  )}
+                  {owners.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {isOpenSalesStatus(status) && (
+              <div className="space-y-1.5">
+                <Label>Next Follow-Up Date *</Label>
+                <DatePicker
+                  value={nextFollowUpDate}
+                  onChange={(d) => setNextFollowUpDate(d)}
+                  displayFormat="DD MMM YYYY"
+                  placeholder="Pick follow-up date"
+                />
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="lead-linkedin">LinkedIn Profile URL</Label>
+              <Input
+                id="lead-linkedin"
+                value={linkedinUrl}
+                onChange={(e) => setLinkedinUrl(e.target.value)}
+                placeholder="https://linkedin.com/in/..."
+              />
+            </div>
+          </div>
+
+          {status === 'Won' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="lead-deal-value">Final Deal Value</Label>
+                <Input
+                  id="lead-deal-value"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={finalDealValue}
+                  onChange={(e) => setFinalDealValue(e.target.value)}
+                  placeholder="e.g. 150000"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Currency</Label>
+                <Select
+                  value={finalDealCurrency}
+                  onValueChange={(val) => {
+                    if (val) setFinalDealCurrency(val as SalesCurrency)
+                  }}
+                >
+                  <SelectTrigger className="w-full h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SALES_CURRENCIES.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
+          {status === 'Lost' && (
+            <div className="space-y-3 rounded-lg border border-rose-500/30 bg-rose-500/5 p-3">
+              <div className="space-y-1.5">
+                <Label>Lost Reason *</Label>
+                <Select
+                  value={lostReason || '__none__'}
+                  onValueChange={(val) =>
+                    setLostReason(val === '__none__' || !val ? '' : (val as SalesLostReason))
+                  }
+                >
+                  <SelectTrigger className="w-full h-9">
+                    <SelectValue>{lostReason || 'Select reason...'}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SALES_LOST_REASONS.map((lr) => (
+                      <SelectItem key={lr} value={lr}>
+                        {lr}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lead-lost-note">
+                  Lost Reason Note {lostReason === 'Other' ? '*' : '(optional)'}
+                </Label>
+                <Textarea
+                  id="lead-lost-note"
+                  value={lostReasonNote}
+                  onChange={(e) => setLostReasonNote(e.target.value)}
+                  placeholder="Context on why this deal was lost..."
+                  rows={2}
+                  required={lostReason === 'Other'}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="lead-details">Extra Details / Brief</Label>
+            <Textarea
+              id="lead-details"
+              value={extraDetails}
+              onChange={(e) => setExtraDetails(e.target.value)}
+              placeholder="Project scope, budget range, timeline, or notes..."
+              rows={3}
+            />
+          </div>
+          </div>
+
+          <DialogFooter className="static mx-0 mb-0 mt-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/30 flex-row justify-center sm:justify-center gap-3 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {isEdit ? 'Save Changes' : 'Create Lead'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

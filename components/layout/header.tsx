@@ -115,17 +115,23 @@ export function Header({ user }: HeaderProps) {
 
         <RemindersNavbarTrigger user={user} />
 
-        <QuickTasksNavbarTrigger user={user} />
+        <span className="hidden md:inline-flex">
+          <QuickTasksNavbarTrigger user={user} />
+        </span>
 
-        <NotesNavbarTrigger />
+        <span className="hidden md:inline-flex">
+          <NotesNavbarTrigger />
+        </span>
 
         <ThemeToggle />
 
         <NotificationBell />
 
-        {/* User-side only ID Badge trigger (hidden on Admin side) */}
+        {/* User-side only ID Badge trigger (hidden on Admin side & mobile) */}
         {user.role !== 'Admin' && user.role !== 'HR' && (
-          <NavbarIdBadgeTrigger user={user} />
+          <span className="hidden md:inline-flex">
+            <NavbarIdBadgeTrigger user={user} />
+          </span>
         )}
         
         <div className="flex items-center gap-1 sm:gap-3 pl-1 sm:pl-2 border-l border-border shrink-0">

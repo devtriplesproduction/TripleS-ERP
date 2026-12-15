@@ -156,14 +156,14 @@ export function RaiseTicketModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
-            {/* Large Clean Ticket Title Input */}
+            {/* Ticket Title Input */}
             <Input
               id="ticket-title"
               placeholder="Ticket Title*"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={160}
-              className="h-12 text-lg font-semibold bg-input-bg border-input focus-visible:ring-ring placeholder:text-muted-foreground/70"
+              className="h-10 text-sm font-medium bg-input-bg border-input focus-visible:ring-ring placeholder:text-muted-foreground/70"
               required
             />
 

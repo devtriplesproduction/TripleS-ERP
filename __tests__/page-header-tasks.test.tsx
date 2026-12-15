@@ -26,7 +26,7 @@ import {
 } from 'lucide-react'
 
 describe('PageHeader Component and Design System', () => {
-  it('renders title, subtitle, and standardized 56px rounded-square container with 20px icon', () => {
+  it('renders title and standardized 36px rounded-xl container with 16px icon', () => {
     const html = renderToStaticMarkup(
       <PageHeader
         title="Dashboard"
@@ -34,20 +34,20 @@ describe('PageHeader Component and Design System', () => {
       />
     )
 
-    // Check title and subtitle
+    // Check title and wrapper
     expect(html).toContain('Dashboard')
-    expect(html).toContain('Real-time operations overview')
+    expect(html).toContain('flex items-center gap-3 min-w-0 flex-1')
 
-    // Standardized glassmorphic container styling (56px container w-14 h-14, rounded-2xl, glass-card)
-    expect(html).toContain('w-14 h-14 rounded-2xl glass-card flex items-center justify-center shrink-0')
+    // Standardized glassmorphic container styling (36px container w-9 h-9, rounded-xl, glass-card)
+    expect(html).toContain('w-9 h-9 rounded-xl glass-card flex items-center justify-center shrink-0')
 
-    // Standardized icon styling (20px icon w-5 h-5, stroke-[1.75], text-foreground)
-    expect(html).toContain('w-5 h-5')
+    // Standardized icon styling (16px icon w-4 h-4, stroke-[1.75], text-foreground)
+    expect(html).toContain('w-4 h-4')
     expect(html).toContain('stroke-[1.75]')
     expect(html).toContain('text-foreground')
 
     // Typography hierarchy (font-bold, tracking-tight, leading-tight)
-    expect(html).toContain('text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-tight truncate')
+    expect(html).toContain('text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight line-clamp-2 sm:truncate font-sans')
   })
 
   it('renders actions and custom icon when explicitly provided', () => {

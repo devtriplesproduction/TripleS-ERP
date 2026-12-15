@@ -7,6 +7,17 @@ import {
 import { signOAuthState } from '@/lib/utils/token-crypto'
 
 const OAUTH_STATE_COOKIE = 'erp_google_oauth_state'
+const OAUTH_NEXT_COOKIE = 'erp_google_oauth_next'
+
+function sanitizeNextPath(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
+    return '/settings'
+  }
+  if (raw.startsWith('/sales') || raw.startsWith('/meetings') || raw.startsWith('/settings')) {
+    return raw
+  }
+  return '/settings'
+}
 
 function getPublicOrigin(request: Request): string {
   const configured = process.env.GOOGLE_OAUTH_REDIRECT_URI?.trim()
@@ -34,13 +45,17 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/login', origin))
   }
 
+  const { searchParams } = new URL(request.url)
+  const includeGmail = searchParams.get('gmail') === '1' || searchParams.get('scope') === 'sales'
+  const nextPath = sanitizeNextPath(searchParams.get('next'))
+
   if (!isGoogleOAuthConfigured()) {
-    return NextResponse.redirect(new URL('/meetings?google=not_configured', origin))
+    return NextResponse.redirect(new URL(`${nextPath}?google=not_configured`, origin))
   }
 
   try {
     const { state, nonce } = signOAuthState(user.id)
-    const consentUrl = buildGoogleConsentUrl(state)
+    const consentUrl = buildGoogleConsentUrl(state, includeGmail)
 
     const response = NextResponse.redirect(consentUrl)
     response.cookies.set(OAUTH_STATE_COOKIE, nonce, {
@@ -50,9 +65,16 @@ export async function GET(request: Request) {
       path: '/api/integrations/google',
       maxAge: 60 * 15, // 15 minutes
     })
+    response.cookies.set(OAUTH_NEXT_COOKIE, nextPath, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/api/integrations/google',
+      maxAge: 60 * 15,
+    })
     return response
   } catch (err) {
     console.error('[Google OAuth Connect] Error:', err instanceof Error ? err.message : err)
-    return NextResponse.redirect(new URL('/meetings?google=error', origin))
+    return NextResponse.redirect(new URL(`${nextPath}?google=error`, origin))
   }
 }

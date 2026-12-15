@@ -258,7 +258,7 @@ export function MeetingsNavbarWidget() {
         <PopoverContent
           align="end"
           sideOffset={8}
-          className="w-[calc(100vw-1.5rem)] sm:w-[400px] max-w-[400px] p-0 shadow-2xl glass-popover rounded-2xl overflow-hidden border-border/70"
+          className="w-[calc(100vw-1rem)] sm:w-[400px] max-w-[400px] max-h-[75dvh] sm:max-h-none overflow-y-auto p-0 shadow-2xl glass-popover rounded-2xl overflow-x-hidden border-border/70"
         >
           {/* Popover Header */}
           <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
