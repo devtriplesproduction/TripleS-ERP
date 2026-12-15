@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Metadata } from 'next'
 import { requireRole } from '@/lib/auth'
 import { PageHeader } from '@/components/PageHeader'
@@ -26,16 +27,16 @@ export default async function SettingsPage() {
   ])
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-20 sm:pb-14">
+    <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-14 min-w-0">
       <PageHeader
         title="Settings & Profile"
         subtitle="Profile and security"
         icon={Settings}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start min-w-0">
         {/* User Profile Overview & Appearance */}
-        <div className="md:col-span-2 space-y-6">
+        <div className="md:col-span-2 space-y-6 min-w-0 order-2 md:order-1">
         <Card size="sm" className="shadow-sm border border-border/60">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
@@ -106,13 +107,27 @@ export default async function SettingsPage() {
 
         <AccentColorCard initialAccent={accentColor ?? undefined} />
 
-        <GoogleCalendarSettingsCard initialStatus={googleStatus} />
+        <Suspense
+          fallback={
+            <Card size="sm" className="shadow-sm border border-border/60 animate-pulse">
+              <CardHeader className="pb-2">
+                <div className="h-5 w-44 rounded bg-muted/60" />
+                <div className="h-3.5 w-64 rounded bg-muted/40 mt-1.5" />
+              </CardHeader>
+              <CardContent>
+                <div className="h-10 w-full rounded-lg bg-muted/40" />
+              </CardContent>
+            </Card>
+          }
+        >
+          <GoogleCalendarSettingsCard initialStatus={googleStatus} />
+        </Suspense>
         </div>
 
         {/* Preferences & Security Sidebar */}
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4 min-w-0 order-1 md:order-2">
           {/* Time Tracker Software Download */}
-          <Card size="sm" className="shadow-sm border border-border/60">
+          <Card size="sm" className="shadow-sm border border-border/60 order-2 md:order-1">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg flex items-center gap-2">
                 <Clock className="h-4 w-4 text-primary" />
@@ -128,7 +143,7 @@ export default async function SettingsPage() {
           </Card>
 
           {/* Mobile App Download / Install (Android & iOS) */}
-          <Card size="sm" className="shadow-sm border border-border/60">
+          <Card size="sm" className="shadow-sm border border-border/60 order-1 md:order-2">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg flex items-center gap-2">
                 <Smartphone className="h-4 w-4 text-primary" />
@@ -143,7 +158,7 @@ export default async function SettingsPage() {
             </CardContent>
           </Card>
 
-          <Card size="sm" className="shadow-sm border border-border/60">
+          <Card size="sm" className="shadow-sm border border-border/60 order-3">
             <CardHeader className="pb-2">
               <CardTitle className="text-lg flex items-center gap-2">
                 <Key className="h-4 w-4 text-primary" />

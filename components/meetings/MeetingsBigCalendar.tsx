@@ -378,7 +378,9 @@ export function MeetingsBigCalendar({
                     <div className="space-y-1 min-w-0">
                       {visible.map((m) => {
                         const isOnline = m.meeting_mode === 'ONLINE'
-                        const isLive = getEffectiveMeetingStatus(m) === 'LIVE'
+                        const effective = getEffectiveMeetingStatus(m)
+                        const isLive = effective === 'LIVE'
+                        const isCompleted = effective === 'COMPLETED'
                         return (
                           <button
                             key={m.id}
@@ -386,9 +388,11 @@ export function MeetingsBigCalendar({
                             onClick={() => onSelectMeeting(m)}
                             className={cn(
                               'w-full text-left px-1.5 py-1 rounded-md text-[11px] leading-tight border truncate flex items-center gap-1 transition-all hover:brightness-110 cursor-pointer',
-                              isOnline
-                                ? 'bg-accent/80 border-border/80 text-foreground'
-                                : 'bg-amber-500/12 border-amber-500/30 text-amber-300',
+                              isCompleted
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                : isOnline
+                                  ? 'bg-accent/80 border-border/80 text-foreground'
+                                  : 'bg-amber-500/12 border-amber-500/30 text-amber-300',
                               isLive && 'ring-1 ring-foreground/40'
                             )}
                             title={`${m.title} (${formatISTRange(m.start_time, m.end_time)})`}
@@ -516,7 +520,9 @@ export function MeetingsBigCalendar({
 
                     {positioned.map(({ meeting, top, height, col, totalCols }) => {
                       const isOnline = meeting.meeting_mode === 'ONLINE'
-                      const isLive = getEffectiveMeetingStatus(meeting) === 'LIVE'
+                      const effective = getEffectiveMeetingStatus(meeting)
+                      const isLive = effective === 'LIVE'
+                      const isCompleted = effective === 'COMPLETED'
                       const widthPct = 100 / totalCols
                       const leftPct = col * widthPct
 
@@ -533,9 +539,11 @@ export function MeetingsBigCalendar({
                           }}
                           className={cn(
                             'absolute z-10 rounded-md px-1.5 py-1 border text-left overflow-hidden flex flex-col gap-0.5 transition-all hover:z-30 hover:brightness-110 cursor-pointer',
-                            isOnline
-                              ? 'bg-accent/80 border-border/80 text-foreground'
-                              : 'bg-amber-500/15 border-amber-500/40 text-amber-200',
+                            isCompleted
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : isOnline
+                                ? 'bg-accent/80 border-border/80 text-foreground'
+                                : 'bg-amber-500/15 border-amber-500/40 text-amber-200',
                             isLive && 'ring-1 ring-foreground/45'
                           )}
                           title={`${meeting.title} • ${formatISTRange(meeting.start_time, meeting.end_time)}`}
@@ -607,7 +615,9 @@ export function MeetingsBigCalendar({
             {layoutDayEvents(meetingsByDay.get(anchorKey) || [], DAY_HOUR_HEIGHT).map(
               ({ meeting, top, height, col, totalCols }) => {
                 const isOnline = meeting.meeting_mode === 'ONLINE'
-                const isLive = getEffectiveMeetingStatus(meeting) === 'LIVE'
+                const effective = getEffectiveMeetingStatus(meeting)
+                const isLive = effective === 'LIVE'
+                const isCompleted = effective === 'COMPLETED'
                 const countdown = getMeetingCountdownLabel(meeting)
                 const widthPct = 100 / totalCols
                 const leftPct = col * widthPct
@@ -624,9 +634,11 @@ export function MeetingsBigCalendar({
                     }}
                     className={cn(
                       'absolute z-10 rounded-xl px-3 py-2 border overflow-hidden flex flex-col justify-between gap-1 cursor-pointer transition-all hover:z-30 hover:brightness-110',
-                      isOnline
-                        ? 'bg-accent/80 border-border/80 text-foreground'
-                        : 'bg-amber-500/12 border-amber-500/35 text-amber-200',
+                      isCompleted
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : isOnline
+                          ? 'bg-accent/80 border-border/80 text-foreground'
+                          : 'bg-amber-500/12 border-amber-500/35 text-amber-200',
                       isLive && 'ring-1 ring-foreground/45'
                     )}
                   >

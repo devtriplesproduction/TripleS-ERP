@@ -93,6 +93,7 @@ export function getConfiguredAndroidApkUrl(
   const trimmed = rawUrl?.trim()
   if (
     trimmed &&
+    !/TripleS\.ERP\.apk/i.test(trimmed) &&
     (trimmed.startsWith('https://') ||
       trimmed.startsWith('http://') ||
       trimmed.startsWith('/'))

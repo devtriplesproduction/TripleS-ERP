@@ -175,10 +175,15 @@ describe('PWA Install Prompt helpers', () => {
       expect(detectMobileOS(desktopUa, 0)).toBeNull()
     })
 
-    it('falls back to local TripleS_ERP.apk and rejects unsafe URL schemes', () => {
+    it('falls back to local TripleS_ERP.apk and rejects broken TripleS.ERP.apk or unsafe URL schemes', () => {
       expect(getConfiguredAndroidApkUrl(undefined)).toBe(DEFAULT_ANDROID_APK_URL)
       expect(getConfiguredAndroidApkUrl('')).toBe(DEFAULT_ANDROID_APK_URL)
       expect(getConfiguredAndroidApkUrl('javascript:alert(1)')).toBe(DEFAULT_ANDROID_APK_URL)
+      expect(
+        getConfiguredAndroidApkUrl(
+          'https://github.com/devtriplesproduction/TripleS-ERP/releases/latest/download/TripleS.ERP.apk'
+        )
+      ).toBe(DEFAULT_ANDROID_APK_URL)
       expect(
         getConfiguredAndroidApkUrl('https://github.com/org/repo/releases/latest/download/app.apk')
       ).toBe('https://github.com/org/repo/releases/latest/download/app.apk')
@@ -193,7 +198,9 @@ describe('PWA Install Prompt helpers', () => {
       expect(html).toContain('Download for Android (.apk)')
       expect(html).toContain('href="/downloads/TripleS_ERP.apk"')
       expect(html).toContain('download="TripleS_ERP.apk"')
-      expect(html).toContain('Download for iOS (iPhone / iPad)')
+      expect(html).toContain('Install Instructions / Troubleshooting')
+      expect(html).toContain('Copy Direct APK Link')
+      expect(html).toContain('Install for iOS (iPhone / iPad)')
       expect(html).toContain('iPhone &amp; iPad')
     })
 
