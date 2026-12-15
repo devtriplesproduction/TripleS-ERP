@@ -124,6 +124,7 @@ export function MeetingModal({
   const [startTime, setStartTime] = useState('10:00')
   const [autoCreateMeet, setAutoCreateMeet] = useState(true)
   const [meetLink, setMeetLink] = useState('')
+  const [participantType, setParticipantType] = useState<'TEAM' | 'CLIENT'>('CLIENT')
   const [selectedParticipantIds, setSelectedParticipantIds] = useState<string[]>([])
   const [externalEmailInput, setExternalEmailInput] = useState('')
   const [externalEmails, setExternalEmails] = useState<string[]>([])
@@ -142,8 +143,11 @@ export function MeetingModal({
       setStartTime(startParts.time)
       setAutoCreateMeet(canAutoMeet && !meeting.meet_link && meeting.meeting_mode === 'ONLINE')
       setMeetLink(meeting.meet_link || '')
-      setSelectedParticipantIds(meeting.participant_ids || [])
-      setExternalEmails(meeting.external_attendee_emails || [])
+      const ids = meeting.participant_ids || []
+      const exts = meeting.external_attendee_emails || []
+      setParticipantType(ids.length > 0 ? 'TEAM' : 'CLIENT')
+      setSelectedParticipantIds(ids)
+      setExternalEmails(exts)
       setAgendaNotes(meeting.agenda_notes || '')
     } else {
       const defaults = getDefaultTimeRange()
@@ -154,6 +158,7 @@ export function MeetingModal({
       setStartTime(defaults.start)
       setAutoCreateMeet(canAutoMeet)
       setMeetLink('')
+      setParticipantType('CLIENT')
       setSelectedParticipantIds([])
       setExternalEmails([])
       setAgendaNotes('')
@@ -226,8 +231,8 @@ export function MeetingModal({
         auto_create_meet: mode === 'ONLINE' && canAutoMeet ? autoCreateMeet : false,
         meet_link: mode === 'ONLINE' && !(canAutoMeet && autoCreateMeet) ? meetLink.trim() || null : null,
         location: null,
-        participant_ids: selectedParticipantIds,
-        external_attendee_emails: externalEmails,
+        participant_ids: participantType === 'TEAM' ? selectedParticipantIds : [],
+        external_attendee_emails: mode === 'ONLINE' ? externalEmails : [],
         agenda_notes: agendaNotes.trim() || null,
       }
 
@@ -392,133 +397,167 @@ export function MeetingModal({
               </div>
             )}
 
-            {/* Participants Multi-Select */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
+            {/* Participants Type Radio + List */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span>ERP Team Participants ({selectedParticipantIds.length})</span>
+                  <span>
+                    Participants
+                    {participantType === 'TEAM' ? ` (${selectedParticipantIds.length})` : ''}
+                  </span>
                 </Label>
-                {selectedParticipantIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedParticipantIds([])}
-                    className="text-xs text-muted-foreground hover:text-foreground cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
 
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={participantSearch}
-                  onChange={(e) => setParticipantSearch(e.target.value)}
-                  placeholder="Search team members by name, email, or department..."
-                  className="pl-8 h-8 text-xs"
-                />
-              </div>
-
-              <div className="max-h-36 overflow-y-auto rounded-lg border border-border/60 bg-background/40 divide-y divide-border/40">
-                {filteredParticipants.length === 0 ? (
-                  <p className="text-xs text-muted-foreground p-3 text-center">No matching employees</p>
-                ) : (
-                  filteredParticipants.slice(0, 40).map((p) => {
-                    const checked = selectedParticipantIds.includes(p.id)
-                    const initials = p.name
-                      .split(' ')
-                      .map((s) => s[0])
-                      .join('')
-                      .slice(0, 2)
-                      .toUpperCase()
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => toggleParticipant(p.id)}
-                        className={cn(
-                          'w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer',
-                          checked ? 'bg-primary/10 text-foreground' : 'hover:bg-accent/50'
-                        )}
-                      >
-                        <Avatar className="h-6 w-6 border border-border shrink-0">
-                          {p.avatar_url && <AvatarImage src={p.avatar_url} alt={p.name} />}
-                          <AvatarFallback className="text-[10px]">{initials}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium truncate">{p.name}</p>
-                          <p className="text-[10px] text-muted-foreground truncate">
-                            {p.email}
-                            {p.department ? ` • ${p.department}` : ''}
-                          </p>
-                        </div>
-                        <span
-                          className={cn(
-                            'h-4 w-4 rounded border flex items-center justify-center text-[10px] shrink-0',
-                            checked
-                              ? 'bg-primary border-primary text-primary-foreground'
-                              : 'border-border'
-                          )}
-                        >
-                          {checked ? '✓' : ''}
-                        </span>
-                      </button>
-                    )
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* External Attendees */}
-            <div className="space-y-1.5">
-              <Label htmlFor="external-email">External Attendee Emails (optional)</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="external-email"
-                  value={externalEmailInput}
-                  onChange={(e) => setExternalEmailInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      addExternalEmail()
-                    }
-                  }}
-                  placeholder="client@example.com"
-                  className="h-10 text-sm"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-10 w-10 shrink-0"
-                  onClick={addExternalEmail}
-                  aria-label="Add external email"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-              {externalEmails.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {externalEmails.map((email) => (
-                    <span
-                      key={email}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-muted/60 border border-border/60"
-                    >
-                      <span>{email}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeExternalEmail(email)}
-                        className="text-muted-foreground hover:text-foreground cursor-pointer"
-                        aria-label={`Remove ${email}`}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))}
+                <div className="flex items-center gap-4">
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
+                    <input
+                      type="radio"
+                      name="participant-type"
+                      checked={participantType === 'TEAM'}
+                      onChange={() => setParticipantType('TEAM')}
+                      className="accent-foreground h-3.5 w-3.5 cursor-pointer"
+                    />
+                    <span>Team Members</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
+                    <input
+                      type="radio"
+                      name="participant-type"
+                      checked={participantType === 'CLIENT'}
+                      onChange={() => setParticipantType('CLIENT')}
+                      className="accent-foreground h-3.5 w-3.5 cursor-pointer"
+                    />
+                    <span>Client</span>
+                  </label>
                 </div>
+              </div>
+
+              {participantType === 'TEAM' && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        value={participantSearch}
+                        onChange={(e) => setParticipantSearch(e.target.value)}
+                        placeholder="Search team members by name, email, or department..."
+                        className="pl-8 h-8 text-xs"
+                      />
+                    </div>
+                    {selectedParticipantIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedParticipantIds([])}
+                        className="text-xs text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-36 overflow-y-auto rounded-lg border border-border/60 bg-background/40 divide-y divide-border/40">
+                    {filteredParticipants.length === 0 ? (
+                      <p className="text-xs text-muted-foreground p-3 text-center">No matching employees</p>
+                    ) : (
+                      filteredParticipants.slice(0, 40).map((p) => {
+                        const checked = selectedParticipantIds.includes(p.id)
+                        const initials = p.name
+                          .split(' ')
+                          .map((s) => s[0])
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase()
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => toggleParticipant(p.id)}
+                            className={cn(
+                              'w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer',
+                              checked ? 'bg-primary/10 text-foreground' : 'hover:bg-accent/50'
+                            )}
+                          >
+                            <Avatar className="h-6 w-6 border border-border shrink-0">
+                              {p.avatar_url && <AvatarImage src={p.avatar_url} alt={p.name} />}
+                              <AvatarFallback className="text-[10px]">{initials}</AvatarFallback>
+                            </Avatar>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-medium truncate">{p.name}</p>
+                              <p className="text-[10px] text-muted-foreground truncate">
+                                {p.email}
+                                {p.department ? ` • ${p.department}` : ''}
+                              </p>
+                            </div>
+                            <span
+                              className={cn(
+                                'h-4 w-4 rounded border flex items-center justify-center text-[10px] shrink-0',
+                                checked
+                                  ? 'bg-primary border-primary text-primary-foreground'
+                                  : 'border-border'
+                              )}
+                            >
+                              {checked ? '✓' : ''}
+                            </span>
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+                </>
               )}
             </div>
+
+            {/* External Attendees (Online meetings only) */}
+            {mode === 'ONLINE' && (
+              <div className="space-y-1.5">
+                <Label htmlFor="external-email">External Attendee Emails (optional)</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="external-email"
+                    value={externalEmailInput}
+                    onChange={(e) => setExternalEmailInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        addExternalEmail()
+                      }
+                    }}
+                    placeholder="client@example.com"
+                    className="h-10 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-10 w-10 shrink-0"
+                    onClick={addExternalEmail}
+                    aria-label="Add external email"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+                {externalEmails.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {externalEmails.map((email) => (
+                      <span
+                        key={email}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-muted/60 border border-border/60"
+                      >
+                        <span>{email}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeExternalEmail(email)}
+                          className="text-muted-foreground hover:text-foreground cursor-pointer"
+                          aria-label={`Remove ${email}`}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Description & Agenda */}
             <div className="space-y-1.5">
