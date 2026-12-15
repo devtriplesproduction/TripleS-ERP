@@ -12,6 +12,7 @@ import type {
 } from '@/types/notes'
 import fs from 'fs'
 import path from 'path'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 
 function safeRevalidatePath(pathUrl: string) {
   try {
@@ -47,12 +48,7 @@ function ensureStoreDir(): void {
 function readFallbackNotes(): PersonalNote[] {
   try {
     ensureStoreDir()
-    const storePath = getFallbackStorePath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return []
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    return JSON.parse(raw) as PersonalNote[]
+    return readJsonStoreSync<PersonalNote[]>(getFallbackStorePath(), [])
   } catch (err) {
     console.error('[PersonalNotes] Failed to read fallback store:', err)
     return []
@@ -62,8 +58,7 @@ function readFallbackNotes(): PersonalNote[] {
 function writeFallbackNotes(notes: PersonalNote[]): void {
   try {
     ensureStoreDir()
-    const storePath = getFallbackStorePath()
-    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(notes, null, 2), 'utf-8')
+    writeJsonStoreSync(getFallbackStorePath(), notes)
   } catch (err) {
     console.error('[PersonalNotes] Failed to write fallback store:', err)
   }

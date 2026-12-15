@@ -429,7 +429,7 @@ export async function getValidGoogleAccessToken(userId: string): Promise<string 
   const admin = await createAdminClient()
   const { data: row, error } = await admin
     .from('user_google_integrations')
-    .select('*')
+    .select('id, user_id, google_email, encrypted_access_token, encrypted_refresh_token, token_expires_at, scope, sync_enabled, last_synced_at')
     .eq('user_id', userId)
     .maybeSingle<StoredGoogleIntegrationRow>()
 

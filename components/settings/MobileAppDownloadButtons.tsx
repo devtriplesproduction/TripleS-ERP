@@ -135,144 +135,146 @@ export function MobileAppDownloadButtons() {
 
   return (
     <>
-      <div className="space-y-2.5 min-w-0">
-        {/* Android Direct APK Download (always downloadable even in standalone mode) */}
-        <a
-          href={apkUrl}
-          download="TripleS_ERP.apk"
-          onClick={handleAndroidDownloadClick}
-          className={getCardClassName(isAndroidOS, detectedOS !== null && !isAndroidOS)}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                isAndroidOS
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
-              }`}
-            >
-              <Smartphone className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                  Download for Android (.apk)
-                </p>
-                {isAndroidOS && (
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-medium">
-                    Your OS
-                  </Badge>
-                )}
-                {isStandalone && (isAndroidOS || detectedOS === null) && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-4 font-medium text-emerald-700 dark:text-emerald-400 border-emerald-500/40"
-                  >
-                    Installed
-                  </Badge>
-                )}
+      <div className="flex flex-col justify-between gap-3 h-full min-w-0">
+        <div className="space-y-2.5 min-w-0">
+          {/* Android Direct APK Download (always downloadable even in standalone mode) */}
+          <a
+            href={apkUrl}
+            download="TripleS_ERP.apk"
+            onClick={handleAndroidDownloadClick}
+            className={getCardClassName(isAndroidOS, detectedOS !== null && !isAndroidOS)}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                  isAndroidOS
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
+                }`}
+              >
+                <Smartphone className="h-4 w-4" />
               </div>
-              <p className="text-xs text-muted-foreground truncate">
-                Android Installer (.apk) • 1.2 MB
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                    Download for Android (.apk)
+                  </p>
+                  {isAndroidOS && (
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-medium">
+                      Your OS
+                    </Badge>
+                  )}
+                  {isStandalone && (isAndroidOS || detectedOS === null) && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] px-1.5 py-0 h-4 font-medium text-emerald-700 dark:text-emerald-400 border-emerald-500/40"
+                    >
+                      Installed
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Android Installer (.apk) • 1.2 MB
+                </p>
+              </div>
             </div>
-          </div>
-          {isStandalone && (isAndroidOS || detectedOS === null) ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0 ml-2" />
-          ) : (
-            <Download className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0 ml-2" />
-          )}
-        </a>
-
-        {/* Compact Android Troubleshooting & Copy Link Row */}
-        <div className="flex flex-wrap items-center gap-1.5 px-0.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setGuideOpen('android')}
-            className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            <HelpCircle className="h-3.5 w-3.5 mr-1 shrink-0" />
-            Install Instructions / Troubleshooting
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleCopyApkUrl}
-            className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            {copiedUrl === 'apk' ? (
-              <Check className="h-3.5 w-3.5 mr-1 text-emerald-700 dark:text-emerald-400 shrink-0" />
+            {isStandalone && (isAndroidOS || detectedOS === null) ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0 ml-2" />
             ) : (
-              <Copy className="h-3.5 w-3.5 mr-1 shrink-0" />
+              <Download className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0 ml-2" />
             )}
-            {copiedUrl === 'apk' ? 'APK Link Copied' : 'Copy Direct APK Link'}
-          </Button>
-          {hasDeferredPrompt && !isStandalone && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleInstallPwaClick}
-              className="h-7 px-2 text-[11px]"
-            >
-              Install Web App Instead (No APK)
-            </Button>
-          )}
+          </a>
+
+          {/* iOS Safari Add to Home Screen */}
+          <button
+            type="button"
+            onClick={() => setGuideOpen('ios')}
+            className={getCardClassName(isIosOS, detectedOS !== null && !isIosOS)}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                  isIosOS
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
+                }`}
+              >
+                <Apple className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                    Install for iOS (iPhone / iPad)
+                  </p>
+                  {isIosOS && (
+                    <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-medium">
+                      Your OS
+                    </Badge>
+                  )}
+                  {isStandalone && isIosOS && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] px-1.5 py-0 h-4 font-medium text-emerald-700 dark:text-emerald-400 border-emerald-500/40"
+                    >
+                      Installed
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Safari Web App • Add to Home Screen
+                </p>
+              </div>
+            </div>
+            {isStandalone && isIosOS ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0 ml-2" />
+            ) : (
+              <Share className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0 ml-2" />
+            )}
+          </button>
         </div>
 
-        {/* iOS Safari Add to Home Screen */}
-        <button
-          type="button"
-          onClick={() => setGuideOpen('ios')}
-          className={getCardClassName(isIosOS, detectedOS !== null && !isIosOS)}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                isIosOS
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground'
-              }`}
+        {/* Compact Utility Footer Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/50">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleCopyApkUrl}
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
             >
-              <Apple className="h-4 w-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                  Install for iOS (iPhone / iPad)
-                </p>
-                {isIosOS && (
-                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4 font-medium">
-                    Your OS
-                  </Badge>
-                )}
-                {isStandalone && isIosOS && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-4 font-medium text-emerald-700 dark:text-emerald-400 border-emerald-500/40"
-                  >
-                    Installed
-                  </Badge>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground truncate">
-                iPhone &amp; iPad • Safari Web App (Add to Home Screen)
-              </p>
-            </div>
-          </div>
-          {isStandalone && isIosOS ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0 ml-2" />
-          ) : (
-            <Share className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0 ml-2" />
-          )}
-        </button>
+              {copiedUrl === 'apk' ? (
+                <Check className="h-3.5 w-3.5 mr-1 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 mr-1 shrink-0" />
+              )}
+              {copiedUrl === 'apk' ? 'APK Link Copied' : 'Copy APK Link'}
+            </Button>
 
-        <p className="text-[11px] text-muted-foreground/80 px-0.5 pt-0.5 leading-relaxed">
-          Android: Open the downloaded <span className="font-medium text-foreground/80">.apk</span> file to install. iOS: Apple blocks .apk files — open in Safari → Share → Add to Home Screen.
-        </p>
+            {hasDeferredPrompt && !isStandalone && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleInstallPwaClick}
+                className="h-7 px-2 text-xs"
+              >
+                Install Web App (Chrome)
+              </Button>
+            )}
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setGuideOpen(isIosOS ? 'ios' : 'android')}
+            className="h-7 px-2.5 text-xs"
+          >
+            <HelpCircle className="h-3.5 w-3.5 mr-1 shrink-0" />
+            Install Guide
+          </Button>
+        </div>
       </div>
 
       <Dialog open={guideOpen !== null} onOpenChange={(open) => !open && setGuideOpen(null)}>

@@ -41,6 +41,15 @@ const WORK_LOCKED_STATUSES = new Set([
   'CLOSED',
 ])
 
+const ERP_TICKET_COLUMNS =
+  'id, ticket_code, type, title, description, module_area, priority, severity, status, approval_status, submitted_by, submitter_name, submitter_department, submitter_role, approved_by, approved_at, approval_note, assigned_to, assigned_at, steps_to_reproduce, expected_behavior, actual_behavior, attachment_urls, resolution_note, resolved_by, resolved_at, created_at, updated_at'
+
+const ERP_TICKET_COMMENT_COLUMNS =
+  'id, ticket_id, author_id, author_name, author_role, message, created_at'
+
+const ERP_TICKET_ACTIVITY_COLUMNS =
+  'id, ticket_id, actor_id, actor_name, actor_role, action_type, summary, metadata, created_at'
+
 function safeRevalidate() {
   try {
     revalidatePath('/support-tickets')
@@ -420,7 +429,7 @@ export async function submitErpTicketAction(
         actual_behavior: isFeature ? null : (data.actual_behavior || null),
         attachment_urls: data.attachment_urls || [],
       })
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .single()
 
     if (error || !inserted) {
@@ -487,7 +496,7 @@ export async function getErpTicketsAction(
 
     let query = admin
       .from('erp_tickets')
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .order('created_at', { ascending: false })
 
     // Strict backend visibility scoping:
@@ -582,7 +591,7 @@ export async function getErpTicketDetailAction(
     const admin = await createAdminClient()
     const { data: ticketRow, error } = await admin
       .from('erp_tickets')
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .eq('id', ticketId)
       .maybeSingle()
 
@@ -605,12 +614,12 @@ export async function getErpTicketDetailAction(
       enrichTickets(admin, [ticketRow]),
       admin
         .from('erp_ticket_comments')
-        .select('*')
+        .select(ERP_TICKET_COMMENT_COLUMNS)
         .eq('ticket_id', ticketId)
         .order('created_at', { ascending: true }),
       admin
         .from('erp_ticket_activity')
-        .select('*')
+        .select(ERP_TICKET_ACTIVITY_COLUMNS)
         .eq('ticket_id', ticketId)
         .order('created_at', { ascending: false }),
       canTriageTickets(user) ? fetchActiveDevelopmentMembers(admin) : Promise.resolve([]),
@@ -666,7 +675,7 @@ export async function reviewFeatureRequestAction(
 
     const { data: existing, error: fetchErr } = await admin
       .from('erp_tickets')
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .eq('id', ticketId)
       .maybeSingle()
 
@@ -701,7 +710,7 @@ export async function reviewFeatureRequestAction(
         updated_at: now,
       })
       .eq('id', ticketId)
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .single()
 
     if (updateErr || !updated) {
@@ -779,7 +788,7 @@ export async function assignErpTicketDeveloperAction(
 
     const { data: existing, error: fetchErr } = await admin
       .from('erp_tickets')
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .eq('id', ticketId)
       .maybeSingle()
 
@@ -822,7 +831,7 @@ export async function assignErpTicketDeveloperAction(
         updated_at: now,
       })
       .eq('id', ticketId)
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .single()
 
     if (updateErr || !updated) {
@@ -888,7 +897,7 @@ export async function updateErpTicketStatusAction(
 
     const { data: existing, error: fetchErr } = await admin
       .from('erp_tickets')
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .eq('id', ticketId)
       .maybeSingle()
 
@@ -946,7 +955,7 @@ export async function updateErpTicketStatusAction(
       .from('erp_tickets')
       .update(updates)
       .eq('id', ticketId)
-      .select('*')
+      .select(ERP_TICKET_COLUMNS)
       .single()
 
     if (updateErr || !updated) {
@@ -1049,7 +1058,7 @@ export async function addErpTicketCommentAction(
         author_role: user.role,
         message,
       })
-      .select('*')
+      .select(ERP_TICKET_COMMENT_COLUMNS)
       .single()
 
     if (error || !comment) {

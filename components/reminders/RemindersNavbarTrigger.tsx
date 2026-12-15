@@ -33,7 +33,7 @@ interface RemindersNavbarTriggerProps {
   user: AuthUser
 }
 
-const POLL_INTERVAL_MS = 10_000
+const POLL_INTERVAL_MS = 45_000
 
 export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
   const [isOpen, setIsOpen] = useState(false)
@@ -47,10 +47,14 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
   const [isPopupOpen, setIsPopupOpen] = useState(false)
 
   const isMountedRef = useRef(true)
+  const lastCheckAtRef = useRef(0)
   // Tracks `${id}:${next_trigger_at}` dismissed via dialog X so it doesn't loop immediately
   const dismissedOccurrencesRef = useRef<Set<string>>(new Set())
 
-  const checkReminders = useCallback(async () => {
+  const checkReminders = useCallback(async (force = false) => {
+    const now = Date.now()
+    if (!force && now - lastCheckAtRef.current < 2_000) return
+    lastCheckAtRef.current = now
     try {
       const res = await getRemindersBadgeAndDueAction()
       if (!isMountedRef.current || !res.success || !res.data) return
@@ -73,9 +77,13 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
 
   useEffect(() => {
     isMountedRef.current = true
-    checkReminders()
+    checkReminders(true)
 
-    const intervalId = setInterval(checkReminders, POLL_INTERVAL_MS)
+    const intervalId = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        checkReminders()
+      }
+    }, POLL_INTERVAL_MS)
 
     const supabase = createClient()
     const channel = supabase
@@ -89,16 +97,18 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
           filter: `user_id=eq.${user.id}`,
         },
         () => {
-          checkReminders()
+          checkReminders(true)
         }
       )
       .subscribe()
 
     const handleUpdate = () => {
-      checkReminders()
+      checkReminders(true)
     }
     const handleFocus = () => {
-      checkReminders()
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        checkReminders()
+      }
     }
     window.addEventListener('erp-reminders-update', handleUpdate)
     window.addEventListener('focus', handleFocus)

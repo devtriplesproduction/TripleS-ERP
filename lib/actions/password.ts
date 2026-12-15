@@ -112,6 +112,9 @@ async function recordPasswordAuditLog(options: AuditLogOptions) {
  * Helper to safely fetch an employee record by UUID or employee_id_number.
  * Prevents PostgreSQL 22P02 invalid UUID syntax errors.
  */
+const PASSWORD_EMP_COLUMNS =
+  'id, employee_id_number, email, first_name, last_name, role, employment_status, auth_user_id'
+
 async function findEmployeeSafely(admin: any, employeeId: string) {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employeeId)
   
@@ -119,7 +122,7 @@ async function findEmployeeSafely(admin: any, employeeId: string) {
   if (isUuid) {
     const { data: empById } = await admin
       .from('employee_onboarding')
-      .select('*')
+      .select(PASSWORD_EMP_COLUMNS)
       .eq('id', employeeId)
       .maybeSingle()
     if (empById) return empById
@@ -128,7 +131,7 @@ async function findEmployeeSafely(admin: any, employeeId: string) {
   // 2. Try by employee_id_number
   const { data: empByNum } = await admin
     .from('employee_onboarding')
-    .select('*')
+    .select(PASSWORD_EMP_COLUMNS)
     .eq('employee_id_number', employeeId)
     .maybeSingle()
   if (empByNum) return empByNum
@@ -138,7 +141,7 @@ async function findEmployeeSafely(admin: any, employeeId: string) {
     try {
       const { data: fallback, error } = await admin
         .from('employee_onboarding')
-        .select('*')
+        .select(PASSWORD_EMP_COLUMNS)
         .eq('id', employeeId)
         .maybeSingle()
       if (!error && fallback) return fallback

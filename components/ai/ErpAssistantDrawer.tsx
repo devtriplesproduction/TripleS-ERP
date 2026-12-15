@@ -19,6 +19,7 @@ import {
 import type { AuthUser } from '@/lib/auth'
 import { canAccessAccounting } from '@/config/rbac'
 import { getISTDateString } from '@/lib/utils/time'
+import { dedupedFetchJson, invalidateClientFetchCache } from '@/lib/utils/client-fetch-cache'
 import { OnkiIcon } from './OnkiIcon'
 
 interface ErpAssistantDrawerProps {
@@ -380,12 +381,9 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
   const loadSessions = async () => {
     setLoadingHistory(true)
     try {
-      const res = await fetch('/api/chat/sessions')
-      if (res.ok) {
-        const json = await res.json()
-        if (Array.isArray(json?.sessions)) {
-          setSessions(json.sessions)
-        }
+      const json = await dedupedFetchJson<{ sessions?: any[] }>('/api/chat/sessions', 10_000)
+      if (Array.isArray(json?.sessions)) {
+        setSessions(json.sessions)
       }
     } catch {
       // Ignore history fetch errors
@@ -435,6 +433,7 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
     try {
       const res = await fetch(`/api/chat/sessions/${targetId}`, { method: 'DELETE' })
       if (res.ok) {
+        invalidateClientFetchCache('/api/chat/sessions')
         setSessions((prev) => prev.filter((s) => s.id !== targetId))
         if (targetId === sessionId) {
           setSessionId(createSessionUuid())
@@ -449,6 +448,7 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
   const handleSendText = async (text: string) => {
     const trimmed = text.trim()
     if (!trimmed || isStreaming) return
+    invalidateClientFetchCache('/api/chat/sessions')
     if (error) clearError()
     setInput('')
     setShowHistory(false)

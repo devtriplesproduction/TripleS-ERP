@@ -16,6 +16,11 @@ import {
   isIosDeviceUserAgent,
 } from '@/lib/pwa/install'
 import { MobileAppDownloadButtons } from '@/components/settings/MobileAppDownloadButtons'
+import {
+  SETTINGS_TABS,
+  SettingsShell,
+  resolveInitialSettingsTab,
+} from '@/components/settings/SettingsShell'
 
 describe('PWA Install Prompt helpers', () => {
   describe('isStandaloneMode', () => {
@@ -192,16 +197,19 @@ describe('PWA Install Prompt helpers', () => {
       )
     })
 
-    it('renders default Android APK download link and iOS button in Settings card', () => {
+    it('renders default Android APK download link, iOS button, and de-cluttered footer in Settings card', () => {
       delete process.env.NEXT_PUBLIC_ANDROID_APK_URL
       const html = renderToStaticMarkup(<MobileAppDownloadButtons />)
       expect(html).toContain('Download for Android (.apk)')
       expect(html).toContain('href="/downloads/TripleS_ERP.apk"')
       expect(html).toContain('download="TripleS_ERP.apk"')
-      expect(html).toContain('Install Instructions / Troubleshooting')
-      expect(html).toContain('Copy Direct APK Link')
+      expect(html).toContain('Android Installer (.apk) • 1.2 MB')
       expect(html).toContain('Install for iOS (iPhone / iPad)')
-      expect(html).toContain('iPhone &amp; iPad')
+      expect(html).toContain('Safari Web App • Add to Home Screen')
+      expect(html).toContain('Copy APK Link')
+      expect(html).toContain('Install Guide')
+      expect(html).not.toContain('Install Instructions / Troubleshooting')
+      expect(html).not.toContain('Apple blocks .apk files — open in Safari')
     })
 
     it('overrides APK link when NEXT_PUBLIC_ANDROID_APK_URL is explicitly set', () => {
@@ -213,6 +221,66 @@ describe('PWA Install Prompt helpers', () => {
         'href="https://github.com/devtriplesproduction/triples-erp/releases/latest/download/TripleS-ERP.apk"'
       )
       expect(html).toContain('download="TripleS_ERP.apk"')
+    })
+  })
+
+  describe('SettingsShell tabs & ?google= routing', () => {
+    it('exposes all 4 Settings tabs and defaults to profile', () => {
+      expect(SETTINGS_TABS.map((t) => t.label)).toEqual([
+        'Profile & Security',
+        'Apps & Downloads',
+        'Appearance',
+        'Integrations',
+      ])
+      expect(resolveInitialSettingsTab(undefined, undefined)).toBe('profile')
+      expect(resolveInitialSettingsTab('apps', undefined)).toBe('apps')
+      expect(resolveInitialSettingsTab('appearance', undefined)).toBe('appearance')
+      expect(resolveInitialSettingsTab('unknown', undefined)).toBe('profile')
+    })
+
+    it('auto-switches to integrations tab when ?google= query param is present', () => {
+      expect(resolveInitialSettingsTab(undefined, 'connected')).toBe('integrations')
+      expect(resolveInitialSettingsTab('profile', 'cancelled')).toBe('integrations')
+      expect(resolveInitialSettingsTab('apps', 'error')).toBe('integrations')
+    })
+
+    it('renders all 4 tab triggers and active tab content in SettingsShell', () => {
+      const html = renderToStaticMarkup(
+        <SettingsShell
+          initialTab="apps"
+          profileContent={<div>Profile Panel</div>}
+          appsContent={
+            <div className="grid grid-cols-1 md:grid-cols-2">
+              <div className="order-2 md:order-1">Time Tracker</div>
+              <div className="order-first md:order-2">TripleS ERP Mobile App</div>
+            </div>
+          }
+          appearanceContent={<div>Appearance Panel</div>}
+          integrationsContent={<div>Integrations Panel</div>}
+        />
+      )
+
+      expect(html).toContain('Profile &amp; Security')
+      expect(html).toContain('Apps &amp; Downloads')
+      expect(html).toContain('Appearance')
+      expect(html).toContain('Integrations')
+      expect(html).toContain('TripleS ERP Mobile App')
+      expect(html).toContain('order-first md:order-2')
+      expect(html).toContain('order-2 md:order-1')
+    })
+
+    it('renders integrations content immediately when initialTab is integrations (?google=connected)', () => {
+      const html = renderToStaticMarkup(
+        <SettingsShell
+          initialTab={resolveInitialSettingsTab(undefined, 'connected')}
+          profileContent={<div>Profile Panel</div>}
+          appsContent={<div>Apps Panel</div>}
+          appearanceContent={<div>Appearance Panel</div>}
+          integrationsContent={<div>Google Calendar &amp; Meet</div>}
+        />
+      )
+
+      expect(html).toContain('Google Calendar &amp; Meet')
     })
   })
 })

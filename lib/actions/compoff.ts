@@ -329,7 +329,7 @@ export async function batchProcessEODCompOff(
   if (!holidays) {
     const { data: hols } = await supabase
       .from('holidays')
-      .select('*')
+      .select('id, date, name, holiday_type')
       .gte('date', minDate)
       .lte('date', maxDate);
     holidays = hols || [];
@@ -342,7 +342,7 @@ export async function batchProcessEODCompOff(
   if (!leaves) {
     const { data: lvs } = await supabase
       .from('leave_requests')
-      .select('*')
+      .select('id, employee_id, start_date, end_date, status, leave_type')
       .in('employee_id', uniqueEmployeeIds)
       .lte('start_date', maxDate)
       .gte('end_date', minDate)
@@ -732,7 +732,7 @@ export async function getEmployeeCompOffDetails(employeeId: string) {
   // 2. Fetch ledger entries
   const { data: rawEntries } = await supabase
     .from('comp_off_ledger')
-    .select('*')
+    .select('id, employee_id, transaction_type, amount, reason, reference_id, eod_report_id, status, expires_at, created_at')
     .eq('employee_id', resolvedId)
     .order('created_at', { ascending: false });
 

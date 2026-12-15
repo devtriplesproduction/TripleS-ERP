@@ -5,6 +5,7 @@ import {
   isGoogleOAuthConfigured,
 } from '@/lib/services/google-calendar.service'
 import { signOAuthState } from '@/lib/utils/token-crypto'
+import { withApiTiming } from '@/lib/utils/api-timing'
 
 const OAUTH_STATE_COOKIE = 'erp_google_oauth_state'
 const OAUTH_NEXT_COOKIE = 'erp_google_oauth_next'
@@ -38,7 +39,7 @@ function getPublicOrigin(request: Request): string {
   return new URL(request.url).origin
 }
 
-export async function GET(request: Request) {
+export const GET = withApiTiming('/api/integrations/google/connect', async (request: Request) => {
   const origin = getPublicOrigin(request)
   const user = await getCurrentUser()
   if (!user) {
@@ -77,4 +78,4 @@ export async function GET(request: Request) {
     console.error('[Google OAuth Connect] Error:', err instanceof Error ? err.message : err)
     return NextResponse.redirect(new URL(`${nextPath}?google=error`, origin))
   }
-}
+})

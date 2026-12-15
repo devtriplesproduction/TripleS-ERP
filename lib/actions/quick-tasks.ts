@@ -20,6 +20,13 @@ import { validateActiveEmployees } from '@/lib/services/employee-eligibility'
 import { getTodayISTDateString, normalizeQuickTaskForEOD } from '@/lib/utils/eod-quick-tasks'
 import fs from 'fs'
 import path from 'path'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
+
+const QUICK_TASK_COLUMNS =
+  'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, order_index, completed_at, completed_by, eod_synced_at, eod_report_date, recurring_rule_id, occurrence_date, is_recurring, created_at, updated_at'
+
+const QUICK_TASK_RECURRING_RULE_COLUMNS =
+  'id, title, description, created_by, assigned_to, schedule_type, priority, is_active, last_generated_date, created_at, updated_at'
 
 function safeRevalidatePath(pathUrl: string) {
   try {
@@ -55,12 +62,7 @@ function ensureStoreDir(): void {
 function readFallbackTasks(): QuickTask[] {
   try {
     ensureStoreDir()
-    const storePath = getFallbackStorePath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return []
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    return JSON.parse(raw) as QuickTask[]
+    return readJsonStoreSync<QuickTask[]>(getFallbackStorePath(), [])
   } catch (err) {
     console.error('[QuickTasks] Failed to read fallback store:', err)
     return []
@@ -70,8 +72,7 @@ function readFallbackTasks(): QuickTask[] {
 function writeFallbackTasks(tasks: QuickTask[]): void {
   try {
     ensureStoreDir()
-    const storePath = getFallbackStorePath()
-    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(tasks, null, 2), 'utf-8')
+    writeJsonStoreSync(getFallbackStorePath(), tasks)
   } catch (err) {
     console.error('[QuickTasks] Failed to write fallback store:', err)
   }
@@ -93,12 +94,7 @@ function getEodSyncedStorePath(): string {
 function readEodSyncedFallback(): SyncedQuickTaskForEOD[] {
   try {
     ensureStoreDir()
-    const storePath = getEodSyncedStorePath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return []
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    return JSON.parse(raw) as SyncedQuickTaskForEOD[]
+    return readJsonStoreSync<SyncedQuickTaskForEOD[]>(getEodSyncedStorePath(), [])
   } catch (err) {
     console.error('[QuickTasks] Failed to read EOD synced fallback store:', err)
     return []
@@ -108,8 +104,7 @@ function readEodSyncedFallback(): SyncedQuickTaskForEOD[] {
 function writeEodSyncedFallback(entries: SyncedQuickTaskForEOD[]): void {
   try {
     ensureStoreDir()
-    const storePath = getEodSyncedStorePath()
-    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(entries, null, 2), 'utf-8')
+    writeJsonStoreSync(getEodSyncedStorePath(), entries)
   } catch (err) {
     console.error('[QuickTasks] Failed to write EOD synced fallback store:', err)
   }
@@ -131,12 +126,7 @@ function getRecurringRulesStorePath(): string {
 function readFallbackRecurringRules(): QuickTaskRecurringRule[] {
   try {
     ensureStoreDir()
-    const storePath = getRecurringRulesStorePath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return []
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    return JSON.parse(raw) as QuickTaskRecurringRule[]
+    return readJsonStoreSync<QuickTaskRecurringRule[]>(getRecurringRulesStorePath(), [])
   } catch (err) {
     console.error('[QuickTasks] Failed to read recurring rules fallback store:', err)
     return []
@@ -146,8 +136,7 @@ function readFallbackRecurringRules(): QuickTaskRecurringRule[] {
 function writeFallbackRecurringRules(rules: QuickTaskRecurringRule[]): void {
   try {
     ensureStoreDir()
-    const storePath = getRecurringRulesStorePath()
-    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(rules, null, 2), 'utf-8')
+    writeJsonStoreSync(getRecurringRulesStorePath(), rules)
   } catch (err) {
     console.error('[QuickTasks] Failed to write recurring rules fallback store:', err)
   }
@@ -179,12 +168,7 @@ function getOrderStorePath(): string {
 function readOrderFallback(userId: string): Record<string, number> {
   try {
     ensureStoreDir()
-    const storePath = getOrderStorePath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return {}
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    const all = JSON.parse(raw) as Record<string, Record<string, number>>
+    const all = readJsonStoreSync<Record<string, Record<string, number>>>(getOrderStorePath(), {})
     return all[userId] || {}
   } catch {
     return {}
@@ -195,20 +179,13 @@ function writeOrderFallback(userId: string, orderedIds: string[]): void {
   try {
     ensureStoreDir()
     const storePath = getOrderStorePath()
-    let all: Record<string, Record<string, number>> = {}
-    if (fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      try {
-        all = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')) || {}
-      } catch {
-        all = {}
-      }
-    }
+    const all = readJsonStoreSync<Record<string, Record<string, number>>>(storePath, {})
     const userMap: Record<string, number> = {}
     orderedIds.forEach((id, idx) => {
       userMap[id] = idx
     })
     all[userId] = userMap
-    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(all, null, 2), 'utf-8')
+    writeJsonStoreSync(storePath, all)
   } catch (err) {
     console.error('[QuickTasks] Failed to write order fallback store:', err)
   }
@@ -581,7 +558,7 @@ export async function ensureTodayRecurringQuickTasks(
     const adminSupa = await createAdminClient()
     let rulesQuery = adminSupa
       .from('quick_task_recurring_rules')
-      .select('*')
+      .select(QUICK_TASK_RECURRING_RULE_COLUMNS)
       .eq('is_active', true)
 
     if (userId) {
@@ -715,7 +692,7 @@ export async function getQuickTasksAction(
     const supabase = await createClient()
 
     // Try Supabase first
-    let query = supabase.from('quick_tasks').select('*')
+    let query = supabase.from('quick_tasks').select(QUICK_TASK_COLUMNS)
 
     // Role-based scoping:
     if (!isAdmin) {
@@ -955,7 +932,7 @@ export async function createQuickTasksAction(
       } else if (createdRuleIds.length > 0) {
         const { data: todayRows } = await supabase
           .from('quick_tasks')
-          .select('*')
+          .select(QUICK_TASK_COLUMNS)
           .in('recurring_rule_id', createdRuleIds)
           .eq('occurrence_date', todayIST)
         createdTasks = (todayRows || []) as QuickTask[]
@@ -1762,7 +1739,7 @@ export async function completeAndMoveQuickTaskToEODAction(
 
     const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .select('*')
+      .select(QUICK_TASK_COLUMNS)
       .eq('id', taskId)
       .single()
 
@@ -2129,7 +2106,7 @@ export async function getRecurringQuickTaskRulesAction(): Promise<
 
     const { data, error } = await supabase
       .from('quick_task_recurring_rules')
-      .select('*')
+      .select(QUICK_TASK_RECURRING_RULE_COLUMNS)
       .order('created_at', { ascending: false })
 
     if (error) {
@@ -2328,7 +2305,7 @@ export async function getDashboardDailyQuickTasksAction(
     const supabase = await createClient()
     const { data, error } = await supabase
       .from('quick_tasks')
-      .select('*')
+      .select(QUICK_TASK_COLUMNS)
       .eq('assigned_to', user.id)
       .eq('status', 'Pending')
       .order('created_at', { ascending: false })

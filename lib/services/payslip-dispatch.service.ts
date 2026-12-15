@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 import { createAdminClient } from '@/lib/supabase/server'
 
 export type PayslipEmailStatus = 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED'
@@ -27,6 +28,9 @@ export interface PayslipDispatchRecord {
   updated_at: string
 }
 
+const PAYSLIP_DISPATCH_COLUMNS =
+  'id, payroll_run_id, year, month, employee_id, user_id, employee_name, recipient_email, sender_email, net_salary, email_status, notification_status, error_message, sent_at, retried_count, triggered_by, created_at, updated_at'
+
 export const MANDATORY_PAYSLIP_SENDER_EMAIL = 'hr@triplesproduction.com'
 
 const FALLBACK_DIR = path.join(process.cwd(), 'scratch')
@@ -50,10 +54,8 @@ function ensureStoreDir(): void {
 function readFallbackDispatches(): PayslipDispatchRecord[] {
   try {
     ensureStoreDir()
-    const filePath = getDispatchFilePath()
-    if (!fs.existsSync(filePath)) return []
-    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'))
-    return Array.isArray(parsed) ? (parsed as PayslipDispatchRecord[]) : []
+    const parsed = readJsonStoreSync<PayslipDispatchRecord[]>(getDispatchFilePath(), [])
+    return Array.isArray(parsed) ? parsed : []
   } catch (err) {
     console.warn('[PayslipDispatchStore] Failed to read fallback store:', err)
     return []
@@ -63,7 +65,7 @@ function readFallbackDispatches(): PayslipDispatchRecord[] {
 function writeFallbackDispatches(records: PayslipDispatchRecord[]): void {
   try {
     ensureStoreDir()
-    fs.writeFileSync(getDispatchFilePath(), JSON.stringify(records, null, 2), 'utf-8')
+    writeJsonStoreSync(getDispatchFilePath(), records)
   } catch (err) {
     console.warn('[PayslipDispatchStore] Failed to write fallback store:', err)
   }
@@ -88,7 +90,7 @@ export async function getPayslipDispatchesForMonth(
     const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('payroll_payslip_dispatches')
-      .select('*')
+      .select(PAYSLIP_DISPATCH_COLUMNS)
       .eq('year', year)
       .eq('month', month)
       .order('employee_name', { ascending: true })
@@ -130,7 +132,7 @@ export async function getPayslipDispatchesForUser(
     }
     const { data, error } = await supabase
       .from('payroll_payslip_dispatches')
-      .select('*')
+      .select(PAYSLIP_DISPATCH_COLUMNS)
       .or(filters.join(','))
       .order('updated_at', { ascending: false })
       .limit(24)
@@ -168,7 +170,7 @@ export async function getPayslipDispatchByEmployee(
     const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('payroll_payslip_dispatches')
-      .select('*')
+      .select(PAYSLIP_DISPATCH_COLUMNS)
       .eq('year', year)
       .eq('month', month)
       .eq('employee_id', employeeId)
@@ -245,7 +247,7 @@ export async function upsertPayslipDispatch(
 
     const { error } =
       typeof (upsertQuery as any).select === 'function'
-        ? await (upsertQuery as any).select('*').maybeSingle()
+        ? await (upsertQuery as any).select(PAYSLIP_DISPATCH_COLUMNS).maybeSingle()
         : await upsertQuery
 
     if (error) {

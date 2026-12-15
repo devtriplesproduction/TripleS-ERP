@@ -14,6 +14,10 @@ import type {
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
+
+const REMINDER_COLUMNS =
+  'id, user_id, subject, remind_date, remind_time, total_count, triggered_count, interval_minutes, status, next_trigger_at, last_triggered_at, completed_at, created_at, updated_at'
 
 function safeRevalidatePath(pathUrl: string) {
   try {
@@ -41,12 +45,7 @@ function ensureStoreDir(): void {
 function readFallbackReminders(): Reminder[] {
   try {
     ensureStoreDir()
-    const storePath = getFallbackStorePath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return []
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    return JSON.parse(raw) as Reminder[]
+    return readJsonStoreSync<Reminder[]>(getFallbackStorePath(), [])
   } catch (err) {
     console.error('[Reminders] Failed to read fallback store:', err)
     return []
@@ -56,8 +55,7 @@ function readFallbackReminders(): Reminder[] {
 function writeFallbackReminders(reminders: Reminder[]): void {
   try {
     ensureStoreDir()
-    const storePath = getFallbackStorePath()
-    fs.writeFileSync(/*turbopackIgnore: true*/ storePath, JSON.stringify(reminders, null, 2), 'utf-8')
+    writeJsonStoreSync(getFallbackStorePath(), reminders)
   } catch (err) {
     console.error('[Reminders] Failed to write fallback store:', err)
   }
@@ -145,7 +143,7 @@ export async function getRemindersAction(): Promise<RemindersActionResponse<Remi
       const supabase = await createClient()
       const { data, error } = await supabase
         .from('reminders')
-        .select('*')
+        .select(REMINDER_COLUMNS)
         .eq('user_id', user.id)
         .order('next_trigger_at', { ascending: true })
 
@@ -263,7 +261,7 @@ export async function createReminderAction(
           status: 'Active',
           next_trigger_at: nextTriggerAt,
         })
-        .select('*')
+        .select(REMINDER_COLUMNS)
         .single()
 
       if (!error && data) {
@@ -326,7 +324,7 @@ export async function updateReminderAction(
       const supabase = await createClient()
       const { data: existing, error: fetchErr } = await supabase
         .from('reminders')
-        .select('*')
+        .select(REMINDER_COLUMNS)
         .eq('id', id)
         .eq('user_id', user.id)
         .single()
@@ -370,7 +368,7 @@ export async function updateReminderAction(
           .update(patch)
           .eq('id', id)
           .eq('user_id', user.id)
-          .select('*')
+          .select(REMINDER_COLUMNS)
           .single()
 
         if (updErr) return { success: false, error: updErr.message }
@@ -454,7 +452,7 @@ export async function acknowledgeReminderAction(
       const supabase = await createClient()
       const { data: existing, error: fetchErr } = await supabase
         .from('reminders')
-        .select('*')
+        .select(REMINDER_COLUMNS)
         .eq('id', id)
         .eq('user_id', user.id)
         .single()
@@ -480,7 +478,7 @@ export async function acknowledgeReminderAction(
           })
           .eq('id', id)
           .eq('user_id', user.id)
-          .select('*')
+          .select(REMINDER_COLUMNS)
           .single()
 
         if (updErr) return { success: false, error: updErr.message }
@@ -557,7 +555,7 @@ export async function snoozeReminderAction(
         })
         .eq('id', id)
         .eq('user_id', user.id)
-        .select('*')
+        .select(REMINDER_COLUMNS)
         .single()
 
       if (!error && updated) {

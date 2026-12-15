@@ -119,7 +119,6 @@ export async function loadDashboardViewDataForUser(
   const canViewEodAndAnnouncements = isAdmin || isHR
   const isNormalEmployee = !isAdmin && !isHR && !isDevHod
   const todayIST = getISTDateString()
-  const supabase = isHR ? await createClient() : null
 
   const [
     announcementsRes,
@@ -151,16 +150,18 @@ export async function loadDashboardViewDataForUser(
     canViewEodAndAnnouncements ? getAnnouncements().catch(() => []) : Promise.resolve([]),
     isHR ? getEmployees().catch(() => []) : Promise.resolve([]),
     isHR ? getHolidaysAction().catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
-    isHR && supabase
-      ? Promise.resolve(
-          supabase
+    isHR
+      ? (async () => {
+          const supabase = await createClient()
+          return supabase
             .from('leave_requests')
             .select(`
-              *,
+              id, employee_id, leave_type, start_date, end_date, is_half_day, status, reason, created_at,
               employee:employee_onboarding!leave_requests_employee_id_fkey(first_name, last_name, email, department, profile_photo)
             `)
             .order('start_date', { ascending: false })
-        ).catch(() => ({ data: [] }))
+            .limit(200)
+        })().catch(() => ({ data: [] }))
       : Promise.resolve({ data: [] }),
     isNormalEmployee ? getEODHistory(user.id).catch(() => ({ success: false, data: [] })) : Promise.resolve({ success: false, data: [] }),
     isNormalEmployee ? getEODStreak(user.id).catch(() => ({ success: false, streak: 0 })) : Promise.resolve({ success: false, streak: 0 }),

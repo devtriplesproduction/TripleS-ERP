@@ -5,6 +5,7 @@ import { getCurrentUser, AuthUser } from '@/lib/auth'
 import { canAccessDashboardView } from '@/config/dashboard'
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 import { getAssignableEmployees, AssignableEmployee } from '@/lib/actions/team'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 import {
   ContentItem,
   ContentType,
@@ -184,8 +185,7 @@ function readStore<T>(filename: string, defaultValue: T): T {
       writeStore(filename, defaultValue)
       return defaultValue
     }
-    const data = fs.readFileSync(filePath, 'utf-8')
-    return JSON.parse(data) as T
+    return readJsonStoreSync<T>(filePath, defaultValue)
   } catch (err) {
     console.error(`[ContentStore] Error reading ${filename}:`, err)
     return defaultValue
@@ -196,7 +196,7 @@ function writeStore<T>(filename: string, data: T): void {
   try {
     ensureStoreDir()
     const filePath = path.join(FALLBACK_DIR, filename)
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8')
+    writeJsonStoreSync(filePath, data)
   } catch (err) {
     console.error(`[ContentStore] Error writing ${filename}:`, err)
   }
@@ -470,7 +470,7 @@ export async function uploadContentAttachment(
     const diskPath = path.join(uploadsDir, diskFileName)
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    fs.writeFileSync(diskPath, buffer)
+    await fs.promises.writeFile(diskPath, buffer)
 
     const publicUrl = `/uploads/content/${diskFileName}`
     const now = new Date()

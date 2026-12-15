@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 import type {
   ProjectTicket,
   ProjectTicketComment,
@@ -43,11 +44,13 @@ function ensureStoreDir(): void {
 export function readTicketsStore(): TicketsStoreData {
   try {
     ensureStoreDir()
-    if (!fs.existsSync(TICKETS_STORE_FILE)) {
-      return { tickets: [], comments: [], attachments: [], history: [], lastSeq: 0 }
-    }
-    const raw = fs.readFileSync(TICKETS_STORE_FILE, 'utf-8')
-    return JSON.parse(raw) as TicketsStoreData
+    return readJsonStoreSync<TicketsStoreData>(TICKETS_STORE_FILE, {
+      tickets: [],
+      comments: [],
+      attachments: [],
+      history: [],
+      lastSeq: 0,
+    })
   } catch (err) {
     console.error('[TicketsStore] Error reading fallback store:', err)
     return { tickets: [], comments: [], attachments: [], history: [], lastSeq: 0 }
@@ -57,7 +60,7 @@ export function readTicketsStore(): TicketsStoreData {
 export function writeTicketsStore(data: TicketsStoreData): void {
   try {
     ensureStoreDir()
-    fs.writeFileSync(TICKETS_STORE_FILE, JSON.stringify(data, null, 2), 'utf-8')
+    writeJsonStoreSync(TICKETS_STORE_FILE, data)
   } catch (err) {
     console.error('[TicketsStore] Error writing fallback store:', err)
   }
@@ -66,9 +69,7 @@ export function writeTicketsStore(data: TicketsStoreData): void {
 export function readTicketNotificationsStore(userId?: string): TicketNotificationRecord[] {
   try {
     ensureStoreDir()
-    if (!fs.existsSync(NOTIFS_STORE_FILE)) return []
-    const raw = fs.readFileSync(NOTIFS_STORE_FILE, 'utf-8')
-    const all = JSON.parse(raw) as TicketNotificationRecord[]
+    const all = readJsonStoreSync<TicketNotificationRecord[]>(NOTIFS_STORE_FILE, [])
     if (userId) {
       return all.filter((n) => n.user_id === userId)
     }
@@ -92,7 +93,7 @@ export function writeTicketNotification(notif: TicketNotificationRecord): void {
     )
     if (!isDup) {
       all.unshift(notif)
-      fs.writeFileSync(NOTIFS_STORE_FILE, JSON.stringify(all.slice(0, 500), null, 2), 'utf-8')
+      writeJsonStoreSync(NOTIFS_STORE_FILE, all.slice(0, 500))
     }
   } catch (err) {
     console.error('[TicketNotifications] Error writing notification:', err)

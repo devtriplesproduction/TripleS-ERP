@@ -90,7 +90,7 @@ export async function reviewLeaveAction(leaveId: string, newStatus: string) {
   // 1. Fetch current leave to validate
   const { data: leave, error: fetchError } = await supabase
     .from('leave_requests')
-    .select('*')
+    .select('id, employee_id, leave_type, start_date, end_date, is_half_day, status, reason, created_at')
     .eq('id', leaveId)
     .single()
 
@@ -219,7 +219,7 @@ export async function cancelLeaveAction(leaveId: string) {
 
   const { data: leave, error: fetchError } = await supabase
     .from('leave_requests')
-    .select('*')
+    .select('id, employee_id, leave_type, start_date, end_date, is_half_day, status, reason, created_at')
     .eq('id', leaveId)
     .single()
 

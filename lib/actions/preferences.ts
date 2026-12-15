@@ -32,16 +32,16 @@ export interface AccentPreferenceResult {
  * when no preference row exists yet (or the table has not been migrated), so
  * existing browser-local preferences are preserved until a DB value is saved.
  */
-export async function getUserAccentPreferenceAction(): Promise<string | null> {
+export async function getUserAccentPreferenceAction(userId?: string): Promise<string | null> {
   try {
-    const user = await getCurrentUser()
-    if (!user) return null
+    const resolvedUserId = userId ?? (await getCurrentUser())?.id
+    if (!resolvedUserId) return null
 
     const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('user_ui_preferences')
       .select('accent_color')
-      .eq('user_id', user.id)
+      .eq('user_id', resolvedUserId)
       .maybeSingle()
 
     if (error || !data?.accent_color) {

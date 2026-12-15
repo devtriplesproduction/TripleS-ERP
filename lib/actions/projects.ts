@@ -1526,15 +1526,39 @@ export async function updateProjectAction(input: UpdateProjectInput): Promise<{ 
   }
 }
 
+const NAV_ACCESS_CACHE_TTL_MS = 30_000
+const navTasksCache = new Map<string, { value: boolean; expiresAt: number }>()
+const navProjectAccessCache = new Map<string, { value: boolean; expiresAt: number }>()
+
+export async function invalidateEmployeeNavAccessCache(userId?: string): Promise<void> {
+  if (userId) {
+    navTasksCache.delete(userId)
+    navProjectAccessCache.delete(userId)
+    return
+  }
+  navTasksCache.clear()
+  navProjectAccessCache.clear()
+}
+
 /**
  * Check if the user has any tasks assigned to them.
- * Cached per-request to prevent duplicate queries on layout and component renders.
+ * Cached per-request and short-lived TTL (30s) per user to prevent duplicate queries on layout navigations.
  */
 const internalCheckEmployeeHasTasks = cache(async (userId: string): Promise<boolean> => {
+  if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+    const cached = navTasksCache.get(userId)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value
+    }
+  }
   try {
     const admin = await createAdminClient()
     const { data: taCheck } = await admin.from('task_assignees').select('id').eq('user_id', userId).limit(1)
-    return !!(taCheck && taCheck.length > 0)
+    const result = !!(taCheck && taCheck.length > 0)
+    if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+      navTasksCache.set(userId, { value: result, expiresAt: Date.now() + NAV_ACCESS_CACHE_TTL_MS })
+    }
+    return result
   } catch (err) {
     console.error('Error checking task assignment:', err)
     return false
@@ -1546,6 +1570,12 @@ export async function checkEmployeeHasTasks(userId: string): Promise<boolean> {
 }
 
 const internalCheckEmployeeProjectAccess = cache(async (userId: string): Promise<boolean> => {
+  if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+    const cached = navProjectAccessCache.get(userId)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value
+    }
+  }
   try {
     const admin = await createAdminClient()
 
@@ -1556,11 +1586,15 @@ const internalCheckEmployeeProjectAccess = cache(async (userId: string): Promise
       internalCheckEmployeeHasTasks(userId)
     ])
 
-    if (pCheck.data && pCheck.data.length > 0) return true
-    if (mCheck.data && mCheck.data.length > 0) return true
-    if (hasTasks) return true
-
-    return false
+    const result = Boolean(
+      (pCheck.data && pCheck.data.length > 0) ||
+      (mCheck.data && mCheck.data.length > 0) ||
+      hasTasks
+    )
+    if (process.env.NODE_ENV !== 'test' && process.env.VITEST !== 'true') {
+      navProjectAccessCache.set(userId, { value: result, expiresAt: Date.now() + NAV_ACCESS_CACHE_TTL_MS })
+    }
+    return result
   } catch (err) {
     console.error('Error checking project access:', err)
     return false

@@ -3,6 +3,7 @@ import os from 'os'
 import path from 'path'
 import { after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
+import { invalidateJsonStoreCache, readJsonStoreSync } from '@/lib/utils/file-store-cache'
 
 function resolveStoreDir(): string {
   return path.join(os.tmpdir(), 'triples-accounting')
@@ -62,13 +63,14 @@ export function readAccountingStoreRaw<T = Record<string, any>>(
   let lastErr: unknown = null
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const raw = fs.readFileSync(filePath, 'utf-8')
-      if (!raw.trim()) {
+      const parsed = readJsonStoreSync<T | null>(filePath, null)
+      if (!parsed) {
         throw new Error('Accounting store file is empty')
       }
-      return JSON.parse(raw) as T
+      return parsed
     } catch (err) {
       lastErr = err
+      invalidateJsonStoreCache(filePath)
       if (attempt < 4) {
         sleepSync(15)
       }
@@ -99,6 +101,7 @@ function writeLocalAtomic(
     for (let attempt = 0; attempt < 8; attempt++) {
       try {
         fs.renameSync(tmpPath, filePath)
+        invalidateJsonStoreCache(filePath)
         renamed = true
         break
       } catch (err: any) {

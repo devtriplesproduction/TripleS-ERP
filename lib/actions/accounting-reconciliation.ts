@@ -57,15 +57,13 @@ function ensureStoreDir(): void {
   }
 }
 
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
+
 function readStoreData(): any {
   try {
     ensureStoreDir()
     const filePath = getStoreFilePath()
-    if (!fs.existsSync(filePath)) {
-      return {}
-    }
-    const raw = fs.readFileSync(filePath, 'utf-8')
-    const parsed = JSON.parse(raw)
+    const parsed = readJsonStoreSync<any>(filePath, {})
     if (!parsed.bankStatements) parsed.bankStatements = []
     if (!parsed.bankStatementLines) parsed.bankStatementLines = []
     if (!parsed.bankReconciliations) parsed.bankReconciliations = []
@@ -87,8 +85,7 @@ function readStoreData(): any {
 function writeStoreData(data: any): void {
   try {
     ensureStoreDir()
-    const filePath = getStoreFilePath()
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8')
+    writeJsonStoreSync(getStoreFilePath(), data)
   } catch (err) {
     console.error('[AccountingReconciliationStore] Failed writing store:', err)
   }

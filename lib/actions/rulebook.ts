@@ -41,6 +41,14 @@ export interface PolicyVersion {
   is_current?: boolean;
 }
 
+const COMPANY_RULE_COLUMNS =
+  'id, title, category, description, version, status, created_by, created_at, updated_at, published_at, effective_date, previous_version_id, current_version_id'
+
+const COMPANY_RULE_VERSION_COLUMNS =
+  'id, policy_id, version_number, content, effective_date, published_at, status, created_by, published_by_name, created_at, is_current'
+
+const RULE_ACK_COLUMNS = 'id, employee_id, rule_id, version, version_id, acknowledged_at'
+
 function computeNextVersion(currentVersion: string | undefined | null, changeType: 'Minor' | 'Major'): string {
   if (!currentVersion) return '1.0';
   const parts = String(currentVersion).split('.').map(Number);
@@ -59,7 +67,7 @@ function computeNextVersion(currentVersion: string | undefined | null, changeTyp
 const getCachedRules = unstable_cache(
   async (role: 'Admin' | 'HR' | 'Employee') => {
     const admin = await createAdminClient();
-    let query = admin.from('company_rules').select('*').order('created_at', { ascending: false });
+    let query = admin.from('company_rules').select(COMPANY_RULE_COLUMNS).order('created_at', { ascending: false });
 
     if (role === 'Employee') {
       query = query.eq('status', 'Published');
@@ -86,7 +94,7 @@ const internalGetRules = cache(async (role: 'Admin' | 'HR' | 'Employee') => {
     return await getCachedRules(role);
   } catch {
     const supabase = await createClient();
-    let query = supabase.from('company_rules').select('*').order('created_at', { ascending: false });
+    let query = supabase.from('company_rules').select(COMPANY_RULE_COLUMNS).order('created_at', { ascending: false });
 
     if (role === 'Employee') {
       query = query.eq('status', 'Published');
@@ -161,7 +169,7 @@ export async function updateRule(
 
   const { data: existing, error: fetchErr } = await supabase
     .from('company_rules')
-    .select('*')
+    .select(COMPANY_RULE_COLUMNS)
     .eq('id', ruleId)
     .single();
 
@@ -272,7 +280,7 @@ export async function getRuleHistory(ruleId: string): Promise<PolicyVersion[]> {
       .single(),
     supabase
       .from('company_rule_versions')
-      .select('*')
+      .select(COMPANY_RULE_VERSION_COLUMNS)
       .eq('policy_id', ruleId)
       .order('created_at', { ascending: false }),
   ]);
@@ -331,7 +339,7 @@ export async function getRuleHistory(ruleId: string): Promise<PolicyVersion[]> {
 
 export async function getAcknowledgments(employeeId: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase.from('employee_rule_acknowledgements').select('*').eq('employee_id', employeeId);
+  const { data, error } = await supabase.from('employee_rule_acknowledgements').select(RULE_ACK_COLUMNS).eq('employee_id', employeeId);
   if (error) return [];
   return data;
 }
@@ -615,7 +623,7 @@ export async function getPolicyAcknowledgmentStatus(params: {
   } = params;
 
   const [{ data: policy, error: polErr }, { data: rawVersions }, { data: acks }, members] = await Promise.all([
-    admin.from('company_rules').select('*').eq('id', policyId).single(),
+    admin.from('company_rules').select(COMPANY_RULE_COLUMNS).eq('id', policyId).single(),
     admin
       .from('company_rule_versions')
       .select('id, version_number, published_at, created_at')

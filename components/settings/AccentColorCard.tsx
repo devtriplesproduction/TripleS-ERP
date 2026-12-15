@@ -158,17 +158,12 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
   return (
     <Card size="sm" className="shadow-sm border border-border/60">
       <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <CardTitle className="text-xl flex items-center gap-2">
-              <Palette className="h-5 w-5 text-primary" />
-              Appearance &amp; Accent Color
-            </CardTitle>
-            <CardDescription>
-              Personalize buttons, active indicators, switches, focus rings, and highlights across Dark and Light modes.
-            </CardDescription>
-          </div>
-          <Badge variant="outline" className="px-2.5 py-1 text-xs font-medium shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle className="text-lg sm:text-xl flex items-center gap-2 min-w-0">
+            <Palette className="h-5 w-5 text-primary shrink-0" />
+            <span className="truncate">Appearance &amp; Accent Color</span>
+          </CardTitle>
+          <Badge variant="outline" className="px-3 py-1 text-xs font-semibold shrink-0">
             {isDefaultActive
               ? 'Monochrome'
               : isAccentPresetId(selectedAccent)
@@ -176,12 +171,15 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
                 : `Custom ${selectedAccent}`}
           </Badge>
         </div>
+        <CardDescription className="mt-1">
+          Personalize buttons, active indicators, switches, focus rings, and highlights across Dark and Light modes.
+        </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-5">
+      <CardContent className="space-y-6">
         {/* Preset Color Swatches */}
         <div className="space-y-2.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Curated Presets
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -234,7 +232,7 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
               Custom Hex Color
             </label>
             {showContrastWarning && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
                 <AlertTriangle className="h-3 w-3 shrink-0" />
                 Low surface contrast — button text auto-adjusted
               </span>
@@ -304,8 +302,8 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
         </div>
 
         {/* Live Mini Preview Strip */}
-        <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 sm:p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+        <div className="rounded-xl border border-border/50 bg-muted/20 p-4 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               Live Preview
@@ -315,7 +313,7 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {/* Primary Button */}
             <button
               type="button"

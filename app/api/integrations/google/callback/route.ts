@@ -6,6 +6,7 @@ import {
   saveGoogleIntegration,
 } from '@/lib/services/google-calendar.service'
 import { verifyOAuthState } from '@/lib/utils/token-crypto'
+import { withApiTiming } from '@/lib/utils/api-timing'
 
 const OAUTH_STATE_COOKIE = 'erp_google_oauth_state'
 const OAUTH_NEXT_COOKIE = 'erp_google_oauth_next'
@@ -53,7 +54,7 @@ function redirectWithCleanup(request: Request, query: string, nextPath: string =
   return response
 }
 
-export async function GET(request: Request) {
+export const GET = withApiTiming('/api/integrations/google/callback', async (request: Request) => {
   const user = await getCurrentUser()
   if (!user) {
     return NextResponse.redirect(new URL('/login', getPublicOrigin(request)))
@@ -92,4 +93,4 @@ export async function GET(request: Request) {
     console.error('[Google OAuth Callback] Error:', err instanceof Error ? err.message : err)
     return redirectWithCleanup(request, 'google=error', nextPath)
   }
-}
+})

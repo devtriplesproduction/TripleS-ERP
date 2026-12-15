@@ -1,8 +1,8 @@
 'use server'
 
-import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
@@ -27,6 +27,15 @@ import {
   type UpscalingTimeLog,
   type UpscalingWindowInfo,
 } from '@/types/upscaling'
+
+const UPSCALING_ITEM_COLUMNS =
+  'id, employee_id, user_id, plan_year, plan_month, title, category, description, resource_url, estimated_hours, time_spent_minutes, progress_percent, status, learning_notes, completed_at, hr_audit_status, hr_audit_note, hr_audited_by, hr_audited_at, admin_audit_status, admin_audit_note, admin_audited_by, admin_audited_at, added_by, added_by_reason, created_at, updated_at'
+
+const UPSCALING_CHECKLIST_COLUMNS =
+  'id, item_id, user_id, target_date, title, is_completed, completed_at, order_index, created_at, updated_at'
+
+const UPSCALING_TIME_LOG_COLUMNS =
+  'id, item_id, employee_id, user_id, logged_minutes, note, logged_date, created_at'
 
 function safeRevalidateUpscaling() {
   try {
@@ -88,15 +97,7 @@ function markTableAvailable() {
 
 function readFallbackStore(): FallbackUpscalingStore {
   try {
-    if (!fs.existsSync(/*turbopackIgnore: true*/ FALLBACK_DIR)) {
-      fs.mkdirSync(FALLBACK_DIR, { recursive: true })
-    }
-    const storePath = getFallbackPath()
-    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
-      return { items: [], logs: [], checklist: [] }
-    }
-    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, 'utf-8')
-    const parsed = JSON.parse(raw) as Partial<FallbackUpscalingStore>
+    const parsed = readJsonStoreSync<Partial<FallbackUpscalingStore>>(getFallbackPath(), {})
     return {
       items: Array.isArray(parsed.items) ? parsed.items : [],
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],
@@ -109,10 +110,7 @@ function readFallbackStore(): FallbackUpscalingStore {
 
 function writeFallbackStore(store: FallbackUpscalingStore): void {
   try {
-    if (!fs.existsSync(/*turbopackIgnore: true*/ FALLBACK_DIR)) {
-      fs.mkdirSync(FALLBACK_DIR, { recursive: true })
-    }
-    fs.writeFileSync(/*turbopackIgnore: true*/ getFallbackPath(), JSON.stringify(store, null, 2), 'utf-8')
+    writeJsonStoreSync(getFallbackPath(), store)
   } catch (err) {
     console.warn('[Upscaling] Failed to write local fallback store:', err)
   }
@@ -291,7 +289,7 @@ async function attachChecklistsToItems<T extends UpscalingItem>(
   if (shouldUseSupabase()) {
     const { data, error } = await admin
       .from('upscaling_checklist_items')
-      .select('*')
+      .select(UPSCALING_CHECKLIST_COLUMNS)
       .in('item_id', itemIds)
       .order('target_date', { ascending: true })
       .order('order_index', { ascending: true })
@@ -355,7 +353,7 @@ export async function getMyUpscalingItemsAction(
       const admin = await createAdminClient()
       const { data, error } = await admin
         .from('upscaling_items')
-        .select('*')
+        .select(UPSCALING_ITEM_COLUMNS)
         .eq('user_id', user.id)
         .eq('plan_year', window.targetYear)
         .eq('plan_month', window.targetMonth)
@@ -496,7 +494,7 @@ export async function createUpscalingItemAction(
       const { data, error } = await admin
         .from('upscaling_items')
         .insert(insertPayload)
-        .select('*')
+        .select(UPSCALING_ITEM_COLUMNS)
         .single()
 
       if (!error && data) {
@@ -515,7 +513,7 @@ export async function createUpscalingItemAction(
                 order_index: c.order_index,
               }))
             )
-            .select('*')
+            .select(UPSCALING_CHECKLIST_COLUMNS)
           if (!clError && clData) {
             createdChecklist = sortChecklistItems(clData as UpscalingChecklistItem[])
           }
@@ -594,7 +592,7 @@ async function fetchUpscalingItemById(
   if (shouldUseSupabase()) {
     const { data, error } = await admin
       .from('upscaling_items')
-      .select('*')
+      .select(UPSCALING_ITEM_COLUMNS)
       .eq('id', itemId)
       .maybeSingle()
 
@@ -723,7 +721,7 @@ export async function updateUpscalingProgressAction(
         .from('upscaling_items')
         .update(updateFields)
         .eq('id', itemId)
-        .select('*')
+        .select(UPSCALING_ITEM_COLUMNS)
         .single()
 
       if (updateError || !updated) {
@@ -886,7 +884,7 @@ export async function getUpscalingTimeLogsAction(
     if (!useFallback && shouldUseSupabase()) {
       const { data: logs, error } = await admin
         .from('upscaling_time_logs')
-        .select('*')
+        .select(UPSCALING_TIME_LOG_COLUMNS)
         .eq('item_id', itemId)
         .order('created_at', { ascending: false })
 
@@ -1036,7 +1034,7 @@ export async function getOrganizationUpscalingAuditAction(
     if (shouldUseSupabase()) {
       const { data, error: itemsError } = await admin
         .from('upscaling_items')
-        .select('*')
+        .select(UPSCALING_ITEM_COLUMNS)
         .eq('plan_year', window.targetYear)
         .eq('plan_month', window.targetMonth)
         .order('created_at', { ascending: false })
@@ -1264,7 +1262,7 @@ export async function auditUpscalingItemAction(
           .from('upscaling_items')
           .update(adminFields)
           .eq('id', itemId)
-          .select('*')
+          .select(UPSCALING_ITEM_COLUMNS)
           .single()
 
         if (updateError || !updated) {
@@ -1309,7 +1307,7 @@ export async function auditUpscalingItemAction(
         .from('upscaling_items')
         .update(hrFields)
         .eq('id', itemId)
-        .select('*')
+        .select(UPSCALING_ITEM_COLUMNS)
         .single()
 
       if (updateError || !updated) {
@@ -1340,7 +1338,7 @@ async function fetchChecklistItemById(
   if (shouldUseSupabase()) {
     const { data, error } = await admin
       .from('upscaling_checklist_items')
-      .select('*')
+      .select(UPSCALING_CHECKLIST_COLUMNS)
       .eq('id', checklistItemId)
       .maybeSingle()
 
@@ -1401,7 +1399,7 @@ export async function addUpscalingChecklistItemAction(
           is_completed: false,
           order_index: 0,
         })
-        .select('*')
+        .select(UPSCALING_CHECKLIST_COLUMNS)
         .single()
 
       if (!error && data) {
@@ -1478,7 +1476,7 @@ export async function toggleUpscalingChecklistItemAction(
         .from('upscaling_checklist_items')
         .update(updateFields)
         .eq('id', checklistItemId)
-        .select('*')
+        .select(UPSCALING_CHECKLIST_COLUMNS)
         .single()
 
       if (!error && data) {
@@ -1551,7 +1549,7 @@ export async function updateUpscalingChecklistItemAction(
         .from('upscaling_checklist_items')
         .update(updateFields)
         .eq('id', checklistItemId)
-        .select('*')
+        .select(UPSCALING_CHECKLIST_COLUMNS)
         .single()
 
       if (!error && data) {

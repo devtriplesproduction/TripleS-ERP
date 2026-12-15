@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { disconnectGoogleIntegration } from '@/lib/services/google-calendar.service'
+import { withApiTiming } from '@/lib/utils/api-timing'
 
-export async function POST() {
+export const POST = withApiTiming('/api/integrations/google/disconnect', async (_req: Request) => {
   const user = await getCurrentUser()
   if (!user) {
     return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 })
@@ -18,4 +19,4 @@ export async function POST() {
       { status: 500 }
     )
   }
-}
+})

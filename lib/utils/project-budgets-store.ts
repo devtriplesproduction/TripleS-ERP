@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 import { ProjectBudgetCategory, ProjectMilestoneConfig } from '@/types/project-management'
 
 const SCRATCH_DIR = path.join(process.cwd(), 'scratch')
@@ -21,11 +22,7 @@ function ensureStoreDir(): void {
 export function readProjectBudgetsStore(): Record<string, ProjectBudgetData> {
   try {
     ensureStoreDir()
-    if (!fs.existsSync(PROJECT_BUDGETS_STORE_FILE)) {
-      return {}
-    }
-    const raw = fs.readFileSync(PROJECT_BUDGETS_STORE_FILE, 'utf-8')
-    return JSON.parse(raw) || {}
+    return readJsonStoreSync<Record<string, ProjectBudgetData>>(PROJECT_BUDGETS_STORE_FILE, {}) || {}
   } catch (err) {
     console.error('[ProjectBudgetsStore] Error reading store:', err)
     return {}
@@ -35,7 +32,7 @@ export function readProjectBudgetsStore(): Record<string, ProjectBudgetData> {
 export function writeProjectBudgetsStore(store: Record<string, ProjectBudgetData>): void {
   try {
     ensureStoreDir()
-    fs.writeFileSync(PROJECT_BUDGETS_STORE_FILE, JSON.stringify(store, null, 2), 'utf-8')
+    writeJsonStoreSync(PROJECT_BUDGETS_STORE_FILE, store)
   } catch (err) {
     console.error('[ProjectBudgetsStore] Error writing store:', err)
   }

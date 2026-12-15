@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { checkRateLimitDistributed } from '@/lib/utils/rate-limiter'
+import { withApiTiming } from '@/lib/utils/api-timing'
 import {
   getTodayISTDateString,
   normalizePhoneDigits,
@@ -33,7 +34,7 @@ function verifyWebhookSecret(request: Request): { ok: boolean; misconfigured?: b
   return { ok: crypto.timingSafeEqual(expectedBuf, providedBuf) }
 }
 
-export async function POST(request: Request) {
+export const POST = withApiTiming('/api/sales/leads/webhook', async (request: Request) => {
   const forwardedFor = request.headers.get('x-forwarded-for') || ''
   const ip = forwardedFor.split(',')[0]?.trim() || 'unknown'
 
@@ -150,4 +151,4 @@ export async function POST(request: Request) {
     const msg = err instanceof Error ? err.message : 'Internal server error'
     return NextResponse.json({ success: false, error: msg }, { status: 500 })
   }
-}
+})

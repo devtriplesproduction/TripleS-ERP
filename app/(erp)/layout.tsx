@@ -51,17 +51,15 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
   let hasProjectAccess = true
   let hasTasks = true
 
-  if (!isPrivileged) {
-    const isHodOrManager = user.role === 'Manager' || !!user.is_hod
-    const [projectAccessRes, tasksRes] = await Promise.all([
-      isHodOrManager ? true : checkEmployeeProjectAccess(user.id),
-      checkEmployeeHasTasks(user.id)
-    ])
-    hasProjectAccess = projectAccessRes
-    hasTasks = tasksRes
-  }
+  const isHodOrManager = user.role === 'Manager' || !!user.is_hod
+  const [projectAccessRes, tasksRes, accentColor] = await Promise.all([
+    isPrivileged || isHodOrManager ? Promise.resolve(true) : checkEmployeeProjectAccess(user.id),
+    isPrivileged ? Promise.resolve(true) : checkEmployeeHasTasks(user.id),
+    getUserAccentPreferenceAction(user.id),
+  ])
 
-  const accentColor = await getUserAccentPreferenceAction()
+  hasProjectAccess = projectAccessRes
+  hasTasks = tasksRes
 
   return (
     <SidebarProvider>

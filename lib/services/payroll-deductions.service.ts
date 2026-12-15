@@ -3,6 +3,7 @@ import { PayrollDeduction, CreatePayrollDeductionInput, PayrollDeductionActionRe
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache';
 
 const FALLBACK_DIR = path.join(process.cwd(), 'scratch');
 const DEFAULT_STORE_FILE = 'payroll_deductions_store.json';
@@ -33,12 +34,7 @@ export function readFallbackDeductions(): PayrollDeduction[] {
   if (!isFallbackAllowed()) return [];
   try {
     ensureStoreDir();
-    const storePath = getFallbackStorePath();
-    if (!fs.existsSync(storePath)) {
-      return [];
-    }
-    const raw = fs.readFileSync(storePath, 'utf-8');
-    return JSON.parse(raw) as PayrollDeduction[];
+    return readJsonStoreSync<PayrollDeduction[]>(getFallbackStorePath(), []);
   } catch (err) {
     console.error('[PayrollDeductions] Failed to read fallback store:', err);
     return [];
@@ -49,8 +45,7 @@ export function writeFallbackDeductions(deductions: PayrollDeduction[]): void {
   if (!isFallbackAllowed()) return;
   try {
     ensureStoreDir();
-    const storePath = getFallbackStorePath();
-    fs.writeFileSync(storePath, JSON.stringify(deductions, null, 2), 'utf-8');
+    writeJsonStoreSync(getFallbackStorePath(), deductions);
   } catch (err) {
     console.error('[PayrollDeductions] Failed to write fallback store:', err);
   }
@@ -80,7 +75,7 @@ export async function getDeductionsForMonth(
     const supabase = await createAdminClient();
     let query = supabase
       .from('payroll_deductions')
-      .select('*')
+      .select('id, employee_id, payroll_year, payroll_month, deduction_type, amount, reason, notes, status, created_by, created_at, updated_at')
       .eq('payroll_year', year)
       .eq('payroll_month', month)
       .eq('status', 'ACTIVE');
@@ -137,7 +132,7 @@ export async function getDeductionsForEmployee(
     const supabase = await createAdminClient();
     let query = supabase
       .from('payroll_deductions')
-      .select('*')
+      .select('id, employee_id, payroll_year, payroll_month, deduction_type, amount, reason, notes, status, created_by, created_at, updated_at')
       .eq('employee_id', employeeId);
 
     if (year) query = query.eq('payroll_year', year);

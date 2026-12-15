@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
-import { CalendarClock, Link2, RefreshCw, Unplug } from 'lucide-react'
+import { CalendarClock, Link2, Mail, RefreshCw, Unplug, Video } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -82,20 +83,34 @@ export function GoogleCalendarSettingsCard({ initialStatus }: GoogleCalendarSett
 
   return (
     <Card size="sm" className="shadow-sm border border-border/60">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-lg flex items-center gap-2">
-          <CalendarClock className="h-4 w-4 text-primary" />
-          Google Calendar &amp; Meet
-        </CardTitle>
-        <CardDescription>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle className="text-lg sm:text-xl flex items-center gap-2 min-w-0">
+            <CalendarClock className="h-5 w-5 text-primary shrink-0" />
+            <span className="truncate">Google Calendar &amp; Meet</span>
+          </CardTitle>
+          {status.connected ? (
+            <Badge
+              variant="outline"
+              className="px-2.5 py-1 text-xs font-semibold shrink-0 text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/10"
+            >
+              Connected
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="px-2.5 py-1 text-xs font-medium shrink-0 text-muted-foreground">
+              Not Connected
+            </Badge>
+          )}
+        </div>
+        <CardDescription className="mt-1">
           Auto-generate Google Meet links and sync calendar events with Meetings.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-4">
         {status.connected ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border/70 bg-muted/40 text-foreground text-xs font-medium max-w-full">
-              <span className="h-2 w-2 rounded-full bg-foreground shrink-0" />
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-border/50 bg-muted/20">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border/60 bg-background/70 text-foreground text-xs font-medium max-w-full">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
               <span className="truncate">{status.googleEmail}</span>
             </div>
 
@@ -109,13 +124,13 @@ export function GoogleCalendarSettingsCard({ initialStatus }: GoogleCalendarSett
                 disabled={syncing}
               >
                 <RefreshCw className={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
-                <span>Sync Now</span>
+                <span>Sync Calendar</span>
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 h-9 text-muted-foreground hover:text-red-400"
+                className="gap-1.5 h-9 text-muted-foreground hover:text-destructive"
                 onClick={handleDisconnect}
                 disabled={disconnecting}
               >
@@ -125,21 +140,52 @@ export function GoogleCalendarSettingsCard({ initialStatus }: GoogleCalendarSett
             </div>
           </div>
         ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-border/50 bg-muted/20">
+            <p className="text-xs sm:text-sm text-muted-foreground">
               {status.configured
                 ? 'Connect your Google account to auto-create Meet links and sync events.'
                 : 'Google OAuth credentials are not configured yet.'}
             </p>
             <a
               href="/api/integrations/google/connect"
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-border/70 bg-muted/40 hover:bg-accent text-xs font-medium text-foreground transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg border border-primary/30 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium transition-colors shrink-0"
             >
               <Link2 className="h-3.5 w-3.5" />
               Connect Google Calendar
             </a>
           </div>
         )}
+
+        {/* Capability Overview */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-1">
+            <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Video className="h-3.5 w-3.5 text-primary shrink-0" />
+              Google Meet Links
+            </span>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Automatically attaches Meet conference URLs when scheduling ERP meetings.
+            </p>
+          </div>
+          <div className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-1">
+            <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <CalendarClock className="h-3.5 w-3.5 text-primary shrink-0" />
+              Calendar Sync
+            </span>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Two-way event synchronization keeps your schedule aligned across devices.
+            </p>
+          </div>
+          <div className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-1">
+            <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Mail className="h-3.5 w-3.5 text-primary shrink-0" />
+              Gmail &amp; Sales Readiness
+            </span>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Prepares your workspace identity for client invites and sales follow-ups.
+            </p>
+          </div>
+        </div>
       </CardContent>
     </Card>
   )

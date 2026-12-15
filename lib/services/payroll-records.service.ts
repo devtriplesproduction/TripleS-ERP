@@ -3,6 +3,7 @@ import { PayrollRun, PayrollItem, PayrollRunStatus, PayrollResult } from '@/type
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache';
 
 const FALLBACK_DIR = path.join(process.cwd(), 'scratch');
 const RUNS_FILE = 'payroll_runs_store.json';
@@ -37,9 +38,7 @@ function readFallbackRuns(): PayrollRun[] {
   if (!isFallbackAllowed()) return [];
   try {
     ensureStoreDir();
-    const filePath = getRunsFilePath();
-    if (!fs.existsSync(filePath)) return [];
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as PayrollRun[];
+    return readJsonStoreSync<PayrollRun[]>(getRunsFilePath(), []);
   } catch (err) {
     console.error('[PayrollRecords] Failed to read fallback runs store:', err);
     return [];
@@ -50,8 +49,7 @@ function writeFallbackRuns(runs: PayrollRun[]): void {
   if (!isFallbackAllowed()) return;
   try {
     ensureStoreDir();
-    const filePath = getRunsFilePath();
-    fs.writeFileSync(filePath, JSON.stringify(runs, null, 2), 'utf-8');
+    writeJsonStoreSync(getRunsFilePath(), runs);
   } catch (err) {
     console.error('[PayrollRecords] Failed to write fallback runs store:', err);
   }
@@ -61,9 +59,7 @@ function readFallbackItems(): PayrollItem[] {
   if (!isFallbackAllowed()) return [];
   try {
     ensureStoreDir();
-    const filePath = getItemsFilePath();
-    if (!fs.existsSync(filePath)) return [];
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as PayrollItem[];
+    return readJsonStoreSync<PayrollItem[]>(getItemsFilePath(), []);
   } catch (err) {
     console.error('[PayrollRecords] Failed to read fallback items store:', err);
     return [];
@@ -74,8 +70,7 @@ function writeFallbackItems(items: PayrollItem[]): void {
   if (!isFallbackAllowed()) return;
   try {
     ensureStoreDir();
-    const filePath = getItemsFilePath();
-    fs.writeFileSync(filePath, JSON.stringify(items, null, 2), 'utf-8');
+    writeJsonStoreSync(getItemsFilePath(), items);
   } catch (err) {
     console.error('[PayrollRecords] Failed to write fallback items store:', err);
   }

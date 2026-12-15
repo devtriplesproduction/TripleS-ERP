@@ -40,6 +40,15 @@ import type {
   SalesStatus,
 } from '@/types/sales'
 
+const SALES_LEAD_COLUMNS =
+  'id, lead_code, name, business_name, contact_no, contact_no_normalized, email, whatsapp_no, whatsapp_same_as_contact, location, requirements, extra_details, linkedin_url, source, status, owner_id, owner_name, next_follow_up_date, last_contact_date, last_activity_at, latest_quote_amount, latest_quote_currency, final_deal_value, final_deal_currency, won_contract_sent, won_payment_details_sent, won_first_invoice_sent, converted_client_id, lost_reason, lost_reason_note, created_by, created_at, updated_at'
+
+const SALES_QUOTE_COLUMNS =
+  'id, lead_id, version_number, amount, currency, quote_link, file_path, file_name, notes, created_by, created_by_name, created_at'
+
+const SALES_ACTIVITY_COLUMNS =
+  'id, lead_id, activity_type, title, description, metadata, actor_id, actor_name, created_at'
+
 async function requireSalesAdmin(): Promise<{ user: AuthUser | null; error?: string }> {
   const user = await getCurrentUser()
   if (!user) {
@@ -190,7 +199,7 @@ export async function getSalesLeadsAction(): Promise<{
     const admin = await createAdminClient()
     const { data, error } = await admin
       .from('sales_leads')
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .order('last_activity_at', { ascending: false })
 
     if (error) {
@@ -225,15 +234,15 @@ export async function getSalesLeadDetailAction(leadId: string): Promise<{
   try {
     const admin = await createAdminClient()
     const [leadRes, quotesRes, activitiesRes, googleStatus] = await Promise.all([
-      admin.from('sales_leads').select('*').eq('id', leadId).single(),
+      admin.from('sales_leads').select(SALES_LEAD_COLUMNS).eq('id', leadId).single(),
       admin
         .from('sales_lead_quotes')
-        .select('*')
+        .select(SALES_QUOTE_COLUMNS)
         .eq('lead_id', leadId)
         .order('version_number', { ascending: false }),
       admin
         .from('sales_lead_activities')
-        .select('*')
+        .select(SALES_ACTIVITY_COLUMNS)
         .eq('lead_id', leadId)
         .order('created_at', { ascending: false }),
       getGoogleGmailStatus(user.id),
@@ -354,7 +363,7 @@ export async function createSalesLeadAction(
         last_activity_at: nowIso,
         created_by: user.id,
       })
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .single()
 
     if (error || !created) {
@@ -422,7 +431,7 @@ export async function updateSalesLeadAction(
     const admin = await createAdminClient()
     const { data: existing, error: fetchErr } = await admin
       .from('sales_leads')
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .eq('id', leadId)
       .single()
 
@@ -463,7 +472,7 @@ export async function updateSalesLeadAction(
         last_activity_at: nowIso,
       })
       .eq('id', leadId)
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .single()
 
     if (error || !updated) {
@@ -530,7 +539,7 @@ export async function updateSalesLeadStatusAction(
     const admin = await createAdminClient()
     const { data: existing, error: fetchErr } = await admin
       .from('sales_leads')
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .eq('id', input.leadId)
       .single()
 
@@ -568,7 +577,7 @@ export async function updateSalesLeadStatusAction(
       .from('sales_leads')
       .update(updatePayload)
       .eq('id', input.leadId)
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .single()
 
     if (error || !updated) {
@@ -631,7 +640,7 @@ export async function addSalesLeadQuoteAction(
     const admin = await createAdminClient()
     const { data: lead, error: leadErr } = await admin
       .from('sales_leads')
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .eq('id', input.leadId)
       .single()
 
@@ -665,7 +674,7 @@ export async function addSalesLeadQuoteAction(
         created_by: user.id,
         created_by_name: actorName,
       })
-      .select('*')
+      .select(SALES_QUOTE_COLUMNS)
       .single()
 
     if (quoteErr || !createdQuote) {
@@ -797,7 +806,7 @@ export async function convertWonLeadToClientAction(leadId: string): Promise<{
     const admin = await createAdminClient()
     const { data: lead, error: leadErr } = await admin
       .from('sales_leads')
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .eq('id', leadId)
       .single()
 
@@ -929,7 +938,7 @@ export async function scheduleSalesLeadMeetingAction(params: {
     const admin = await createAdminClient()
     const { data: lead, error: leadErr } = await admin
       .from('sales_leads')
-      .select('*')
+      .select(SALES_LEAD_COLUMNS)
       .eq('id', params.leadId)
       .single()
 
@@ -1331,7 +1340,10 @@ export async function getSalesReportDataAction(params?: {
 
   try {
     const admin = await createAdminClient()
-    let leadsQuery = admin.from('sales_leads').select('*').order('created_at', { ascending: false })
+    let leadsQuery = admin
+      .from('sales_leads')
+      .select(SALES_LEAD_COLUMNS)
+      .order('created_at', { ascending: false })
 
     if (params?.ownerId && params.ownerId !== 'all') {
       leadsQuery = leadsQuery.eq('owner_id', params.ownerId)
@@ -1343,18 +1355,22 @@ export async function getSalesReportDataAction(params?: {
       leadsQuery = leadsQuery.lte('created_at', `${params.toDate}T23:59:59+05:30`)
     }
 
-    const [leadsRes, quotesRes] = await Promise.all([
-      leadsQuery,
-      admin.from('sales_lead_quotes').select('*').order('created_at', { ascending: false }),
-    ])
-
+    const leadsRes = await leadsQuery
     if (leadsRes.error) {
       return { success: false, error: formatSupabaseError(leadsRes.error, 'Failed to load sales report') }
     }
 
     const leads = (leadsRes.data || []) as SalesLead[]
-    const leadIds = new Set(leads.map((l) => l.id))
-    const quotes = ((quotesRes.data || []) as SalesLeadQuote[]).filter((q) => leadIds.has(q.lead_id))
+    let quotes: SalesLeadQuote[] = []
+    if (leads.length > 0) {
+      const leadIdList = leads.map((l) => l.id)
+      const quotesRes = await admin
+        .from('sales_lead_quotes')
+        .select(SALES_QUOTE_COLUMNS)
+        .in('lead_id', leadIdList)
+        .order('created_at', { ascending: false })
+      quotes = (quotesRes.data || []) as SalesLeadQuote[]
+    }
     const report = computeSalesReport(leads)
 
     return {

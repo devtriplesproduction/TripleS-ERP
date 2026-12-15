@@ -74,6 +74,12 @@ const updateMeetingSchema = z.object({
   agenda_notes: z.string().trim().max(4000).optional().nullable(),
 })
 
+const ERP_MEETING_COLUMNS =
+  'id, title, description, meeting_mode, status, start_time, end_time, timezone, meet_link, location, organizer_id, organizer_name, organizer_email, participant_ids, external_attendee_emails, department, project_id, visibility, google_event_id, google_calendar_id, google_html_link, synced_with_google, last_synced_at, agenda_notes, created_at, updated_at'
+
+const ERP_MEETING_NAVBAR_COLUMNS =
+  'id, title, meeting_mode, status, start_time, end_time, timezone, meet_link, location, organizer_id, organizer_name, participant_ids, visibility'
+
 function safeRevalidateMeetings() {
   try {
     revalidatePath('/meetings')
@@ -262,7 +268,7 @@ export async function getMeetingsAction(): Promise<MeetingActionResponse<Meeting
     const admin = await createAdminClient()
     const { data, error } = await admin
       .from('erp_meetings')
-      .select('*')
+      .select(ERP_MEETING_COLUMNS)
       .order('start_time', { ascending: true })
 
     if (error) {
@@ -322,7 +328,7 @@ export async function getNavbarUpcomingMeetingsAction(): Promise<
 
     const { data, error } = await admin
       .from('erp_meetings')
-      .select('*')
+      .select(ERP_MEETING_NAVBAR_COLUMNS)
       .gte('end_time', startOfToday)
       .lte('start_time', horizon)
       .neq('status', 'CANCELLED')
@@ -471,7 +477,7 @@ export async function createMeetingAction(
         last_synced_at: lastSyncedAt,
         agenda_notes: input.agenda_notes || null,
       })
-      .select('*')
+      .select(ERP_MEETING_COLUMNS)
       .single()
 
     if (error) {
@@ -515,7 +521,7 @@ export async function updateMeetingAction(
   const admin = await createAdminClient()
   const { data: existing, error: fetchError } = await admin
     .from('erp_meetings')
-    .select('*')
+    .select(ERP_MEETING_COLUMNS)
     .eq('id', meetingId)
     .maybeSingle<ErpMeeting>()
 
@@ -623,7 +629,7 @@ export async function updateMeetingAction(
       updated_at: new Date().toISOString(),
     })
     .eq('id', meetingId)
-    .select('*')
+    .select(ERP_MEETING_COLUMNS)
     .single()
 
   if (updateError) {
@@ -652,7 +658,7 @@ export async function cancelMeetingAction(
   const admin = await createAdminClient()
   const { data: existing, error: fetchError } = await admin
     .from('erp_meetings')
-    .select('*')
+    .select(ERP_MEETING_COLUMNS)
     .eq('id', meetingId)
     .maybeSingle<ErpMeeting>()
 
@@ -683,7 +689,7 @@ export async function cancelMeetingAction(
       updated_at: new Date().toISOString(),
     })
     .eq('id', meetingId)
-    .select('*')
+    .select(ERP_MEETING_COLUMNS)
     .single()
 
   if (updateError) {

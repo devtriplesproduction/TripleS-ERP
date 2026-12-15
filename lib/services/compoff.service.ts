@@ -329,7 +329,7 @@ export async function auditOrganizationCompOffLedger(): Promise<OrgCompOffAuditR
   // 1. Fetch all ledger rows
   const { data: allRows, error: ledgerError } = await supabase
     .from('comp_off_ledger')
-    .select('*')
+    .select('id, employee_id, transaction_type, amount, reason, reference_id, eod_report_id, status, expires_at, created_at')
     .order('created_at', { ascending: true });
 
   if (ledgerError) throw new Error(`Failed to fetch comp_off_ledger: ${ledgerError.message}`);
