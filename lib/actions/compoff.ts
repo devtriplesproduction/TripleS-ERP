@@ -730,11 +730,15 @@ export async function getEmployeeCompOffDetails(employeeId: string) {
   await reconcileUncreditedApprovedEODs(candidateIds);
 
   // 2. Fetch ledger entries
-  const { data: rawEntries } = await supabase
+  const { data: rawEntries, error: ledgerErr } = await supabase
     .from('comp_off_ledger')
-    .select('id, employee_id, transaction_type, amount, reason, reference_id, eod_report_id, status, expires_at, created_at')
+    .select('id, employee_id, transaction_type, hours, reference_id, created_at')
     .eq('employee_id', resolvedId)
     .order('created_at', { ascending: false });
+
+  if (ledgerErr) {
+    console.error("Failed to fetch employee comp-off ledger entries:", ledgerErr);
+  }
 
   const entries = rawEntries || [];
 

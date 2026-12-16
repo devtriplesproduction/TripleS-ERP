@@ -109,6 +109,7 @@ export function QuickTasksPopoverPanel({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const inlineDescriptionRef = useRef<HTMLTextAreaElement>(null)
   const pendingRemovedIdsRef = useRef<Set<string>>(new Set())
+  const pendingStatusOverridesRef = useRef<Map<string, QuickTaskStatus>>(new Map())
   const latestLoadSeqRef = useRef(0)
 
   // Load tasks
@@ -124,7 +125,12 @@ export function QuickTasksPopoverPanel({
       })
       if (seq !== latestLoadSeqRef.current) return
       if (res.success && res.data) {
-        const filtered = res.data.filter((t) => !pendingRemovedIdsRef.current.has(t.id))
+        const filtered = res.data
+          .filter((t) => !pendingRemovedIdsRef.current.has(t.id))
+          .map((t) => {
+            const override = pendingStatusOverridesRef.current.get(t.id)
+            return override ? { ...t, status: override } : t
+          })
         setTasks(filtered)
         cachedTasks = filtered
         if (typeof window !== 'undefined') {
@@ -219,6 +225,7 @@ export function QuickTasksPopoverPanel({
 
     if (shouldSyncToEOD) {
       const nowIso = new Date().toISOString()
+      pendingStatusOverridesRef.current.set(task.id, 'Completed')
       // Optimistically mark Completed (moves out of Pending, stays in Completed tab)
       setTasks((prev) => {
         const next = prev.map((t) =>
@@ -241,6 +248,7 @@ export function QuickTasksPopoverPanel({
       try {
         const res = await completeAndMoveQuickTaskToEODAction(task.id)
         if (res.success && res.data) {
+          pendingStatusOverridesRef.current.delete(task.id)
           toast.success(
             isAdmin && task.assigned_to !== user.id
               ? `Task completed and added to ${task.assigned_to_name || 'employee'}'s Today's EOD`
@@ -269,12 +277,14 @@ export function QuickTasksPopoverPanel({
             bc.close()
           } catch {}
         } else {
+          pendingStatusOverridesRef.current.delete(task.id)
           setTasks(previousTasks)
           cachedTasks = previousTasks
           try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
           toast.error(res.error || 'Failed to complete task')
         }
       } catch {
+        pendingStatusOverridesRef.current.delete(task.id)
         setTasks(previousTasks)
         cachedTasks = previousTasks
         try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}

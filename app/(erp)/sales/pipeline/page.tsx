@@ -25,6 +25,8 @@ export default async function SalesPipelinePage() {
       initialLeads={leadsRes.data || []}
       owners={ownersRes.data || []}
       initialView="board"
+      showOverview={false}
+      pageTitle="Leads & Pipeline"
     />
   )
 }

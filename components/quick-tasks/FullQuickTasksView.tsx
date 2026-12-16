@@ -81,6 +81,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
   const [confirmClearCompleted, setConfirmClearCompleted] = useState(false)
   const [isClearingCompleted, setIsClearingCompleted] = useState(false)
   const pendingRemovedIdsRef = useRef<Set<string>>(new Set())
+  const pendingStatusOverridesRef = useRef<Map<string, QuickTask['status']>>(new Map())
   const latestLoadSeqRef = useRef(0)
 
   // Load tasks
@@ -96,7 +97,12 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
       })
       if (seq !== latestLoadSeqRef.current) return
       if (res.success && res.data) {
-        const filtered = res.data.filter((t) => !pendingRemovedIdsRef.current.has(t.id))
+        const filtered = res.data
+          .filter((t) => !pendingRemovedIdsRef.current.has(t.id))
+          .map((t) => {
+            const override = pendingStatusOverridesRef.current.get(t.id)
+            return override ? { ...t, status: override } : t
+          })
         setTasks(filtered)
       } else {
         toast.error(res.error || 'Failed to load quick tasks')
@@ -185,6 +191,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
 
     if (shouldSyncToEOD) {
       const nowIso = new Date().toISOString()
+      pendingStatusOverridesRef.current.set(task.id, 'Completed')
       // Optimistically mark Completed (moves out of Pending, stays in Completed tab)
       setTasks((prev) => {
         const next = prev.map((t) =>
@@ -206,6 +213,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
       try {
         const res = await completeAndMoveQuickTaskToEODAction(task.id)
         if (res.success && res.data) {
+          pendingStatusOverridesRef.current.delete(task.id)
           toast.success(
             isAdmin && task.assigned_to !== user.id
               ? `Task completed and added to ${task.assigned_to_name || 'employee'}'s Today's EOD`
@@ -234,11 +242,13 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
             bc.close()
           } catch {}
         } else {
+          pendingStatusOverridesRef.current.delete(task.id)
           setTasks(previousTasks)
           try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
           toast.error(res.error || 'Failed to complete task')
         }
       } catch {
+        pendingStatusOverridesRef.current.delete(task.id)
         setTasks(previousTasks)
         try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
         toast.error('Network error updating task')

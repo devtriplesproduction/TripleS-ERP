@@ -74,6 +74,8 @@ interface SalesWorkspaceProps {
   owners: SalesOwnerOption[]
   initialView?: 'list' | 'board'
   initialQuickFilter?: 'all' | 'overdue' | 'due_today' | 'stale'
+  showOverview?: boolean
+  pageTitle?: string
 }
 
 export function SalesWorkspace({
@@ -81,6 +83,8 @@ export function SalesWorkspace({
   owners,
   initialView = 'list',
   initialQuickFilter = 'all',
+  showOverview = true,
+  pageTitle = 'Sales CRM',
 }: SalesWorkspaceProps) {
   const router = useRouter()
   const [leads, setLeads] = useState<SalesLead[]>(initialLeads)
@@ -221,7 +225,7 @@ export function SalesWorkspace({
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-10">
       <PageHeader
-        title="Sales CRM"
+        title={pageTitle}
         icon={TrendingUp}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -264,8 +268,10 @@ export function SalesWorkspace({
         }
       />
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {showOverview && (
+        <>
+          {/* KPI Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Card className="glass-card hover:border-primary/30 transition-colors">
           <CardContent className="p-4 flex items-start justify-between gap-2">
             <div>
@@ -412,6 +418,8 @@ export function SalesWorkspace({
           )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* Search, Filters & View Switcher */}
       <Card className="glass-card">

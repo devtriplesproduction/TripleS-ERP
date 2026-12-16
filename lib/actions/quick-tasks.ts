@@ -22,9 +22,6 @@ import fs from 'fs'
 import path from 'path'
 import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 
-const QUICK_TASK_COLUMNS =
-  'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, order_index, completed_at, completed_by, eod_synced_at, eod_report_date, recurring_rule_id, occurrence_date, is_recurring, created_at, updated_at'
-
 const QUICK_TASK_RECURRING_RULE_COLUMNS =
   'id, title, description, created_by, assigned_to, schedule_type, priority, is_active, last_generated_date, created_at, updated_at'
 
@@ -692,7 +689,7 @@ export async function getQuickTasksAction(
     const supabase = await createClient()
 
     // Try Supabase first
-    let query = supabase.from('quick_tasks').select(QUICK_TASK_COLUMNS)
+    let query = supabase.from('quick_tasks').select('*')
 
     // Role-based scoping:
     if (!isAdmin) {
@@ -932,7 +929,7 @@ export async function createQuickTasksAction(
       } else if (createdRuleIds.length > 0) {
         const { data: todayRows } = await supabase
           .from('quick_tasks')
-          .select(QUICK_TASK_COLUMNS)
+          .select('*')
           .in('recurring_rule_id', createdRuleIds)
           .eq('occurrence_date', todayIST)
         createdTasks = (todayRows || []) as QuickTask[]
@@ -1739,7 +1736,7 @@ export async function completeAndMoveQuickTaskToEODAction(
 
     const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .select(QUICK_TASK_COLUMNS)
+      .select('*')
       .eq('id', taskId)
       .single()
 
@@ -1776,7 +1773,7 @@ export async function completeAndMoveQuickTaskToEODAction(
 
     const targetEmployeeId = existingTask.assigned_to
 
-    const { data: updatedTask, error: updateError } = await supabase
+    let { data: updatedTask, error: updateError } = await supabase
       .from('quick_tasks')
       .update({
         status: 'Completed',
@@ -1790,6 +1787,22 @@ export async function completeAndMoveQuickTaskToEODAction(
       .select()
       .single()
 
+    if (updateError && (updateError.code === '42703' || updateError.code === 'PGRST204')) {
+      const retryRes = await supabase
+        .from('quick_tasks')
+        .update({
+          status: 'Completed',
+          completed_at: nowIso,
+          completed_by: user.id,
+          updated_at: nowIso,
+        })
+        .eq('id', taskId)
+        .select()
+        .single()
+      updatedTask = retryRes.data
+      updateError = retryRes.error
+    }
+
     if (updateError) {
       if (
         (updateError.code === 'PGRST205' || updateError.code === '42703' || updateError.code === 'PGRST204') &&
@@ -1801,7 +1814,30 @@ export async function completeAndMoveQuickTaskToEODAction(
       return { success: false, error: updateError.message }
     }
 
-    const { data: existingSync, error: syncCheckError } = await supabase
+    const saveSyncedFallback = () => {
+      if (!shouldAllowLocalFallback()) return
+      const existingSynced = readEodSyncedFallback()
+      const alreadyIdx = existingSynced.findIndex((e) => e.quick_task_id === taskId)
+      const syncEntry: SyncedQuickTaskForEOD = {
+        id: alreadyIdx !== -1 ? existingSynced[alreadyIdx].id : `sync-${taskId}`,
+        employee_id: targetEmployeeId,
+        quick_task_id: taskId,
+        task_text: taskText,
+        report_date: reportDate,
+        consumed_in_eod: false,
+        completed_by: user.id,
+        created_at: nowIso,
+      }
+      if (alreadyIdx !== -1) {
+        existingSynced[alreadyIdx] = syncEntry
+      } else {
+        existingSynced.push(syncEntry)
+      }
+      writeEodSyncedFallback(existingSynced)
+    }
+
+    const adminSupa = await createAdminClient()
+    const { data: existingSync, error: syncCheckError } = await adminSupa
       .from('eod_completed_quick_tasks')
       .select('id')
       .eq('quick_task_id', taskId)
@@ -1812,39 +1848,39 @@ export async function completeAndMoveQuickTaskToEODAction(
         (syncCheckError.code === 'PGRST205' || syncCheckError.code === '42703' || syncCheckError.code === 'PGRST204') &&
         shouldAllowLocalFallback()
       ) {
-        setQuickTasksTableUnavailable()
-        return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+        saveSyncedFallback()
+      } else {
+        return { success: false, error: syncCheckError.message }
       }
-      return { success: false, error: syncCheckError.message }
-    }
-
-    const syncPayload = {
-      employee_id: targetEmployeeId,
-      quick_task_id: taskId,
-      task_text: taskText,
-      report_date: reportDate,
-      consumed_in_eod: false,
-      completed_by: user.id,
-    }
-
-    const { error: syncError } = existingSync?.id
-      ? await supabase
-          .from('eod_completed_quick_tasks')
-          .update(syncPayload)
-          .eq('id', existingSync.id)
-      : await supabase
-          .from('eod_completed_quick_tasks')
-          .insert(syncPayload)
-
-    if (syncError) {
-      if (
-        (syncError.code === 'PGRST205' || syncError.code === '42703' || syncError.code === 'PGRST204') &&
-        shouldAllowLocalFallback()
-      ) {
-        setQuickTasksTableUnavailable()
-        return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
+    } else {
+      const syncPayload = {
+        employee_id: targetEmployeeId,
+        quick_task_id: taskId,
+        task_text: taskText,
+        report_date: reportDate,
+        consumed_in_eod: false,
+        completed_by: user.id,
       }
-      return { success: false, error: syncError.message }
+
+      const { error: syncError } = existingSync?.id
+        ? await adminSupa
+            .from('eod_completed_quick_tasks')
+            .update(syncPayload)
+            .eq('id', existingSync.id)
+        : await adminSupa
+            .from('eod_completed_quick_tasks')
+            .insert(syncPayload)
+
+      if (syncError) {
+        if (
+          (syncError.code === 'PGRST205' || syncError.code === '42703' || syncError.code === 'PGRST204') &&
+          shouldAllowLocalFallback()
+        ) {
+          saveSyncedFallback()
+        } else {
+          return { success: false, error: syncError.message }
+        }
+      }
     }
 
     setQuickTasksTableAvailable()
@@ -1906,8 +1942,8 @@ export async function getTodaySyncedQuickTasksForEODAction(
       return { success: true, data: getFallbackEntries() }
     }
 
-    const supabase = await createClient()
-    let query = supabase
+    const adminSupa = await createAdminClient()
+    let query = adminSupa
       .from('eod_completed_quick_tasks')
       .select('id, employee_id, quick_task_id, task_text, report_date, consumed_in_eod, completed_by, created_at')
       .eq('employee_id', targetEmployeeId)
@@ -1924,7 +1960,6 @@ export async function getTodaySyncedQuickTasksForEODAction(
         (error.code === 'PGRST205' || error.code === '42703' || error.code === 'PGRST204') &&
         shouldAllowLocalFallback()
       ) {
-        setQuickTasksTableUnavailable()
         return { success: true, data: getFallbackEntries() }
       }
       return { success: false, error: error.message }
@@ -2305,7 +2340,7 @@ export async function getDashboardDailyQuickTasksAction(
     const supabase = await createClient()
     const { data, error } = await supabase
       .from('quick_tasks')
-      .select(QUICK_TASK_COLUMNS)
+      .select('*')
       .eq('assigned_to', user.id)
       .eq('status', 'Pending')
       .order('created_at', { ascending: false })
