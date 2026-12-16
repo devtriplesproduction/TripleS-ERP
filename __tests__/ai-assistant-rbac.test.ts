@@ -169,7 +169,11 @@ vi.mock('@/lib/actions/compoff', () => ({ getCompOffBalance: vi.fn(), getCompOff
 vi.mock('@/actions/leave.actions', () => ({ resolveEmployeeOnboardingId: vi.fn() }))
 vi.mock('@/lib/actions/payroll', () => ({ getMyMonthlyPayrollAction: vi.fn(), getMonthlyPayrollAction: vi.fn() }))
 vi.mock('@/lib/actions/eod', () => ({ getEODHistory: vi.fn(), getEODStreak: vi.fn(), getPendingEODs: vi.fn(), getAllEODs: vi.fn() }))
-vi.mock('@/lib/actions/quick-tasks', () => ({ getQuickTasksAction: vi.fn() }))
+vi.mock('@/lib/actions/quick-tasks', () => ({ getQuickTasksAction: vi.fn(), createQuickTasksAction: vi.fn() }))
+vi.mock('@/lib/actions/reminders', () => ({ createReminderAction: vi.fn() }))
+vi.mock('@/lib/actions/meetings', () => ({ getNavbarUpcomingMeetingsAction: vi.fn(), getMeetingsAction: vi.fn() }))
+vi.mock('@/lib/actions/support-tickets', () => ({ getErpTicketsAction: vi.fn() }))
+vi.mock('@/lib/actions/sales', () => ({ getSalesLeadsAction: vi.fn(), getSalesReportDataAction: vi.fn() }))
 vi.mock('@/lib/actions/upscaling', () => ({ getMyUpscalingItemsAction: vi.fn(), getOrganizationUpscalingAuditAction: vi.fn() }))
 vi.mock('@/lib/actions/announcements', () => ({ getDashboardAnnouncements: vi.fn() }))
 vi.mock('@/actions/holiday.actions', () => ({ getHolidaysAction: vi.fn() }))
@@ -178,6 +182,11 @@ vi.mock('@/lib/actions/ledgerly-accounting', () => ({ getLedgerlyDashboardPayloa
 vi.mock('@/lib/actions/accounting', () => ({
   getAccountingDashboardData: vi.fn(),
   getRetainerContracts: vi.fn(),
+  getReceivables: vi.fn(),
+}))
+vi.mock('@/lib/actions/accounting-documents', () => ({
+  getQuotations: vi.fn(),
+  getInvoices: vi.fn(),
 }))
 
 import { createErpTools } from '@/lib/ai/tools'
@@ -249,6 +258,8 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
       expect(tools.get_org_payroll_summary).toBeUndefined()
       expect(tools.get_time_tracking_today_overview).toBeUndefined()
       expect(tools.get_accounting_summary).toBeUndefined()
+      expect(tools.get_sales_crm_summary).toBeUndefined()
+      expect(tools.get_accounting_quotations_and_invoices).toBeUndefined()
       expect(tools.query_leave_and_wfh_requests).toBeUndefined()
       expect(tools.query_eod_reports_by_date_or_employee).toBeUndefined()
       expect(tools.get_employee_attendance_by_person).toBeUndefined()
@@ -263,16 +274,24 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
     expect(hrTools.get_org_payroll_summary).toBeDefined()
     expect(hrTools.get_accounting_summary).toBeUndefined()
     expect(hrTools.get_time_tracking_today_overview).toBeUndefined()
+    expect(hrTools.get_sales_crm_summary).toBeUndefined()
+    expect(hrTools.get_accounting_quotations_and_invoices).toBeUndefined()
   })
 
-  it('keeps Admin toolset strictly read-only with no mutation tools registered', () => {
+  it('keeps Admin toolset strictly read-only (plus personal-only reminder/quick-task helper)', () => {
     const adminTools = createErpTools(adminUser)
     const toolNames = Object.keys(adminTools)
 
     expect(adminTools.get_accounting_summary).toBeDefined()
     expect(adminTools.get_time_tracking_today_overview).toBeDefined()
+    expect(adminTools.get_sales_crm_summary).toBeDefined()
+    expect(adminTools.get_accounting_quotations_and_invoices).toBeDefined()
     for (const name of toolNames) {
-      expect(name.startsWith('get_') || name.startsWith('query_')).toBe(true)
+      expect(
+        name.startsWith('get_') ||
+          name.startsWith('query_') ||
+          name === 'create_personal_reminder_or_quick_task'
+      ).toBe(true)
     }
   })
 
@@ -295,7 +314,9 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
 
     // Unauthenticated gets 401
     mockGetCurrentUser.mockResolvedValueOnce(null)
-    const unauthList = await getSessionsList()
+    const unauthList = await (getSessionsList as any)(
+      new NextRequest('http://localhost:3000/api/chat/sessions')
+    )
     expect(unauthList.status).toBe(401)
 
     // Owner can delete

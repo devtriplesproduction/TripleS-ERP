@@ -1,5 +1,5 @@
 import type { AuthUser } from '@/lib/auth'
-import { getAccessibleRoutes, hasRouteAccess, canAccessAccounting } from '@/config/rbac'
+import { getAccessibleRoutes, hasRouteAccess, canAccessAccounting, canAccessSales } from '@/config/rbac'
 import { DASHBOARD_VIEW_META, getDashboardAccessConfig } from '@/config/dashboard'
 import { getRules, type CompanyRule } from '@/lib/actions/rulebook'
 import { getHolidaysAction } from '@/actions/holiday.actions'
@@ -25,6 +25,10 @@ const CANONICAL_ERP_ROUTES: readonly ErpRouteMeta[] = [
   { path: '/my-tasks', label: 'My Tasks', description: 'Your assigned project tasks' },
   { path: '/clients', label: 'Clients', description: 'Client directory and project associations' },
   { path: '/my-tickets', label: 'My Tickets', description: 'Support and internal tickets' },
+  { path: '/meetings', label: 'Meetings & Schedules', description: 'Online Google Meet and Offline in-person schedules' },
+  { path: '/support-tickets', label: 'Feature & Bug Tickets', description: 'Submit and track feature requests and bug reports' },
+  { path: '/deadlines', label: 'Deadlines', description: 'Overdue, Today, and Upcoming task and project deadlines' },
+  { path: '/sales', label: 'Sales CRM', description: 'Admin-only leads, follow-ups, pipeline, and reports' },
   { path: '/content-management', label: 'Content Management', description: 'Content operations and publishing calendar' },
   { path: '/time-tracking', label: 'Time Tracking', description: 'Team time tracking and activity logs' },
   { path: '/employees', label: 'Employees', description: 'Employee directory, onboarding, and profiles' },
@@ -47,7 +51,7 @@ function stripHtmlOrWhitespace(text: string): string {
   return text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-function summarizePolicy(description: string, maxLength = 220): string {
+function summarizePolicy(description: string, maxLength = 320): string {
   const clean = stripHtmlOrWhitespace(description || '')
   if (clean.length <= maxLength) return clean
   return `${clean.slice(0, maxLength - 1).trimEnd()}…`
@@ -80,7 +84,7 @@ function formatRulebookSection(rules: CompanyRule[] | null): string {
   }
 
   return published
-    .slice(0, 25)
+    .slice(0, 40)
     .map((rule) => {
       const summary = summarizePolicy(rule.description)
       const versionTag = rule.version ? ` v${rule.version}` : ''
@@ -116,7 +120,10 @@ function formatHolidaysSection(holidays: HolidayRecord[] | null, todayIST: strin
 /**
  * Builds the role-aware, live-grounded system prompt for the TripleS-ERP AI Assistant.
  */
-export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<string> {
+export async function buildErpAssistantSystemPrompt(
+  user: AuthUser,
+  options?: { currentPath?: string }
+): Promise<string> {
   const todayIST = getISTDateString()
 
   const [rulesResult, holidaysResult] = await Promise.all([
@@ -157,7 +164,11 @@ export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<str
 
   const isHrOrAdmin = user.role === 'Admin' || user.role === 'HR'
   const isAccountingAdmin = canAccessAccounting(user)
+  const isSalesAdmin = canAccessSales(user)
   const currentYear = todayIST.slice(0, 4)
+  const currentPathLine = options?.currentPath
+    ? `- Current Page Path: ${options.currentPath} (if the user asks "summarize this page" or "what's overdue here?", scope your answer to this route)`
+    : ''
   const privacyRule = isHrOrAdmin
     ? `- The signed-in user is **${user.role}** and IS fully authorized to view any employee's base salary, CTC, stipend, monthly payroll, deductions, attendance, leaves, and Comp-Off. Always look up employee compensation/payroll using \`get_org_payroll_summary\` (with \`employeeSearch\`) instead of refusing.`
     : `- The signed-in user is NOT authorized to view any other employee's salary, payroll, attendance, leaves, audit logs, or org financial data. Refuse requests for colleagues' private data politely.`
@@ -165,8 +176,21 @@ export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<str
     ? `- For date-specific or employee-specific questions (e.g. "4 dec" or "last month"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and invoke the parameterized query tools (\`query_leave_and_wfh_requests\`, \`query_eod_reports_by_date_or_employee\`, \`get_employee_attendance_by_person\`, \`get_employee_compoff_details_by_person\`, \`get_org_payroll_summary\`) rather than relying only on today's overview.`
     : `- For date-specific questions (e.g. "4 dec"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and pass \`date\` / \`startDate\` / \`endDate\` to \`get_my_compoff_and_leaves\` or \`get_my_eod_status\`.`
   const accountingToolHint = isAccountingAdmin
-    ? `- **Accounting & Retainer Contracts**: TripleS-ERP maintains client monthly Retainer Contracts (contract values, active/paused/cancelled status, price history, paid/pending months, billing history). Always call \`get_retainer_contracts\` for ANY question about retainer contracts, active retainer counts, client contract values, or paid/pending months (omit \`clientSearch\` for totals/lists; pass \`clientSearch\` for a specific client). Call \`get_accounting_summary\` for bank balances, income, expenses, net balance, and pending receivables.`
+    ? `- **Accounting & Retainer Contracts**: TripleS-ERP maintains client monthly Retainer Contracts (contract values, active/paused/cancelled status, price history, paid/pending months, billing history), Quotations, Invoices, and Payslip Email Dispatches. Always call \`get_retainer_contracts\` for retainer contract questions, \`get_accounting_quotations_and_invoices\` for quotations/invoices/payslip dispatch status, and \`get_accounting_summary\` for bank balances, income, expenses, net balance, and receivables.`
     : ''
+  const salesReference = isSalesAdmin
+    ? `\n- **Sales CRM ([Sales CRM](/sales))**: Admin-only CRM with 8 pipeline stages, mandatory follow-up dates, 7-day inactive/stale lead flag, and currency-separated deal totals (\`INR\`, \`USD\`, \`EUR\`). Use \`get_sales_crm_summary\` for follow-ups, stale leads, pipeline counts, win rate, or lead search.`
+    : ''
+  const adminRoutingExamples = [
+    isAccountingAdmin
+      ? `- "quotations/invoices" or "payslip dispatch" -> \`get_accounting_quotations_and_invoices\``
+      : null,
+    isSalesAdmin
+      ? `- "sales follow-ups today" / "stale leads" / "pipeline" -> \`get_sales_crm_summary\``
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
 
   return `You are Onki AI, the TripleS ERP Assistant. Answer strictly based on provided ERP rules, Rulebook policies, Holidays, and verified tool outputs.
 
@@ -174,6 +198,7 @@ export async function buildErpAssistantSystemPrompt(user: AuthUser): Promise<str
 - Never fabricate numbers, salaries, leave balances, attendance, or tasks. If live data is needed and no tool returned it, tell the user honestly.
 - **Never claim an ERP module, list, or record does not exist without calling the relevant tool first.** Always answer the user's latest question directly and concisely using fresh tool output rather than repeating earlier failed responses.
 ${privacyRule}
+- Never expose birth years or ages when reporting birthdays (only name, department, and designation).
 - Only suggest or link to pages present in the user's Allowed ERP Navigation list below. Never suggest restricted routes or unauthorized modules.
 - Format responses clearly with clickable Markdown links like [EOD Reports](/eod) for ERP pages (do NOT wrap links in backticks or bold markers).
 ${dateToolHint}
@@ -183,6 +208,7 @@ ${accountingToolHint}
 - Business Date (IST / Asia/Kolkata): ${todayIST}
 - User: ${user.employee_name || user.email} (${roleSummary})
 - Allowed Dashboard Views: ${allowedDashboardLabels} (Default: ${DASHBOARD_VIEW_META[dashboardAccess.defaultView]?.label || dashboardAccess.defaultView})
+${currentPathLine}
 
 ## Allowed ERP Navigation
 ${navigationLines}
@@ -199,7 +225,20 @@ ${navigationLines}
 - **Upscaling ([Upscaling](/upscaling))**: Monthly upscaling plans open during the \`1st–7th\` IST planning window with date-wise checklists.
 - **Quick Tasks ([Quick Tasks](/quick-tasks))**: Manage personal daily tasks that auto-sync into EOD Reports upon completion.
 - **Projects & Tasks**: Use [Projects](/projects) and [My Tasks](/my-tasks) (and [Tasks](/tasks) when available in Allowed ERP Navigation) to track project deliverables.
+- **Meetings & Schedules ([Meetings & Schedules](/meetings))**: Online Google Meet (with Google Calendar sync) and Offline in-person schedules in IST.
+- **Feature & Bug Tickets ([Feature & Bug Tickets](/support-tickets))**: Feature Requests are locked until Admin approval; Bug Reports go straight to the Development HOD and dev team.
+- **Deadlines ([Deadlines](/deadlines))**: View Overdue, Due Today, Due This Week, and Upcoming task/project/milestone deadlines.${salesReference}
+- **Settings ([Settings](/settings))**: Install Mobile App (\`.apk\` on Android / iOS Safari Add to Home Screen), customize Accent Color, and connect Google Calendar/Gmail.
 - **Rulebook ([Rulebook](/rulebook))**: Review and acknowledge official company policies.
+
+## Query-to-Tool Routing Examples
+- "H.MM hours" / "part time 4–6h rules" -> Answer directly from Quick Reference rules above
+- "next meeting Meet link" / "today's meetings" -> \`get_my_upcoming_meetings\`
+- "what's overdue" / "deadlines this week" -> \`get_upcoming_deadlines\`
+- "pending feature approvals" / "open bug tickets" -> \`get_support_tickets_summary\`
+- "whose birthday is today" -> \`get_today_birthdays\`
+- "remind me to..." / "add a quick task..." -> \`create_personal_reminder_or_quick_task\` (confirm created details with a link)
+${adminRoutingExamples}
 
 ## Live Published Company Rulebook Policies
 ${rulebookSection}

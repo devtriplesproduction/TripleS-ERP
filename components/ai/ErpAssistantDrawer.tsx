@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import {
@@ -13,13 +14,16 @@ import {
   RotateCcw,
   Send,
   Square,
+  ThumbsDown,
+  ThumbsUp,
   Trash2,
   X,
 } from 'lucide-react'
 import type { AuthUser } from '@/lib/auth'
-import { canAccessAccounting } from '@/config/rbac'
+import { canAccessAccounting, canAccessSales } from '@/config/rbac'
 import { getISTDateString } from '@/lib/utils/time'
 import { dedupedFetchJson, invalidateClientFetchCache } from '@/lib/utils/client-fetch-cache'
+import { submitAiFeedbackAction } from '@/lib/actions/ai-feedback'
 import { OnkiIcon } from './OnkiIcon'
 
 interface ErpAssistantDrawerProps {
@@ -45,12 +49,19 @@ const TOOL_LABELS: Record<string, string> = {
   get_time_tracking_today_overview: 'Checking today’s time tracking…',
   get_accounting_summary: 'Fetching accounting summary…',
   get_retainer_contracts: 'Checking retainer contracts…',
+  get_accounting_quotations_and_invoices: 'Checking quotations & invoices…',
+  get_sales_crm_summary: 'Checking Sales CRM pipeline…',
+  get_my_upcoming_meetings: 'Checking upcoming meetings…',
+  get_upcoming_deadlines: 'Checking upcoming deadlines…',
+  get_support_tickets_summary: 'Checking feature & bug tickets…',
+  get_today_birthdays: 'Checking today’s birthdays…',
+  create_personal_reminder_or_quick_task: 'Creating personal item…',
 }
 
 export function getStarterPromptsForUser(user: AuthUser): string[] {
   const prompts = [
+    'My upcoming meetings, deadlines & Comp-Off balance',
     'What are my pending or overdue tasks today?',
-    'What is my current Comp-Off balance and leave status?',
     'Show my attendance & EOD summary for this month',
     'How do EOD hours & Part-Time/Full-Time rules work?',
   ]
@@ -60,6 +71,10 @@ export function getStarterPromptsForUser(user: AuthUser): string[] {
       "Who hasn't submitted today's EOD and how many leaves are pending?",
       'Show current month payroll status & Upscaling compliance'
     )
+  }
+
+  if (canAccessSales(user)) {
+    prompts.push("Today's Sales follow-ups & pending feature tickets")
   }
 
   if (canAccessAccounting(user)) {
@@ -351,12 +366,16 @@ function formatRelativeISTDate(isoString: string): string {
 }
 
 export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerProps) {
+  const pathname = usePathname() || undefined
   const [input, setInput] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<string>(() => createSessionUuid())
   const [showHistory, setShowHistory] = useState(false)
   const [sessions, setSessions] = useState<ChatSessionItem[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
+  const [feedbackMap, setFeedbackMap] = useState<Record<string, 'UP' | 'DOWN'>>({})
+  const [downNoteTarget, setDownNoteTarget] = useState<string | null>(null)
+  const [downNoteText, setDownNoteText] = useState('')
   const scrollEndRef = useRef<HTMLDivElement | null>(null)
 
   const transport = useMemo(
@@ -452,7 +471,36 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
     if (error) clearError()
     setInput('')
     setShowHistory(false)
-    await sendMessage({ text: trimmed }, { body: { sessionId } })
+    await sendMessage({ text: trimmed }, { body: { sessionId, currentPath: pathname } })
+  }
+
+  const handleFeedback = async (
+    msgIndex: number,
+    msgId: string,
+    rating: 'UP' | 'DOWN',
+    assistantText: string,
+    note?: string
+  ) => {
+    setFeedbackMap((prev) => ({ ...prev, [msgId]: rating }))
+    if (rating === 'DOWN' && note === undefined) {
+      setDownNoteTarget(msgId)
+      setDownNoteText('')
+    } else {
+      setDownNoteTarget(null)
+      setDownNoteText('')
+    }
+
+    const prevUserMsg = [...messages.slice(0, msgIndex)].reverse().find((m) => m.role === 'user')
+    const userPromptPreview = prevUserMsg ? getMessageText(prevUserMsg).slice(0, 500) : null
+
+    await submitAiFeedbackAction({
+      sessionId,
+      messageIndex: msgIndex,
+      rating,
+      note: note ?? null,
+      userPromptPreview,
+      assistantReplyPreview: assistantText.slice(0, 500),
+    }).catch(() => null)
   }
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -637,7 +685,7 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
             </div>
           </div>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, msgIndex) => {
             const isUser = msg.role === 'user'
             const text = getMessageText(msg)
             const toolActivities = isUser ? [] : getActiveToolActivities(msg)
@@ -690,25 +738,76 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
                     ) : null}
 
                     {text && (
-                      <div className="flex justify-end pt-1 border-t border-border/40">
-                        <button
-                          type="button"
-                          onClick={() => void handleCopy(msg.id, text)}
-                          aria-label="Copy response"
-                          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                        >
-                          {copiedId === msg.id ? (
-                            <>
-                              <Check className="h-3 w-3" />
-                              Copied
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" />
-                              Copy
-                            </>
-                          )}
-                        </button>
+                      <div className="space-y-1.5 pt-1 border-t border-border/40">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleFeedback(msgIndex, msg.id, 'UP', text)}
+                              aria-label="Helpful response"
+                              title="Helpful"
+                              className={`p-1 rounded transition-colors cursor-pointer ${
+                                feedbackMap[msg.id] === 'UP'
+                                  ? 'text-foreground bg-accent'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <ThumbsUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleFeedback(msgIndex, msg.id, 'DOWN', text)}
+                              aria-label="Unhelpful response"
+                              title="Not helpful"
+                              className={`p-1 rounded transition-colors cursor-pointer ${
+                                feedbackMap[msg.id] === 'DOWN'
+                                  ? 'text-destructive bg-destructive/10'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <ThumbsDown className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopy(msg.id, text)}
+                            aria-label="Copy response"
+                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                          >
+                            {copiedId === msg.id ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                Copy
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        {downNoteTarget === msg.id && (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={downNoteText}
+                              onChange={(e) => setDownNoteText(e.target.value)}
+                              placeholder="What went wrong? (optional)"
+                              aria-label="Feedback note"
+                              className="flex-1 rounded-md border border-border/70 bg-background/80 px-2 py-1 text-[11px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleFeedback(msgIndex, msg.id, 'DOWN', text, downNoteText)
+                              }
+                              className="px-2 py-1 rounded-md bg-accent text-[11px] font-medium text-foreground hover:opacity-90 cursor-pointer"
+                            >
+                              Send
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

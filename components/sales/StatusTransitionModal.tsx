@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -24,9 +23,7 @@ import {
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  SALES_CURRENCIES,
   SALES_LOST_REASONS,
-  type SalesCurrency,
   type SalesLead,
   type SalesLostReason,
   type SalesStatus,
@@ -52,7 +49,6 @@ export function StatusTransitionModal({
   const [submitting, setSubmitting] = useState(false)
   const [nextFollowUpDate, setNextFollowUpDate] = useState(getTodayISTDateString())
   const [finalDealValue, setFinalDealValue] = useState('')
-  const [finalDealCurrency, setFinalDealCurrency] = useState<SalesCurrency>('INR')
   const [lostReason, setLostReason] = useState<SalesLostReason | ''>('')
   const [lostReasonNote, setLostReasonNote] = useState('')
 
@@ -66,7 +62,6 @@ export function StatusTransitionModal({
         ? String(lead.latest_quote_amount)
         : ''
     )
-    setFinalDealCurrency(lead.final_deal_currency || lead.latest_quote_currency || 'INR')
     setLostReason(lead.lost_reason || '')
     setLostReasonNote(lead.lost_reason_note || '')
   }, [open, lead, targetStatus])
@@ -99,7 +94,7 @@ export function StatusTransitionModal({
         next_follow_up_date: isOpenTarget ? nextFollowUpDate : null,
         final_deal_value:
           targetStatus === 'Won' && finalDealValue ? Number(finalDealValue) : null,
-        final_deal_currency: targetStatus === 'Won' ? finalDealCurrency : null,
+        final_deal_currency: targetStatus === 'Won' ? 'INR' : null,
         lost_reason: targetStatus === 'Lost' ? lostReason : null,
         lost_reason_note: targetStatus === 'Lost' ? lostReasonNote : null,
       })
@@ -124,10 +119,6 @@ export function StatusTransitionModal({
           <DialogTitle>
             Move {lead.lead_code} to {targetStatus}
           </DialogTitle>
-          <DialogDescription>
-            {lead.name}
-            {lead.business_name ? ` (${lead.business_name})` : ''}
-          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleConfirm} className="flex flex-col flex-1 min-h-0">
@@ -145,9 +136,12 @@ export function StatusTransitionModal({
           )}
 
           {targetStatus === 'Won' && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="transition-deal-val">Final Deal Value</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="transition-deal-val">Final Deal Value (INR)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                  ₹
+                </span>
                 <Input
                   id="transition-deal-val"
                   type="number"
@@ -155,28 +149,9 @@ export function StatusTransitionModal({
                   step="0.01"
                   value={finalDealValue}
                   onChange={(e) => setFinalDealValue(e.target.value)}
-                  placeholder="Amount"
+                  placeholder="e.g. 150000"
+                  className="pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Currency</Label>
-                <Select
-                  value={finalDealCurrency}
-                  onValueChange={(val) => {
-                    if (val) setFinalDealCurrency(val as SalesCurrency)
-                  }}
-                >
-                  <SelectTrigger className="w-full h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SALES_CURRENCIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
           )}

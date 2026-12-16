@@ -505,7 +505,7 @@ export function EODSubmissionForm({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <Label className="block text-sm font-medium text-foreground whitespace-nowrap">Worked Hours <span className="text-error">*</span></Label>
+                    <Label className="block text-sm font-medium text-foreground whitespace-nowrap">Worked Hours <span className="text-destructive">*</span></Label>
                     <button
                       type="button"
                       onClick={() => loadTimeTrackerHours(true)}
@@ -631,10 +631,10 @@ export function EODSubmissionForm({
               <div className="space-y-2 p-4 border border-dashed rounded-lg bg-surface relative">
                 <div className="flex items-center justify-between mb-2">
                   <Label className="block text-sm font-semibold text-foreground">
-                    Field Photo <span className="text-error">*</span>
+                    Field Photo <span className="text-destructive">*</span>
                   </Label>
                   {file && (
-                    <Button type="button" variant="ghost" size="sm" onClick={removePhoto} className="text-error hover:text-error hover:bg-error/10 h-8 px-2">
+                    <Button type="button" variant="ghost" size="sm" onClick={removePhoto} className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 px-2">
                       <X className="w-4 h-4 mr-1" /> Remove
                     </Button>
                   )}

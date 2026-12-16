@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -53,9 +52,6 @@ export function WebhookInfoModal({ open, onOpenChange }: WebhookInfoModalProps) 
             <Webhook className="h-5 w-5 text-primary" />
             Website Contact Form Auto-Capture
           </DialogTitle>
-          <DialogDescription>
-            Connect your public website contact form to automatically create New leads in TripleS-ERP with Today&apos;s follow-up date.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3 text-sm">

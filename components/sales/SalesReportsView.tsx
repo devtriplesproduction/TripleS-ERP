@@ -209,89 +209,93 @@ export function SalesReportsView({
       />
 
       {/* Filter Bar */}
-      <Card className="glass-card">
-        <CardContent className="p-4 flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                { key: 'all', label: 'All Time' },
-                { key: 'this_week', label: 'This Week' },
-                { key: 'this_month', label: 'This Month' },
-                { key: 'last_30_days', label: 'Last 30 Days' },
-                { key: 'custom', label: 'Custom Range' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => handlePresetChange(item.key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
-                  preset === item.key
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-background/60 text-muted-foreground border-border hover:text-foreground'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {preset === 'custom' && (
-              <>
-                <DatePicker
-                  value={fromDate}
-                  onChange={(d) => setFromDate(d)}
-                  displayFormat="DD MMM YYYY"
-                  placeholder="From date"
-                  className="h-8 text-xs w-36"
-                />
-                <DatePicker
-                  value={toDate}
-                  onChange={(d) => setToDate(d)}
-                  displayFormat="DD MMM YYYY"
-                  placeholder="To date"
-                  className="h-8 text-xs w-36"
-                />
-                <Button
+      <Card className="glass-card py-0">
+        <CardContent className="p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted/40 border border-border/60 self-start">
+              {(
+                [
+                  { key: 'all', label: 'All Time' },
+                  { key: 'this_week', label: 'This Week' },
+                  { key: 'this_month', label: 'This Month' },
+                  { key: 'last_30_days', label: 'Last 30 Days' },
+                  { key: 'custom', label: 'Custom Range' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.key}
                   type="button"
-                  size="sm"
-                  className="h-8"
-                  onClick={() => applyFilter('custom', fromDate, toDate, ownerId)}
-                  disabled={loading}
+                  onClick={() => handlePresetChange(item.key)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-all whitespace-nowrap ${
+                    preset === item.key
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                  }`}
                 >
-                  Apply
-                </Button>
-              </>
-            )}
+                  {item.label}
+                </button>
+              ))}
+            </div>
 
-            <Select
-              value={ownerId}
-              onValueChange={(val) => {
-                const nextOwner = val || 'all'
-                setOwnerId(nextOwner)
-                applyFilter(preset, fromDate, toDate, nextOwner)
-              }}
-            >
-              <SelectTrigger size="sm" className="h-8 text-xs w-40" aria-label="Filter by Salesperson">
-                <SelectValue>
-                  {ownerId === 'all'
-                    ? 'All Owners'
-                    : owners.find((o) => o.id === ownerId)?.name || 'Owner'}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Owners</SelectItem>
-                {owners.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2 shrink-0">
+              <Select
+                value={ownerId}
+                onValueChange={(val) => {
+                  const nextOwner = val || 'all'
+                  setOwnerId(nextOwner)
+                  applyFilter(preset, fromDate, toDate, nextOwner)
+                }}
+              >
+                <SelectTrigger size="sm" className="h-9 text-xs w-44" aria-label="Filter by Salesperson">
+                  <SelectValue>
+                    {ownerId === 'all'
+                      ? 'All Owners'
+                      : owners.find((o) => o.id === ownerId)?.name || 'Owner'}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Owners</SelectItem>
+                  {owners.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            </div>
           </div>
+
+          {preset === 'custom' && (
+            <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-border/40">
+              <span className="text-xs font-medium text-muted-foreground">From</span>
+              <DatePicker
+                value={fromDate}
+                onChange={(d) => setFromDate(d)}
+                displayFormat="DD MMM YYYY"
+                placeholder="Start date"
+                className="h-8 text-xs w-40"
+              />
+              <span className="text-xs font-medium text-muted-foreground">To</span>
+              <DatePicker
+                value={toDate}
+                onChange={(d) => setToDate(d)}
+                displayFormat="DD MMM YYYY"
+                placeholder="End date"
+                className="h-8 text-xs w-40"
+              />
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 px-4"
+                onClick={() => applyFilter('custom', fromDate, toDate, ownerId)}
+                disabled={loading}
+              >
+                Apply
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

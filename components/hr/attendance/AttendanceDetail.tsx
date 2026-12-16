@@ -354,10 +354,10 @@ export function AttendanceDetail({
                         setSelectedDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), dayNum))
                         setRightPanelTab('details')
                       }}
-                      className={`min-h-[90px] p-2 sm:p-2.5 border-b border-r border-border relative cursor-pointer transition-colors hover:bg-muted/50 flex flex-col items-center justify-between
+                      className={`min-h-[90px] px-0.5 py-2 sm:px-1 sm:py-2 border-b border-r border-border relative cursor-pointer transition-colors hover:bg-muted/50 flex flex-col items-center justify-between
                         ${isSelected ? 'bg-muted/60 ring-1 ring-inset ring-foreground/60' : isToday ? 'ring-1 ring-inset ring-foreground/25 bg-muted/20' : 'bg-transparent'}`}
                     >
-                      <div className="w-full flex items-center justify-between">
+                      <div className="w-full px-1 flex items-center justify-between">
                         <span className={`text-[13px] font-medium ${isToday ? 'text-foreground font-bold' : 'text-muted-foreground'}`}>{dayNum}</span>
                         {isToday && (
                           <span className="text-[9px] uppercase font-semibold tracking-wider px-1 py-0.2 rounded border border-border text-foreground bg-muted/50">
@@ -370,10 +370,10 @@ export function AttendanceDetail({
                         <div className="mt-auto w-full flex justify-center pb-0.5">
                           <div
                             title={att.holiday?.name ? `${att.status} (${att.holiday.name})` : att.status}
-                            className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-medium whitespace-nowrap ${getStatusColor(att.status)}`}
+                            className={`inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded-full border text-[9.5px] xl:text-[10px] leading-none font-medium whitespace-nowrap ${getStatusColor(att.status)}`}
                           >
-                            <div className={`w-1.5 h-1.5 rounded-full ${getStatusIconColor(att.status)}`} />
-                            {att.status.replace('Half Day + ', '')}
+                            <div className={`w-1 h-1 xl:w-1.5 xl:h-1.5 shrink-0 rounded-full ${getStatusIconColor(att.status)}`} />
+                            <span>{att.status.replace('Half Day + ', '')}</span>
                           </div>
                         </div>
                       )}
@@ -386,7 +386,7 @@ export function AttendanceDetail({
         </div>
 
         {/* Right Area - Context, Details & Insights */}
-        <div className="w-full lg:w-[340px] shrink-0 flex flex-col gap-3">
+        <div className="w-full lg:w-[260px] xl:w-[275px] shrink-0 flex flex-col gap-3">
 
           {/* Personnel Context Card */}
           <Card className="bg-card border-border rounded-[16px] p-3 shadow-none">

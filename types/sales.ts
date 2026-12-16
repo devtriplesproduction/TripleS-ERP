@@ -1,15 +1,19 @@
-export const SALES_REQUIREMENTS = [
-  'SEO',
-  'Website Development',
-  'Custom Software',
-  'Video Production',
-  'Branding and Design',
-  'Social Media',
-  'Full Service (One Roof)',
-  'Other',
-] as const
+import { ALL_PROJECT_SERVICES } from '@/lib/constants/project-services'
 
-export type SalesRequirement = (typeof SALES_REQUIREMENTS)[number]
+export const SALES_REQUIREMENTS = Array.from(
+  new Set([
+    ...ALL_PROJECT_SERVICES,
+    'Website Development',
+    'Custom Software',
+    'Video Production',
+    'Branding and Design',
+    'Social Media',
+    'Full Service (One Roof)',
+    'Other',
+  ])
+) as readonly string[]
+
+export type SalesRequirement = string
 
 export const SALES_SOURCES = [
   'LinkedIn',

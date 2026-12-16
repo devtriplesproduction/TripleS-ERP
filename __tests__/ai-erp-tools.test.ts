@@ -24,6 +24,16 @@ const mockGetTimeTrackingDashboardData = vi.fn()
 const mockGetLedgerlyDashboardPayloadAction = vi.fn()
 const mockGetAccountingDashboardData = vi.fn()
 const mockGetRetainerContracts = vi.fn()
+const mockGetReceivables = vi.fn()
+const mockGetQuotations = vi.fn()
+const mockGetInvoices = vi.fn()
+const mockGetNavbarUpcomingMeetingsAction = vi.fn()
+const mockGetMeetingsAction = vi.fn()
+const mockGetErpTicketsAction = vi.fn()
+const mockGetSalesLeadsAction = vi.fn()
+const mockGetSalesReportDataAction = vi.fn()
+const mockCreateQuickTasksAction = vi.fn()
+const mockCreateReminderAction = vi.fn()
 
 const mockLeaveRows = [
   {
@@ -123,30 +133,49 @@ const mockAdminFrom = vi.fn((table: string) => {
   }
   if (table === 'employee_onboarding') {
     return {
-      select: () => ({
+      select: (cols?: string) => ({
         neq: () => ({
-          neq: async () => ({
-            data: [
-              {
-                id: 'onb-1',
-                employee_id_number: 'TSP001',
-                first_name: 'Asha',
-                last_name: 'Rao',
-                department: 'Development',
-                role: 'Employee',
-                employment_status: 'Active',
-              },
-              {
-                id: 'onb-2',
-                employee_id_number: 'TSP009',
-                first_name: 'Omkar',
-                last_name: 'Sawant',
-                department: 'Content',
-                role: 'Employee',
-                employment_status: 'Active',
-              },
-            ],
-          }),
+          neq: (col2: string, val2: string) => {
+            if (cols && cols.includes('dob')) {
+              return {
+                not: async () => ({
+                  data: [
+                    {
+                      first_name: 'Asha',
+                      last_name: 'Rao',
+                      department: 'Development',
+                      designation: 'Engineer',
+                      dob: '1997-12-16',
+                      employment_status: 'Active',
+                    },
+                  ],
+                  error: null,
+                }),
+              }
+            }
+            return Promise.resolve({
+              data: [
+                {
+                  id: 'onb-1',
+                  employee_id_number: 'TSP001',
+                  first_name: 'Asha',
+                  last_name: 'Rao',
+                  department: 'Development',
+                  role: 'Employee',
+                  employment_status: 'Active',
+                },
+                {
+                  id: 'onb-2',
+                  employee_id_number: 'TSP009',
+                  first_name: 'Omkar',
+                  last_name: 'Sawant',
+                  department: 'Content',
+                  role: 'Employee',
+                  employment_status: 'Active',
+                },
+              ],
+            })
+          },
         }),
       }),
     }
@@ -229,6 +258,25 @@ vi.mock('@/lib/actions/eod', () => ({
 
 vi.mock('@/lib/actions/quick-tasks', () => ({
   getQuickTasksAction: (...args: any[]) => mockGetQuickTasksAction(...args),
+  createQuickTasksAction: (...args: any[]) => mockCreateQuickTasksAction(...args),
+}))
+
+vi.mock('@/lib/actions/reminders', () => ({
+  createReminderAction: (...args: any[]) => mockCreateReminderAction(...args),
+}))
+
+vi.mock('@/lib/actions/meetings', () => ({
+  getNavbarUpcomingMeetingsAction: (...args: any[]) => mockGetNavbarUpcomingMeetingsAction(...args),
+  getMeetingsAction: (...args: any[]) => mockGetMeetingsAction(...args),
+}))
+
+vi.mock('@/lib/actions/support-tickets', () => ({
+  getErpTicketsAction: (...args: any[]) => mockGetErpTicketsAction(...args),
+}))
+
+vi.mock('@/lib/actions/sales', () => ({
+  getSalesLeadsAction: (...args: any[]) => mockGetSalesLeadsAction(...args),
+  getSalesReportDataAction: (...args: any[]) => mockGetSalesReportDataAction(...args),
 }))
 
 vi.mock('@/lib/actions/upscaling', () => ({
@@ -255,6 +303,12 @@ vi.mock('@/lib/actions/ledgerly-accounting', () => ({
 vi.mock('@/lib/actions/accounting', () => ({
   getAccountingDashboardData: (...args: any[]) => mockGetAccountingDashboardData(...args),
   getRetainerContracts: (...args: any[]) => mockGetRetainerContracts(...args),
+  getReceivables: (...args: any[]) => mockGetReceivables(...args),
+}))
+
+vi.mock('@/lib/actions/accounting-documents', () => ({
+  getQuotations: (...args: any[]) => mockGetQuotations(...args),
+  getInvoices: (...args: any[]) => mockGetInvoices(...args),
 }))
 
 import { createErpTools } from '@/lib/ai/tools'
@@ -308,6 +362,11 @@ const SELF_SERVICE_TOOL_NAMES = [
   'get_my_eod_status',
   'get_my_quick_tasks_and_upscaling',
   'get_announcements_and_holidays',
+  'get_my_upcoming_meetings',
+  'get_upcoming_deadlines',
+  'get_support_tickets_summary',
+  'get_today_birthdays',
+  'create_personal_reminder_or_quick_task',
 ]
 
 describe('createErpTools', () => {
@@ -721,5 +780,101 @@ describe('createErpTools', () => {
       totalPaidAmount: 100000,
       totalPendingAmount: 50000,
     })
+  })
+
+  it('scopes get_sales_crm_summary and get_accounting_quotations_and_invoices strictly to Admin', async () => {
+    expect(createErpTools(employeeUser).get_sales_crm_summary).toBeUndefined()
+    expect(createErpTools(hrUser).get_sales_crm_summary).toBeUndefined()
+    expect(createErpTools(employeeUser).get_accounting_quotations_and_invoices).toBeUndefined()
+    expect(createErpTools(hrUser).get_accounting_quotations_and_invoices).toBeUndefined()
+
+    mockGetSalesLeadsAction.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'lead-1',
+          lead_name: 'Acme Corp',
+          status: 'PROPOSAL',
+          currency: 'USD',
+          deal_value: 5000,
+          next_followup_date: '2020-01-01',
+          is_stale: true,
+        },
+      ],
+    })
+    mockGetSalesReportDataAction.mockResolvedValueOnce({
+      success: true,
+      data: { report: { winRate: 40, currencyTotals: { USD: 5000 } }, leads: [], quotes: [] },
+    })
+
+    const adminTools = createErpTools(adminUser)
+    const salesRes: any = await adminTools.get_sales_crm_summary.execute!(
+      { focus: 'pipeline' },
+      { toolCallId: 'tc-sales', messages: [] }
+    )
+    expect(salesRes.totalLeadsCount).toBe(1)
+    expect(salesRes.overdueFollowupsCount).toBe(1)
+    expect(salesRes.staleLeadsCount).toBe(1)
+    expect(salesRes.currencyTotals).toEqual({ USD: 5000 })
+  })
+
+  it('scopes get_support_tickets_summary by Admin/Dev HOD vs regular Employee and omits birth year in get_today_birthdays', async () => {
+    mockGetErpTicketsAction.mockResolvedValue({
+      success: true,
+      data: {
+        stats: { total: 2 },
+        tickets: [
+          {
+            id: 't1',
+            ticket_code: 'ERP-0001',
+            type: 'FEATURE_REQUEST',
+            title: 'Dark mode export',
+            module_area: 'Reports',
+            priority: 'High',
+            status: 'OPEN',
+            approval_status: 'PENDING_ADMIN_APPROVAL',
+            submitted_by: 'emp-user-123',
+            assigned_to: null,
+          },
+          {
+            id: 't2',
+            ticket_code: 'ERP-0002',
+            type: 'BUG_REPORT',
+            title: 'Other user private ticket',
+            module_area: 'Payroll',
+            priority: 'Medium',
+            status: 'OPEN',
+            approval_status: 'APPROVED',
+            submitted_by: 'someone-else',
+            assigned_to: 'dev-1',
+          },
+        ],
+      },
+    })
+
+    const empTickets: any = await createErpTools(employeeUser).get_support_tickets_summary.execute!(
+      {},
+      { toolCallId: 'tc-tk1', messages: [] }
+    )
+    expect(empTickets.canViewAll).toBe(false)
+    expect(empTickets.totalReturned).toBe(1)
+    expect(empTickets.tickets[0].ticketCode).toBe('ERP-0001')
+
+    const devHodUser: AuthUser = { ...contentHodUser, department: 'Development' }
+    const devHodTickets: any = await createErpTools(devHodUser).get_support_tickets_summary.execute!(
+      {},
+      { toolCallId: 'tc-tk2', messages: [] }
+    )
+    expect(devHodTickets.canViewAll).toBe(true)
+    expect(devHodTickets.totalReturned).toBe(2)
+
+    const bdayRes: any = await createErpTools(employeeUser).get_today_birthdays.execute!(
+      {},
+      { toolCallId: 'tc-bday', messages: [] }
+    )
+    const serialized = JSON.stringify(bdayRes)
+    expect(serialized).not.toContain('1997')
+    expect(serialized).not.toContain('dob')
+    expect(serialized).not.toContain('age')
   })
 })

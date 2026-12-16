@@ -1,10 +1,12 @@
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import type { AuthUser } from '@/lib/auth'
-import { canAccessAccounting } from '@/config/rbac'
+import { canAccessAccounting, canAccessSales } from '@/config/rbac'
 import { isDashboardViewBlocked } from '@/config/dashboard'
+import { isAdminRole, normalizeDepartmentKey } from '@/config/departments'
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { getISTDateString, getWorkPolicy } from '@/lib/utils/time'
+import { buildDeadlineItems, formatDeadlineCountdown } from '@/lib/utils/deadlines'
 import { getMyTasks, getTasks } from '@/lib/actions/tasks'
 import { getMyProjects, getProjects } from '@/lib/actions/projects'
 import { getEmployeeAttendance } from '@/lib/actions/attendance'
@@ -13,13 +15,18 @@ import { getCompOffBalance, getCompOffOverview } from '@/lib/actions/compoff'
 import { resolveEmployeeOnboardingId } from '@/actions/leave.actions'
 import { getMyMonthlyPayrollAction, getMonthlyPayrollAction } from '@/lib/actions/payroll'
 import { getEODHistory, getEODStreak, getPendingEODs, getAllEODs } from '@/lib/actions/eod'
-import { getQuickTasksAction } from '@/lib/actions/quick-tasks'
+import { createQuickTasksAction, getQuickTasksAction } from '@/lib/actions/quick-tasks'
+import { createReminderAction } from '@/lib/actions/reminders'
 import { getMyUpscalingItemsAction, getOrganizationUpscalingAuditAction } from '@/lib/actions/upscaling'
 import { getDashboardAnnouncements } from '@/lib/actions/announcements'
 import { getHolidaysAction } from '@/actions/holiday.actions'
 import { getTimeTrackingDashboardData } from '@/lib/actions/time-tracking'
 import { getLedgerlyDashboardPayloadAction } from '@/lib/actions/ledgerly-accounting'
-import { getAccountingDashboardData, getRetainerContracts } from '@/lib/actions/accounting'
+import { getAccountingDashboardData, getReceivables, getRetainerContracts } from '@/lib/actions/accounting'
+import { getInvoices, getQuotations } from '@/lib/actions/accounting-documents'
+import { getMeetingsAction, getNavbarUpcomingMeetingsAction } from '@/lib/actions/meetings'
+import { getErpTicketsAction } from '@/lib/actions/support-tickets'
+import { getSalesLeadsAction, getSalesReportDataAction } from '@/lib/actions/sales'
 
 function getCurrentISTYearMonth(): { year: number; month: number; todayIST: string } {
   const todayIST = getISTDateString()
@@ -157,6 +164,7 @@ export function createErpTools(user: AuthUser): ToolSet {
     user.role === 'Admin' || user.role === 'Manager' || Boolean(user.is_hod)
   const isAccountingAllowed =
     canAccessAccounting(user) && !isDashboardViewBlocked(user, 'ACCOUNTING')
+  const isSalesAllowed = canAccessSales(user)
 
   const tools: ToolSet = {
     get_my_tasks: tool({
@@ -543,6 +551,283 @@ export function createErpTools(user: AuthUser): ToolSet {
           }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch announcements and holidays.')
+        }
+      },
+    }),
+
+    get_my_upcoming_meetings: tool({
+      description:
+        'Get the current user’s live and upcoming Online (Google Meet) and Offline meetings in IST, including Meet links, locations, and times.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const [navRes, listRes] = await Promise.all([
+            getNavbarUpcomingMeetingsAction().catch(() => null),
+            getMeetingsAction().catch(() => null),
+          ])
+
+          const navData: any = navRes?.success ? navRes.data : null
+          const upcomingList =
+            listRes?.success && Array.isArray((listRes as any).data?.upcoming)
+              ? (listRes as any).data.upcoming
+              : navData?.upcoming || []
+
+          const formatMeeting = (m: any) =>
+            m
+              ? {
+                  id: m.id,
+                  title: m.title,
+                  meetingMode: m.meeting_mode || 'ONLINE',
+                  startTime: m.start_time,
+                  endTime: m.end_time,
+                  meetLink: m.meet_link || m.google_meet_link || null,
+                  location: m.location || null,
+                  status: m.status || 'SCHEDULED',
+                }
+              : null
+
+          return {
+            totalToday: navData?.totalToday ?? 0,
+            liveMeeting: formatMeeting(navData?.liveMeeting),
+            nextMeeting: formatMeeting(navData?.nextMeeting),
+            upcoming: upcomingList.slice(0, 15).map(formatMeeting),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch upcoming meetings.')
+        }
+      },
+    }),
+
+    get_upcoming_deadlines: tool({
+      description:
+        'Get overdue, due today, due this week, and upcoming task/project/milestone deadlines scoped to the current user.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const canSeeTeam = isProjectManagerOrHod
+          const [tasks, projects] = canSeeTeam
+            ? await Promise.all([
+                getTasks({ limit: 100 }).then((r) => (r?.success ? r.data : [])),
+                getProjects().then((r) => (r?.success ? r.data : [])),
+              ])
+            : await Promise.all([
+                getMyTasks().then((r) => (r?.success ? r.data?.allAssignedTasks || [] : [])),
+                getMyProjects().then((r) => (r?.success ? r.data : [])),
+              ])
+
+          const items = buildDeadlineItems({
+            tasks: tasks as any[],
+            projects: projects as any[],
+            taskBaseHref: canSeeTeam ? '/tasks' : '/my-tasks',
+          })
+
+          const overdue = items.filter((i) => i.bucket === 'overdue')
+          const today = items.filter((i) => i.bucket === 'today')
+          const week = items.filter((i) => i.bucket === 'week')
+          const upcoming = items.filter((i) => i.bucket === 'upcoming')
+
+          const mapItem = (i: any) => ({
+            id: i.id,
+            kind: i.kind,
+            title: i.title,
+            subtitle: i.subtitle,
+            dueDateKey: i.dueDateKey,
+            countdown: formatDeadlineCountdown(i.daysDelta),
+            priority: i.priority || null,
+            status: i.status || null,
+            href: i.href,
+          })
+
+          return {
+            counts: {
+              overdue: overdue.length,
+              today: today.length,
+              week: week.length,
+              upcoming: upcoming.length,
+            },
+            overdue: overdue.slice(0, 10).map(mapItem),
+            today: today.slice(0, 10).map(mapItem),
+            week: week.slice(0, 10).map(mapItem),
+            upcoming: upcoming.slice(0, 10).map(mapItem),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch upcoming deadlines.')
+        }
+      },
+    }),
+
+    get_support_tickets_summary: tool({
+      description:
+        'Get Feature Requests & Bug Reports tickets summary. Admin & Development HOD see org-wide tickets; all other users see only their own submitted or assigned tickets.',
+      inputSchema: z.object({
+        tab: z.enum(['all', 'features', 'bugs', 'my_submissions', 'assigned_to_me']).optional(),
+        approvalStatus: z.enum(['ALL', 'PENDING_ADMIN_APPROVAL', 'APPROVED', 'REJECTED']).optional(),
+        status: z.string().optional(),
+        search: z.string().optional(),
+      }),
+      execute: async ({ tab, approvalStatus, status, search }) => {
+        try {
+          const res: any = await getErpTicketsAction({
+            tab: tab as any,
+            approvalStatus: approvalStatus as any,
+            status: status as any,
+            search,
+          })
+          if (!res?.success || !res.data) {
+            return { error: res?.error || 'Failed to fetch support tickets.' }
+          }
+
+          const canViewAll =
+            isAdminRole(user.role) ||
+            (Boolean(user.is_hod) && normalizeDepartmentKey(user.department) === 'development')
+
+          const rawTickets = Array.isArray(res.data.tickets) ? res.data.tickets : []
+          const scopedTickets = canViewAll
+            ? rawTickets
+            : rawTickets.filter(
+                (t: any) => t.submitted_by === user.id || t.assigned_to === user.id
+              )
+
+          return {
+            canViewAll,
+            stats: res.data.stats || null,
+            totalReturned: scopedTickets.length,
+            tickets: scopedTickets.slice(0, 25).map((t: any) => ({
+              id: t.id,
+              ticketCode: t.ticket_code,
+              type: t.type,
+              title: t.title,
+              moduleArea: t.module_area,
+              priority: t.priority,
+              status: t.status,
+              approvalStatus: t.approval_status,
+              submitterName: t.submitter_name || null,
+              assignedToName: t.assigned_to_name || null,
+              createdAt: t.created_at,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch support tickets.')
+        }
+      },
+    }),
+
+    get_today_birthdays: tool({
+      description:
+        'Get active employees celebrating their birthday today (IST). Returns only name, department, and designation — never birth year or age.',
+      inputSchema: z.object({}),
+      execute: async () => {
+        try {
+          const todayIST = getISTDateString()
+          const [yearStr, monthStr, dayStr] = todayIST.split('-')
+          const yearNum = Number(yearStr)
+          const isLeapYear = (yearNum % 4 === 0 && yearNum % 100 !== 0) || yearNum % 400 === 0
+          const todayMonthDay = `${monthStr}-${dayStr}`
+
+          const admin = await createAdminClient()
+          const { data, error } = await admin
+            .from('employee_onboarding')
+            .select('first_name, last_name, department, designation, dob, employment_status')
+            .neq('employment_status', 'Terminated')
+            .neq('employment_status', 'Inactive')
+            .not('dob', 'is', null)
+
+          if (error) {
+            return { error: error.message }
+          }
+
+          const birthdays = (data || [])
+            .filter((row: any) => {
+              const dobStr = String(row.dob || '').trim()
+              const parts = dobStr.split('-')
+              if (parts.length < 3) return false
+              const md = `${parts[1].padStart(2, '0')}-${parts[2].slice(0, 2).padStart(2, '0')}`
+              if (md === todayMonthDay) return true
+              if (!isLeapYear && todayMonthDay === '02-28' && md === '02-29') return true
+              return false
+            })
+            .map((row: any) => ({
+              name: `${row.first_name || ''} ${row.last_name || ''}`.trim() || 'Employee',
+              department: row.department || null,
+              designation: row.designation || null,
+            }))
+
+          return {
+            todayIST,
+            count: birthdays.length,
+            birthdays,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch today’s birthdays.')
+        }
+      },
+    }),
+
+    create_personal_reminder_or_quick_task: tool({
+      description:
+        'Create a personal reminder or personal quick task strictly for the signed-in user.',
+      inputSchema: z.object({
+        kind: z.enum(['reminder', 'quick_task']),
+        title: z.string().min(1).max(200),
+        date: z.string().optional(),
+        time: z.string().optional(),
+        priority: z.enum(['Low', 'Medium', 'High']).optional(),
+        repeatCount: z.number().int().min(1).max(50).optional(),
+        intervalMinutes: z.number().int().min(1).max(1440).optional(),
+      }),
+      execute: async ({
+        kind,
+        title,
+        date,
+        time,
+        priority = 'Medium',
+        repeatCount = 1,
+        intervalMinutes = 15,
+      }) => {
+        try {
+          const targetDate = date || getISTDateString()
+          if (kind === 'reminder') {
+            const res = await createReminderAction({
+              subject: title,
+              remind_date: targetDate,
+              remind_time: time || '10:00',
+              total_count: repeatCount,
+              interval_minutes: intervalMinutes,
+            })
+            if (!res?.success || !res.data) {
+              return { error: res?.error || 'Failed to create reminder.' }
+            }
+            return {
+              created: true,
+              kind: 'reminder',
+              id: res.data.id,
+              title: res.data.subject,
+              date: res.data.remind_date,
+              time: res.data.remind_time,
+              link: '/dashboard',
+            }
+          }
+
+          const res = await createQuickTasksAction({
+            title,
+            description: title,
+            due_date: targetDate,
+            priority,
+            assigned_to: [user.id],
+          })
+          if (!res?.success || !res.data?.[0]) {
+            return { error: res?.error || 'Failed to create quick task.' }
+          }
+          return {
+            created: true,
+            kind: 'quick_task',
+            id: res.data[0].id,
+            title: res.data[0].title,
+            date: res.data[0].due_date || targetDate,
+            link: '/quick-tasks',
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to create personal item.')
         }
       },
     }),
@@ -1466,6 +1751,201 @@ export function createErpTools(user: AuthUser): ToolSet {
           }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch retainer contracts.')
+        }
+      },
+    })
+
+    tools.get_accounting_quotations_and_invoices = tool({
+      description:
+        'Accounting Admin only: Get quotations, invoices, pending receivables, and recent payroll payslip email dispatch status.',
+      inputSchema: z.object({
+        focus: z.enum(['all', 'quotations', 'invoices', 'receivables', 'payslips']).optional(),
+        search: z.string().optional(),
+      }),
+      execute: async ({ focus = 'all', search }) => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const admin = await createAdminClient()
+          const [quotRes, invRes, recRes, dispRes] = await Promise.all([
+            focus === 'all' || focus === 'quotations'
+              ? getQuotations().catch(() => ({ success: false, data: [] }))
+              : Promise.resolve({ success: true, data: [] }),
+            focus === 'all' || focus === 'invoices'
+              ? getInvoices().catch(() => ({ success: false, data: [] }))
+              : Promise.resolve({ success: true, data: [] }),
+            focus === 'all' || focus === 'receivables'
+              ? getReceivables().catch(() => ({ success: false, data: [] }))
+              : Promise.resolve({ success: true, data: [] }),
+            focus === 'all' || focus === 'payslips'
+              ? admin
+                  .from('payroll_payslip_dispatches')
+                  .select('year, month, employee_id, employee_name, email_status, notification_status, net_salary, created_at')
+                  .order('created_at', { ascending: false })
+                  .limit(30)
+              : Promise.resolve({ data: [], error: null }),
+          ])
+
+          const filterBySearch = <T extends Record<string, any>>(rows: T[], fields: string[]): T[] => {
+            if (!search || !search.trim()) return rows
+            const q = search.trim().toLowerCase()
+            return rows.filter((r) =>
+              fields.some((f) => r[f] && String(r[f]).toLowerCase().includes(q))
+            )
+          }
+
+          const quotations = filterBySearch((quotRes as any)?.data || [], [
+            'quotation_number',
+            'client_name',
+            'title',
+            'status',
+          ])
+          const invoices = filterBySearch((invRes as any)?.data || [], [
+            'invoice_number',
+            'client_name',
+            'title',
+            'status',
+          ])
+          const receivables = filterBySearch((recRes as any)?.data || [], [
+            'client_name',
+            'description',
+            'status',
+          ])
+          const payslips = filterBySearch((dispRes as any)?.data || [], [
+            'employee_name',
+            'employee_id',
+            'email_status',
+          ])
+
+          return {
+            quotationsCount: quotations.length,
+            quotations: quotations.slice(0, 15).map((q: any) => ({
+              quotationNumber: q.quotation_number,
+              clientName: q.client_name,
+              totalAmount: Number(q.total_amount ?? q.amount ?? 0),
+              status: q.status,
+              validUntil: q.valid_until || null,
+            })),
+            invoicesCount: invoices.length,
+            invoices: invoices.slice(0, 15).map((inv: any) => ({
+              invoiceNumber: inv.invoice_number,
+              clientName: inv.client_name,
+              totalAmount: Number(inv.total_amount ?? inv.amount ?? 0),
+              status: inv.status,
+              dueDate: inv.due_date || null,
+            })),
+            receivablesCount: receivables.length,
+            receivables: receivables.slice(0, 15).map((r: any) => ({
+              clientName: r.client_name || null,
+              amount: Number(r.amount || 0),
+              status: r.status,
+              dueDate: r.due_date || null,
+            })),
+            payslipDispatchesCount: payslips.length,
+            payslipDispatches: payslips.slice(0, 20),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch accounting documents.')
+        }
+      },
+    })
+  }
+
+  if (isSalesAllowed) {
+    tools.get_sales_crm_summary = tool({
+      description:
+        'Sales Admin only: Get today’s and overdue follow-ups, 7-day stale leads, pipeline status funnel counts, win rate, currency-separated deal totals (INR/USD/EUR), or search leads.',
+      inputSchema: z.object({
+        focus: z.enum(['followups', 'pipeline', 'stale', 'report', 'search']).optional(),
+        search: z.string().optional(),
+      }),
+      execute: async ({ focus = 'pipeline', search }) => {
+        if (!canAccessSales(user)) {
+          return { error: 'Unauthorized: Sales CRM access is restricted to Admin.' }
+        }
+        try {
+          const { todayIST } = getCurrentISTYearMonth()
+          const [leadsRes, reportRes] = await Promise.all([
+            getSalesLeadsAction().catch(() => ({ success: false, data: [] })),
+            getSalesReportDataAction().catch(() => ({ success: false, data: undefined })),
+          ])
+
+          const leads: any[] = leadsRes?.success && Array.isArray(leadsRes.data)
+            ? leadsRes.data
+            : reportRes?.data?.leads || []
+          const report: any = reportRes?.data?.report || null
+
+          const activeLeads = leads.filter(
+            (l) => l.status !== 'WON' && l.status !== 'LOST' && l.status !== 'Won' && l.status !== 'Lost'
+          )
+
+          const todayFollowups = activeLeads.filter((l) => l.next_followup_date === todayIST)
+          const overdueFollowups = activeLeads.filter(
+            (l) => l.next_followup_date && l.next_followup_date < todayIST
+          )
+
+          const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000
+          const staleLeads = activeLeads.filter((l) => {
+            if (l.is_stale) return true
+            const ref = l.last_activity_at || l.updated_at || l.created_at
+            if (!ref) return false
+            const ts = new Date(ref).getTime()
+            return !isNaN(ts) && ts < sevenDaysAgoMs
+          })
+
+          const statusFunnelCounts: Record<string, number> = {}
+          const currencyTotals: Record<string, number> = {}
+          for (const l of leads) {
+            const st = String(l.status || 'UNKNOWN')
+            statusFunnelCounts[st] = (statusFunnelCounts[st] || 0) + 1
+            const cur = String(l.currency || 'INR').toUpperCase()
+            const val = Number(l.deal_value ?? l.estimated_value ?? 0)
+            if (val > 0) {
+              currencyTotals[cur] = (currencyTotals[cur] || 0) + val
+            }
+          }
+
+          let matchedLeads: any[] = []
+          if (search && search.trim()) {
+            const q = search.trim().toLowerCase()
+            matchedLeads = leads
+              .filter((l) =>
+                [l.lead_name, l.company_name, l.email, l.service, l.status]
+                  .filter(Boolean)
+                  .some((v) => String(v).toLowerCase().includes(q))
+              )
+              .slice(0, 25)
+          }
+
+          const mapLead = (l: any) => ({
+            id: l.id,
+            leadName: l.lead_name || l.name || null,
+            companyName: l.company_name || null,
+            status: l.status,
+            currency: l.currency || 'INR',
+            dealValue: Number(l.deal_value ?? l.estimated_value ?? 0),
+            nextFollowupDate: l.next_followup_date || null,
+            ownerName: l.owner_name || null,
+          })
+
+          return {
+            todayIST,
+            focus,
+            totalLeadsCount: leads.length,
+            statusFunnelCounts,
+            winRate: report?.winRate ?? null,
+            currencyTotals: report?.currencyTotals ?? currencyTotals,
+            todayFollowupsCount: todayFollowups.length,
+            todayFollowups: todayFollowups.slice(0, 15).map(mapLead),
+            overdueFollowupsCount: overdueFollowups.length,
+            overdueFollowups: overdueFollowups.slice(0, 15).map(mapLead),
+            staleLeadsCount: staleLeads.length,
+            staleLeads: staleLeads.slice(0, 15).map(mapLead),
+            matchedLeads: matchedLeads.map(mapLead),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch Sales CRM summary.')
         }
       },
     })

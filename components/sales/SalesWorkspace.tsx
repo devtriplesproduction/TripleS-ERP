@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Pagination } from '@/components/ui/pagination'
 import {
   Plus,
   Search,
@@ -43,7 +44,11 @@ import {
   Trophy,
   Coins,
   RotateCcw,
+  X,
+  Trash2,
+  ChevronDown,
 } from 'lucide-react'
+import { ConfirmModal } from '@/components/ui/confirm-modal'
 import {
   SALES_REQUIREMENTS,
   SALES_SOURCES,
@@ -61,7 +66,7 @@ import {
   isLeadStale,
   isOpenSalesStatus,
 } from '@/lib/validations/sales'
-import { updateSalesLeadStatusAction } from '@/lib/actions/sales'
+import { deleteSalesLeadAction, updateSalesLeadStatusAction } from '@/lib/actions/sales'
 import { toast } from 'sonner'
 import { SalesSourceBadge, SalesStatusBadge } from './sales-badges'
 import { LeadFormModal } from './LeadFormModal'
@@ -107,6 +112,8 @@ export function SalesWorkspace({
   const [quickFilter, setQuickFilter] = useState<'all' | 'overdue' | 'due_today' | 'stale'>(
     initialQuickFilter
   )
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
 
   // Modals
   const [addModalOpen, setAddModalOpen] = useState(false)
@@ -119,6 +126,9 @@ export function SalesWorkspace({
   const [transitionTarget, setTransitionTarget] = useState<SalesStatus | null>(null)
   const [draggedLeadId, setDraggedLeadId] = useState<string | null>(null)
   const [dragOverColumn, setDragOverColumn] = useState<SalesStatus | null>(null)
+  const [leadToDelete, setLeadToDelete] = useState<SalesLead | null>(null)
+  const [deletingLead, setDeletingLead] = useState(false)
+  const [queueExpanded, setQueueExpanded] = useState(false)
 
   const todayIST = getTodayISTDateString()
 
@@ -159,6 +169,13 @@ export function SalesWorkspace({
       return true
     })
   }, [leads, searchQuery, statusFilter, sourceFilter, reqFilter, ownerFilter, quickFilter, todayIST])
+
+  const totalPages = Math.max(1, Math.ceil(filteredLeads.length / Math.max(1, pageSize)))
+  const safePage = Math.min(currentPage, totalPages)
+  const paginatedLeads = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return filteredLeads.slice(start, start + pageSize)
+  }, [filteredLeads, safePage, pageSize])
 
   const refreshData = () => {
     router.refresh()
@@ -222,6 +239,24 @@ export function SalesWorkspace({
     void requestStatusChange(lead, targetStatus)
   }
 
+  const handleConfirmDelete = async () => {
+    if (!leadToDelete) return
+    setDeletingLead(true)
+    try {
+      const res = await deleteSalesLeadAction(leadToDelete.id)
+      if (!res.success) {
+        toast.error(res.error || 'Failed to delete lead')
+        return
+      }
+      setLeads((prev) => prev.filter((l) => l.id !== leadToDelete.id))
+      toast.success(`Deleted lead ${leadToDelete.lead_code}`)
+      setLeadToDelete(null)
+      refreshData()
+    } finally {
+      setDeletingLead(false)
+    }
+  }
+
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-10">
       <PageHeader
@@ -272,186 +307,276 @@ export function SalesWorkspace({
         <>
           {/* KPI Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="glass-card hover:border-primary/30 transition-colors">
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs text-muted-foreground font-medium">Today&apos;s &amp; Overdue</div>
-              <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight">{summary.followUpHealth.dueTodayCount}</span>
-                <span className="text-xs text-muted-foreground">due today</span>
+            <button
+              type="button"
+              onClick={() =>
+                setQuickFilter(quickFilter === 'due_today' ? 'all' : 'due_today')
+              }
+              className="text-left cursor-pointer group"
+            >
+              <Card
+                className={`glass-card h-full py-0 transition-all group-hover:border-primary/40 ${
+                  quickFilter === 'due_today' ? 'border-primary/60 ring-1 ring-primary/20' : ''
+                }`}
+              >
+                <CardContent className="p-4 flex items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-xs text-muted-foreground font-medium">
+                      Today&apos;s &amp; Overdue
+                    </div>
+                    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                      <span className="text-2xl font-bold tracking-tight">
+                        {summary.followUpHealth.dueTodayCount}
+                      </span>
+                      <span className="text-xs text-muted-foreground">due</span>
+                      {summary.followUpHealth.overdueCount > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[10px] px-1.5 py-0 h-5"
+                        >
+                          {summary.followUpHealth.overdueCount} overdue
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <div className="h-9 w-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                    <CalendarClock className="h-4 w-4" />
+                  </div>
+                </CardContent>
+              </Card>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQuickFilter(quickFilter === 'stale' ? 'all' : 'stale')}
+              className="text-left cursor-pointer group"
+            >
+              <Card
+                className={`glass-card h-full py-0 transition-all group-hover:border-amber-500/40 ${
+                  quickFilter === 'stale' ? 'border-amber-500/60 ring-1 ring-amber-500/20' : ''
+                }`}
+              >
+                <CardContent className="p-4 flex items-start justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="text-xs text-muted-foreground font-medium">
+                      7-Day Inactive Leads
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold tracking-tight">
+                        {summary.followUpHealth.staleCount}
+                      </span>
+                      <span className="text-xs text-muted-foreground">idle 7d+</span>
+                    </div>
+                  </div>
+                  <div className="h-9 w-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
+                    <Clock className="h-4 w-4" />
+                  </div>
+                </CardContent>
+              </Card>
+            </button>
+
+            <Card className="glass-card h-full py-0 hover:border-sky-500/30 transition-colors">
+              <CardContent className="p-4 flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-xs text-muted-foreground font-medium">
+                    Open Pipeline Value
+                  </div>
+                  <div className="space-y-0.5 text-sm font-semibold">
+                    {(['INR', 'USD', 'EUR'] as const).map((curr) => {
+                      const item = summary.dealsByCurrency[curr]
+                      if (item.pipelineValue <= 0) return null
+                      return (
+                        <div key={curr}>
+                          {formatCurrencyAmount(item.pipelineValue, curr)}{' '}
+                          <span className="text-xs font-normal text-muted-foreground">
+                            ({item.pipelineCount})
+                          </span>
+                        </div>
+                      )
+                    })}
+                    {summary.dealsByCurrency.INR.pipelineValue === 0 &&
+                      summary.dealsByCurrency.USD.pipelineValue === 0 &&
+                      summary.dealsByCurrency.EUR.pipelineValue === 0 && (
+                        <div className="text-xs font-normal text-muted-foreground pt-1">
+                          No active quotes yet
+                        </div>
+                      )}
+                  </div>
+                </div>
+                <div className="h-9 w-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-500 shrink-0">
+                  <Coins className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="glass-card h-full py-0 hover:border-emerald-500/30 transition-colors">
+              <CardContent className="p-4 flex items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="text-xs text-muted-foreground font-medium">Win Rate</div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-bold tracking-tight">{summary.winRate}%</span>
+                    <span className="text-xs text-muted-foreground">
+                      ({summary.wonCount}W / {summary.lostCount}L)
+                    </span>
+                  </div>
+                </div>
+                <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 shrink-0">
+                  <Trophy className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Today's Follow-ups & Overdue Queue (Collapsible, collapsed by default) */}
+          <Card className="glass-card py-0 border-primary/20">
+            <CardHeader
+              onClick={() => setQueueExpanded((prev) => !prev)}
+              className={`px-4 py-3.5 flex flex-row items-center justify-between gap-2 cursor-pointer select-none hover:bg-muted/20 transition-colors ${
+                queueExpanded ? 'border-b border-border/40' : ''
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <CalendarClock className="h-4 w-4 text-primary shrink-0" />
+                <CardTitle className="text-base">
+                  Today&apos;s Follow-ups &amp; Overdue Queue ({followUpQueue.length})
+                </CardTitle>
                 {summary.followUpHealth.overdueCount > 0 && (
-                  <Badge variant="outline" className="border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[11px]">
+                  <Badge
+                    variant="outline"
+                    className="border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[11px]"
+                  >
                     {summary.followUpHealth.overdueCount} overdue
                   </Badge>
                 )}
               </div>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-              <CalendarClock className="h-4 w-4" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass-card hover:border-amber-500/30 transition-colors">
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs text-muted-foreground font-medium">7-Day Inactive Leads</div>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight">{summary.followUpHealth.staleCount}</span>
-                <span className="text-xs text-muted-foreground">idle 7d+</span>
-              </div>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
-              <Clock className="h-4 w-4" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass-card hover:border-sky-500/30 transition-colors">
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-xs text-muted-foreground font-medium">Open Pipeline Value</div>
-              <div className="mt-1.5 space-y-0.5 text-sm font-semibold">
-                {(['INR', 'USD', 'EUR'] as const).map((curr) => {
-                  const item = summary.dealsByCurrency[curr]
-                  if (item.pipelineValue <= 0) return null
-                  return (
-                    <div key={curr}>
-                      {formatCurrencyAmount(item.pipelineValue, curr)}{' '}
-                      <span className="text-xs font-normal text-muted-foreground">({item.pipelineCount})</span>
-                    </div>
-                  )
-                })}
-                {summary.dealsByCurrency.INR.pipelineValue === 0 &&
-                  summary.dealsByCurrency.USD.pipelineValue === 0 &&
-                  summary.dealsByCurrency.EUR.pipelineValue === 0 && (
-                    <div className="text-2xl font-bold text-muted-foreground">—</div>
-                  )}
-              </div>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-500 shrink-0">
-              <Coins className="h-4 w-4" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="glass-card hover:border-emerald-500/30 transition-colors">
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div>
-              <div className="text-xs text-muted-foreground font-medium">Win Rate</div>
-              <div className="mt-1.5 flex items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight">{summary.winRate}%</span>
-                <span className="text-xs text-muted-foreground">
-                  ({summary.wonCount}W / {summary.lostCount}L)
+              <div className="flex items-center gap-2 shrink-0">
+                {queueExpanded && followUpQueue.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setQuickFilter(quickFilter === 'overdue' ? 'all' : 'overdue')
+                    }}
+                  >
+                    {quickFilter === 'overdue' ? 'Show All Leads' : 'Filter Overdue Only'}
+                  </Button>
+                )}
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  {queueExpanded ? 'Collapse' : 'Click to expand'}
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-200 ${
+                      queueExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
                 </span>
               </div>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 shrink-0">
-              <Trophy className="h-4 w-4" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardHeader>
+            {queueExpanded && (
+              <CardContent className="p-4">
+                {followUpQueue.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-2">
+                    All caught up! No overdue or due-today follow-ups right now.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {followUpQueue.slice(0, 6).map((lead) => {
+                      const overdue = isFollowUpOverdue(lead, todayIST)
+                      return (
+                        <Link
+                          key={lead.id}
+                          href={`/sales/${lead.id}`}
+                          className={`group rounded-xl border p-3.5 transition-all hover:shadow-sm flex flex-col justify-between gap-3 ${
+                            overdue
+                              ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15'
+                              : 'border-border/70 bg-muted/20 hover:bg-muted/40 hover:border-primary/30'
+                          }`}
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-background/80 border border-border/60">
+                                  {lead.lead_code}
+                                </span>
+                                <SalesStatusBadge status={lead.status} className="text-[10px] py-0 h-5" />
+                              </div>
+                              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+                            </div>
+                            <div>
+                              <div className="text-sm font-semibold truncate">{lead.name}</div>
+                              <div className="text-xs text-muted-foreground truncate">
+                                {lead.business_name ? `${lead.business_name} • ` : ''}
+                                {lead.location}
+                              </div>
+                            </div>
+                          </div>
 
-      {/* Today's Follow-ups & Overdue Queue */}
-      <Card className="glass-card border-primary/20">
-        <CardHeader className="pb-2.5 border-b border-border/40 flex flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <CalendarClock className="h-4 w-4 text-primary" />
-            Today&apos;s Follow-ups &amp; Overdue Queue ({followUpQueue.length})
-          </CardTitle>
-          {followUpQueue.length > 0 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => setQuickFilter(quickFilter === 'overdue' ? 'all' : 'overdue')}
-            >
-              {quickFilter === 'overdue' ? 'Show All Leads' : 'Filter Overdue Only'}
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent className="pt-3">
-          {followUpQueue.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-2">
-              All caught up! No overdue or due-today follow-ups right now.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {followUpQueue.slice(0, 6).map((lead) => {
-                const overdue = isFollowUpOverdue(lead, todayIST)
-                return (
-                  <Link
-                    key={lead.id}
-                    href={`/sales/${lead.id}`}
-                    className={`group rounded-xl border p-3.5 transition-all hover:shadow-sm flex items-start justify-between gap-3 ${
-                      overdue
-                        ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15'
-                        : 'border-border/70 bg-muted/20 hover:bg-muted/40 hover:border-primary/30'
-                    }`}
-                  >
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-background/70 border border-border/50">
-                          {lead.lead_code}
-                        </span>
-                        <span className="text-sm font-semibold truncate">{lead.name}</span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                        <span className="truncate">{lead.business_name || lead.location}</span>
-                        <SalesStatusBadge status={lead.status} className="text-[10px] py-0 h-5" />
-                      </div>
-                      <div className="text-[11px] font-medium flex items-center gap-1">
-                        <CalendarClock className="h-3 w-3 opacity-75" />
-                        {overdue ? 'Overdue: ' : 'Due Today: '}
-                        {lead.next_follow_up_date
-                          ? dayjs(lead.next_follow_up_date).format('DD MMM YYYY')
-                          : '—'}
-                      </div>
-                    </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 mt-1 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                  </Link>
-                )
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40 text-[11px]">
+                            <span className="font-medium flex items-center gap-1">
+                              <CalendarClock className="h-3 w-3 opacity-75" />
+                              {overdue ? 'Overdue: ' : 'Due Today: '}
+                              {lead.next_follow_up_date
+                                ? dayjs(lead.next_follow_up_date).format('DD MMM YYYY')
+                                : '—'}
+                            </span>
+                            <SalesSourceBadge source={lead.source} className="text-[10px] py-0 h-5" />
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            )}
+          </Card>
         </>
       )}
 
       {/* Search, Filters & View Switcher */}
-      <Card className="glass-card">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
+      <Card className="glass-card py-0">
+        <CardContent className="p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-col md:flex-row gap-2.5 md:items-center justify-between">
             <div className="relative flex-1 min-w-0">
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by name, business, phone, email, or LD-0001..."
-                className="pl-9"
+                className="pl-9 pr-8 h-9"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="inline-flex items-center p-1 rounded-lg bg-muted/50 border border-border/60 shrink-0 self-start md:self-auto">
               <Button
                 type="button"
                 size="sm"
-                variant={viewMode === 'list' ? 'default' : 'outline'}
+                variant={viewMode === 'list' ? 'default' : 'ghost'}
+                className="h-7 px-3 text-xs"
                 onClick={() => setViewMode('list')}
               >
-                <LayoutList className="h-4 w-4 mr-1.5" />
+                <LayoutList className="h-3.5 w-3.5 mr-1.5" />
                 List
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant={viewMode === 'board' ? 'default' : 'outline'}
+                variant={viewMode === 'board' ? 'default' : 'ghost'}
+                className="h-7 px-3 text-xs"
                 onClick={() => setViewMode('board')}
               >
-                <Kanban className="h-4 w-4 mr-1.5" />
+                <Kanban className="h-3.5 w-3.5 mr-1.5" />
                 Board
               </Button>
             </div>
@@ -525,61 +650,85 @@ export function SalesWorkspace({
             </Select>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { key: 'all', label: `All (${leads.length})` },
-                  { key: 'overdue', label: `Overdue (${summary.followUpHealth.overdueCount})` },
-                  { key: 'due_today', label: `Due Today (${summary.followUpHealth.dueTodayCount})` },
-                  { key: 'stale', label: `Inactive 7d+ (${summary.followUpHealth.staleCount})` },
+                  { key: 'all', label: 'All', count: leads.length, dot: '' },
+                  {
+                    key: 'overdue',
+                    label: 'Overdue',
+                    count: summary.followUpHealth.overdueCount,
+                    dot: summary.followUpHealth.overdueCount > 0 ? 'bg-red-500' : '',
+                  },
+                  {
+                    key: 'due_today',
+                    label: 'Due Today',
+                    count: summary.followUpHealth.dueTodayCount,
+                    dot: summary.followUpHealth.dueTodayCount > 0 ? 'bg-primary' : '',
+                  },
+                  {
+                    key: 'stale',
+                    label: 'Inactive 7d+',
+                    count: summary.followUpHealth.staleCount,
+                    dot: summary.followUpHealth.staleCount > 0 ? 'bg-amber-500' : '',
+                  },
                 ] as const
               ).map((pill) => (
                 <button
                   key={pill.key}
                   type="button"
                   onClick={() => setQuickFilter(pill.key)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
                     quickFilter === pill.key
                       ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background/60 text-muted-foreground border-border hover:text-foreground'
+                      : 'bg-background/50 text-muted-foreground border-border/70 hover:text-foreground hover:bg-muted/40'
                   }`}
                 >
-                  {pill.label}
+                  {pill.dot && quickFilter !== pill.key && (
+                    <span className={`h-1.5 w-1.5 rounded-full ${pill.dot}`} />
+                  )}
+                  <span>{pill.label}</span>
+                  <span className="opacity-75">({pill.count})</span>
                 </button>
               ))}
             </div>
-            {(searchQuery ||
-              statusFilter !== 'all' ||
-              sourceFilter !== 'all' ||
-              reqFilter !== 'all' ||
-              ownerFilter !== 'all' ||
-              quickFilter !== 'all') && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setSearchQuery('')
-                  setStatusFilter('all')
-                  setSourceFilter('all')
-                  setReqFilter('all')
-                  setOwnerFilter('all')
-                  setQuickFilter('all')
-                }}
-              >
-                <RotateCcw className="h-3 w-3 mr-1" />
-                Reset Filters
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-muted-foreground">
+                Showing {filteredLeads.length} of {leads.length}
+              </span>
+              {(searchQuery ||
+                statusFilter !== 'all' ||
+                sourceFilter !== 'all' ||
+                reqFilter !== 'all' ||
+                ownerFilter !== 'all' ||
+                quickFilter !== 'all') && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setSearchQuery('')
+                    setStatusFilter('all')
+                    setSourceFilter('all')
+                    setReqFilter('all')
+                    setOwnerFilter('all')
+                    setQuickFilter('all')
+                  }}
+                >
+                  <RotateCcw className="h-3 w-3 mr-1" />
+                  Reset
+                </Button>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Main Content: List View or Kanban Board View */}
       {viewMode === 'list' ? (
-        <Card className="glass-card overflow-hidden">
+        <Card className="glass-card py-0 overflow-hidden">
           {filteredLeads.length === 0 ? (
             <CardContent className="p-8 text-center text-sm text-muted-foreground">
               No leads match your current filters. Click <strong>+ Add Lead</strong> or{' '}
@@ -599,15 +748,16 @@ export function SalesWorkspace({
                       <TableHead>Status</TableHead>
                       <TableHead>Follow-Up</TableHead>
                       <TableHead className="text-right">Quote / Deal</TableHead>
+                      <TableHead className="w-10 text-right"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredLeads.map((lead) => {
+                    {paginatedLeads.map((lead) => {
                       const overdue = isFollowUpOverdue(lead, todayIST)
                       const stale = isLeadStale(lead)
                       return (
                         <TableRow key={lead.id}>
-                          <TableCell className="whitespace-normal">
+                          <TableCell className="min-w-[200px]">
                             <Link
                               href={`/sales/${lead.id}`}
                               className="group flex items-center gap-2.5"
@@ -616,10 +766,10 @@ export function SalesWorkspace({
                                 {lead.name.trim().charAt(0).toUpperCase()}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                                  <span className="text-xs font-mono text-muted-foreground mr-1.5">
-                                    {lead.lead_code}
-                                  </span>
+                                <div className="text-[11px] font-mono text-muted-foreground leading-tight">
+                                  {lead.lead_code}
+                                </div>
+                                <div className="font-semibold text-foreground group-hover:text-primary transition-colors whitespace-nowrap">
                                   {lead.name}
                                 </div>
                                 {lead.business_name && (
@@ -699,6 +849,18 @@ export function SalesWorkspace({
                               ? formatCurrencyAmount(lead.latest_quote_amount, lead.latest_quote_currency)
                               : '—'}
                           </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
+                              onClick={() => setLeadToDelete(lead)}
+                              aria-label={`Delete ${lead.lead_code}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       )
                     })}
@@ -708,7 +870,7 @@ export function SalesWorkspace({
 
               {/* Mobile Stacked Cards (360px+) */}
               <div className="md:hidden divide-y divide-border/50">
-                {filteredLeads.map((lead) => {
+                {paginatedLeads.map((lead) => {
                   const overdue = isFollowUpOverdue(lead, todayIST)
                   const stale = isLeadStale(lead)
                   return (
@@ -753,16 +915,41 @@ export function SalesWorkspace({
                             <span className="text-muted-foreground">Closed</span>
                           )}
                         </div>
-                        <Link href={`/sales/${lead.id}`}>
-                          <Button type="button" size="sm" variant="outline" className="h-7 text-xs">
-                            Open <ArrowRight className="h-3 w-3 ml-1" />
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
+                            onClick={() => setLeadToDelete(lead)}
+                            aria-label={`Delete ${lead.lead_code}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
-                        </Link>
+                          <Link href={`/sales/${lead.id}`}>
+                            <Button type="button" size="sm" variant="outline" className="h-7 text-xs">
+                              Open <ArrowRight className="h-3 w-3 ml-1" />
+                            </Button>
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   )
                 })}
               </div>
+
+              <Pagination
+                total={filteredLeads.length}
+                page={safePage}
+                pageSize={pageSize}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize)
+                  setCurrentPage(1)
+                }}
+                itemLabel="leads"
+                className="px-4 py-3 border-t border-border/50"
+              />
             </>
           )}
         </Card>
@@ -840,11 +1027,21 @@ export function SalesWorkspace({
                                 </div>
                               )}
                             </Link>
-                            {displayValue && (
-                              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                                {displayValue}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {displayValue && (
+                                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                  {displayValue}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setLeadToDelete(lead)}
+                                className="p-1 rounded text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                aria-label={`Delete ${lead.lead_code}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -937,6 +1134,19 @@ export function SalesWorkspace({
       />
 
       <WebhookInfoModal open={webhookModalOpen} onOpenChange={setWebhookModalOpen} />
+
+      <ConfirmModal
+        open={Boolean(leadToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setLeadToDelete(null)
+        }}
+        title={leadToDelete ? `Delete ${leadToDelete.lead_code} (${leadToDelete.name})?` : 'Delete Lead?'}
+        description="This will permanently delete this lead along with all its quotes and activity timeline. This action cannot be undone."
+        confirmText="Delete Lead"
+        variant="destructive"
+        isLoading={deletingLead}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }

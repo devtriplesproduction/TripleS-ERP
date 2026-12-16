@@ -145,10 +145,14 @@ describe('buildErpAssistantSystemPrompt', () => {
 
     expect(prompt).toContain('[EOD Reports](/eod)')
     expect(prompt).toContain('[Leave & WFH](/leave)')
+    expect(prompt).toContain('[Meetings & Schedules](/meetings)')
+    expect(prompt).toContain('[Feature & Bug Tickets](/support-tickets)')
+    expect(prompt).toContain('[Deadlines](/deadlines)')
     expect(prompt).toContain('Developer View (DEVELOPER)')
     expect(prompt).not.toContain('/accounting')
     expect(prompt).not.toContain('/employees')
     expect(prompt).not.toContain('/time-tracking')
+    expect(prompt).not.toContain('/sales')
   })
 
   it('excludes /accounting and /employees for Content Employee • HOD while allowing Content & Project routes', async () => {
@@ -166,12 +170,18 @@ describe('buildErpAssistantSystemPrompt', () => {
     const prompt = await buildErpAssistantSystemPrompt(adminUser)
 
     expect(prompt).toContain('[Accounting](/accounting)')
+    expect(prompt).toContain('[Sales CRM](/sales)')
     expect(prompt).toContain('[Employees](/employees)')
     expect(prompt).toContain('[Time Tracking](/time-tracking)')
     expect(prompt).toContain('Admin View (ADMIN)')
     expect(prompt).toContain('Accounting (ACCOUNTING)')
     expect(prompt).toContain('get_retainer_contracts')
     expect(prompt).toContain("IS fully authorized to view any employee's base salary")
+  })
+
+  it('includes currentPath page context when provided', async () => {
+    const prompt = await buildErpAssistantSystemPrompt(adminUser, { currentPath: '/sales/lead-123' })
+    expect(prompt).toContain('Current Page Path: /sales/lead-123')
   })
 
   it('authorizes HR salary lookups while keeping Employee/Manager strictly blocked from colleagues salaries', async () => {

@@ -22,15 +22,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { AlertTriangle, ExternalLink, Loader2 } from 'lucide-react'
+import { AlertTriangle, ExternalLink, Loader2, ArrowRight, ArrowLeft, Check, ChevronDown, X, Search } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
-  SALES_CURRENCIES,
   SALES_LOST_REASONS,
-  SALES_REQUIREMENTS,
   SALES_SOURCES,
   SALES_STATUSES,
-  type SalesCurrency,
   type SalesDuplicateMatch,
   type SalesLead,
   type SalesLostReason,
@@ -39,6 +38,10 @@ import {
   type SalesSource,
   type SalesStatus,
 } from '@/types/sales'
+import {
+  CONTENT_SERVICES,
+  DEVELOPMENT_SERVICE_GROUPS,
+} from '@/lib/constants/project-services'
 import {
   getTodayISTDateString,
   isOpenSalesStatus,
@@ -66,6 +69,7 @@ export function LeadFormModal({
 }: LeadFormModalProps) {
   const isEdit = Boolean(lead)
   const [submitting, setSubmitting] = useState(false)
+  const [step, setStep] = useState<1 | 2>(1)
 
   const [name, setName] = useState('')
   const [businessName, setBusinessName] = useState('')
@@ -82,15 +86,17 @@ export function LeadFormModal({
   const [ownerId, setOwnerId] = useState('')
   const [nextFollowUpDate, setNextFollowUpDate] = useState(getTodayISTDateString())
   const [finalDealValue, setFinalDealValue] = useState('')
-  const [finalDealCurrency, setFinalDealCurrency] = useState<SalesCurrency>('INR')
   const [lostReason, setLostReason] = useState<SalesLostReason | ''>('')
   const [lostReasonNote, setLostReasonNote] = useState('')
 
   const [duplicates, setDuplicates] = useState<SalesDuplicateMatch[]>([])
   const [confirmDuplicate, setConfirmDuplicate] = useState(false)
+  const [servicesOpen, setServicesOpen] = useState(false)
+  const [serviceSearch, setServiceSearch] = useState('')
 
   useEffect(() => {
     if (!open) return
+    setStep(1)
     if (lead) {
       setName(lead.name)
       setBusinessName(lead.business_name || '')
@@ -107,7 +113,6 @@ export function LeadFormModal({
       setOwnerId(lead.owner_id || '')
       setNextFollowUpDate(lead.next_follow_up_date || getTodayISTDateString())
       setFinalDealValue(lead.final_deal_value != null ? String(lead.final_deal_value) : '')
-      setFinalDealCurrency(lead.final_deal_currency || lead.latest_quote_currency || 'INR')
       setLostReason(lead.lost_reason || '')
       setLostReasonNote(lead.lost_reason_note || '')
       setDuplicates([])
@@ -128,7 +133,6 @@ export function LeadFormModal({
       setOwnerId(owners[0]?.id || '')
       setNextFollowUpDate(getTodayISTDateString())
       setFinalDealValue('')
-      setFinalDealCurrency('INR')
       setLostReason('')
       setLostReasonNote('')
       setDuplicates([])
@@ -166,23 +170,49 @@ export function LeadFormModal({
     )
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
+  const validateStep1 = (): boolean => {
+    if (!name.trim()) {
+      toast.error('Lead Name is required.')
+      return false
+    }
     if (!contactNo.trim() && !email.trim()) {
       toast.error('Please enter at least a Contact No or Email address.')
-      return
+      return false
+    }
+    if (!location.trim()) {
+      toast.error('Location (City & Country) is required.')
+      return false
     }
     if (requirements.length === 0) {
       toast.error('Please select at least one service requirement.')
+      return false
+    }
+    if (duplicates.length > 0 && !isEdit && !confirmDuplicate) {
+      toast.error('Duplicate lead detected. Confirm "Save Anyway" or open the existing lead.')
+      return false
+    }
+    return true
+  }
+
+  const handleNextStep = () => {
+    if (validateStep1()) {
+      setStep(2)
+    }
+  }
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    if (step === 1) {
+      handleNextStep()
+      return
+    }
+
+    if (!validateStep1()) {
+      setStep(1)
       return
     }
     if (isOpenSalesStatus(status) && !nextFollowUpDate) {
       toast.error('Next follow-up date is mandatory for open leads.')
-      return
-    }
-    if (duplicates.length > 0 && !isEdit && !confirmDuplicate) {
-      toast.error('Duplicate lead detected. Confirm "Save Anyway" or open the existing lead.')
       return
     }
 
@@ -207,7 +237,7 @@ export function LeadFormModal({
         owner_name: selectedOwner?.name || null,
         next_follow_up_date: isOpenSalesStatus(status) ? nextFollowUpDate : null,
         final_deal_value: status === 'Won' && finalDealValue ? Number(finalDealValue) : null,
-        final_deal_currency: status === 'Won' ? finalDealCurrency : null,
+        final_deal_currency: status === 'Won' ? 'INR' : null,
         lost_reason: status === 'Lost' ? lostReason || null : null,
         lost_reason_note: status === 'Lost' ? lostReasonNote || null : null,
         confirm_duplicate: confirmDuplicate,
@@ -236,12 +266,58 @@ export function LeadFormModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
-        <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0">
+        <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0 space-y-3">
           <DialogTitle>{isEdit ? `Edit Lead ${lead?.lead_code}` : 'Add New Sales Lead'}</DialogTitle>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                step === 1
+                  ? 'bg-primary/10 text-primary border-primary/40'
+                  : 'bg-muted/30 text-muted-foreground border-border/50 hover:text-foreground'
+              }`}
+            >
+              <span
+                className={`h-5 w-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                  step === 1
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-emerald-500/20 text-emerald-500'
+                }`}
+              >
+                {step > 1 ? <Check className="h-3 w-3" /> : '1'}
+              </span>
+              <span className="truncate">Contact &amp; Requirements</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (isEdit || validateStep1()) setStep(2)
+              }}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                step === 2
+                  ? 'bg-primary/10 text-primary border-primary/40'
+                  : 'bg-muted/30 text-muted-foreground border-border/50 hover:text-foreground'
+              }`}
+            >
+              <span
+                className={`h-5 w-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ${
+                  step === 2
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground'
+                }`}
+              >
+                2
+              </span>
+              <span className="truncate">Pipeline &amp; Details</span>
+            </button>
+          </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={(e) => e.preventDefault()} className="flex flex-col flex-1 min-h-0">
           <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+          {step === 1 && (
+            <>
           {duplicates.length > 0 && !isEdit && (
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-sm">
               <div className="flex items-start gap-2 text-amber-800 dark:text-amber-200 font-medium">
@@ -354,28 +430,106 @@ export function LeadFormModal({
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2 pt-1">
             <Label>Service Requirements *</Label>
-            <div className="flex flex-wrap gap-1.5">
-              {SALES_REQUIREMENTS.map((req) => {
-                const active = requirements.includes(req)
-                return (
-                  <button
+            <Popover open={servicesOpen} onOpenChange={setServicesOpen}>
+              <PopoverTrigger
+                type="button"
+                className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 text-sm transition-colors hover:border-ring/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer"
+              >
+                <span className={requirements.length === 0 ? 'text-muted-foreground' : 'truncate font-medium'}>
+                  {requirements.length === 0
+                    ? 'Select services...'
+                    : `${requirements.length} service${requirements.length > 1 ? 's' : ''} selected`}
+                </span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0 ml-2" />
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-80 sm:w-[440px] p-0 z-[130] glass-popover overflow-hidden"
+              >
+                <div className="p-2 border-b border-border/60">
+                  <div className="relative">
+                    <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={serviceSearch}
+                      onChange={(e) => setServiceSearch(e.target.value)}
+                      placeholder="Search services..."
+                      className="h-8 pl-8 text-xs"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-64 overflow-y-auto p-2 space-y-3">
+                  {[
+                    { label: 'Content & Marketing', options: [...CONTENT_SERVICES] },
+                    ...DEVELOPMENT_SERVICE_GROUPS.map((g) => ({
+                      label: g.label,
+                      options: [...g.options],
+                    })),
+                    { label: 'Packages & Other', options: ['Full Service (One Roof)', 'Other'] },
+                  ].map((group) => {
+                    const q = serviceSearch.trim().toLowerCase()
+                    const visible = q
+                      ? group.options.filter((o) => o.toLowerCase().includes(q))
+                      : group.options
+                    if (visible.length === 0) return null
+                    return (
+                      <div key={group.label}>
+                        <div className="px-2 pb-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                          {group.label}
+                        </div>
+                        <div className="space-y-0.5">
+                          {visible.map((req) => {
+                            const active = requirements.includes(req)
+                            return (
+                              <button
+                                key={req}
+                                type="button"
+                                onClick={() => toggleRequirement(req)}
+                                className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-md text-xs text-left hover:bg-muted/60 transition-colors cursor-pointer"
+                              >
+                                <Checkbox checked={active} />
+                                <span className={active ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+                                  {req}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {requirements.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {requirements.map((req) => (
+                  <Badge
                     key={req}
-                    type="button"
-                    onClick={() => toggleRequirement(req)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background/60 text-muted-foreground border-border hover:text-foreground'
-                    }`}
+                    variant="secondary"
+                    className="text-xs font-medium pl-2.5 pr-1.5 py-0.5 gap-1"
                   >
-                    {req}
-                  </button>
-                )
-              })}
-            </div>
+                    <span>{req}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleRequirement(req)}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20 cursor-pointer"
+                      aria-label={`Remove ${req}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            )}
           </div>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
@@ -469,9 +623,12 @@ export function LeadFormModal({
           </div>
 
           {status === 'Won' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="lead-deal-value">Final Deal Value</Label>
+            <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+              <Label htmlFor="lead-deal-value">Final Deal Value (INR)</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                  ₹
+                </span>
                 <Input
                   id="lead-deal-value"
                   type="number"
@@ -480,27 +637,8 @@ export function LeadFormModal({
                   value={finalDealValue}
                   onChange={(e) => setFinalDealValue(e.target.value)}
                   placeholder="e.g. 150000"
+                  className="pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Currency</Label>
-                <Select
-                  value={finalDealCurrency}
-                  onValueChange={(val) => {
-                    if (val) setFinalDealCurrency(val as SalesCurrency)
-                  }}
-                >
-                  <SelectTrigger className="w-full h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SALES_CURRENCIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
           )}
@@ -550,24 +688,53 @@ export function LeadFormModal({
               value={extraDetails}
               onChange={(e) => setExtraDetails(e.target.value)}
               placeholder="Project scope, budget range, timeline, or notes..."
-              rows={3}
+              rows={4}
             />
           </div>
+            </>
+          )}
           </div>
 
           <DialogFooter className="static mx-0 mb-0 mt-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/30 flex-row justify-center sm:justify-center gap-3 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={submitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {isEdit ? 'Save Changes' : 'Create Lead'}
-            </Button>
+            {step === 1 ? (
+              <>
+                <Button
+                  key="btn-cancel"
+                  type="button"
+                  variant="outline"
+                  onClick={() => onOpenChange(false)}
+                  disabled={submitting}
+                >
+                  Cancel
+                </Button>
+                <Button key="btn-next" type="button" onClick={handleNextStep}>
+                  Next
+                  <ArrowRight className="h-4 w-4 ml-1.5" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  key="btn-back"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep(1)}
+                  disabled={submitting}
+                >
+                  <ArrowLeft className="h-4 w-4 mr-1.5" />
+                  Back
+                </Button>
+                <Button
+                  key="btn-save"
+                  type="button"
+                  onClick={() => void handleSubmit()}
+                  disabled={submitting}
+                >
+                  {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  {isEdit ? 'Save Changes' : 'Create Lead'}
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

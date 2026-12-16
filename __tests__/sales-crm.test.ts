@@ -80,6 +80,9 @@ vi.mock('@/lib/supabase/server', () => ({
               }),
             }),
           }),
+          delete: () => ({
+            eq: async () => ({ error: null }),
+          }),
         }
       }
 
@@ -131,6 +134,7 @@ vi.mock('@/lib/supabase/server', () => ({
 import {
   addSalesLeadQuoteAction,
   createSalesLeadAction,
+  deleteSalesLeadAction,
   getSalesLeadsAction,
   getSalesReportDataAction,
   updateSalesLeadStatusAction,
@@ -232,7 +236,17 @@ describe('Sales CRM — Strict Admin-Only RBAC', () => {
       const reportRes = await getSalesReportDataAction()
       expect(reportRes.success).toBe(false)
       expect(reportRes.error).toMatch(/unauthorized/i)
+
+      const deleteRes = await deleteSalesLeadAction('11111111-1111-4111-8111-111111111111')
+      expect(deleteRes.success).toBe(false)
+      expect(deleteRes.error).toMatch(/unauthorized/i)
     }
+  })
+
+  it('allows Admin to delete a lead', async () => {
+    mockCurrentUser = adminUser
+    const res = await deleteSalesLeadAction('11111111-1111-4111-8111-111111111111')
+    expect(res.success).toBe(true)
   })
 })
 

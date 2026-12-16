@@ -64,7 +64,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <AccentColorSync initialAccent={accentColor} />
-      <div className="flex h-dvh overflow-hidden erp-ambient-bg">
+      <div className="fixed inset-0 flex h-dvh overflow-hidden overscroll-none erp-ambient-bg">
         <Sidebar userRole={user.role} isHod={user.is_hod} hasProjectAccess={hasProjectAccess} hasTasks={hasTasks} department={user.department} />
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden w-full">
           <Header user={user} />

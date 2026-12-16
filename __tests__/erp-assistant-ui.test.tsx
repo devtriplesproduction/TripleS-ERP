@@ -33,6 +33,14 @@ vi.mock('next/link', () => ({
   ),
 }))
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard',
+}))
+
+vi.mock('@/lib/actions/ai-feedback', () => ({
+  submitAiFeedbackAction: vi.fn(async () => ({ success: true })),
+}))
+
 vi.mock('@/components/ui/tooltip', () => ({
   Tooltip: ({ children }: any) => <div>{children}</div>,
   TooltipTrigger: ({ render, children }: any) =>
@@ -104,8 +112,9 @@ describe('ErpAssistantFloatingLauncher & ErpAssistantDrawer', () => {
     expect(empHtml).toContain('Onki AI')
     expect(empHtml).toContain('aria-label="Onki AI"')
     expect(empHtml).toContain('fill="currentColor"')
-    expect(empHtml).toContain('What are my pending or overdue tasks today?')
+    expect(empHtml).toContain('My upcoming meetings, deadlines &amp; Comp-Off balance')
     expect(empHtml).not.toContain('pending receivables')
+    expect(empHtml).not.toContain("Today&#x27;s Sales follow-ups")
     expect(empHtml).not.toContain("Who hasn&#x27;t submitted today&#x27;s EOD")
 
     const hrPrompts = getStarterPromptsForUser(hrUser)
@@ -116,6 +125,7 @@ describe('ErpAssistantFloatingLauncher & ErpAssistantDrawer', () => {
       <ErpAssistantDrawer user={adminUser} open={true} onClose={vi.fn()} />
     )
     expect(adminHtml).toContain('Give me a summary of cash flow, bank balance &amp; pending receivables')
+    expect(adminHtml).toContain("Today&#x27;s Sales follow-ups &amp; pending feature tickets")
   })
 
   it('renders internal ERP Markdown links safely as <a> tags and strips unsafe schemes', () => {
@@ -159,6 +169,8 @@ describe('ErpAssistantFloatingLauncher & ErpAssistantDrawer', () => {
     expect(html).toContain('Checking your tasks…')
     expect(html).toContain('<a href="/my-tasks"')
     expect(html).toContain('Stop generating')
+    expect(html).toContain('aria-label="Helpful response"')
+    expect(html).toContain('aria-label="Unhelpful response"')
     expect(html).toContain('bg-card/95 dark:bg-[#0B0B0D]/95 backdrop-blur-xl')
     expect(html).toContain('bottom-5 right-3 sm:right-5 z-50')
     expect(html).not.toContain('glass-card')

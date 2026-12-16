@@ -161,7 +161,9 @@ describe('POST /api/chat', () => {
 
     expect(res.status).toBe(200)
     expect(mockCheckRateLimitDistributed).toHaveBeenCalledWith('ai-chat:emp-user-1', 20, 60000)
-    expect(mockBuildErpAssistantSystemPrompt).toHaveBeenCalledWith(authenticatedEmployee)
+    expect(mockBuildErpAssistantSystemPrompt).toHaveBeenCalledWith(authenticatedEmployee, {
+      currentPath: undefined,
+    })
     expect(mockCreateErpTools).toHaveBeenCalledWith(authenticatedEmployee)
     expect(mockStreamText).toHaveBeenCalledTimes(1)
 
@@ -188,5 +190,26 @@ describe('POST /api/chat', () => {
     const redacted = formatStreamErrorMessage(new Error('Failed with key AIzaSySecret123456'))
     expect(redacted).not.toContain('AIzaSySecret123456')
     expect(redacted).toContain('[REDACTED]')
+  })
+
+  it('validates currentPath and forwards safe relative paths to buildErpAssistantSystemPrompt', async () => {
+    const badPathRes = await POST(
+      makeChatRequest({
+        currentPath: '//evil.example.com',
+        messages: [{ role: 'user', content: 'Summarize this page' }],
+      })
+    )
+    expect(badPathRes.status).toBe(400)
+
+    const goodPathRes = await POST(
+      makeChatRequest({
+        currentPath: '/projects/abc',
+        messages: [{ role: 'user', content: 'Summarize this page' }],
+      })
+    )
+    expect(goodPathRes.status).toBe(200)
+    expect(mockBuildErpAssistantSystemPrompt).toHaveBeenCalledWith(authenticatedEmployee, {
+      currentPath: '/projects/abc',
+    })
   })
 })

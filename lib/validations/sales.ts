@@ -6,7 +6,6 @@ import {
   OPEN_SALES_STATUSES,
   SALES_CURRENCIES,
   SALES_LOST_REASONS,
-  SALES_REQUIREMENTS,
   SALES_SOURCES,
   SALES_STATUSES,
   type SalesCurrency,
@@ -127,7 +126,7 @@ export const salesLeadBaseSchema = z.object({
   whatsapp_no: optionalTrimmedString,
   location: z.string().trim().min(1, 'Location (City & Country) is required').max(150),
   requirements: z
-    .array(z.enum(SALES_REQUIREMENTS))
+    .array(z.string().trim().min(1))
     .min(1, 'Select at least one service requirement'),
   extra_details: optionalTrimmedString,
   linkedin_url: optionalTrimmedString,
@@ -257,7 +256,7 @@ export const webhookLeadSchema = z
       .transform((val) => (val && val.length > 0 ? val.toLowerCase() : null)),
     location: z.string().trim().min(1, 'Location is required').max(150),
     requirements: z
-      .array(z.enum(SALES_REQUIREMENTS))
+      .array(z.string().trim().min(1))
       .min(1)
       .optional()
       .default(['Other']),

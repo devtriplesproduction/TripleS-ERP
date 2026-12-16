@@ -334,9 +334,6 @@ export function UpscalingClientPage({
                 <BookOpen className="h-4 w-4 text-primary" />
               </div>
               <p className="text-2xl font-bold mt-2">{myStats.total}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {period.year}-{String(period.month).padStart(2, '0')}
-              </p>
             </div>
 
             <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -345,9 +342,6 @@ export function UpscalingClientPage({
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               </div>
               <p className="text-2xl font-bold mt-2">{myStats.completed}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                of {myStats.total} topic{myStats.total === 1 ? '' : 's'}
-              </p>
             </div>
 
             <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -356,9 +350,6 @@ export function UpscalingClientPage({
                 <SlidersHorizontal className="h-4 w-4 text-blue-500" />
               </div>
               <p className="text-2xl font-bold mt-2">{myStats.inProgress}</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Active this month
-              </p>
             </div>
 
             <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -367,7 +358,6 @@ export function UpscalingClientPage({
                 <TrendingUp className="h-4 w-4 text-amber-500" />
               </div>
               <p className="text-2xl font-bold mt-2">{myStats.avgProgress}%</p>
-              <Progress value={myStats.avgProgress} className="h-1.5 mt-2" />
             </div>
           </div>
 

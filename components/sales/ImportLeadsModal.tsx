@@ -7,7 +7,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -232,9 +231,6 @@ export function ImportLeadsModal({ open, onOpenChange, onSuccess }: ImportLeadsM
             <FileSpreadsheet className="h-5 w-5 text-primary" />
             Import Leads from Google Sheet (.xlsx / .csv)
           </DialogTitle>
-          <DialogDescription>
-            Export your existing Google Sheet as .xlsx or .csv, map columns, and import leads with automatic duplicate detection.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">

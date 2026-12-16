@@ -218,11 +218,59 @@ function formatISTTimestamp(date = new Date()): string {
   );
 }
 
+interface LoadedPdfImage {
+  dataUrl: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Load a public image asset in the browser as a PNG data URL with natural dimensions.
+ * Returns null gracefully if running outside a browser or if the asset fails to load.
+ */
+async function loadPdfImageAsset(url: string): Promise<LoadedPdfImage | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+    return null;
+  }
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('Failed to read image asset'));
+      reader.readAsDataURL(blob);
+    });
+
+    const dims = await new Promise<{ width: number; height: number }>((resolve, reject) => {
+      const img = new window.Image();
+      img.onload = () =>
+        resolve({
+          width: img.naturalWidth || 1,
+          height: img.naturalHeight || 1,
+        });
+      img.onerror = () => reject(new Error('Failed to decode image asset'));
+      img.src = dataUrl;
+    });
+
+    return { dataUrl, ...dims };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Generate and download a vector A4 PDF for the employee's monthly approved EODs and worked hours.
  */
 export async function generateMonthlyEodPdf(report: MonthlyEodReportData): Promise<string> {
-  const { jsPDF } = await import('jspdf');
+  const [{ jsPDF, GState }, headerLogo, watermarkLogo] = await Promise.all([
+    import('jspdf'),
+    loadPdfImageAsset('/payslip-header-logo.png'),
+    loadPdfImageAsset('/payslip-watermark.png'),
+  ]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
   const pageWidth = 210;
@@ -240,19 +288,54 @@ export async function generateMonthlyEodPdf(report: MonthlyEodReportData): Promi
 
   const generatedAtIST = formatISTTimestamp();
 
+  const drawPageWatermark = () => {
+    if (!watermarkLogo) return;
+    const ratio = watermarkLogo.width / Math.max(1, watermarkLogo.height);
+    const maxWmSize = 84;
+    let wmW = maxWmSize;
+    let wmH = wmW / ratio;
+    if (wmH > maxWmSize) {
+      wmH = maxWmSize;
+      wmW = wmH * ratio;
+    }
+    const wmX = (pageWidth - wmW) / 2;
+    const wmY = (pageHeight - wmH) / 2 + 12;
+
+    doc.setGState(new GState({ opacity: 0.06 }));
+    doc.addImage(watermarkLogo.dataUrl, 'PNG', wmX, wmY, wmW, wmH, 'company-watermark', 'FAST');
+    doc.setGState(new GState({ opacity: 1 }));
+  };
+
   // --- Header Banner ---
   doc.setFillColor(...primaryColor);
   doc.rect(0, 0, pageWidth, 32, 'F');
 
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text('TRIPLE S PRODUCTION', marginX, 13);
+  if (headerLogo) {
+    const ratio = headerLogo.width / Math.max(1, headerLogo.height);
+    const maxLogoW = 58;
+    const maxLogoH = 14;
+    let logoW = maxLogoW;
+    let logoH = logoW / ratio;
+    if (logoH > maxLogoH) {
+      logoH = maxLogoH;
+      logoW = logoH * ratio;
+    }
+    doc.addImage(headerLogo.dataUrl, 'PNG', marginX, 5.5, logoW, logoH, 'company-header-logo', 'FAST');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(200, 200, 200);
+    doc.text('Monthly Attendance & EOD Task Report', marginX, 25);
+  } else {
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.text('TRIPLE S PRODUCTION', marginX, 13);
 
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(200, 200, 200);
-  doc.text('Monthly Attendance & EOD Task Report', marginX, 20);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(200, 200, 200);
+    doc.text('Monthly Attendance & EOD Task Report', marginX, 20);
+  }
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
@@ -263,6 +346,9 @@ export async function generateMonthlyEodPdf(report: MonthlyEodReportData): Promi
   doc.setFontSize(8);
   doc.setTextColor(200, 200, 200);
   doc.text(`Generated: ${generatedAtIST}`, pageWidth - marginX, 21, { align: 'right' });
+
+  // Subtle centered company logo watermark behind page 1 content
+  drawPageWatermark();
 
   // --- Employee & Monthly Summary Card ---
   const summaryTop = 38;
@@ -400,6 +486,7 @@ export async function generateMonthlyEodPdf(report: MonthlyEodReportData): Promi
 
       if (cursorY + rowHeight > bottomLimit) {
         doc.addPage();
+        drawPageWatermark();
         cursorY = 16;
         cursorY = drawTableHeader(cursorY);
       }

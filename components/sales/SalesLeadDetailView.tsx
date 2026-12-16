@@ -26,7 +26,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
 import {
@@ -53,12 +52,12 @@ import {
   User,
   Briefcase,
   Sparkles,
+  Trash2,
 } from 'lucide-react'
+import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { toast } from 'sonner'
 import {
-  SALES_CURRENCIES,
   SALES_STATUSES,
-  type SalesCurrency,
   type SalesGmailMessage,
   type SalesLead,
   type SalesLeadActivity,
@@ -77,6 +76,7 @@ import {
 import {
   addSalesLeadQuoteAction,
   convertWonLeadToClientAction,
+  deleteSalesLeadAction,
   logSalesLeadActivityAction,
   scheduleSalesLeadMeetingAction,
   sendLeadEmailAction,
@@ -136,9 +136,6 @@ export function SalesLeadDetailView({
   // Quote Modal
   const [quoteModalOpen, setQuoteModalOpen] = useState(false)
   const [quoteAmount, setQuoteAmount] = useState('')
-  const [quoteCurrency, setQuoteCurrency] = useState<SalesCurrency>(
-    lead.latest_quote_currency || 'INR'
-  )
   const [quoteLink, setQuoteLink] = useState('')
   const [quoteNotes, setQuoteNotes] = useState('')
   const [savingQuote, setSavingQuote] = useState(false)
@@ -169,6 +166,8 @@ export function SalesLeadDetailView({
   // Timeline filter
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('all')
   const [convertingClient, setConvertingClient] = useState(false)
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false)
+  const [deletingLead, setDeletingLead] = useState(false)
 
   const todayIST = getTodayISTDateString()
   const overdue = isFollowUpOverdue(lead, todayIST)
@@ -257,7 +256,7 @@ export function SalesLeadDetailView({
       const res = await addSalesLeadQuoteAction({
         leadId: lead.id,
         amount: Number(quoteAmount),
-        currency: quoteCurrency,
+        currency: 'INR',
         quote_link: quoteLink || null,
         notes: quoteNotes || null,
         next_follow_up_date: lead.next_follow_up_date || getTodayISTDateString(),
@@ -414,6 +413,22 @@ export function SalesLeadDetailView({
     }
   }
 
+  const handleDeleteLead = async () => {
+    setDeletingLead(true)
+    try {
+      const res = await deleteSalesLeadAction(lead.id)
+      if (!res.success) {
+        toast.error(res.error || 'Failed to delete lead')
+        return
+      }
+      toast.success(`Deleted lead ${lead.lead_code}`)
+      router.push('/sales')
+      router.refresh()
+    } finally {
+      setDeletingLead(false)
+    }
+  }
+
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-10">
       {/* Top Breadcrumb & Header */}
@@ -430,6 +445,16 @@ export function SalesLeadDetailView({
             <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <Edit className="h-4 w-4 mr-1.5" />
               Edit Lead
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+              onClick={() => setDeleteModalOpen(true)}
+            >
+              <Trash2 className="h-4 w-4 mr-1.5" />
+              Delete
             </Button>
           </div>
         </div>
@@ -959,13 +984,13 @@ export function SalesLeadDetailView({
                 ))}
               </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4 max-h-[560px] lg:max-h-[calc(100dvh-16rem)] overflow-y-auto pr-3">
               {filteredActivities.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6 text-center">
                   No timeline entries for this filter yet.
                 </p>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-4 ml-1.5">
                   {filteredActivities.map((act) => {
                     const meetUrl =
                       typeof act.metadata?.meet_link === 'string'
@@ -1047,7 +1072,6 @@ export function SalesLeadDetailView({
         <DialogContent className="sm:max-w-md max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
           <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0">
             <DialogTitle>Log Activity</DialogTitle>
-            <DialogDescription>Record interaction on {lead.lead_code}.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveActivity} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
@@ -1129,43 +1153,25 @@ export function SalesLeadDetailView({
             <DialogTitle>
               {quotes.length > 0 ? `Send Revised Quote (v${quotes.length + 1})` : 'Add Quote (v1)'}
             </DialogTitle>
-            <DialogDescription>
-              Previous quote versions are preserved automatically.
-            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSaveQuote} className="flex flex-col flex-1 min-h-0">
-            <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>Amount *</Label>
+            <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+            <div className="space-y-1.5">
+              <Label>Amount (INR) *</Label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted-foreground">
+                  ₹
+                </span>
                 <Input
                   type="number"
                   min="1"
                   step="0.01"
                   value={quoteAmount}
                   onChange={(e) => setQuoteAmount(e.target.value)}
+                  placeholder="e.g. 150000"
+                  className="pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   required
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Currency *</Label>
-                <Select
-                  value={quoteCurrency}
-                  onValueChange={(val) => {
-                    if (val) setQuoteCurrency(val as SalesCurrency)
-                  }}
-                >
-                  <SelectTrigger className="w-full h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SALES_CURRENCIES.map((c) => (
-                      <SelectItem key={c} value={c}>
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </div>
             <div className="space-y-1.5">
@@ -1203,9 +1209,6 @@ export function SalesLeadDetailView({
         <DialogContent className="sm:max-w-md max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
           <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0">
             <DialogTitle>Schedule Lead Meeting</DialogTitle>
-            <DialogDescription>
-              Book a Google Meet (auto-creates Calendar event), Zoom, or In-Person meeting.
-            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleScheduleMeeting} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
@@ -1315,7 +1318,6 @@ export function SalesLeadDetailView({
         <DialogContent className="sm:max-w-lg max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
           <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0">
             <DialogTitle>Send Email to {lead.name}</DialogTitle>
-            <DialogDescription>To: {lead.email}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSendEmail} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
@@ -1354,6 +1356,18 @@ export function SalesLeadDetailView({
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Lead Confirmation */}
+      <ConfirmModal
+        open={deleteModalOpen}
+        onOpenChange={setDeleteModalOpen}
+        title={`Delete ${lead.lead_code} (${lead.name})?`}
+        description="This will permanently delete this lead along with all its quotes and activity timeline. This action cannot be undone."
+        confirmText="Delete Lead"
+        variant="destructive"
+        isLoading={deletingLead}
+        onConfirm={handleDeleteLead}
+      />
     </div>
   )
 }

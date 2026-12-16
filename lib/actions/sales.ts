@@ -165,20 +165,25 @@ export async function getSalesOwnersAction(): Promise<{
     const admin = await createAdminClient()
     const { data, error } = await admin
       .from('profiles')
-      .select('id, full_name, email, role')
+      .select('id, first_name, last_name, role')
       .in('role', ['Admin', 'Super Admin', 'SuperAdmin'])
-      .order('full_name', { ascending: true })
+      .order('first_name', { ascending: true })
 
     if (error) {
       return { success: false, data: [], error: error.message }
     }
 
-    const owners: SalesOwnerOption[] = (data || []).map((row) => ({
-      id: row.id,
-      name: row.full_name || row.email || 'Admin',
-      email: row.email || '',
-      role: row.role || 'Admin',
-    }))
+    const owners: SalesOwnerOption[] = (data || [])
+      .map((row) => {
+        const fullName = `${row.first_name || ''} ${row.last_name || ''}`.trim()
+        return {
+          id: row.id,
+          name: fullName || row.role || 'Admin',
+          email: '',
+          role: row.role || 'Admin',
+        }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
 
     return { success: true, data: owners }
   } catch (err: unknown) {
@@ -506,11 +511,40 @@ export async function updateSalesLeadAction(
     }
 
     revalidatePath('/sales')
+    revalidatePath('/sales/pipeline')
     revalidatePath(`/sales/${leadId}`)
     revalidatePath('/sales/reports')
     return { success: true, data: updated as SalesLead }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to update lead'
+    return { success: false, error: msg }
+  }
+}
+
+export async function deleteSalesLeadAction(
+  leadId: string
+): Promise<{ success: boolean; error?: string }> {
+  const { user, error: authError } = await requireSalesAdmin()
+  if (!user) return { success: false, error: authError }
+
+  if (!leadId) {
+    return { success: false, error: 'Lead ID is required' }
+  }
+
+  try {
+    const admin = await createAdminClient()
+    const { error } = await admin.from('sales_leads').delete().eq('id', leadId)
+
+    if (error) {
+      return { success: false, error: formatSupabaseError(error, 'Failed to delete lead') }
+    }
+
+    revalidatePath('/sales')
+    revalidatePath('/sales/pipeline')
+    revalidatePath('/sales/reports')
+    return { success: true }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to delete lead'
     return { success: false, error: msg }
   }
 }

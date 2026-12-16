@@ -225,6 +225,21 @@ function setQuickTasksTableAvailable() {
   isQuickTasksTableAvailable = true
 }
 
+let isQuickTasksOrderColumnAvailable: boolean | null = null
+let lastQuickTasksOrderProbeTime = 0
+const QUICK_TASKS_ORDER_PROBE_TTL = 300_000
+
+function shouldUseOrderIndexColumn(): boolean {
+  if (isQuickTasksOrderColumnAvailable === null) return true
+  if (
+    !isQuickTasksOrderColumnAvailable &&
+    Date.now() - lastQuickTasksOrderProbeTime > QUICK_TASKS_ORDER_PROBE_TTL
+  ) {
+    return true
+  }
+  return isQuickTasksOrderColumnAvailable
+}
+
 function sortQuickTasks(list: QuickTask[]): QuickTask[] {
   return [...list].sort((a, b) => {
     if (a.status === 'Pending' && b.status !== 'Pending') return -1
@@ -1587,15 +1602,45 @@ export async function reorderQuickTasksAction(
       return { success: true }
     }
 
+    if (!shouldUseOrderIndexColumn()) {
+      writeOrderFallback(user.id, cleanIds)
+      safeRevalidatePath('/quick-tasks')
+      return { success: true }
+    }
+
     const supabase = await createClient()
-    const results = await Promise.all(
-      cleanIds.map((id, index) =>
-        supabase
-          .from('quick_tasks')
-          .update({ order_index: index })
-          .eq('id', id)
+    let results: Array<{ error: any }>
+
+    if (isQuickTasksOrderColumnAvailable !== true && cleanIds.length > 1) {
+      // Probe with a single update first to avoid N parallel 42703 errors if order_index is not migrated yet
+      const firstResult = await supabase
+        .from('quick_tasks')
+        .update({ order_index: 0 })
+        .eq('id', cleanIds[0])
+
+      if (firstResult.error) {
+        results = [firstResult]
+      } else {
+        const restResults = await Promise.all(
+          cleanIds.slice(1).map((id, idx) =>
+            supabase
+              .from('quick_tasks')
+              .update({ order_index: idx + 1 })
+              .eq('id', id)
+          )
+        )
+        results = [firstResult, ...restResults]
+      }
+    } else {
+      results = await Promise.all(
+        cleanIds.map((id, index) =>
+          supabase
+            .from('quick_tasks')
+            .update({ order_index: index })
+            .eq('id', id)
+        )
       )
-    )
+    }
 
     const firstError = results.find((r) => r.error)?.error
     if (firstError) {
@@ -1612,7 +1657,9 @@ export async function reorderQuickTasksAction(
           )
           writeFallbackTasks(updated)
         } else {
-          // Schema does not yet have order_index column: persist order per-user in fallback order store
+          // Schema does not yet have order_index column: cache absence and persist order per-user in fallback order store
+          isQuickTasksOrderColumnAvailable = false
+          lastQuickTasksOrderProbeTime = Date.now()
           writeOrderFallback(user.id, cleanIds)
         }
         safeRevalidatePath('/quick-tasks')
@@ -1621,6 +1668,7 @@ export async function reorderQuickTasksAction(
       return { success: false, error: firstError.message }
     }
 
+    isQuickTasksOrderColumnAvailable = true
     setQuickTasksTableAvailable()
     safeRevalidatePath('/quick-tasks')
     return { success: true }

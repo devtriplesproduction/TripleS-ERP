@@ -45,12 +45,31 @@ const chatMessageSchema = z
     { message: 'Each message must contain non-empty content or parts.' }
   )
 
-// Explicitly parse only `messages` and optional `sessionId`; any client-supplied userId, role, or tools are ignored.
+const currentPathSchema = z
+  .union([
+    z
+      .string()
+      .max(120)
+      .refine(
+        (p) =>
+          p.startsWith('/') &&
+          !p.startsWith('//') &&
+          !p.startsWith('/\\') &&
+          !p.includes('..'),
+        { message: 'Bad Request: Invalid currentPath.' }
+      ),
+    z.literal(''),
+  ])
+  .optional()
+  .transform((v) => (v ? v : undefined))
+
+// Explicitly parse only `messages`, optional `sessionId`, and optional `currentPath`; any client-supplied userId, role, or tools are ignored.
 const chatRequestSchema = z.object({
   sessionId: z
     .union([z.string().uuid(), z.literal('')])
     .optional()
     .transform((v) => (v ? v : undefined)),
+  currentPath: currentPathSchema,
   messages: z.array(chatMessageSchema).min(1, 'At least one message is required.'),
 })
 
@@ -139,8 +158,9 @@ export const POST = withApiTiming('/api/chat', async (req: NextRequest) => {
     }
 
     // 5. Build user-scoped system prompt & read-only tools strictly from authenticated user
+    const currentPath = parsed.data.currentPath
     const [system, tools] = await Promise.all([
-      buildErpAssistantSystemPrompt(user),
+      buildErpAssistantSystemPrompt(user, { currentPath }),
       Promise.resolve(createErpTools(user)),
     ])
 
