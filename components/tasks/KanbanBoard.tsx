@@ -23,6 +23,7 @@ interface KanbanBoardProps {
   defaultProjectId?: string
   hideHeaderIcon?: boolean
   hideHeaderSubtitle?: boolean
+  doneColumnLimit?: number
 }
 
 type ViewMode = 'kanban' | 'gantt' | 'calendar'
@@ -43,6 +44,7 @@ export function KanbanBoard({
   defaultProjectId,
   hideHeaderIcon = Boolean(defaultProjectId),
   hideHeaderSubtitle = Boolean(defaultProjectId),
+  doneColumnLimit,
 }: KanbanBoardProps) {
   const router = useRouter()
   const [tasks, setTasks] = useState<Task[]>(initialTasks)
@@ -80,8 +82,11 @@ export function KanbanBoard({
     if (!currentTask || currentTask.status === targetStatus) return
 
     // Optimistic UI update
+    const nowIso = new Date().toISOString()
     setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, status: targetStatus } : t))
+      prev.map((t) =>
+        t.id === taskId ? { ...t, status: targetStatus, updated_at: nowIso } : t
+      )
     )
 
     try {
@@ -247,7 +252,16 @@ export function KanbanBoard({
         <div className="w-full overflow-x-auto snap-x snap-mandatory md:snap-none pb-6 pt-2 no-scrollbar">
           <div className="flex items-start gap-4 min-w-max">
             {COLUMNS.map((col) => {
-              const colTasks = filteredTasks.filter((t) => t.status === col.status)
+              let colTasks = filteredTasks.filter((t) => t.status === col.status)
+              if (col.status === 'DONE' && doneColumnLimit && doneColumnLimit > 0) {
+                colTasks = [...colTasks]
+                  .sort((a, b) => {
+                    const aTime = new Date(a.updated_at || a.created_at).getTime()
+                    const bTime = new Date(b.updated_at || b.created_at).getTime()
+                    return bTime - aTime
+                  })
+                  .slice(0, doneColumnLimit)
+              }
               return (
                 <KanbanColumn
                   key={col.status}

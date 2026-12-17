@@ -20,7 +20,7 @@ export default async function SalesPage({
   }
 
   const resolvedParams = await searchParams
-  const initialView = resolvedParams?.view === 'board' ? 'board' : 'list'
+  const initialView = resolvedParams?.view === 'list' ? 'list' : 'board'
   const rawFilter = resolvedParams?.filter
   const initialQuickFilter =
     rawFilter === 'overdue' || rawFilter === 'due_today' || rawFilter === 'stale'

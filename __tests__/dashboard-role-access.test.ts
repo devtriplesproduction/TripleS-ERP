@@ -522,5 +522,41 @@ describe('Dashboard Role-Based View & Route Access Control', () => {
       )
       expect(emptyHtml).toContain('Welcome back, ')
     })
+
+    it('gives Harishchandra Nanavare the standard Employee dashboard without view switcher', async () => {
+      const harishchandraUser: AuthUser = {
+        id: 'harishchandra-1',
+        email: 'harishchandra@triples.com',
+        role: 'Employee',
+        employee_id: 'EMP-HARISH',
+        employee_name: 'Harishchandra Nanavare',
+        is_hod: false,
+        department: 'Content',
+        designation: 'Employee',
+      }
+
+      const cfg = getDashboardAccessConfig(harishchandraUser)
+      expect(cfg.matchedKey).toBe('Employee')
+      expect(cfg.allowedViews).toEqual(['DEVELOPER'])
+      expect(cfg.defaultView).toBe('DEVELOPER')
+      expect(cfg.showSwitcher).toBe(false)
+
+      const { UnifiedDashboardView } = await import('@/components/dashboard/UnifiedDashboardView')
+      const html = renderToStaticMarkup(
+        React.createElement(UnifiedDashboardView, {
+          user: harishchandraUser,
+          announcements: [],
+          myProjects: [],
+          taskData: null,
+          topContributorData: null,
+          accountingData: EMPTY_ACCOUNTING_DATA,
+          existingClients: [],
+        })
+      )
+
+      expect(html).toContain('Employee Dashboard View')
+      expect(html).not.toContain('Enterprise Dashboard Overview')
+      expect(html).not.toContain('Content Operations View')
+    })
   })
 })

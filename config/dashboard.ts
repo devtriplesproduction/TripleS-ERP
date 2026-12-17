@@ -68,6 +68,25 @@ export interface DashboardUserContext {
   role?: AppRole | string | null
   is_hod?: boolean | null
   department?: string | null
+  employee_name?: string | null
+  email?: string | null
+}
+
+const STANDARD_EMPLOYEE_NAMES = new Set(['harishchandra nanavare', 'harishchandra'])
+
+function shouldUseStandardEmployeeDashboard(
+  user: DashboardUserContext | null | undefined,
+  role: string,
+  isHod: boolean
+): boolean {
+  if (role !== 'Employee' || isHod) return false
+  const normalizedName = (user?.employee_name || '').trim().toLowerCase()
+  const normalizedEmail = (user?.email || '').trim().toLowerCase()
+  return (
+    STANDARD_EMPLOYEE_NAMES.has(normalizedName) ||
+    normalizedName.startsWith('harishchandra ') ||
+    normalizedEmail.startsWith('harishchandra')
+  )
 }
 
 /**
@@ -148,6 +167,17 @@ export function getDashboardAccessConfig(
   const role = isAdminRole(user?.role) ? 'Admin' : (user?.role || '').trim()
   const dept = (user?.department || '').trim().toLowerCase()
   const isHod = Boolean(user?.is_hod)
+
+  if (shouldUseStandardEmployeeDashboard(user, role, isHod)) {
+    const employeeRule = ROLE_DASHBOARD_MAP.Employee
+    return {
+      matchedKey: 'Employee',
+      allowedViews: employeeRule.allowedViews,
+      defaultView: employeeRule.defaultView,
+      showSwitcher: false,
+      enforceStrict: Boolean(employeeRule.enforceStrict),
+    }
+  }
 
   const candidates: string[] = []
   if (role) {

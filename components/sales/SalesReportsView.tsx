@@ -201,32 +201,58 @@ export function SalesReportsView({
         title="Sales Reports"
         icon={BarChart3}
         actions={
-          <Button type="button" size="sm" onClick={handleDownloadExcel}>
-            <Download className="h-4 w-4 mr-1.5" />
-            Download Excel (.xlsx)
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={ownerId}
+              onValueChange={(val) => {
+                const nextOwner = val || 'all'
+                setOwnerId(nextOwner)
+                applyFilter(preset, fromDate, toDate, nextOwner)
+              }}
+            >
+              <SelectTrigger className="h-9 text-xs w-40 rounded-lg" aria-label="Filter by Salesperson">
+                <SelectValue>
+                  {ownerId === 'all'
+                    ? 'All Owners'
+                    : owners.find((o) => o.id === ownerId)?.name || 'Owner'}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Owners</SelectItem>
+                {owners.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button type="button" size="sm" className="h-9" onClick={handleDownloadExcel}>
+              <Download className="h-4 w-4 mr-1.5" />
+              Download Excel (.xlsx)
+            </Button>
+          </div>
         }
       />
 
       {/* Filter Bar */}
       <Card className="glass-card py-0">
-        <CardContent className="p-3.5 sm:p-4 space-y-3">
-          <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between">
-            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-muted/40 border border-border/60 self-start">
+        <CardContent className="p-3 sm:p-3.5">
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap items-center gap-0.5 p-1 rounded-lg bg-muted/40 border border-border/60 shrink-0">
               {(
                 [
                   { key: 'all', label: 'All Time' },
                   { key: 'this_week', label: 'This Week' },
                   { key: 'this_month', label: 'This Month' },
                   { key: 'last_30_days', label: 'Last 30 Days' },
-                  { key: 'custom', label: 'Custom Range' },
+                  { key: 'custom', label: 'Custom' },
                 ] as const
               ).map((item) => (
                 <button
                   key={item.key}
                   type="button"
                   onClick={() => handlePresetChange(item.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-all whitespace-nowrap ${
+                  className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer transition-all whitespace-nowrap ${
                     preset === item.key
                       ? 'bg-primary text-primary-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
@@ -237,65 +263,44 @@ export function SalesReportsView({
               ))}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <Select
-                value={ownerId}
-                onValueChange={(val) => {
-                  const nextOwner = val || 'all'
-                  setOwnerId(nextOwner)
-                  applyFilter(preset, fromDate, toDate, nextOwner)
-                }}
-              >
-                <SelectTrigger size="sm" className="h-9 text-xs w-44" aria-label="Filter by Salesperson">
-                  <SelectValue>
-                    {ownerId === 'all'
-                      ? 'All Owners'
-                      : owners.find((o) => o.id === ownerId)?.name || 'Owner'}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Owners</SelectItem>
-                  {owners.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 ml-auto">
+              {preset === 'custom' ? (
+                <>
+                  <DatePicker
+                    value={fromDate}
+                    onChange={(d) => setFromDate(d)}
+                    displayFormat="DD MMM YYYY"
+                    placeholder="From"
+                    className="h-8 text-xs w-36"
+                  />
+                  <span className="text-xs text-muted-foreground">–</span>
+                  <DatePicker
+                    value={toDate}
+                    onChange={(d) => setToDate(d)}
+                    displayFormat="DD MMM YYYY"
+                    placeholder="To"
+                    className="h-8 text-xs w-36"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 px-3.5 text-xs"
+                    onClick={() => applyFilter('custom', fromDate, toDate, ownerId)}
+                    disabled={loading}
+                  >
+                    Apply
+                  </Button>
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  {preset === 'all'
+                    ? `All Time · ${report.totalLeads} leads`
+                    : `${fromDate ? dayjs(fromDate).format('DD MMM YYYY') : ''} – ${toDate ? dayjs(toDate).format('DD MMM YYYY') : ''} · ${report.totalLeads} leads`}
+                </span>
+              )}
+              {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />}
             </div>
           </div>
-
-          {preset === 'custom' && (
-            <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-border/40">
-              <span className="text-xs font-medium text-muted-foreground">From</span>
-              <DatePicker
-                value={fromDate}
-                onChange={(d) => setFromDate(d)}
-                displayFormat="DD MMM YYYY"
-                placeholder="Start date"
-                className="h-8 text-xs w-40"
-              />
-              <span className="text-xs font-medium text-muted-foreground">To</span>
-              <DatePicker
-                value={toDate}
-                onChange={(d) => setToDate(d)}
-                displayFormat="DD MMM YYYY"
-                placeholder="End date"
-                className="h-8 text-xs w-40"
-              />
-              <Button
-                type="button"
-                size="sm"
-                className="h-8 px-4"
-                onClick={() => applyFilter('custom', fromDate, toDate, ownerId)}
-                disabled={loading}
-              >
-                Apply
-              </Button>
-            </div>
-          )}
         </CardContent>
       </Card>
 
@@ -310,7 +315,7 @@ export function SalesReportsView({
           </CardHeader>
           <CardContent className="flex items-baseline justify-between">
             <div>
-              <div className="text-3xl font-bold">{report.winRate}%</div>
+              <div className="text-2xl font-semibold tracking-tight">{report.winRate}%</div>
               <p className="text-xs text-muted-foreground mt-1">
                 Won / (Won + Lost) = {report.wonCount} / {report.wonCount + report.lostCount}
               </p>
@@ -334,14 +339,14 @@ export function SalesReportsView({
               href="/sales?filter=due_today"
               className="rounded-lg border border-border/60 p-2.5 hover:bg-muted/40 transition-colors"
             >
-              <div className="text-2xl font-bold">{report.followUpHealth.dueTodayCount}</div>
+              <div className="text-xl font-semibold">{report.followUpHealth.dueTodayCount}</div>
               <div className="text-[11px] text-muted-foreground">Due Today</div>
             </Link>
             <Link
               href="/sales?filter=overdue"
               className="rounded-lg border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 p-2.5 hover:opacity-90 transition-opacity"
             >
-              <div className="text-2xl font-bold flex items-center justify-center gap-1">
+              <div className="text-xl font-semibold flex items-center justify-center gap-1">
                 <AlertCircle className="h-4 w-4" />
                 {report.followUpHealth.overdueCount}
               </div>
@@ -351,7 +356,7 @@ export function SalesReportsView({
               href="/sales?filter=stale"
               className="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 p-2.5 hover:opacity-90 transition-opacity"
             >
-              <div className="text-2xl font-bold">{report.followUpHealth.staleCount}</div>
+              <div className="text-xl font-semibold">{report.followUpHealth.staleCount}</div>
               <div className="text-[11px]">Inactive 7d+</div>
             </Link>
           </CardContent>
@@ -380,7 +385,7 @@ export function SalesReportsView({
                   <span className="text-emerald-600 dark:text-emerald-400 font-medium">
                     Won ({c.wonCount})
                   </span>
-                  <span className="font-bold">{formatCurrencyAmount(c.wonValue, curr)}</span>
+                  <span className="font-semibold">{formatCurrencyAmount(c.wonValue, curr)}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-rose-600 dark:text-rose-400 font-medium">

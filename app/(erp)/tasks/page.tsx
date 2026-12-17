@@ -29,6 +29,7 @@ export default async function TasksPage() {
         projects={projectList}
         employees={employeesRes.data || []}
         canManage={canManage}
+        doneColumnLimit={50}
       />
     </div>
   )

@@ -29,7 +29,6 @@ import {
   Plus,
   Search,
   Upload,
-  BarChart3,
   Webhook,
   LayoutList,
   Kanban,
@@ -40,7 +39,6 @@ import {
   ArrowRight,
   Phone,
   Mail,
-  MapPin,
   Trophy,
   Coins,
   RotateCcw,
@@ -50,7 +48,6 @@ import {
 } from 'lucide-react'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import {
-  SALES_REQUIREMENTS,
   SALES_SOURCES,
   SALES_STATUSES,
   type SalesLead,
@@ -69,6 +66,7 @@ import {
 import { deleteSalesLeadAction, updateSalesLeadStatusAction } from '@/lib/actions/sales'
 import { toast } from 'sonner'
 import { SalesSourceBadge, SalesStatusBadge } from './sales-badges'
+import { KpiCard } from '@/components/common/KpiCard'
 import { LeadFormModal } from './LeadFormModal'
 import { StatusTransitionModal } from './StatusTransitionModal'
 import { ImportLeadsModal } from './ImportLeadsModal'
@@ -86,7 +84,7 @@ interface SalesWorkspaceProps {
 export function SalesWorkspace({
   initialLeads,
   owners,
-  initialView = 'list',
+  initialView = 'board',
   initialQuickFilter = 'all',
   showOverview = true,
   pageTitle = 'Sales CRM',
@@ -107,8 +105,6 @@ export function SalesWorkspace({
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [sourceFilter, setSourceFilter] = useState<string>('all')
-  const [reqFilter, setReqFilter] = useState<string>('all')
-  const [ownerFilter, setOwnerFilter] = useState<string>('all')
   const [quickFilter, setQuickFilter] = useState<'all' | 'overdue' | 'due_today' | 'stale'>(
     initialQuickFilter
   )
@@ -128,17 +124,10 @@ export function SalesWorkspace({
   const [dragOverColumn, setDragOverColumn] = useState<SalesStatus | null>(null)
   const [leadToDelete, setLeadToDelete] = useState<SalesLead | null>(null)
   const [deletingLead, setDeletingLead] = useState(false)
-  const [queueExpanded, setQueueExpanded] = useState(false)
 
   const todayIST = getTodayISTDateString()
 
   const summary = useMemo(() => computeSalesReport(leads), [leads])
-
-  const followUpQueue = useMemo(() => {
-    const overdue = leads.filter((l) => isFollowUpOverdue(l, todayIST))
-    const dueToday = leads.filter((l) => isFollowUpDueToday(l, todayIST))
-    return [...overdue, ...dueToday]
-  }, [leads, todayIST])
 
   const filteredLeads = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -159,8 +148,6 @@ export function SalesWorkspace({
 
       if (statusFilter !== 'all' && lead.status !== statusFilter) return false
       if (sourceFilter !== 'all' && lead.source !== sourceFilter) return false
-      if (reqFilter !== 'all' && !lead.requirements.includes(reqFilter as any)) return false
-      if (ownerFilter !== 'all' && lead.owner_id !== ownerFilter) return false
 
       if (quickFilter === 'overdue' && !isFollowUpOverdue(lead, todayIST)) return false
       if (quickFilter === 'due_today' && !isFollowUpDueToday(lead, todayIST)) return false
@@ -168,7 +155,7 @@ export function SalesWorkspace({
 
       return true
     })
-  }, [leads, searchQuery, statusFilter, sourceFilter, reqFilter, ownerFilter, quickFilter, todayIST])
+  }, [leads, searchQuery, statusFilter, sourceFilter, quickFilter, todayIST])
 
   const totalPages = Math.max(1, Math.ceil(filteredLeads.length / Math.max(1, pageSize)))
   const safePage = Math.min(currentPage, totalPages)
@@ -282,12 +269,6 @@ export function SalesWorkspace({
               <Webhook className="h-4 w-4 mr-1.5" />
               Website Webhook
             </Button>
-            <Link href="/sales/reports">
-              <Button type="button" variant="outline" size="sm">
-                <BarChart3 className="h-4 w-4 mr-1.5" />
-                Sales Report
-              </Button>
-            </Link>
             <Button
               type="button"
               size="sm"
@@ -307,244 +288,62 @@ export function SalesWorkspace({
         <>
           {/* KPI Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <button
-              type="button"
+            <KpiCard
+              label="Today's & Overdue"
+              value={summary.followUpHealth.dueTodayCount}
+              icon={CalendarClock}
+              iconClassName="text-primary"
+              iconContainerClassName="bg-primary/10 border-primary/20"
+              active={quickFilter === 'due_today'}
               onClick={() =>
                 setQuickFilter(quickFilter === 'due_today' ? 'all' : 'due_today')
               }
-              className="text-left cursor-pointer group"
-            >
-              <Card
-                className={`glass-card h-full py-0 transition-all group-hover:border-primary/40 ${
-                  quickFilter === 'due_today' ? 'border-primary/60 ring-1 ring-primary/20' : ''
-                }`}
-              >
-                <CardContent className="p-4 flex items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="text-xs text-muted-foreground font-medium">
-                      Today&apos;s &amp; Overdue
-                    </div>
-                    <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-                      <span className="text-2xl font-bold tracking-tight">
-                        {summary.followUpHealth.dueTodayCount}
-                      </span>
-                      <span className="text-xs text-muted-foreground">due</span>
-                      {summary.followUpHealth.overdueCount > 0 && (
-                        <Badge
-                          variant="outline"
-                          className="border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[10px] px-1.5 py-0 h-5"
-                        >
-                          {summary.followUpHealth.overdueCount} overdue
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <div className="h-9 w-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-                    <CalendarClock className="h-4 w-4" />
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
+            />
 
-            <button
-              type="button"
+            <KpiCard
+              label="7-Day Inactive"
+              value={summary.followUpHealth.staleCount}
+              icon={Clock}
+              iconClassName="text-amber-500"
+              iconContainerClassName="bg-amber-500/10 border-amber-500/20"
+              active={quickFilter === 'stale'}
               onClick={() => setQuickFilter(quickFilter === 'stale' ? 'all' : 'stale')}
-              className="text-left cursor-pointer group"
-            >
-              <Card
-                className={`glass-card h-full py-0 transition-all group-hover:border-amber-500/40 ${
-                  quickFilter === 'stale' ? 'border-amber-500/60 ring-1 ring-amber-500/20' : ''
-                }`}
-              >
-                <CardContent className="p-4 flex items-start justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="text-xs text-muted-foreground font-medium">
-                      7-Day Inactive Leads
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold tracking-tight">
-                        {summary.followUpHealth.staleCount}
-                      </span>
-                      <span className="text-xs text-muted-foreground">idle 7d+</span>
-                    </div>
-                  </div>
-                  <div className="h-9 w-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shrink-0">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
+            />
 
-            <Card className="glass-card h-full py-0 hover:border-sky-500/30 transition-colors">
-              <CardContent className="p-4 flex items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-xs text-muted-foreground font-medium">
-                    Open Pipeline Value
-                  </div>
-                  <div className="space-y-0.5 text-sm font-semibold">
-                    {(['INR', 'USD', 'EUR'] as const).map((curr) => {
-                      const item = summary.dealsByCurrency[curr]
-                      if (item.pipelineValue <= 0) return null
-                      return (
-                        <div key={curr}>
-                          {formatCurrencyAmount(item.pipelineValue, curr)}{' '}
-                          <span className="text-xs font-normal text-muted-foreground">
-                            ({item.pipelineCount})
-                          </span>
-                        </div>
-                      )
-                    })}
-                    {summary.dealsByCurrency.INR.pipelineValue === 0 &&
-                      summary.dealsByCurrency.USD.pipelineValue === 0 &&
-                      summary.dealsByCurrency.EUR.pipelineValue === 0 && (
-                        <div className="text-xs font-normal text-muted-foreground pt-1">
-                          No active quotes yet
-                        </div>
-                      )}
-                  </div>
-                </div>
-                <div className="h-9 w-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-500 shrink-0">
-                  <Coins className="h-4 w-4" />
-                </div>
-              </CardContent>
-            </Card>
+            <KpiCard
+              label="Open Pipeline"
+              value={
+                summary.dealsByCurrency.INR.pipelineValue > 0
+                  ? formatCurrencyAmount(summary.dealsByCurrency.INR.pipelineValue, 'INR')
+                  : '—'
+              }
+              icon={Coins}
+              iconClassName="text-sky-500"
+              iconContainerClassName="bg-sky-500/10 border-sky-500/20"
+            />
 
-            <Card className="glass-card h-full py-0 hover:border-emerald-500/30 transition-colors">
-              <CardContent className="p-4 flex items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-xs text-muted-foreground font-medium">Win Rate</div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-bold tracking-tight">{summary.winRate}%</span>
-                    <span className="text-xs text-muted-foreground">
-                      ({summary.wonCount}W / {summary.lostCount}L)
-                    </span>
-                  </div>
-                </div>
-                <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 shrink-0">
-                  <Trophy className="h-4 w-4" />
-                </div>
-              </CardContent>
-            </Card>
+            <KpiCard
+              label="Win Rate"
+              value={`${summary.winRate}%`}
+              icon={Trophy}
+              iconClassName="text-emerald-500"
+              iconContainerClassName="bg-emerald-500/10 border-emerald-500/20"
+            />
           </div>
-
-          {/* Today's Follow-ups & Overdue Queue (Collapsible, collapsed by default) */}
-          <Card className="glass-card py-0 border-primary/20">
-            <CardHeader
-              onClick={() => setQueueExpanded((prev) => !prev)}
-              className={`px-4 py-3.5 flex flex-row items-center justify-between gap-2 cursor-pointer select-none hover:bg-muted/20 transition-colors ${
-                queueExpanded ? 'border-b border-border/40' : ''
-              }`}
-            >
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <CalendarClock className="h-4 w-4 text-primary shrink-0" />
-                <CardTitle className="text-base">
-                  Today&apos;s Follow-ups &amp; Overdue Queue ({followUpQueue.length})
-                </CardTitle>
-                {summary.followUpHealth.overdueCount > 0 && (
-                  <Badge
-                    variant="outline"
-                    className="border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-[11px]"
-                  >
-                    {summary.followUpHealth.overdueCount} overdue
-                  </Badge>
-                )}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {queueExpanded && followUpQueue.length > 0 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setQuickFilter(quickFilter === 'overdue' ? 'all' : 'overdue')
-                    }}
-                  >
-                    {quickFilter === 'overdue' ? 'Show All Leads' : 'Filter Overdue Only'}
-                  </Button>
-                )}
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  {queueExpanded ? 'Collapse' : 'Click to expand'}
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform duration-200 ${
-                      queueExpanded ? 'rotate-180' : ''
-                    }`}
-                  />
-                </span>
-              </div>
-            </CardHeader>
-            {queueExpanded && (
-              <CardContent className="p-4">
-                {followUpQueue.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-2">
-                    All caught up! No overdue or due-today follow-ups right now.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {followUpQueue.slice(0, 6).map((lead) => {
-                      const overdue = isFollowUpOverdue(lead, todayIST)
-                      return (
-                        <Link
-                          key={lead.id}
-                          href={`/sales/${lead.id}`}
-                          className={`group rounded-xl border p-3.5 transition-all hover:shadow-sm flex flex-col justify-between gap-3 ${
-                            overdue
-                              ? 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/15'
-                              : 'border-border/70 bg-muted/20 hover:bg-muted/40 hover:border-primary/30'
-                          }`}
-                        >
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded bg-background/80 border border-border/60">
-                                  {lead.lead_code}
-                                </span>
-                                <SalesStatusBadge status={lead.status} className="text-[10px] py-0 h-5" />
-                              </div>
-                              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                            </div>
-                            <div>
-                              <div className="text-sm font-semibold truncate">{lead.name}</div>
-                              <div className="text-xs text-muted-foreground truncate">
-                                {lead.business_name ? `${lead.business_name} • ` : ''}
-                                {lead.location}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40 text-[11px]">
-                            <span className="font-medium flex items-center gap-1">
-                              <CalendarClock className="h-3 w-3 opacity-75" />
-                              {overdue ? 'Overdue: ' : 'Due Today: '}
-                              {lead.next_follow_up_date
-                                ? dayjs(lead.next_follow_up_date).format('DD MMM YYYY')
-                                : '—'}
-                            </span>
-                            <SalesSourceBadge source={lead.source} className="text-[10px] py-0 h-5" />
-                          </div>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            )}
-          </Card>
         </>
       )}
 
       {/* Search, Filters & View Switcher */}
       <Card className="glass-card py-0">
-        <CardContent className="p-3.5 sm:p-4 space-y-3">
-          <div className="flex flex-col md:flex-row gap-2.5 md:items-center justify-between">
+        <CardContent className="p-3 sm:p-3.5 space-y-2.5">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2 justify-between">
             <div className="relative flex-1 min-w-0">
               <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name, business, phone, email, or LD-0001..."
-                className="pl-9 pr-8 h-9"
+                placeholder="Search leads, phone, email..."
+                className="pl-9 pr-8 h-9 text-xs"
               />
               {searchQuery && (
                 <button
@@ -558,171 +357,119 @@ export function SalesWorkspace({
               )}
             </div>
 
-            <div className="inline-flex items-center p-1 rounded-lg bg-muted/50 border border-border/60 shrink-0 self-start md:self-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
+              <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v || 'all')}>
+                <SelectTrigger className="w-full lg:w-40 !h-9 text-xs" aria-label="Filter by Status">
+                  <SelectValue>
+                    {statusFilter === 'all' ? 'All Statuses' : statusFilter}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  {SALES_STATUSES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={sourceFilter} onValueChange={(v) => setSourceFilter(v || 'all')}>
+                <SelectTrigger className="w-full lg:w-40 !h-9 text-xs" aria-label="Filter by Source">
+                  <SelectValue>
+                    {sourceFilter === 'all' ? 'All Sources' : sourceFilter}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Sources</SelectItem>
+                  {SALES_SOURCES.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={quickFilter}
+                onValueChange={(v) =>
+                  setQuickFilter((v as 'all' | 'overdue' | 'due_today' | 'stale') || 'all')
+                }
+              >
+                <SelectTrigger className="w-full lg:w-40 !h-9 text-xs" aria-label="Filter by Follow-Up">
+                  <SelectValue>
+                    {quickFilter === 'all'
+                      ? `All Follow-Ups (${leads.length})`
+                      : quickFilter === 'overdue'
+                      ? `Overdue (${summary.followUpHealth.overdueCount})`
+                      : quickFilter === 'due_today'
+                      ? `Due Today (${summary.followUpHealth.dueTodayCount})`
+                      : `Inactive 7d+ (${summary.followUpHealth.staleCount})`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Follow-Ups ({leads.length})</SelectItem>
+                  <SelectItem value="overdue">
+                    Overdue ({summary.followUpHealth.overdueCount})
+                  </SelectItem>
+                  <SelectItem value="due_today">
+                    Due Today ({summary.followUpHealth.dueTodayCount})
+                  </SelectItem>
+                  <SelectItem value="stale">
+                    Inactive 7d+ ({summary.followUpHealth.staleCount})
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="inline-flex items-center h-9 p-1 gap-0.5 rounded-lg bg-muted/50 border border-border/60 shrink-0 self-start lg:self-auto">
               <Button
                 type="button"
-                size="sm"
+                size="icon"
                 variant={viewMode === 'list' ? 'default' : 'ghost'}
-                className="h-7 px-3 text-xs"
+                className="h-full w-8"
                 onClick={() => setViewMode('list')}
+                aria-label="List view"
+                title="List view"
               >
-                <LayoutList className="h-3.5 w-3.5 mr-1.5" />
-                List
+                <LayoutList className="h-4 w-4" />
               </Button>
               <Button
                 type="button"
-                size="sm"
+                size="icon"
                 variant={viewMode === 'board' ? 'default' : 'ghost'}
-                className="h-7 px-3 text-xs"
+                className="h-full w-8"
                 onClick={() => setViewMode('board')}
+                aria-label="Board view"
+                title="Board view"
               >
-                <Kanban className="h-3.5 w-3.5 mr-1.5" />
-                Board
+                <Kanban className="h-4 w-4" />
               </Button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v || 'all')}>
-              <SelectTrigger className="w-full h-9 text-xs" aria-label="Filter by Status">
-                <SelectValue>
-                  {statusFilter === 'all' ? 'All Statuses' : statusFilter}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                {SALES_STATUSES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={sourceFilter} onValueChange={(v) => setSourceFilter(v || 'all')}>
-              <SelectTrigger className="w-full h-9 text-xs" aria-label="Filter by Source">
-                <SelectValue>
-                  {sourceFilter === 'all' ? 'All Sources' : sourceFilter}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sources</SelectItem>
-                {SALES_SOURCES.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={reqFilter} onValueChange={(v) => setReqFilter(v || 'all')}>
-              <SelectTrigger className="w-full h-9 text-xs" aria-label="Filter by Requirement">
-                <SelectValue>
-                  {reqFilter === 'all' ? 'All Requirements' : reqFilter}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Requirements</SelectItem>
-                {SALES_REQUIREMENTS.map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {r}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={ownerFilter} onValueChange={(v) => setOwnerFilter(v || 'all')}>
-              <SelectTrigger className="w-full h-9 text-xs" aria-label="Filter by Owner">
-                <SelectValue>
-                  {ownerFilter === 'all'
-                    ? 'All Owners'
-                    : owners.find((o) => o.id === ownerFilter)?.name || 'Owner'}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Owners</SelectItem>
-                {owners.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { key: 'all', label: 'All', count: leads.length, dot: '' },
-                  {
-                    key: 'overdue',
-                    label: 'Overdue',
-                    count: summary.followUpHealth.overdueCount,
-                    dot: summary.followUpHealth.overdueCount > 0 ? 'bg-red-500' : '',
-                  },
-                  {
-                    key: 'due_today',
-                    label: 'Due Today',
-                    count: summary.followUpHealth.dueTodayCount,
-                    dot: summary.followUpHealth.dueTodayCount > 0 ? 'bg-primary' : '',
-                  },
-                  {
-                    key: 'stale',
-                    label: 'Inactive 7d+',
-                    count: summary.followUpHealth.staleCount,
-                    dot: summary.followUpHealth.staleCount > 0 ? 'bg-amber-500' : '',
-                  },
-                ] as const
-              ).map((pill) => (
-                <button
-                  key={pill.key}
-                  type="button"
-                  onClick={() => setQuickFilter(pill.key)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                    quickFilter === pill.key
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background/50 text-muted-foreground border-border/70 hover:text-foreground hover:bg-muted/40'
-                  }`}
-                >
-                  {pill.dot && quickFilter !== pill.key && (
-                    <span className={`h-1.5 w-1.5 rounded-full ${pill.dot}`} />
-                  )}
-                  <span>{pill.label}</span>
-                  <span className="opacity-75">({pill.count})</span>
-                </button>
-              ))}
+          {(searchQuery ||
+            statusFilter !== 'all' ||
+            sourceFilter !== 'all' ||
+            quickFilter !== 'all') && (
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setSearchQuery('')
+                  setStatusFilter('all')
+                  setSourceFilter('all')
+                  setQuickFilter('all')
+                }}
+              >
+                <RotateCcw className="h-3 w-3 mr-1" />
+                Reset Filters
+              </Button>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-muted-foreground">
-                Showing {filteredLeads.length} of {leads.length}
-              </span>
-              {(searchQuery ||
-                statusFilter !== 'all' ||
-                sourceFilter !== 'all' ||
-                reqFilter !== 'all' ||
-                ownerFilter !== 'all' ||
-                quickFilter !== 'all') && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => {
-                    setSearchQuery('')
-                    setStatusFilter('all')
-                    setSourceFilter('all')
-                    setReqFilter('all')
-                    setOwnerFilter('all')
-                    setQuickFilter('all')
-                  }}
-                >
-                  <RotateCcw className="h-3 w-3 mr-1" />
-                  Reset
-                </Button>
-              )}
-            </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
@@ -739,15 +486,13 @@ export function SalesWorkspace({
               {/* Desktop Table */}
               <div className="hidden md:block">
                 <Table>
-                  <TableHeader className="bg-muted/40 text-xs text-muted-foreground uppercase">
+                  <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead>Lead</TableHead>
-                      <TableHead>Contact &amp; Location</TableHead>
-                      <TableHead>Requirements</TableHead>
-                      <TableHead>Source</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Follow-Up</TableHead>
-                      <TableHead className="text-right">Quote / Deal</TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">Lead</TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">Contact</TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">Status</TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">Follow-Up</TableHead>
+                      <TableHead className="text-xs font-medium text-muted-foreground">Quote / Deal</TableHead>
                       <TableHead className="w-10 text-right"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -756,29 +501,20 @@ export function SalesWorkspace({
                       const overdue = isFollowUpOverdue(lead, todayIST)
                       const stale = isLeadStale(lead)
                       return (
-                        <TableRow key={lead.id}>
-                          <TableCell className="min-w-[200px]">
-                            <Link
-                              href={`/sales/${lead.id}`}
-                              className="group flex items-center gap-2.5"
-                            >
+                        <TableRow
+                          key={lead.id}
+                          onClick={() => router.push(`/sales/${lead.id}`)}
+                          className="cursor-pointer"
+                        >
+                          <TableCell className="min-w-[180px]">
+                            <div className="group flex items-center gap-2.5">
                               <div className="h-8 w-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
                                 {lead.name.trim().charAt(0).toUpperCase()}
                               </div>
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-mono text-muted-foreground leading-tight">
-                                  {lead.lead_code}
-                                </div>
-                                <div className="font-semibold text-foreground group-hover:text-primary transition-colors whitespace-nowrap">
-                                  {lead.name}
-                                </div>
-                                {lead.business_name && (
-                                  <div className="text-xs text-muted-foreground truncate">
-                                    {lead.business_name}
-                                  </div>
-                                )}
-                              </div>
-                            </Link>
+                              <span className="font-semibold text-foreground group-hover:text-primary transition-colors whitespace-nowrap">
+                                {lead.name}
+                              </span>
+                            </div>
                             {stale && (
                               <Badge
                                 variant="outline"
@@ -788,40 +524,20 @@ export function SalesWorkspace({
                               </Badge>
                             )}
                           </TableCell>
-                          <TableCell className="text-xs space-y-0.5">
-                            {lead.contact_no && (
-                              <div className="flex items-center gap-1">
-                                <Phone className="h-3 w-3 text-muted-foreground" />
-                                {lead.contact_no}
+                          <TableCell className="text-xs">
+                            {lead.contact_no ? (
+                              <div className="flex items-center gap-1.5 whitespace-nowrap">
+                                <Phone className="h-3 w-3 text-muted-foreground shrink-0" />
+                                <span>{lead.contact_no}</span>
                               </div>
-                            )}
-                            {lead.email && (
-                              <div className="flex items-center gap-1 truncate max-w-[200px]">
-                                <Mail className="h-3 w-3 text-muted-foreground" />
-                                {lead.email}
+                            ) : lead.email ? (
+                              <div className="flex items-center gap-1.5 truncate max-w-[190px]">
+                                <Mail className="h-3 w-3 text-muted-foreground shrink-0" />
+                                <span className="truncate">{lead.email}</span>
                               </div>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
                             )}
-                            <div className="flex items-center gap-1 text-muted-foreground">
-                              <MapPin className="h-3 w-3" />
-                              {lead.location}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-normal">
-                            <div className="flex flex-wrap gap-1 max-w-[200px]">
-                              {lead.requirements.slice(0, 2).map((req) => (
-                                <Badge key={req} variant="outline" className="text-[10px]">
-                                  {req}
-                                </Badge>
-                              ))}
-                              {lead.requirements.length > 2 && (
-                                <Badge variant="outline" className="text-[10px]">
-                                  +{lead.requirements.length - 2}
-                                </Badge>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <SalesSourceBadge source={lead.source} />
                           </TableCell>
                           <TableCell>
                             <SalesStatusBadge status={lead.status} />
@@ -831,7 +547,7 @@ export function SalesWorkspace({
                               <span
                                 className={
                                   overdue
-                                    ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 font-medium'
+                                    ? 'inline-flex items-center gap-1 text-red-600/85 dark:text-red-400/80 font-medium'
                                     : 'text-foreground font-medium'
                                 }
                               >
@@ -842,7 +558,7 @@ export function SalesWorkspace({
                               <span className="text-muted-foreground">—</span>
                             )}
                           </TableCell>
-                          <TableCell className="text-right text-xs font-medium">
+                          <TableCell className="text-xs font-medium tabular-nums">
                             {lead.status === 'Won' && lead.final_deal_value != null && lead.final_deal_currency
                               ? formatCurrencyAmount(lead.final_deal_value, lead.final_deal_currency)
                               : lead.latest_quote_amount != null && lead.latest_quote_currency
@@ -855,7 +571,10 @@ export function SalesWorkspace({
                               variant="ghost"
                               size="icon"
                               className="h-7 w-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
-                              onClick={() => setLeadToDelete(lead)}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setLeadToDelete(lead)
+                              }}
                               aria-label={`Delete ${lead.lead_code}`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -874,7 +593,11 @@ export function SalesWorkspace({
                   const overdue = isFollowUpOverdue(lead, todayIST)
                   const stale = isLeadStale(lead)
                   return (
-                    <div key={lead.id} className="p-4 space-y-2.5">
+                    <div
+                      key={lead.id}
+                      onClick={() => router.push(`/sales/${lead.id}`)}
+                      className="p-4 space-y-2.5 cursor-pointer hover:bg-muted/30 transition-colors"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <Link href={`/sales/${lead.id}`} className="min-w-0">
                           <div className="text-xs font-mono text-muted-foreground">{lead.lead_code}</div>
@@ -921,7 +644,10 @@ export function SalesWorkspace({
                             size="icon"
                             variant="ghost"
                             className="h-7 w-7 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
-                            onClick={() => setLeadToDelete(lead)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setLeadToDelete(lead)
+                            }}
                             aria-label={`Delete ${lead.lead_code}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />

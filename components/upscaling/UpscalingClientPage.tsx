@@ -520,9 +520,6 @@ export function UpscalingClientPage({
                     <p className="text-2xl font-bold mt-2">
                       {auditData.summary.totalPlansSubmitted}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {auditData.summary.completedCount} completed
-                    </p>
                   </div>
 
                   <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -533,7 +530,6 @@ export function UpscalingClientPage({
                     <p className="text-2xl font-bold mt-2">
                       {auditData.summary.activeLearners}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">With monthly plans</p>
                   </div>
 
                   <div
@@ -547,9 +543,6 @@ export function UpscalingClientPage({
                     <p className="text-2xl font-bold mt-2 text-amber-500">
                       {auditData.summary.missingThisMonthCount}
                     </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Click to {showMissingOnly ? 'hide' : 'view'} list
-                    </p>
                   </div>
 
                   <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -558,7 +551,6 @@ export function UpscalingClientPage({
                       <TrendingUp className="h-4 w-4 text-blue-500" />
                     </div>
                     <p className="text-2xl font-bold mt-2">{orgAvgProgress}%</p>
-                    <p className="text-xs text-muted-foreground mt-1">Across all plans</p>
                   </div>
 
                   <div className="glass-card rounded-xl p-4 border border-border/60">
@@ -568,9 +560,6 @@ export function UpscalingClientPage({
                     </div>
                     <p className="text-2xl font-bold mt-2">
                       {auditData.summary.pendingAuditCount}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {isAdmin ? 'Admin review' : 'HR review'}
                     </p>
                   </div>
                 </div>
