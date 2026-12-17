@@ -12,6 +12,8 @@ import { TaskDetailsWizardModal } from './TaskDetailsWizardModal'
 import { KanbanColumn } from './KanbanColumn'
 import { updateTaskStatusAction } from '@/lib/actions/tasks'
 import { Dropdown } from '@/components/ui/Dropdown'
+import { Pagination } from '@/components/ui/pagination'
+import { useUrlPagination } from '@/hooks/useUrlPagination'
 import {
   Calendar,
   AlertCircle,
@@ -75,6 +77,9 @@ export function MyTasksView({
   const [searchQuery, setSearchQuery] = useState('')
   const [sortColumn, setSortColumn] = useState<string>('due_date')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+  const { page, pageSize, setPage, setPageSize, resetPage } = useUrlPagination({
+    defaultPageSize: 10,
+  })
 
   const [todayList, setTodayList] = useState<Task[]>(todayTasks)
   const [upcomingList, setUpcomingList] = useState<Task[]>(upcomingTasks)
@@ -318,6 +323,10 @@ export function MyTasksView({
       return sortDirection === 'asc' ? res : -res
     })
 
+    const totalPages = Math.max(1, Math.ceil(sortedTasks.length / pageSize))
+    const safePage = Math.min(page, totalPages)
+    const paginatedTasks = sortedTasks.slice((safePage - 1) * pageSize, safePage * pageSize)
+
     return (
       <div className="space-y-3">
         {/* Search & Task Count Bar */}
@@ -328,12 +337,19 @@ export function MyTasksView({
               type="text"
               placeholder="Search tasks by title, ID, project..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                resetPage()
+              }}
               className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-1 focus:ring-primary shadow-2xs"
             />
           </div>
           <div className="text-xs text-muted-foreground shrink-0 font-medium">
-            Showing <span className="font-semibold text-foreground">{sortedTasks.length}</span> of {tasks.length} tasks
+            Showing{' '}
+            <span className="font-semibold text-foreground">
+              {viewMode === 'kanban' ? sortedTasks.length : paginatedTasks.length}
+            </span>{' '}
+            of {tasks.length} tasks
           </div>
         </div>
 
@@ -375,6 +391,7 @@ export function MyTasksView({
           </div>
         ) : viewMode === 'list' ? (
           /* Table View for List Mode */
+          <>
           <div className="w-full overflow-x-auto rounded-xl border border-border/80 bg-card shadow-xs">
             <table className="w-full text-left text-xs sm:text-sm whitespace-nowrap">
               <thead className="bg-secondary/40 border-b border-border/70 text-[11px] text-muted-foreground uppercase font-semibold tracking-wider select-none">
@@ -448,7 +465,7 @@ export function MyTasksView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {sortedTasks.map((task) => {
+                {paginatedTasks.map((task) => {
                   const isOverdue = task.is_overdue && task.status !== 'DONE'
                   const assignees = task.assignees || []
 
@@ -592,10 +609,21 @@ export function MyTasksView({
               </tbody>
             </table>
           </div>
+          <Pagination
+            total={sortedTasks.length}
+            page={safePage}
+            pageSize={pageSize}
+            defaultPageSize={10}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="tasks"
+          />
+          </>
         ) : (
           /* Card Grid View for Grid Mode */
+          <>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-            {sortedTasks.map((task) => (
+            {paginatedTasks.map((task) => (
               <Card
                 key={task.id}
                 className={cn(
@@ -714,6 +742,16 @@ export function MyTasksView({
               </Card>
             ))}
           </div>
+          <Pagination
+            total={sortedTasks.length}
+            page={safePage}
+            pageSize={pageSize}
+            defaultPageSize={10}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="tasks"
+          />
+          </>
         )}
       </div>
     )
@@ -741,6 +779,7 @@ export function MyTasksView({
               onClick={() => {
                 setActiveTab('all')
                 setViewMode('kanban')
+                resetPage()
               }}
               className={cn(
                 "h-7.5 px-3 flex items-center gap-1.5 justify-center rounded-md text-xs transition-colors cursor-pointer",
@@ -762,6 +801,7 @@ export function MyTasksView({
               onClick={() => {
                 setActiveTab('today')
                 setViewMode('list')
+                resetPage()
               }}
               className={cn(
                 "h-7.5 px-3 flex items-center gap-1.5 justify-center rounded-md text-xs transition-colors cursor-pointer",
@@ -783,6 +823,7 @@ export function MyTasksView({
               onClick={() => {
                 setActiveTab('upcoming')
                 setViewMode('list')
+                resetPage()
               }}
               className={cn(
                 "h-7.5 px-3 flex items-center gap-1.5 justify-center rounded-md text-xs transition-colors cursor-pointer",
@@ -804,6 +845,7 @@ export function MyTasksView({
           onClick={() => {
             setActiveTab('pending')
             setViewMode('list')
+            resetPage()
           }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'pending'
             ? 'border-primary text-foreground bg-accent/40'
@@ -818,6 +860,7 @@ export function MyTasksView({
           onClick={() => {
             setActiveTab('overdue')
             setViewMode('list')
+            resetPage()
           }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'overdue'
             ? 'border-destructive text-destructive bg-destructive/10'
@@ -832,6 +875,7 @@ export function MyTasksView({
           onClick={() => {
             setActiveTab('completed')
             setViewMode('list')
+            resetPage()
           }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'completed'
             ? 'border-primary text-foreground bg-accent/40'
@@ -843,7 +887,10 @@ export function MyTasksView({
         </button>
 
         <button
-          onClick={() => setActiveTab('projects')}
+          onClick={() => {
+            setActiveTab('projects')
+            resetPage()
+          }}
           className={`h-10 px-4 text-xs font-semibold rounded-t-md border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${activeTab === 'projects'
             ? 'border-primary text-foreground bg-accent/40'
             : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -862,7 +909,16 @@ export function MyTasksView({
         {activeTab === 'pending' && renderTaskList(pendingList, 'No pending tasks without deadlines.')}
         {activeTab === 'overdue' && renderTaskList(overdueList, 'Great job! Zero overdue tasks.')}
         {activeTab === 'completed' && renderTaskList(completedList, 'No completed tasks yet.')}
-        {activeTab === 'projects' && (
+        {activeTab === 'projects' && (() => {
+          const totalProjectPages = Math.max(1, Math.ceil(displayProjects.length / pageSize))
+          const safeProjectPage = Math.min(page, totalProjectPages)
+          const paginatedProjects = displayProjects.slice(
+            (safeProjectPage - 1) * pageSize,
+            safeProjectPage * pageSize
+          )
+
+          return (
+          <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {displayProjects.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground bg-card border border-border rounded-2xl col-span-full space-y-3">
@@ -873,7 +929,7 @@ export function MyTasksView({
                 </p>
               </div>
             ) : (
-              displayProjects.map((p, idx) => {
+              paginatedProjects.map((p, idx) => {
                 const summary = p.task_summary || {
                   total: 0,
                   todo: 0,
@@ -990,7 +1046,18 @@ export function MyTasksView({
               })
             )}
           </div>
-        )}
+          <Pagination
+            total={displayProjects.length}
+            page={safeProjectPage}
+            pageSize={pageSize}
+            defaultPageSize={10}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="projects"
+          />
+          </div>
+          )
+        })()}
       </div>
 
       {/* Task Details / Edit Wizard */}

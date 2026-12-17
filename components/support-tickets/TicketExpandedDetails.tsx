@@ -395,17 +395,17 @@ export function TicketExpandedDetails({
 
           {/* 3. Inline Workflow Controls (Dev HOD / Admin / Assigned Dev) */}
           {canUpdateStatus && !isWorkLocked && (
-            <div className="pt-3 border-t border-border/50 space-y-3">
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5">
+            <div className="pt-3 border-t border-border/50">
+              <div className="flex flex-col lg:flex-row lg:items-end gap-2.5">
                 {viewer.canTriage && (
-                  <div className="space-y-1">
-                    <Label className="text-[11px] text-muted-foreground">Assignee</Label>
+                  <div className="flex flex-col gap-1.5 w-full lg:w-[160px] shrink-0">
+                    <Label className="text-[11px] leading-none text-muted-foreground">Assignee</Label>
                     <Select
                       value={selectedDev}
                       onValueChange={(v) => v && handleAssignDeveloper(v)}
                       disabled={isAssigning}
                     >
-                      <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
+                      <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
                         <SelectValue>
                           {selectedDev === 'UNASSIGNED'
                             ? 'Unassigned'
@@ -426,14 +426,14 @@ export function TicketExpandedDetails({
                   </div>
                 )}
 
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-muted-foreground">Status</Label>
+                <div className="flex flex-col gap-1.5 w-full lg:w-[130px] shrink-0">
+                  <Label className="text-[11px] leading-none text-muted-foreground">Status</Label>
                   <Select
                     value={selectedStatus}
                     onValueChange={(v) => v && setSelectedStatus(v as ErpTicketStatus)}
                     disabled={isUpdatingStatus}
                   >
-                    <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
+                    <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
                       <SelectValue>{formatTicketStatusLabel(selectedStatus)}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -447,14 +447,14 @@ export function TicketExpandedDetails({
                 </div>
 
                 {viewer.canTriage && (
-                  <div className="space-y-1">
-                    <Label className="text-[11px] text-muted-foreground">Priority</Label>
+                  <div className="flex flex-col gap-1.5 w-full lg:w-[115px] shrink-0">
+                    <Label className="text-[11px] leading-none text-muted-foreground">Priority</Label>
                     <Select
                       value={selectedPriority}
                       onValueChange={(v) => v && setSelectedPriority(v as ErpTicketPriority)}
                       disabled={isUpdatingStatus}
                     >
-                      <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
+                      <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
                         <SelectValue>
                           {selectedPriority.charAt(0) + selectedPriority.slice(1).toLowerCase()}
                         </SelectValue>
@@ -471,14 +471,14 @@ export function TicketExpandedDetails({
                 )}
 
                 {viewer.canTriage && !isFeature && (
-                  <div className="space-y-1">
-                    <Label className="text-[11px] text-muted-foreground">Severity</Label>
+                  <div className="flex flex-col gap-1.5 w-full lg:w-[115px] shrink-0">
+                    <Label className="text-[11px] leading-none text-muted-foreground">Severity</Label>
                     <Select
                       value={selectedSeverity}
                       onValueChange={(v) => v && setSelectedSeverity(v as ErpTicketSeverity)}
                       disabled={isUpdatingStatus}
                     >
-                      <SelectTrigger className="w-full h-9 bg-input-bg border-input text-xs">
+                      <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
                         <SelectValue>
                           {selectedSeverity.charAt(0) + selectedSeverity.slice(1).toLowerCase()}
                         </SelectValue>
@@ -493,21 +493,23 @@ export function TicketExpandedDetails({
                     </Select>
                   </div>
                 )}
-              </div>
 
-              <div className="flex flex-col sm:flex-row gap-2">
-                <Input
-                  value={resolutionNote}
-                  onChange={(e) => setResolutionNote(e.target.value)}
-                  placeholder="Progress or resolution note (optional)..."
-                  className="flex-1 h-9 bg-input-bg border-input focus-visible:ring-ring"
-                />
+                <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+                  <Label className="text-[11px] leading-none text-muted-foreground">Note</Label>
+                  <Input
+                    value={resolutionNote}
+                    onChange={(e) => setResolutionNote(e.target.value)}
+                    placeholder="Progress or resolution note (optional)..."
+                    className="w-full h-10 bg-input-bg border-input focus-visible:ring-ring text-xs"
+                  />
+                </div>
+
                 <Button
                   type="button"
                   size="sm"
                   onClick={handleSaveTriage}
                   disabled={isUpdatingStatus}
-                  className="h-9 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5"
+                  className="h-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 w-full lg:w-auto px-4"
                 >
                   {isUpdatingStatus && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Update
