@@ -200,7 +200,16 @@ export async function syncAccountingStoreFromCloud(force = false): Promise<boole
 
       const text = await data.text()
       if (!text.trim()) return false
-      JSON.parse(text) // validate JSON before overwriting local store
+      const cloudJson = JSON.parse(text) // validate JSON before overwriting local store
+      const localJson = readAccountingStoreRaw<Record<string, any>>(ACCOUNTING_STORE_PATH)
+      const localTs = Number(localJson?._metaUpdatedAt || 0)
+      const cloudTs = Number(cloudJson?._metaUpdatedAt || 0)
+      if (localJson && localTs > cloudTs) {
+        // Local store is newer than cloud snapshot; push local instead of overwriting
+        void pushAccountingStoreToCloud(JSON.stringify(localJson))
+        lastCloudSyncAt = Date.now()
+        return false
+      }
       writeLocalAtomic(text, ACCOUNTING_STORE_PATH)
       lastCloudSyncAt = Date.now()
       return true
@@ -225,7 +234,11 @@ export function writeAccountingStoreRaw(
   filePath: string = ACCOUNTING_STORE_PATH,
   pretty: boolean = false
 ): number {
-  const payload = pretty ? JSON.stringify(store, null, 2) : JSON.stringify(store)
+  const stamped =
+    filePath === ACCOUNTING_STORE_PATH && store && typeof store === 'object' && !Array.isArray(store)
+      ? { ...(store as Record<string, unknown>), _metaUpdatedAt: Date.now() }
+      : store
+  const payload = pretty ? JSON.stringify(stamped, null, 2) : JSON.stringify(stamped)
   const mtimeMs = writeLocalAtomic(payload, filePath)
 
   if (filePath === ACCOUNTING_STORE_PATH) {

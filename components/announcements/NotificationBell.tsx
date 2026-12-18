@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { toast } from 'sonner'
-import { broadcastNotificationUpdate } from '@/lib/notifications-client'
+import { broadcastNotificationUpdate, clearNotificationSessionCache } from '@/lib/notifications-client'
 import {
   getUserNotificationsAction,
   markNotificationAsReadAction,
@@ -39,7 +39,7 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 
 dayjs.extend(relativeTime)
 
-export function NotificationBell() {
+export function NotificationBell({ userId }: { userId?: string } = {}) {
   const router = useRouter()
   const [notifications, setNotifications] = useState<ERPNotificationItem[]>([])
   const [unreadCount, setUnreadCount] = useState<number>(0)
@@ -55,47 +55,71 @@ export function NotificationBell() {
   const [isLoadingMore, setIsLoadingMore] = useState(false)
   const pageSize = 20
 
-  // Track if component is mounted
+  // Track if component is mounted and current user ID for scoped sessionStorage caching
   const isMountedRef = useRef(true)
+  const activeUserIdRef = useRef<string | null>(userId || null)
 
-    const syncSessionCache = useCallback((items: ERPNotificationItem[], count: number) => {
-      try {
-        sessionStorage.setItem('erp_cached_notifications', JSON.stringify(items))
-        sessionStorage.setItem('erp_cached_unread_count', String(count))
-      } catch { }
-    }, [])
+  useEffect(() => {
+    activeUserIdRef.current = userId || activeUserIdRef.current
+  }, [userId])
 
-    // Load notifications from server action (server derives userId and computes unreadCount)
-    const loadNotifications = useCallback(async (targetPage = 1, append = false) => {
-      try {
-        const res = await getUserNotificationsAction({ page: targetPage, pageSize })
-        if (isMountedRef.current) {
-          const nextItems = res.notifications || []
-          const nextCount = res.unreadCount ?? 0
-          setHasMore(Boolean(res.hasMore))
-          setPage(res.page || targetPage)
-          setNotifications((prev) => {
-            const merged = append ? [...prev, ...nextItems.filter((n) => !prev.some((p) => p.id === n.id))] : nextItems
-            syncSessionCache(merged, nextCount)
-            return merged
-          })
-          setUnreadCount(nextCount)
-        }
-      } catch (err) {
-        console.error('Error fetching notifications:', err)
+  const syncSessionCache = useCallback((items: ERPNotificationItem[], count: number) => {
+    const uid = activeUserIdRef.current
+    if (!uid) return
+    try {
+      sessionStorage.setItem(
+        `erp_cached_notifications_${uid}`,
+        JSON.stringify({ userId: uid, items })
+      )
+      sessionStorage.setItem(`erp_cached_unread_count_${uid}`, String(count))
+    } catch { }
+  }, [])
+
+  // Load notifications from server action (server derives userId and computes unreadCount)
+  const loadNotifications = useCallback(async (targetPage = 1, append = false) => {
+    try {
+      const res = await getUserNotificationsAction({ page: targetPage, pageSize })
+      if (isMountedRef.current) {
+        const nextItems = res.notifications || []
+        const nextCount = res.unreadCount ?? 0
+        setHasMore(Boolean(res.hasMore))
+        setPage(res.page || targetPage)
+        setNotifications((prev) => {
+          const merged = append ? [...prev, ...nextItems.filter((n) => !prev.some((p) => p.id === n.id))] : nextItems
+          syncSessionCache(merged, nextCount)
+          return merged
+        })
+        setUnreadCount(nextCount)
       }
+    } catch (err) {
+      console.error('Error fetching notifications:', err)
+    }
   }, [pageSize, syncSessionCache])
 
   useEffect(() => {
     isMountedRef.current = true
     setIsMounted(true)
+
+    // Remove legacy untagged cache keys so a previous session can never leak
     try {
-      const cached = sessionStorage.getItem('erp_cached_notifications')
-      if (cached) setNotifications(JSON.parse(cached))
-      const cachedCount = sessionStorage.getItem('erp_cached_unread_count')
-      if (cachedCount !== null) setUnreadCount(Number(cachedCount) || 0)
+      sessionStorage.removeItem('erp_cached_notifications')
+      sessionStorage.removeItem('erp_cached_unread_count')
+      const uid = activeUserIdRef.current
+      if (uid) {
+        const cached = sessionStorage.getItem(`erp_cached_notifications_${uid}`)
+        if (cached) {
+          const parsed = JSON.parse(cached)
+          if (parsed?.userId === uid && Array.isArray(parsed.items)) {
+            setNotifications(parsed.items)
+          }
+        }
+        const cachedCount = sessionStorage.getItem(`erp_cached_unread_count_${uid}`)
+        if (cachedCount !== null) {
+          setUnreadCount(Number(cachedCount) || 0)
+        }
+      }
     } catch { }
-    loadNotifications()
+    loadNotifications(1, false)
 
     // 1. Setup Supabase Realtime subscriptions
     const supabase = createClient()
@@ -145,6 +169,7 @@ export function NotificationBell() {
       .then(({ data }) => {
         const uid = data?.user?.id
         if (!uid || !isMountedRef.current) return
+        activeUserIdRef.current = uid
         userNotifChannel = supabase
           .channel(`user-notifications-${uid}`)
           .on(
@@ -195,8 +220,25 @@ export function NotificationBell() {
     window.addEventListener('erp-notification-update', handleCustomUpdate)
     window.addEventListener('erp-open-notifications', handleOpenNotifications)
 
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!isMountedRef.current) return
+      if (event === 'SIGNED_OUT') {
+        clearNotificationSessionCache()
+        activeUserIdRef.current = null
+        setNotifications([])
+        setUnreadCount(0)
+        return
+      }
+      const nextUid = session?.user?.id || null
+      if (nextUid && nextUid !== activeUserIdRef.current) {
+        activeUserIdRef.current = nextUid
+        loadNotifications(1, false)
+      }
+    })
+
     return () => {
       isMountedRef.current = false
+      authSub?.subscription?.unsubscribe()
       supabase.removeChannel(channel)
       if (userNotifChannel) supabase.removeChannel(userNotifChannel)
       if (bc) bc.close()
@@ -222,6 +264,10 @@ export function NotificationBell() {
         .then((res) => {
           if (isMountedRef.current && typeof res?.unreadCount === 'number') {
             setUnreadCount(res.unreadCount)
+            setNotifications((prev) => {
+              syncSessionCache(prev, res.unreadCount as number)
+              return prev
+            })
           }
           broadcastNotificationUpdate()
         })
@@ -293,6 +339,8 @@ export function NotificationBell() {
       const res = await markAllNotificationsAsReadAction()
       if (!res.success) {
         toast.error(res.error || 'Failed to mark notifications as read')
+      } else if (isMountedRef.current && typeof res.unreadCount === 'number') {
+        setUnreadCount(res.unreadCount)
       }
       broadcastNotificationUpdate()
       await loadNotifications(1, false)
@@ -317,10 +365,11 @@ export function NotificationBell() {
       }
 
       // Display success only after the server confirms the operation
+      const serverCount = typeof res.unreadCount === 'number' ? res.unreadCount : 0
       setNotifications([])
-      setUnreadCount(0)
+      setUnreadCount(serverCount)
       setHasMore(false)
-      syncSessionCache([], 0)
+      syncSessionCache([], serverCount)
       toast.success('Notifications cleared')
       broadcastNotificationUpdate()
       await loadNotifications(1, false)

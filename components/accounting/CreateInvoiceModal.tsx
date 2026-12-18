@@ -42,7 +42,7 @@ interface CreateInvoiceModalProps {
 const DEFAULT_LINE_ITEM: EditableLineItemBase = {
   id: 'inv-item-1',
   description: 'Media & Digital Production Retainer',
-  hsn_sac: '998314',
+  hsn_sac: '',
   quantity: 1,
   unit: 'Month',
   rate: 50000,
@@ -92,7 +92,7 @@ export function CreateInvoiceModal({
 
   const [projectId, setProjectId] = useState<string>('')
   const [projectsList, setProjectsList] = useState<
-    Array<{ id: string; name: string; clientName?: string }>
+    Array<{ id: string; name: string; clientId?: string | null; clientName?: string }>
   >([])
 
   const [invoiceDate, setInvoiceDate] = useState(getTodayIST())
@@ -130,12 +130,33 @@ export function CreateInvoiceModal({
     return null
   }, [gstinValidation, placeOfSupply])
 
-  // Reset to step 1 when modal opens
+  // Reset form state whenever modal opens
   useEffect(() => {
     if (isOpen) {
       setStep(1)
+      setInvoiceType('TAX_INVOICE')
+      setClientName('')
+      setClientId(null)
+      setIsCustomClient(false)
+      setCustomClientInput('')
+      setClientGstin('')
+      setBillingAddress('')
+      setProjectId('')
+      setInvoiceDate(getTodayIST())
+      const d = new Date()
+      d.setDate(d.getDate() + 15)
+      setDueDate(d.toISOString().split('T')[0])
+      setPlaceOfSupply(companyState)
+      setReverseCharge(false)
+      setSelectedBankId(bankAccounts[0]?.id || '')
+      setItems([{ ...DEFAULT_LINE_ITEM }])
+      setTermsAndConditions(
+        '1. Payment is due within 15 days of invoice date.\n2. Please mention the invoice number in the bank transfer reference / remarks.\n3. Delayed payments beyond 30 days are subject to 1.5% interest per month.'
+      )
+      setNotes('Thank you for choosing Triple S Production.')
+      setShouldIssueNow(true)
     }
-  }, [isOpen])
+  }, [isOpen, companyState, bankAccounts])
 
   // Load projects
   useEffect(() => {
@@ -148,7 +169,8 @@ export function CreateInvoiceModal({
             res.data.map((p) => ({
               id: p.id,
               name: p.name,
-              clientName: (p as any).clients?.name || (p as any).client_name,
+              clientId: (p as any).client_id || (p as any).clients?.id || null,
+              clientName: (p as any).clients?.name || (p as any).client_name || '',
             }))
           )
         }
@@ -165,6 +187,16 @@ export function CreateInvoiceModal({
       setPlaceOfSupply(`${gstinValidation.stateCode}-${gstinValidation.stateName}`)
     }
   }, [gstinValidation])
+
+  const filteredProjects = useMemo(() => {
+    const activeName = (isCustomClient ? customClientInput : clientName).trim().toLowerCase()
+    if (!clientId && !activeName) return projectsList
+    return projectsList.filter((p) => {
+      if (clientId && p.clientId && p.clientId === clientId) return true
+      if (activeName && (p.clientName || '').trim().toLowerCase() === activeName) return true
+      return false
+    })
+  }, [projectsList, clientId, clientName, customClientInput, isCustomClient])
 
   // Derive supply type
   const supplyType = useMemo(() => {
@@ -186,7 +218,7 @@ export function CreateInvoiceModal({
       {
         id: 'inv-item-' + (prev.length + 1) + '-' + Date.now(),
         description: '',
-        hsn_sac: '998314',
+        hsn_sac: '',
         quantity: 1,
         unit: 'Nos',
         rate: 0,
@@ -391,7 +423,9 @@ export function CreateInvoiceModal({
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">Invoice Type</Label>
+                <div className="min-h-[22px] flex items-center">
+                  <Label className="text-xs font-medium text-muted-foreground">Invoice Type</Label>
+                </div>
                 <Dropdown
                   value={invoiceType}
                   onChange={(val) => setInvoiceType(val as InvoiceType)}
@@ -401,7 +435,7 @@ export function CreateInvoiceModal({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="min-h-[22px] flex items-center justify-between gap-2">
                   <Label className="text-xs font-medium text-muted-foreground">
                     Client Name <span className="text-destructive">*</span>
                   </Label>
@@ -430,10 +464,12 @@ export function CreateInvoiceModal({
                         setIsCustomClient(true)
                         setClientName('')
                         setClientId(null)
+                        setProjectId('')
                       } else {
                         setClientName(val)
                         const found = existingClients.find((c) => c.name === val)
                         setClientId(found?.id || null)
+                        setProjectId('')
                         if (found?.location) setBillingAddress(found.location)
                       }
                     }}
@@ -453,7 +489,7 @@ export function CreateInvoiceModal({
                   onChange={(val) => setProjectId(val)}
                   options={[
                     { value: '', label: 'None / Direct Billing' },
-                    ...projectsList.map((p) => ({ value: p.id, label: p.name })),
+                    ...filteredProjects.map((p) => ({ value: p.id, label: p.name })),
                   ]}
                   placeholder="Select project..."
                   buttonClassName="w-full h-10 text-sm bg-background border-border justify-between rounded-lg"
@@ -481,11 +517,13 @@ export function CreateInvoiceModal({
           {/* Section B — Schedule & Tax Jurisdiction */}
           <div className="rounded-xl border border-border/60 bg-muted/15 p-3.5 sm:p-4 space-y-3">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Schedule &amp; Tax Jurisdiction
+              Dates &amp; Tax
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">Invoice Date</Label>
+                <div className="min-h-[22px] flex items-center">
+                  <Label className="text-xs font-medium text-muted-foreground">Invoice Date</Label>
+                </div>
                 <DatePicker
                   value={invoiceDate}
                   onChange={(d) => setInvoiceDate(d || getTodayIST())}
@@ -495,7 +533,9 @@ export function CreateInvoiceModal({
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">Due Date</Label>
+                <div className="min-h-[22px] flex items-center">
+                  <Label className="text-xs font-medium text-muted-foreground">Due Date</Label>
+                </div>
                 <DatePicker
                   value={dueDate}
                   onChange={(d) => setDueDate(d || getTodayIST())}
@@ -505,7 +545,7 @@ export function CreateInvoiceModal({
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="min-h-[22px] flex items-center justify-between gap-2">
                   <Label className="text-xs font-medium text-muted-foreground">
                     Place of Supply
                   </Label>

@@ -86,8 +86,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
         <table className="w-full text-left text-xs">
           <thead className="bg-muted/50 border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sticky top-0 z-10">
             <tr>
-              <th className="py-2.5 px-3 min-w-[210px]">Description</th>
-              <th className="py-2.5 px-2 w-24">HSN/SAC</th>
+              <th className="py-2.5 px-3 min-w-[230px]">Description</th>
               <th className="py-2.5 px-2 w-20 text-right">Qty</th>
               <th className="py-2.5 px-2 w-28">Unit</th>
               <th className="py-2.5 px-2 w-28 text-right">Rate (₹)</th>
@@ -102,7 +101,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
               const lineTax = calculateLineItemTaxes(item, supplyType, reverseCharge)
               return (
                 <tr key={item.id} className="hover:bg-muted/20 transition-colors">
-                  <td className="p-2 min-w-[210px]">
+                  <td className="p-2 min-w-[230px]">
                     <Input
                       type="text"
                       placeholder="Description..."
@@ -110,15 +109,6 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                       onChange={(e) => onUpdate(idx, { description: e.target.value } as Partial<T>)}
                       className="h-8 px-2 text-xs rounded-md"
                       required
-                    />
-                  </td>
-                  <td className="p-2 w-24">
-                    <Input
-                      type="text"
-                      placeholder="998314"
-                      value={item.hsn_sac}
-                      onChange={(e) => onUpdate(idx, { hsn_sac: e.target.value } as Partial<T>)}
-                      className="h-8 px-2 text-xs rounded-md tabular-nums"
                     />
                   </td>
                   <td className="p-2 w-20">
@@ -236,16 +226,6 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <Label className="text-[11px] text-muted-foreground">HSN/SAC</Label>
-                  <Input
-                    type="text"
-                    placeholder="998314"
-                    value={item.hsn_sac}
-                    onChange={(e) => onUpdate(idx, { hsn_sac: e.target.value } as Partial<T>)}
-                    className="h-8 px-2 text-xs rounded-md tabular-nums"
-                  />
-                </div>
                 <div className="space-y-1">
                   <Label className="text-[11px] text-muted-foreground">Qty</Label>
                   <Input

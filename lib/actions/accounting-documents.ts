@@ -53,6 +53,7 @@ import {
   type SendDocumentEmailOptions,
 } from '@/lib/services/accounting-email-service'
 import type { ProjectMilestoneConfig } from '@/types/project-management'
+import { createProjectAction } from '@/lib/actions/projects'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting';
 
 const STORE_PATH = ACCOUNTING_STORE_PATH
@@ -560,9 +561,22 @@ export async function createQuotationVersionAction(id: string): Promise<Accounti
   }
 }
 
+export interface QuotationConversionMilestoneInput {
+  title: string
+  percentage: number
+  amount: number
+  due_date: string
+}
+
 export async function convertQuotationToInvoiceAction(
   quotationId: string,
-  invoiceDueDate?: string
+  invoiceDueDate?: string,
+  milestones?: QuotationConversionMilestoneInput[],
+  options?: {
+    projectName?: string
+    projectDepartment?: 'Content' | 'Development'
+    issueImmediately?: boolean
+  }
 ): Promise<AccountingActionResponse<Invoice>> {
   const __accountingAuth = await requireAccountingAdmin();
   if (!__accountingAuth.authorized) {
@@ -588,9 +602,26 @@ export async function convertQuotationToInvoiceAction(
       }
     }
 
-    // Default due date: 15 days from today
+    // Default due date: 15 days from today (or first/last milestone due date)
     const issueDate = getTodayIST()
-    const dueDate = invoiceDueDate || new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]
+    const validMilestones = (milestones || []).filter(
+      (m) => m.title?.trim() && Number(m.amount) > 0 && m.due_date
+    )
+    if (milestones !== undefined && validMilestones.length === 0) {
+      return { success: false, error: 'At least one valid payment milestone is required before converting.' }
+    }
+
+    const dueDate =
+      invoiceDueDate ||
+      validMilestones[validMilestones.length - 1]?.due_date ||
+      new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]
+
+    const milestoneSummary =
+      validMilestones.length > 0
+        ? `\nMilestones: ${validMilestones
+            .map((m) => `${m.title} (${m.percentage}% · ₹${Number(m.amount).toLocaleString('en-IN')} · Due ${m.due_date})`)
+            .join(' | ')}`
+        : ''
 
     const invoiceItems: CreateInvoiceInput['items'] = (qtn.items || []).map((qi: QuotationItem) => ({
       description: qi.description,
@@ -611,18 +642,45 @@ export async function convertQuotationToInvoiceAction(
       line_total: qi.line_total,
     }))
 
+    // Optional: Convert Quotation to Project first if projectName is provided and not yet linked
+    let resolvedProjectId = qtn.project_id || undefined
+    let resolvedProjectName = qtn.project_name || undefined
+    if (!resolvedProjectId && options?.projectName?.trim() && qtn.client_id) {
+      const milestoneConfig: ProjectMilestoneConfig[] = validMilestones.map((m, idx) => ({
+        title: m.title.trim(),
+        amount: Math.round(Number(m.amount) * 100) / 100,
+        percentage: Number(m.percentage || 0),
+        type: 'fixed',
+        due_date: m.due_date,
+        order: idx + 1,
+      })) as any
+      const projRes = await createProjectAction({
+        name: options.projectName.trim(),
+        client_id: qtn.client_id,
+        department: options.projectDepartment || 'Content',
+        status: 'Active',
+        allocated_budget: Number(qtn.grand_total || 0),
+        milestone_config: milestoneConfig.length > 0 ? milestoneConfig : undefined,
+      } as any)
+      if (projRes.success && projRes.data) {
+        resolvedProjectId = projRes.data.id
+        resolvedProjectName = projRes.data.name
+      }
+    }
+
     const createRes = await createInvoiceAction({
       invoice_type: 'TAX_INVOICE',
       client_id: qtn.client_id,
       client_name: qtn.client_name,
-      project_id: qtn.project_id,
+      project_id: resolvedProjectId,
+      project_name: resolvedProjectName,
       quotation_id: qtn.id,
       invoice_date: issueDate,
       due_date: dueDate,
       supply_type: qtn.supply_type,
       place_of_supply: qtn.place_of_supply,
       terms_and_conditions: qtn.terms_and_conditions,
-      notes: `Converted from Quotation #${qtn.quotation_number}`,
+      notes: `Converted from Quotation #${qtn.quotation_number}${milestoneSummary}`,
       items: invoiceItems,
     })
 
@@ -630,18 +688,51 @@ export async function convertQuotationToInvoiceAction(
       return { success: false, error: createRes.error || 'Failed to create invoice from quotation' }
     }
 
+    let finalInvoice = createRes.data
+    if (options?.issueImmediately) {
+      const issueRes = await issueInvoiceAction(createRes.data.id)
+      if (issueRes.success && issueRes.data) {
+        finalInvoice = issueRes.data
+      }
+    }
+
     // Mark quotation as CONVERTED in fresh store to avoid overwriting newly created invoice
     const freshStore = readStoreFile()
     const freshQtn = (freshStore.quotations || []).find((q: Quotation) => q.id === quotationId)
     if (freshQtn) {
       freshQtn.status = 'CONVERTED'
-      freshQtn.converted_invoice_id = createRes.data.id
+      freshQtn.converted_invoice_id = finalInvoice.id
+      if (resolvedProjectId) freshQtn.project_id = resolvedProjectId
+      if (resolvedProjectName) freshQtn.project_name = resolvedProjectName
       freshQtn.updated_at = new Date().toISOString()
+
+      // Record configured milestones in receivables so they appear in Receivables & Dashboard schedule
+      if (validMilestones.length > 0) {
+        if (!freshStore.receivables) freshStore.receivables = []
+        const nowIso = new Date().toISOString()
+        validMilestones.forEach((ms, idx) => {
+          freshStore.receivables.unshift({
+            id: `rec-qtn-${finalInvoice.id}-${idx + 1}`,
+            client_id: qtn.client_id || null,
+            client_name: qtn.client_name,
+            project_plan: `${finalInvoice.invoice_number} • ${ms.title.trim()}`,
+            expected_date: ms.due_date,
+            overdue_days: 0,
+            total_amount: Math.round(Number(ms.amount) * 100) / 100,
+            amount_paid: 0,
+            status: ms.due_date < issueDate ? 'Overdue' : 'On Hold',
+            notes: `Milestone ${idx + 1}/${validMilestones.length} (${ms.percentage}%) from ${qtn.quotation_number}`,
+            created_at: nowIso,
+            updated_at: nowIso,
+          })
+        })
+      }
+
       writeStoreFile(freshStore)
     }
 
     safeRevalidatePaths()
-    return { success: true, data: createRes.data }
+    return { success: true, data: finalInvoice }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to convert quotation' }
   }

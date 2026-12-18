@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   XCircle,
   ArrowRight,
-  Copy,
   Clock,
   Sparkles,
   Percent,
@@ -18,12 +17,22 @@ import {
   Layers,
   DollarSign,
   Trash2,
+  MoreVertical,
+  Eye,
+  X,
+  Send,
+  History,
+  Pencil,
+  RotateCcw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { DatePicker } from '@/components/ui/date-picker'
+import { Dropdown } from '@/components/ui/Dropdown'
+import { EmployeePagination as Pagination } from '@/components/ui/pagination'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { CreateQuotationModal } from './CreateQuotationModal'
@@ -60,8 +69,42 @@ export function QuotationsView({
   const [quotations, setQuotations] = useState<Quotation[]>(initialQuotations)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState('ALL')
+  const [page, setPage] = useState(1)
+  const ITEMS_PER_PAGE = 15
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [editingQuotation, setEditingQuotation] = useState<Quotation | null>(null)
+  const [revisionHistoryTarget, setRevisionHistoryTarget] = useState<Quotation | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [previewQuotation, setPreviewQuotation] = useState<Quotation | null>(null)
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
+  const [convertTarget, setConvertTarget] = useState<Quotation | null>(null)
+  const [convertProjectName, setConvertProjectName] = useState('')
+  const [convertProjectDept, setConvertProjectDept] = useState<'Content' | 'Development'>('Content')
+  const [issueImmediately, setIssueImmediately] = useState(true)
+  const [milestones, setMilestones] = useState<
+    Array<{ id: string; title: string; percentage: number; amount: number; due_date: string }>
+  >([])
+  const [isConverting, setIsConverting] = useState(false)
+
+  const handlePreviewPDF = (q: Quotation) => {
+    try {
+      if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl)
+      const doc = generateQuotationPDF(q, companySettings)
+      const blob = doc.output('blob')
+      const url = URL.createObjectURL(blob)
+      setPreviewPdfUrl(url)
+      setPreviewQuotation(q)
+    } catch {
+      toast.error('Failed to generate quotation preview')
+    }
+  }
+
+  const closePreviewModal = () => {
+    if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl)
+    setPreviewPdfUrl(null)
+    setPreviewQuotation(null)
+  }
   const [deletingQuotation, setDeletingQuotation] = useState<Quotation | null>(null)
 
   // Email modal state
@@ -180,43 +223,127 @@ export function QuotationsView({
     }
   }
 
-  const handleConvert = async (id: string) => {
-    if (!confirm('Convert this approved quotation to a Tax Invoice?')) return
-    setActionLoadingId(id)
+  const handleCreateRevisionAndEdit = async (q: Quotation) => {
+    setActionLoadingId(q.id)
     try {
-      const res = await convertQuotationToInvoiceAction(id)
+      const res = await createQuotationVersionAction(q.id)
       if (res.success && res.data) {
-        toast.success(`Converted to Tax Invoice ${res.data.invoice_number}!`)
+        toast.success(`Created Draft revision ${res.data.quotation_number}`)
+        setQuotations((prev) => [res.data!, ...prev])
+        setEditingQuotation(res.data)
+        setIsCreateModalOpen(true)
+      } else {
+        toast.error(res.error || 'Failed to create revision')
+      }
+    } catch {
+      toast.error('Failed to create revision')
+    } finally {
+      setActionLoadingId(null)
+    }
+  }
+
+  const openConvertMilestonesModal = (q: Quotation) => {
+    const total = Math.round(Number(q.grand_total || 0) * 100) / 100
+    const half1 = Math.round((total * 50) / 100 * 100) / 100
+    const half2 = Math.round((total - half1) * 100) / 100
+    const d1 = new Date()
+    const d2 = new Date()
+    d2.setDate(d2.getDate() + 15)
+    setConvertProjectName(
+      q.project_name || `${q.client_name} — ${q.items?.[0]?.description || q.quotation_number}`
+    )
+    setConvertProjectDept('Content')
+    setIssueImmediately(true)
+    setMilestones([
+      {
+        id: 'ms-1',
+        title: 'Advance Payment',
+        percentage: 50,
+        amount: half1,
+        due_date: d1.toISOString().split('T')[0],
+      },
+      {
+        id: 'ms-2',
+        title: 'Final Delivery',
+        percentage: 50,
+        amount: half2,
+        due_date: d2.toISOString().split('T')[0],
+      },
+    ])
+    setConvertTarget(q)
+  }
+
+  const handleConfirmConvertWithMilestones = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!convertTarget) return
+
+    if (!convertTarget.project_id && !convertProjectName.trim()) {
+      toast.error('Project name is required when converting to a project.')
+      return
+    }
+    if (milestones.length === 0) {
+      toast.error('At least one payment milestone is required.')
+      return
+    }
+    if (milestones.some((m) => !m.title.trim() || m.amount <= 0 || !m.due_date)) {
+      toast.error('Every milestone must have a title, amount > 0, and due date.')
+      return
+    }
+    const totalAllocated = milestones.reduce((sum, m) => sum + Number(m.amount || 0), 0)
+    if (Math.abs(totalAllocated - Number(convertTarget.grand_total || 0)) > 1) {
+      toast.error(
+        `Milestone total (₹${totalAllocated.toLocaleString('en-IN')}) must equal quotation total (₹${Number(
+          convertTarget.grand_total || 0
+        ).toLocaleString('en-IN')}).`
+      )
+      return
+    }
+
+    setIsConverting(true)
+    setActionLoadingId(convertTarget.id)
+    try {
+      const lastDue = milestones[milestones.length - 1]?.due_date
+      const res = await convertQuotationToInvoiceAction(
+        convertTarget.id,
+        lastDue,
+        milestones.map((m) => ({
+          title: m.title.trim(),
+          percentage: Number(m.percentage || 0),
+          amount: Number(m.amount || 0),
+          due_date: m.due_date,
+        })),
+        {
+          projectName: convertTarget.project_id ? undefined : convertProjectName.trim(),
+          projectDepartment: convertProjectDept,
+          issueImmediately,
+        }
+      )
+      if (res.success && res.data) {
+        toast.success(
+          `${issueImmediately ? 'Issued' : 'Created Draft'} Tax Invoice ${res.data.invoice_number} with ${milestones.length} milestones!`
+        )
+        const targetId = convertTarget.id
         setQuotations((prev) =>
           prev.map((q) =>
-            q.id === id
-              ? { ...q, status: 'CONVERTED' as QuotationStatus, converted_invoice_id: res.data!.id }
+            q.id === targetId
+              ? {
+                  ...q,
+                  status: 'CONVERTED' as QuotationStatus,
+                  converted_invoice_id: res.data!.id,
+                  project_id: res.data!.project_id || q.project_id,
+                  project_name: res.data!.project_name || q.project_name,
+                }
               : q
           )
         )
+        setConvertTarget(null)
       } else {
         toast.error(res.error || 'Failed to convert quotation')
       }
     } catch {
       toast.error('Conversion failed')
     } finally {
-      setActionLoadingId(null)
-    }
-  }
-
-  const handleCreateVersion = async (id: string) => {
-    setActionLoadingId(id)
-    try {
-      const res = await createQuotationVersionAction(id)
-      if (res.success && res.data) {
-        toast.success(`Created revision ${res.data.quotation_number} (Rev ${res.data.version})!`)
-        setQuotations((prev) => [res.data!, ...prev])
-      } else {
-        toast.error(res.error || 'Failed to create revision')
-      }
-    } catch {
-      toast.error('Version creation failed')
-    } finally {
+      setIsConverting(false)
       setActionLoadingId(null)
     }
   }
@@ -272,7 +399,10 @@ export function QuotationsView({
         </div>
 
         <Button
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => {
+            setEditingQuotation(null)
+            setIsCreateModalOpen(true)
+          }}
           className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-xs"
         >
           <Plus className="w-4 h-4" />
@@ -341,7 +471,10 @@ export function QuotationsView({
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.key}
-              onClick={() => setActiveFilter(f.key)}
+              onClick={() => {
+                setActiveFilter(f.key)
+                setPage(1)
+              }}
               className={cn(
                 'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer',
                 activeFilter === f.key
@@ -360,21 +493,23 @@ export function QuotationsView({
             type="text"
             placeholder="Search quotation #, client, project..."
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setPage(1)
+            }}
             className="pl-9 h-9 text-xs rounded-lg"
           />
         </div>
       </div>
 
       {/* Quotations Table */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+      <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
+        <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-left text-xs min-w-[800px]">
             <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="py-3 px-4">Quotation #</th>
                 <th className="py-3 px-4">Client</th>
-                <th className="py-3 px-4">Project</th>
                 <th className="py-3 px-3">Date</th>
                 <th className="py-3 px-3">Valid Until</th>
                 <th className="py-3 px-4 text-right">Grand Total (₹)</th>
@@ -385,14 +520,21 @@ export function QuotationsView({
             <tbody className="divide-y divide-border/60">
               {filteredQuotations.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-muted-foreground">
+                  <td colSpan={7} className="py-12 text-center text-muted-foreground">
                     <FileEdit className="w-10 h-10 mx-auto opacity-30 mb-2" />
                     <p className="font-semibold text-sm">No quotations found</p>
                     <p className="text-xs mt-0.5">Create an estimate or adjust your filters.</p>
                   </td>
                 </tr>
               ) : (
-                filteredQuotations.map((q) => (
+                filteredQuotations
+                  .slice(
+                    (Math.min(page, Math.max(1, Math.ceil(filteredQuotations.length / ITEMS_PER_PAGE))) - 1) *
+                      ITEMS_PER_PAGE,
+                    Math.min(page, Math.max(1, Math.ceil(filteredQuotations.length / ITEMS_PER_PAGE))) *
+                      ITEMS_PER_PAGE
+                  )
+                  .map((q, idx, pageRows) => (
                   <tr key={q.id} className="hover:bg-muted/20 transition-colors">
                     <td className="py-3 px-4 font-mono font-bold text-foreground">
                       <div className="flex items-center gap-1.5">
@@ -407,9 +549,6 @@ export function QuotationsView({
                     <td className="py-3 px-4 font-medium text-foreground">
                       {q.client_name}
                     </td>
-                    <td className="py-3 px-4 text-muted-foreground">
-                      {q.project_name || '—'}
-                    </td>
                     <td className="py-3 px-3 text-muted-foreground">
                       {q.issue_date}
                     </td>
@@ -422,85 +561,185 @@ export function QuotationsView({
                     <td className="py-3 px-3 text-center">
                       {getStatusBadge(q.status)}
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDownloadPDF(q)}
-                        title="Download PDF"
-                        className="h-8 w-8 p-0"
+                    <td className="py-3 px-4 text-right">
+                      <div
+                        className="relative inline-block text-left"
+                        onMouseEnter={() => setOpenMenuId(q.id)}
+                        onMouseLeave={() => setOpenMenuId((prev) => (prev === q.id ? null : prev))}
                       >
-                        <Download className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleOpenEmailModal(q)}
-                        title="Send via Email"
-                        className="h-8 w-8 p-0"
-                      >
-                        <Mail className="w-3.5 h-3.5" />
-                      </Button>
-
-                      {q.status === 'DRAFT' && (
                         <Button
+                          type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleStatusUpdate(q.id, 'APPROVED')}
-                          disabled={actionLoadingId === q.id}
-                          title="Mark Approved"
-                          className="h-8 w-8 p-0 text-emerald-600 hover:text-emerald-700"
+                          onClick={() => setOpenMenuId((prev) => (prev === q.id ? null : q.id))}
+                          aria-label="Quotation actions"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                         >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <MoreVertical className="w-4 h-4" />
                         </Button>
-                      )}
 
-                      {q.status === 'SENT' && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleStatusUpdate(q.id, 'APPROVED')}
-                          disabled={actionLoadingId === q.id}
-                          title="Approve Quotation"
-                          className="h-8 px-2 text-xs font-semibold text-emerald-600 hover:text-emerald-700"
-                        >
-                          Approve
-                        </Button>
-                      )}
+                        {openMenuId === q.id && (
+                          <div
+                            className={cn(
+                              'absolute right-0 z-50 w-44 rounded-xl border border-border bg-popover p-1.5 shadow-xl text-left',
+                              idx >= pageRows.length - 2 && pageRows.length > 2
+                                ? 'bottom-full mb-1'
+                                : 'top-full mt-1'
+                            )}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                handlePreviewPDF(q)
+                              }}
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-muted-foreground" />
+                              Preview
+                            </button>
 
-                      {q.status === 'APPROVED' && (
-                        <Button
-                          size="sm"
-                          onClick={() => handleConvert(q.id)}
-                          disabled={actionLoadingId === q.id}
-                          className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-                        >
-                          <ArrowRight className="w-3 h-3" />
-                          Convert to Invoice
-                        </Button>
-                      )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                handleDownloadPDF(q)
+                              }}
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                              Download PDF
+                            </button>
 
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleCreateVersion(q.id)}
-                        disabled={actionLoadingId === q.id}
-                        title="Create New Revision"
-                        className="h-8 w-8 p-0 text-muted-foreground"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </Button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                handleOpenEmailModal(q)
+                              }}
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                            >
+                              <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                              Send Email
+                            </button>
 
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDeletingQuotation(q)}
-                        disabled={actionLoadingId === q.id}
-                        title="Delete Quotation"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
+                            {q.status === 'DRAFT' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    setEditingQuotation(q)
+                                    setIsCreateModalOpen(true)
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                                  Edit Quotation
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === q.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    handleStatusUpdate(q.id, 'SENT')
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-sky-500 hover:bg-sky-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  Mark as Sent
+                                </button>
+                              </>
+                            )}
+
+                            {q.status === 'SENT' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === q.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    handleStatusUpdate(q.id, 'APPROVED')
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === q.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    handleStatusUpdate(q.id, 'REJECTED')
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Reject
+                                </button>
+                              </>
+                            )}
+
+                            {q.status === 'REJECTED' && (
+                              <button
+                                type="button"
+                                disabled={actionLoadingId === q.id}
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  handleCreateRevisionAndEdit(q)
+                                }}
+                                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Revise &amp; Edit (Draft)
+                              </button>
+                            )}
+
+                            {q.status === 'APPROVED' && (
+                              <button
+                                type="button"
+                                disabled={actionLoadingId === q.id}
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  openConvertMilestonesModal(q)
+                                }}
+                                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <ArrowRight className="w-3.5 h-3.5" />
+                                Convert to Project &amp; Invoice
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                setRevisionHistoryTarget(q)
+                              }}
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                            >
+                              <History className="w-3.5 h-3.5 text-muted-foreground" />
+                              Revision History
+                            </button>
+
+                            <div className="my-1 border-t border-border/60" />
+
+                            <button
+                              type="button"
+                              disabled={actionLoadingId === q.id}
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                setDeletingQuotation(q)
+                              }}
+                              className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -510,15 +749,33 @@ export function QuotationsView({
         </div>
       </div>
 
-      {/* Create Quotation Modal */}
+      <Pagination
+        total={filteredQuotations.length}
+        page={Math.min(page, Math.max(1, Math.ceil(filteredQuotations.length / ITEMS_PER_PAGE)))}
+        pageSize={ITEMS_PER_PAGE}
+        onPageChange={setPage}
+        itemLabel="quotations"
+      />
+
+      {/* Create / Edit Quotation Modal */}
       <CreateQuotationModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSuccess={(newQuotation) => {
-          setQuotations((prev) => [newQuotation, ...prev])
+        onClose={() => {
+          setIsCreateModalOpen(false)
+          setEditingQuotation(null)
+        }}
+        onSuccess={(savedQuotation) => {
+          setQuotations((prev) => {
+            const exists = prev.some((q) => q.id === savedQuotation.id)
+            return exists
+              ? prev.map((q) => (q.id === savedQuotation.id ? savedQuotation : q))
+              : [savedQuotation, ...prev]
+          })
+          setEditingQuotation(null)
         }}
         companyState={companySettings.state || '07-Delhi'}
         existingClients={existingClients}
+        editingQuotation={editingQuotation}
       />
 
       {/* Send Email Modal */}
@@ -573,6 +830,393 @@ export function QuotationsView({
           </div>
         </div>
       )}
+
+      {/* Quotation PDF Preview Modal */}
+      {previewQuotation && previewPdfUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs">
+          <div className="w-[95vw] max-w-4xl h-[90dvh] flex flex-col overflow-hidden bg-card border border-border rounded-2xl shadow-2xl">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
+                  Quotation Preview · {previewQuotation.quotation_number}
+                </h3>
+                <p className="text-xs text-muted-foreground truncate">
+                  {previewQuotation.client_name} · ₹
+                  {previewQuotation.grand_total.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleDownloadPDF(previewQuotation)}
+                  className="gap-1.5 text-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download PDF
+                </Button>
+                <button
+                  type="button"
+                  onClick={closePreviewModal}
+                  aria-label="Close preview"
+                  className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-muted/20 p-2 sm:p-3 min-h-0">
+              <iframe
+                src={previewPdfUrl}
+                title={`Quotation ${previewQuotation.quotation_number}`}
+                className="w-full h-full rounded-xl border border-border bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Set Payment Milestones Before Converting to Invoice Modal */}
+      {convertTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs">
+          <div className="w-[95vw] max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden bg-card border border-border rounded-2xl shadow-2xl text-card-foreground">
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-border shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-foreground truncate">
+                  Set Payment Milestones
+                </h3>
+                <p className="text-xs text-muted-foreground truncate">
+                  {convertTarget.quotation_number} · {convertTarget.client_name} · Total ₹
+                  {Number(convertTarget.grand_total || 0).toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConvertTarget(null)}
+                aria-label="Close milestones modal"
+                className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmConvertWithMilestones} className="flex flex-col flex-1 min-h-0">
+              <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {/* Step 1: Convert to Project */}
+                <div className="rounded-xl border border-border bg-muted/15 p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Project Setup
+                    </Label>
+                    {convertTarget.project_id && (
+                      <span className="text-[11px] font-medium text-emerald-500">
+                        Linked: {convertTarget.project_name || 'Existing Project'}
+                      </span>
+                    )}
+                  </div>
+                  {!convertTarget.project_id && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Project Name</Label>
+                        <Input
+                          type="text"
+                          value={convertProjectName}
+                          onChange={(e) => setConvertProjectName(e.target.value)}
+                          placeholder="Enter project name..."
+                          className="h-9 text-xs"
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Department</Label>
+                        <Dropdown
+                          value={convertProjectDept}
+                          onChange={(val) =>
+                            setConvertProjectDept(val as 'Content' | 'Development')
+                          }
+                          options={[
+                            { value: 'Content', label: 'Content' },
+                            { value: 'Development', label: 'Development' },
+                          ]}
+                          buttonClassName="w-full h-9 text-xs bg-background border-border justify-between rounded-md"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Payment Schedule ({milestones.length} {milestones.length === 1 ? 'Milestone' : 'Milestones'})
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const total = Number(convertTarget.grand_total || 0)
+                      const used = milestones.reduce((s, m) => s + Number(m.amount || 0), 0)
+                      const rem = Math.max(0, Math.round((total - used) * 100) / 100)
+                      const pct = total > 0 ? Math.round((rem / total) * 10000) / 100 : 0
+                      const d = new Date()
+                      d.setDate(d.getDate() + 30)
+                      setMilestones((prev) => [
+                        ...prev,
+                        {
+                          id: `ms-${Date.now()}`,
+                          title: `Milestone ${prev.length + 1}`,
+                          percentage: pct,
+                          amount: rem,
+                          due_date: d.toISOString().split('T')[0],
+                        },
+                      ])
+                    }}
+                    className="h-8 text-xs gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Milestone
+                  </Button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {milestones.map((ms, idx) => (
+                    <div
+                      key={ms.id}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end rounded-xl border border-border bg-muted/15 p-3"
+                    >
+                      <div className="sm:col-span-5 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Milestone Name</Label>
+                        <Input
+                          type="text"
+                          value={ms.title}
+                          onChange={(e) =>
+                            setMilestones((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, title: e.target.value } : item
+                              )
+                            )
+                          }
+                          placeholder="e.g. Advance Payment"
+                          className="h-9 text-xs"
+                          required
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">%</Label>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="any"
+                          value={ms.percentage}
+                          onChange={(e) => {
+                            const pct = parseFloat(e.target.value) || 0
+                            const amt =
+                              Math.round(((Number(convertTarget.grand_total || 0) * pct) / 100) * 100) /
+                              100
+                            setMilestones((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, percentage: pct, amount: amt } : item
+                              )
+                            )
+                          }}
+                          className="h-9 text-xs text-right tabular-nums"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Amount (₹)</Label>
+                        <Input
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          value={ms.amount}
+                          onChange={(e) => {
+                            const amt = parseFloat(e.target.value) || 0
+                            const total = Number(convertTarget.grand_total || 0)
+                            const pct = total > 0 ? Math.round((amt / total) * 10000) / 100 : 0
+                            setMilestones((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, amount: amt, percentage: pct } : item
+                              )
+                            )
+                          }}
+                          className="h-9 text-xs text-right tabular-nums"
+                          required
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Due Date</Label>
+                        <DatePicker
+                          value={ms.due_date}
+                          onChange={(d) =>
+                            d &&
+                            setMilestones((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, due_date: d } : item))
+                            )
+                          }
+                          className="h-9 text-xs"
+                          contentClassName="z-[220]"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-1 flex justify-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          disabled={milestones.length <= 1}
+                          onClick={() =>
+                            setMilestones((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-muted-foreground hover:text-destructive"
+                          title="Remove milestone"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {(() => {
+                  const allocated = milestones.reduce((s, m) => s + Number(m.amount || 0), 0)
+                  const diff =
+                    Math.round((Number(convertTarget.grand_total || 0) - allocated) * 100) / 100
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/25 px-4 py-2.5 text-xs">
+                      <span className="text-muted-foreground">
+                        Allocated:{' '}
+                        <strong className="text-foreground tabular-nums">
+                          ₹{allocated.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </strong>
+                      </span>
+                      <span
+                        className={cn(
+                          'font-semibold tabular-nums',
+                          Math.abs(diff) <= 1 ? 'text-emerald-500' : 'text-amber-500'
+                        )}
+                      >
+                        {Math.abs(diff) <= 1
+                          ? '100% Matched'
+                          : diff > 0
+                            ? `Remaining: ₹${diff.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+                            : `Over by: ₹${Math.abs(diff).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`}
+                      </span>
+                    </div>
+                  )
+                })()}
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 px-5 py-3.5 border-t border-border bg-muted/20 shrink-0">
+                <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={issueImmediately}
+                    onChange={(e) => setIssueImmediately(e.target.checked)}
+                    className="w-4 h-4 rounded accent-primary cursor-pointer"
+                  />
+                  <span>Issue Invoice Immediately</span>
+                </label>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConvertTarget(null)}
+                    disabled={isConverting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isConverting} className="font-semibold">
+                    {isConverting
+                      ? 'Converting...'
+                      : issueImmediately
+                        ? 'Create Project & Issue Invoice'
+                        : 'Create Project & Draft Invoice'}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Revision History Modal */}
+      {revisionHistoryTarget && (() => {
+        const baseNum = revisionHistoryTarget.quotation_number.replace(/-v\d+$/, '')
+        const historyList = quotations
+          .filter((item) => item.quotation_number.replace(/-v\d+$/, '') === baseNum)
+          .sort((a, b) => (b.version || 1) - (a.version || 1))
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+            <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden text-card-foreground">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                <div>
+                  <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                    <History className="w-4 h-4 text-primary" />
+                    Revision History · {baseNum}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {revisionHistoryTarget.client_name} · {historyList.length}{' '}
+                    {historyList.length === 1 ? 'version' : 'versions'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRevisionHistoryTarget(null)}
+                  className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-4 space-y-2.5 max-h-[60dvh] overflow-y-auto">
+                {historyList.map((rev) => (
+                  <div
+                    key={rev.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/15 px-3.5 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-mono font-bold text-foreground">
+                        {rev.quotation_number} (v{rev.version || 1})
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {rev.issue_date} · ₹
+                        {Number(rev.grand_total || 0).toLocaleString('en-IN', {
+                          minimumFractionDigits: 2,
+                        })}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {getStatusBadge(rev.status)}
+                      {rev.status === 'DRAFT' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => {
+                            setRevisionHistoryTarget(null)
+                            setEditingQuotation(rev)
+                            setIsCreateModalOpen(true)
+                          }}
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal

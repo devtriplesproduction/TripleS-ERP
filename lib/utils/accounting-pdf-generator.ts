@@ -313,135 +313,203 @@ export function generateInvoicePDF(
 
 /**
  * 2. GENERATE QUOTATION / ESTIMATE PDF
+ * Follows the Triple S Production Quotation template.
  */
 export function generateQuotationPDF(
   quotation: Quotation,
   company: Partial<AccountingCompanySettings>
 ): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  const isInterState = quotation.supply_type === 'INTER_STATE'
-
-  drawDocumentHeader(doc, 'QUOTATION / PROPOSAL', quotation.quotation_number, quotation.issue_date, company)
-
-  let y = 38
-
-  // Details
-  doc.setFillColor(...BG_LIGHT)
-  doc.roundedRect(14, y, 88, 34, 1.5, 1.5, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(14, y, 88, 34, 1.5, 1.5, 'S')
-
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('PROPOSED BY', 18, y + 6)
-  doc.setFontSize(8.5)
-  doc.text(company.company_name || 'Triple S Production', 18, y + 12)
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text(doc.splitTextToSize(company.company_address || 'Industrial Area, Phase II, New Delhi', 80), 18, y + 17)
-  doc.text(`GSTIN: ${company.gstin || company.tax_gst_number || '07AAAAA0000A1Z5'}`, 18, y + 29)
-
-  doc.setFillColor(...BG_LIGHT)
-  doc.roundedRect(108, y, 88, 34, 1.5, 1.5, 'F')
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(108, y, 88, 34, 1.5, 1.5, 'S')
-
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('PROPOSAL PREPARED FOR', 112, y + 6)
-  doc.setFontSize(8.5)
-  doc.text(quotation.client_name, 112, y + 12)
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text(`Place of Supply: ${quotation.place_of_supply}`, 112, y + 18)
-  doc.text(`Valid Until: ${quotation.expiry_date}`, 112, y + 24)
-  doc.text(`Status: ${quotation.status} (v${quotation.version})`, 112, y + 29)
-
-  y += 38
-
-  // Items Table Header
-  doc.setFillColor(...PRIMARY_COLOR)
-  doc.rect(14, y, 182, 7.5, 'F')
-  doc.setTextColor(255, 255, 255)
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(7.5)
-
-  doc.text('#', 16, y + 5)
-  doc.text('Deliverable / Scope Item', 23, y + 5)
-  doc.text('Qty', 110, y + 5, { align: 'right' })
-  doc.text('Rate', 130, y + 5, { align: 'right' })
-  doc.text('Taxable', 150, y + 5, { align: 'right' })
-  doc.text('GST Rate', 170, y + 5, { align: 'right' })
-  doc.text('Estimated Total', 194, y + 5, { align: 'right' })
-
-  y += 7.5
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
-  doc.setTextColor(...PRIMARY_COLOR)
-
-  const items = quotation.items || []
-  items.forEach((item, idx) => {
-    const rowBg = idx % 2 === 0 ? 255 : 249
-    doc.setFillColor(rowBg, rowBg, rowBg)
-    doc.rect(14, y, 182, 7, 'F')
-    doc.setDrawColor(241, 245, 249)
-    doc.line(14, y + 7, 196, y + 7)
-
-    doc.text(String(idx + 1), 16, y + 5)
-    doc.text(doc.splitTextToSize(item.description, 75)[0] || '', 23, y + 5)
-    doc.text(String(item.quantity), 110, y + 5, { align: 'right' })
-    doc.text(formatINR(item.rate), 130, y + 5, { align: 'right' })
-    doc.text(formatINR(item.taxable_amount), 150, y + 5, { align: 'right' })
-    doc.text(`${item.gst_rate}%`, 170, y + 5, { align: 'right' })
-    doc.text(formatINR(item.line_total), 194, y + 5, { align: 'right' })
-
-    y += 7
-  })
-
-  // Quotation Totals
-  y += 6
-  doc.setFillColor(255, 255, 255)
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.roundedRect(126, y, 70, 36, 1.5, 1.5, 'S')
-
-  doc.setFontSize(8)
-  doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text('Taxable Subtotal:', 130, y + 6)
-  doc.text(`INR ${formatINR(quotation.taxable_value)}`, 192, y + 6, { align: 'right' })
-
-  if (isInterState) {
-    doc.text('Integrated GST (IGST):', 130, y + 13)
-    doc.text(`INR ${formatINR(quotation.igst_amount)}`, 192, y + 13, { align: 'right' })
-  } else {
-    doc.text('Central GST (CGST):', 130, y + 13)
-    doc.text(`INR ${formatINR(quotation.cgst_amount)}`, 192, y + 13, { align: 'right' })
-    doc.text('State GST (SGST):', 130, y + 19)
-    doc.text(`INR ${formatINR(quotation.sgst_amount)}`, 192, y + 19, { align: 'right' })
+  const DARK: [number, number, number] = [23, 23, 23]
+  const MUTED: [number, number, number] = [64, 64, 64]
+  const GRID: [number, number, number] = [100, 100, 100]
+  const companyMeta = company as Partial<AccountingCompanySettings> & {
+    address?: string
+    phone?: string
   }
 
-  doc.setDrawColor(...BORDER_COLOR)
-  doc.line(126, y + 24, 196, y + 24)
+  // 1. Top Header Row
+  drawBrandLogo(doc, DARK)
 
   doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('ESTIMATED TOTAL:', 130, y + 31)
-  doc.setTextColor(...ACCENT_COLOR)
-  doc.text(`INR ${formatINR(quotation.grand_total)}`, 192, y + 31, { align: 'right' })
+  doc.setFontSize(17)
+  doc.setTextColor(...DARK)
+  doc.text(`Quotation: ${quotation.quotation_number}`, 196, 21, { align: 'right' })
 
-  // Left terms
-  doc.setFontSize(7.5)
-  doc.setFont('helvetica', 'bold')
-  doc.setTextColor(...PRIMARY_COLOR)
-  doc.text('Terms & Proposal Conditions:', 14, y + 6)
+  doc.setDrawColor(...DARK)
+  doc.setLineWidth(0.35)
+  doc.line(14, 27, 196, 27)
+
+  // 2. Dark Meta Box (top-right)
+  doc.setFillColor(...DARK)
+  doc.rect(118, 31, 78, 18, 'F')
+  doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'normal')
-  doc.setTextColor(...MUTED_COLOR)
-  doc.text(doc.splitTextToSize(quotation.terms_and_conditions || 'Quote valid for 30 days. Work begins on formal sign-off.', 105), 14, y + 12)
+  doc.setFontSize(9.5)
+  doc.text('Quotation Date:', 122, 38)
+  doc.text(formatDateDDMMYYYY(quotation.issue_date), 192, 38, { align: 'right' })
+  doc.text('Valid Until:', 122, 45)
+  doc.text(formatDateDDMMYYYY(quotation.expiry_date), 192, 45, { align: 'right' })
+
+  // 3. Quotation From / Prepared For
+  let y = 58
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Quotation From:', 14, y)
+  doc.text('Prepared For:', 118, y)
+
+  y += 8
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10.5)
+  doc.setTextColor(...DARK)
+  doc.text(company.company_name || 'Triple S Production', 14, y)
+  doc.text(quotation.client_name || 'Client', 118, y)
+
+  y += 5.5
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+
+  const fromAddress = company.company_address || companyMeta.address
+  const fromLines = fromAddress
+    ? doc.splitTextToSize(fromAddress, 82)
+    : ['2nd Floor Rajdhani Towers, Rajwada', 'Satara, Maharashtra, India 415002']
+  fromLines.push(companyMeta.phone || '+91 8956183973')
+  fromLines.push(company.email || 'info@triplesproduction.com')
+  fromLines.push('www.triplesproduction.com')
+
+  fromLines.forEach((line: string, i: number) => {
+    doc.text(line, 14, y + i * 5)
+  })
+
+  const toLines: string[] = []
+  if (quotation.place_of_supply) {
+    toLines.push(`Place of Supply: ${quotation.place_of_supply}`)
+  }
+  toLines.forEach((line, i) => {
+    doc.text(line, 118, y + i * 5)
+  })
+
+  // 4. Services Table
+  y = 104
+  const colX1 = 14
+  const colX2 = 32
+  const colX3 = 148
+  const colX4 = 196
+  const headerH = 10
+  const rowH = 11
+
+  doc.setFillColor(...DARK)
+  doc.rect(colX1, y, colX4 - colX1, headerH, 'F')
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.setTextColor(255, 255, 255)
+  doc.text('Sr.No', (colX1 + colX2) / 2, y + 6.5, { align: 'center' })
+  doc.text('Service', (colX2 + colX3) / 2, y + 6.5, { align: 'center' })
+  doc.text('Amount', (colX3 + colX4) / 2, y + 6.5, { align: 'center' })
+
+  y += headerH
+
+  const items = quotation.items || []
+  const totalRows = Math.max(5, items.length)
+  doc.setDrawColor(...GRID)
+  doc.setLineWidth(0.25)
+
+  for (let i = 0; i < totalRows; i++) {
+    const rowTop = y + i * rowH
+    doc.rect(colX1, rowTop, colX2 - colX1, rowH, 'S')
+    doc.rect(colX2, rowTop, colX3 - colX2, rowH, 'S')
+    doc.rect(colX3, rowTop, colX4 - colX3, rowH, 'S')
+
+    const item = items[i]
+    if (item) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      doc.setTextColor(...DARK)
+      doc.text(`${i + 1}.`, (colX1 + colX2) / 2, rowTop + 7, { align: 'center' })
+      const serviceLabel =
+        item.quantity > 1
+          ? `${item.description} (${item.quantity} ${item.unit || 'Nos'})`
+          : item.description
+      const clippedService = doc.splitTextToSize(serviceLabel, colX3 - colX2 - 8)[0] || serviceLabel
+      doc.text(clippedService, colX2 + 5, rowTop + 7)
+      doc.text(formatReceiptINR(item.line_total), (colX3 + colX4) / 2, rowTop + 7, {
+        align: 'center',
+      })
+    }
+  }
+
+  y += totalRows * rowH
+
+  // 5. Contact Note (left) & Subtotal / Estimated Total Box (right)
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text('For questions concerning this Quotation', 14, y + 6)
+  doc.text(`please contact ${companyMeta.phone || '+91 8956183973'}`, 14, y + 11.5)
+
+  const totalGst =
+    Number(quotation.cgst_amount || 0) +
+    Number(quotation.sgst_amount || 0) +
+    Number(quotation.igst_amount || 0)
+  const summaryBoxH = totalGst > 0 ? 26 : 20
+
+  doc.setFillColor(...DARK)
+  doc.rect(112, y, 84, summaryBoxH, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.text('Subtotal', 117, y + 7.5)
+  doc.text(formatReceiptINR(quotation.taxable_value ?? quotation.subtotal), 190, y + 7.5, {
+    align: 'right',
+  })
+
+  if (totalGst > 0) {
+    doc.text('GST', 117, y + 14)
+    doc.text(formatReceiptINR(totalGst), 190, y + 14, { align: 'right' })
+  }
+
+  const payRowY = totalGst > 0 ? y + 21 : y + 15
+  doc.setFont('helvetica', 'bold')
+  doc.text('Estimated Total', 117, payRowY)
+  doc.text(formatReceiptINR(quotation.grand_total), 190, payRowY, { align: 'right' })
+
+  // 6. Bank Details (left) & Authorised Signature (right)
+  const bankY = Math.max(y + summaryBoxH + 14, 206)
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Bank details-', 14, bankY)
+  doc.setFontSize(9.5)
+  doc.text('Name- TRIPLE S PRODUCTION', 14, bankY + 7)
+  doc.text('Account No- 43997272573', 14, bankY + 12)
+  doc.text('IFSC - SBIN0000473', 14, bankY + 17)
+  doc.text('Branch - Satara', 14, bankY + 22)
+
+  const sigY = bankY + 12
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(...MUTED)
+  doc.text('Suansh Patukale (CEO)', 196, sigY, { align: 'right' })
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10.5)
+  doc.setTextColor(...DARK)
+  doc.text('Authorised Signature', 196, sigY + 6, { align: 'right' })
+
+  // 7. Thank You Footer
+  const footerY = Math.max(bankY + 42, 266)
+  doc.setFont('times', 'bolditalic')
+  doc.setFontSize(22)
+  doc.setTextColor(...DARK)
+  doc.text('Thank You', 105, footerY, { align: 'center' })
+
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...MUTED)
+  doc.text('We look forward to building a great and long-term relationship.', 105, footerY + 7, {
+    align: 'center',
+  })
 
   return doc
 }

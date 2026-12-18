@@ -30,6 +30,19 @@ function getPublicOrigin(request: Request): string {
   return new URL(request.url).origin
 }
 
+function clearOAuthCookies(response: NextResponse) {
+  const cookieOpts = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 0,
+  }
+  response.cookies.set(OAUTH_STATE_COOKIE, '', cookieOpts)
+  response.cookies.set(OAUTH_NEXT_COOKIE, '', cookieOpts)
+  return response
+}
+
 function redirectWithCleanup(request: Request, query: string, nextPath: string = '/settings') {
   const safePath =
     nextPath.startsWith('/sales') || nextPath.startsWith('/meetings') || nextPath.startsWith('/settings')
@@ -37,27 +50,13 @@ function redirectWithCleanup(request: Request, query: string, nextPath: string =
       : '/settings'
   const sep = safePath.includes('?') ? '&' : '?'
   const response = NextResponse.redirect(new URL(`${safePath}${sep}${query}`, getPublicOrigin(request)))
-  response.cookies.set(OAUTH_STATE_COOKIE, '', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/api/integrations/google',
-    maxAge: 0,
-  })
-  response.cookies.set(OAUTH_NEXT_COOKIE, '', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/api/integrations/google',
-    maxAge: 0,
-  })
-  return response
+  return clearOAuthCookies(response)
 }
 
 export const GET = withApiTiming('/api/integrations/google/callback', async (request: Request) => {
   const user = await getCurrentUser()
   if (!user) {
-    return NextResponse.redirect(new URL('/login', getPublicOrigin(request)))
+    return clearOAuthCookies(NextResponse.redirect(new URL('/login', getPublicOrigin(request))))
   }
 
   const cookieStore = await cookies()

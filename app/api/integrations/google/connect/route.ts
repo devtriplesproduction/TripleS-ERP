@@ -9,6 +9,20 @@ import { withApiTiming } from '@/lib/utils/api-timing'
 
 const OAUTH_STATE_COOKIE = 'erp_google_oauth_state'
 const OAUTH_NEXT_COOKIE = 'erp_google_oauth_next'
+const OAUTH_COOKIE_MAX_AGE = 600 // 10 minutes
+
+function clearOAuthCookies(response: NextResponse) {
+  const cookieOpts = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 0,
+  }
+  response.cookies.set(OAUTH_STATE_COOKIE, '', cookieOpts)
+  response.cookies.set(OAUTH_NEXT_COOKIE, '', cookieOpts)
+  return response
+}
 
 function sanitizeNextPath(raw: string | null): string {
   if (!raw || !raw.startsWith('/') || raw.startsWith('//')) {
@@ -43,7 +57,7 @@ export const GET = withApiTiming('/api/integrations/google/connect', async (requ
   const origin = getPublicOrigin(request)
   const user = await getCurrentUser()
   if (!user) {
-    return NextResponse.redirect(new URL('/login', origin))
+    return clearOAuthCookies(NextResponse.redirect(new URL('/login', origin)))
   }
 
   const { searchParams } = new URL(request.url)
@@ -51,7 +65,7 @@ export const GET = withApiTiming('/api/integrations/google/connect', async (requ
   const nextPath = sanitizeNextPath(searchParams.get('next'))
 
   if (!isGoogleOAuthConfigured()) {
-    return NextResponse.redirect(new URL(`${nextPath}?google=not_configured`, origin))
+    return clearOAuthCookies(NextResponse.redirect(new URL(`${nextPath}?google=not_configured`, origin)))
   }
 
   try {
@@ -63,19 +77,19 @@ export const GET = withApiTiming('/api/integrations/google/connect', async (requ
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
-      path: '/api/integrations/google',
-      maxAge: 60 * 15, // 15 minutes
+      path: '/',
+      maxAge: OAUTH_COOKIE_MAX_AGE,
     })
     response.cookies.set(OAUTH_NEXT_COOKIE, nextPath, {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
-      path: '/api/integrations/google',
-      maxAge: 60 * 15,
+      path: '/',
+      maxAge: OAUTH_COOKIE_MAX_AGE,
     })
     return response
   } catch (err) {
     console.error('[Google OAuth Connect] Error:', err instanceof Error ? err.message : err)
-    return NextResponse.redirect(new URL(`${nextPath}?google=error`, origin))
+    return clearOAuthCookies(NextResponse.redirect(new URL(`${nextPath}?google=error`, origin)))
   }
 })

@@ -3,6 +3,7 @@
 import { Bell, LogOut, Search, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { NotificationBell } from '@/components/announcements/NotificationBell'
+import { clearNotificationSessionCache } from '@/lib/notifications-client'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import React, { useState, useEffect } from 'react'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -125,7 +126,7 @@ export function Header({ user }: HeaderProps) {
 
         <ThemeToggle />
 
-        <NotificationBell />
+        <NotificationBell userId={user.id} />
 
         {/* User-side only ID Badge trigger (hidden on Admin side & mobile) */}
         {user.role !== 'Admin' && user.role !== 'HR' && (
@@ -151,7 +152,11 @@ export function Header({ user }: HeaderProps) {
             <span className="text-sm font-semibold leading-none truncate text-foreground capitalize">{displayName}</span>
             <span className="text-xs text-muted-foreground mt-1 truncate">{user.role}</span>
           </div>
-          <form action={logoutAction} className="flex items-center">
+          <form
+            action={logoutAction}
+            onSubmit={() => clearNotificationSessionCache()}
+            className="flex items-center"
+          >
             <button
               type="submit"
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer"

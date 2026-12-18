@@ -100,8 +100,11 @@ export function RecordPaymentModal({
     setNotes('')
   }, [isOpen, preselectedInvoice])
 
-  // Client's unpaid invoices
+  // Client's unpaid invoices (only the selected invoice when opened from a specific invoice row)
   const clientOutstandingInvoices = useMemo(() => {
+    if (preselectedInvoice) {
+      return (preselectedInvoice.amount_due || 0) > 0 ? [preselectedInvoice] : []
+    }
     if (!clientName.trim()) return []
     return allInvoices
       .filter((inv) => {
@@ -111,7 +114,7 @@ export function RecordPaymentModal({
         return matchesClient && hasDue && isLive
       })
       .sort((a, b) => new Date(a.invoice_date).getTime() - new Date(b.invoice_date).getTime())
-  }, [allInvoices, clientName])
+  }, [allInvoices, clientName, preselectedInvoice])
 
   // Calculation summaries
   const numReceived = parseFloat(receivedAmount) || 0
@@ -539,7 +542,7 @@ export function RecordPaymentModal({
               disabled={isSubmitting}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 shadow-sm"
             >
-              {isSubmitting ? 'Recording Settlement...' : 'Record Payment & Post Journal'}
+              {isSubmitting ? 'Recording Payment...' : 'Record Payment'}
             </Button>
           </div>
         </form>

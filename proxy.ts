@@ -3,6 +3,39 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { isPublicRoute } from '@/config/rbac'
 import { extractUserFromCookies } from '@/lib/utils/auth-token'
 import { isSessionRevokedDistributed } from '@/lib/utils/audit-logger'
+import {
+  isSafeInternalRedirectPath,
+  isStaleAuthOrErpCookie,
+  MAX_FORWARDED_SEARCH_LENGTH,
+} from '@/lib/utils/cookie-hygiene'
+
+function redirectToLogin(
+  request: NextRequest,
+  pathname: string,
+  options?: { revoked?: boolean }
+): NextResponse {
+  const loginUrl = new URL('/login', request.url)
+  if (options?.revoked) {
+    loginUrl.searchParams.set('revoked', '1')
+  } else if (isSafeInternalRedirectPath(pathname)) {
+    loginUrl.searchParams.set('redirect', pathname)
+  }
+
+  const redirectResponse = NextResponse.redirect(loginUrl)
+  const isProd = process.env.NODE_ENV === 'production'
+  const seen = new Set<string>()
+  for (const cookie of request.cookies.getAll()) {
+    if (!seen.has(cookie.name) && isStaleAuthOrErpCookie(cookie.name)) {
+      seen.add(cookie.name)
+      redirectResponse.cookies.set(cookie.name, '', {
+        path: '/',
+        maxAge: 0,
+        secure: isProd,
+      })
+    }
+  }
+  return redirectResponse
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -47,11 +80,7 @@ export async function proxy(request: NextRequest) {
     if (pathname === '/login') {
       return NextResponse.next()
     }
-    const loginUrl = new URL('/login', request.url)
-    if (pathname !== '/') {
-      loginUrl.searchParams.set('redirect', pathname)
-    }
-    return NextResponse.redirect(loginUrl)
+    return redirectToLogin(request, pathname)
   }
 
   try {
@@ -116,11 +145,7 @@ export async function proxy(request: NextRequest) {
 
     // Not authenticated -> redirect to login immediately without remote network round-trip
     if (!hasAuthCookie) {
-      const loginUrl = new URL('/login', request.url)
-      if (pathname !== '/') {
-        loginUrl.searchParams.set('redirect', pathname)
-      }
-      return NextResponse.redirect(loginUrl)
+      return redirectToLogin(request, pathname)
     }
 
     const cookieUser = extractUserFromCookies(allCookies)
@@ -132,13 +157,7 @@ export async function proxy(request: NextRequest) {
 
     // Revoked session -> clear auth cookies and force immediate re-login
     if (cookieUser?.sessionId && (await isSessionRevokedDistributed(cookieUser.sessionId))) {
-      const loginUrl = new URL('/login', request.url)
-      loginUrl.searchParams.set('revoked', '1')
-      const revokedResponse = NextResponse.redirect(loginUrl)
-      allCookies
-        .filter((c) => /^sb-[a-zA-Z0-9_-]+-auth-token(?:\.\d+)?$/.test(c.name))
-        .forEach((c) => revokedResponse.cookies.delete(c.name))
-      return revokedResponse
+      return redirectToLogin(request, pathname, { revoked: true })
     }
 
     let activeUser: { id: string; email?: string } | null = null
@@ -154,11 +173,7 @@ export async function proxy(request: NextRequest) {
       // Delegate to official Supabase server client (safe fallback)
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
-        const loginUrl = new URL('/login', request.url)
-        if (pathname !== '/') {
-          loginUrl.searchParams.set('redirect', pathname)
-        }
-        return NextResponse.redirect(loginUrl)
+        return redirectToLogin(request, pathname)
       }
       if (user.app_metadata?.deactivated || user.banned_until) {
         return NextResponse.redirect(new URL('/access-disabled', request.url))
@@ -215,7 +230,11 @@ export async function proxy(request: NextRequest) {
     const requestHeaders = new Headers(request.headers)
     requestHeaders.set('x-user-id', activeUser.id)
     requestHeaders.set('x-pathname', pathname)
-    requestHeaders.set('x-search', request.nextUrl.search)
+    if (request.nextUrl.search && request.nextUrl.search.length <= MAX_FORWARDED_SEARCH_LENGTH) {
+      requestHeaders.set('x-search', request.nextUrl.search)
+    } else {
+      requestHeaders.delete('x-search')
+    }
     if (activeUser.email) {
       requestHeaders.set('x-user-email', activeUser.email)
     }
@@ -227,19 +246,19 @@ export async function proxy(request: NextRequest) {
       request: { headers: requestHeaders },
     })
 
-    // Preserve any cookies set/refreshed by Supabase client
-    response.cookies.getAll().forEach(({ name, value, ...options }) => {
+    // Preserve any cookies set/refreshed by Supabase client (deduplicated by name)
+    const dedupedCookies = new Map<string, ReturnType<typeof response.cookies.getAll>[number]>()
+    for (const cookie of response.cookies.getAll()) {
+      dedupedCookies.set(cookie.name, cookie)
+    }
+    for (const { name, value, ...options } of dedupedCookies.values()) {
       finalResponse.cookies.set(name, value, options as any)
-    })
+    }
 
     return finalResponse
   } catch (err) {
     console.error('[Proxy] Error executing proxy:', err)
-    const loginUrl = new URL('/login', request.url)
-    if (pathname !== '/') {
-      loginUrl.searchParams.set('redirect', pathname)
-    }
-    return NextResponse.redirect(loginUrl)
+    return redirectToLogin(request, pathname)
   }
 }
 

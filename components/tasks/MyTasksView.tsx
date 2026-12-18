@@ -236,17 +236,6 @@ export function MyTasksView({
     return `${count}`
   }
 
-  const getProgressBarColor = (index: number) => {
-    const colors = [
-      'bg-emerald-500',
-      'bg-blue-500',
-      'bg-purple-500',
-      'bg-teal-500',
-      'bg-indigo-500',
-    ]
-    return colors[index % colors.length]
-  }
-
   const displayProjects: Project[] = (projects && projects.length > 0)
     ? projects
     : userProjects.map((up, i) => ({
@@ -986,7 +975,7 @@ export function MyTasksView({
                             <div className="flex items-center justify-between gap-3 text-xs">
                               <div className="flex-1 h-1.5 bg-secondary/60 rounded-full overflow-hidden">
                                 <div
-                                  className={cn("h-full rounded-full transition-all duration-300", getProgressBarColor(idx))}
+                                  className="h-full rounded-full transition-all duration-300 bg-foreground"
                                   style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
                                 />
                               </div>

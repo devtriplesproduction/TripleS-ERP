@@ -11,7 +11,7 @@ import { getAccentPreHydrationScript } from "@/lib/theme/accent-colors";
 const montserrat = Montserrat({
   variable: "--font-montserrat",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -95,7 +95,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="min-h-dvh flex flex-col overflow-x-hidden">
+      <body className="min-h-dvh flex flex-col font-sans overflow-x-hidden">
         <NextTopLoader color="var(--primary)" showSpinner={false} />
         <ThemeProvider
           attribute="class"

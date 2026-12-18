@@ -21,3 +21,28 @@ export function broadcastNotificationUpdate() {
     // Ignore error
   }
 }
+
+/**
+ * Clear all user-scoped and legacy notification sessionStorage cache keys on sign-out.
+ */
+export function clearNotificationSessionCache() {
+  if (typeof window === 'undefined') return
+  try {
+    const keysToRemove: string[] = []
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i)
+      if (
+        key &&
+        (key.startsWith('erp_cached_notifications') ||
+          key.startsWith('erp_cached_unread_count'))
+      ) {
+        keysToRemove.push(key)
+      }
+    }
+    for (const key of keysToRemove) {
+      sessionStorage.removeItem(key)
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}

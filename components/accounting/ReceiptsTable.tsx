@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
-import { CreditCard, Download, Mail } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { CreditCard, Download, Mail, MoreVertical } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/ui/pagination'
 import { useUrlPagination } from '@/hooks/useUrlPagination'
@@ -20,6 +21,7 @@ export function ReceiptsTable({
   onDownloadPDF,
   onOpenEmailModal,
 }: ReceiptsTableProps) {
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const { page, pageSize, setPage, setPageSize, resetPage } = useUrlPagination({
     defaultPageSize: 10,
     paramPrefix: 'receipts',
@@ -35,8 +37,8 @@ export function ReceiptsTable({
 
   return (
     <div className="space-y-4">
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-      <div className="overflow-x-auto">
+      <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
+      <div className="overflow-x-auto md:overflow-visible">
         <table className="w-full text-left text-xs min-w-[850px]">
           <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             <tr>
@@ -61,7 +63,7 @@ export function ReceiptsTable({
                 </td>
               </tr>
             ) : (
-              paginatedReceipts.map((r) => (
+              paginatedReceipts.map((r, idx) => (
                 <tr key={r.id} className="hover:bg-muted/20 transition-colors">
                   <td className="py-3 px-4 font-mono font-bold text-foreground">
                     <div className="flex items-center gap-1.5">
@@ -110,25 +112,58 @@ export function ReceiptsTable({
                       <span className="text-amber-600 dark:text-amber-400 italic">Unallocated Advance</span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-right space-x-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onDownloadPDF(r)}
-                      title="Download Receipt PDF"
-                      className="h-8 w-8 p-0"
+                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <div
+                      className="relative inline-block text-left"
+                      onMouseEnter={() => setOpenMenuId(r.id)}
+                      onMouseLeave={() => setOpenMenuId((prev) => (prev === r.id ? null : prev))}
                     >
-                      <Download className="w-3.5 h-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onOpenEmailModal(r)}
-                      title="Email Receipt"
-                      className="h-8 w-8 p-0"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                    </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setOpenMenuId((prev) => (prev === r.id ? null : r.id))}
+                        aria-label="Receipt actions"
+                        className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </Button>
+
+                      {openMenuId === r.id && (
+                        <div
+                          className={cn(
+                            'absolute right-0 z-50 w-44 rounded-xl border border-border bg-popover p-1.5 shadow-xl text-left',
+                            idx >= paginatedReceipts.length - 2 && paginatedReceipts.length > 2
+                              ? 'bottom-full mb-1'
+                              : 'top-full mt-1'
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              onDownloadPDF(r)
+                            }}
+                            className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                            Download Receipt
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenuId(null)
+                              onOpenEmailModal(r)
+                            }}
+                            className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                          >
+                            <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                            Send Email
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))

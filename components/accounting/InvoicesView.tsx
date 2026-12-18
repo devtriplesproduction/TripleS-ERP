@@ -17,6 +17,9 @@ import {
   Calendar,
   Layers,
   Trash2,
+  MoreVertical,
+  Eye,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -77,6 +80,9 @@ export function InvoicesView({
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<Invoice | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+  const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null)
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
   const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null)
 
   // Email modal state
@@ -177,12 +183,98 @@ export function InvoicesView({
     )
   }, [receipts, searchQuery])
 
+  const getDocumentForInvoice = (invoice: Invoice) => {
+    if (invoice.status === 'PAID') {
+      const matchingReceipt = receipts.find(
+        (r) =>
+          (r.allocations || []).some(
+            (a) => a.invoice_id === invoice.id || a.invoice_number === invoice.invoice_number
+          ) ||
+          (r.client_name?.toLowerCase() === invoice.client_name?.toLowerCase() &&
+            Math.abs((r.amount_received || 0) - (invoice.amount_paid || invoice.grand_total)) < 0.01)
+      )
+      if (matchingReceipt) {
+        return generatePaymentReceiptPDF(matchingReceipt, companySettings)
+      }
+      const paidAmt = invoice.amount_paid || invoice.grand_total
+      const fallbackReceipt: PaymentReceipt = {
+        id: `rcpt-${invoice.id}`,
+        receipt_number: invoice.invoice_number.replace(/^INV/i, 'RCPT'),
+        receipt_type: 'MONEY_RECEIPT',
+        client_id: invoice.client_id || null,
+        client_name: invoice.client_name,
+        receipt_date: (invoice.updated_at || invoice.invoice_date).slice(0, 10),
+        payment_method: 'Bank Transfer',
+        amount_received: paidAmt,
+        tds_amount: invoice.tds_deducted || 0,
+        bank_charges: 0,
+        total_credit_amount: paidAmt + (invoice.tds_deducted || 0),
+        advance_amount: 0,
+        gst_rate: 0,
+        cgst_amount: invoice.cgst_amount || 0,
+        sgst_amount: invoice.sgst_amount || 0,
+        igst_amount: invoice.igst_amount || 0,
+        allocations: [
+          {
+            id: `alloc-${invoice.id}`,
+            receipt_id: `rcpt-${invoice.id}`,
+            invoice_id: invoice.id,
+            invoice_number: invoice.invoice_number,
+            allocated_amount: paidAmt,
+            tds_allocated: invoice.tds_deducted || 0,
+          },
+        ],
+        notes: invoice.items?.map((i) => i.description).filter(Boolean).join(', ') || undefined,
+        created_at: invoice.updated_at || invoice.created_at,
+        updated_at: invoice.updated_at || invoice.created_at,
+      }
+      return generatePaymentReceiptPDF(fallbackReceipt, companySettings)
+    }
+    return generateInvoicePDF(invoice, companySettings)
+  }
+
+  const handlePreviewPDF = (invoice: Invoice) => {
+    try {
+      if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl)
+      const doc = getDocumentForInvoice(invoice)
+      const blob = doc.output('blob')
+      setPreviewPdfUrl(URL.createObjectURL(blob))
+      setPreviewInvoice(invoice)
+    } catch {
+      toast.error('Failed to generate preview')
+    }
+  }
+
+  const closePreviewModal = () => {
+    if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl)
+    setPreviewPdfUrl(null)
+    setPreviewInvoice(null)
+  }
+
   // Handlers
   const handleDownloadPDF = (invoice: Invoice) => {
     try {
-      const doc = generateInvoicePDF(invoice, companySettings)
-      doc.save(`${invoice.invoice_number}.pdf`)
-      toast.success(`Downloaded ${invoice.invoice_number}.pdf`)
+      if (invoice.status === 'PAID') {
+        const matchingReceipt = receipts.find(
+          (r) =>
+            (r.allocations || []).some(
+              (a) => a.invoice_id === invoice.id || a.invoice_number === invoice.invoice_number
+            ) ||
+            (r.client_name?.toLowerCase() === invoice.client_name?.toLowerCase() &&
+              Math.abs((r.amount_received || 0) - (invoice.amount_paid || invoice.grand_total)) < 0.01)
+        )
+        if (matchingReceipt) {
+          handleDownloadReceiptPDF(matchingReceipt)
+          return
+        }
+      }
+      const doc = getDocumentForInvoice(invoice)
+      const filename =
+        invoice.status === 'PAID'
+          ? `${invoice.invoice_number.replace(/^INV/i, 'RCPT')}.pdf`
+          : `${invoice.invoice_number}.pdf`
+      doc.save(filename)
+      toast.success(`Downloaded ${filename}`)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'PDF generation failed'
       toast.error(msg)
@@ -466,14 +558,13 @@ export function InvoicesView({
         />
       ) : (
         <div className="space-y-4">
-        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
+        <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-left text-xs min-w-[850px]">
             <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="py-3 px-4 whitespace-nowrap">Invoice #</th>
                 <th className="py-3 px-4 whitespace-nowrap">Client</th>
-                <th className="py-3 px-4 whitespace-nowrap">Project</th>
                 <th className="py-3 px-3 whitespace-nowrap">Date</th>
                 <th className="py-3 px-3 whitespace-nowrap">Due Date</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap">Grand Total (₹)</th>
@@ -485,14 +576,14 @@ export function InvoicesView({
             <tbody className="divide-y divide-border/60">
               {filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-muted-foreground">
+                  <td colSpan={8} className="py-12 text-center text-muted-foreground">
                     <Receipt className="w-10 h-10 mx-auto opacity-30 mb-2" />
                     <p className="font-semibold text-sm">No invoices found</p>
                     <p className="text-xs mt-0.5">Create an invoice or adjust your filters.</p>
                   </td>
                 </tr>
               ) : (
-                paginatedInvoices.map((inv) => {
+                paginatedInvoices.map((inv, idx) => {
                   const isOverdue =
                     inv.amount_due > 0 &&
                     inv.due_date < todayStr &&
@@ -513,9 +604,6 @@ export function InvoicesView({
                       </td>
                       <td className="py-3 px-4 font-medium text-foreground whitespace-nowrap max-w-[180px] truncate" title={inv.client_name}>
                         {inv.client_name}
-                      </td>
-                      <td className="py-3 px-4 text-muted-foreground whitespace-nowrap max-w-[160px] truncate" title={inv.project_name || undefined}>
-                        {inv.project_name || '—'}
                       </td>
                       <td className="py-3 px-3 text-muted-foreground whitespace-nowrap">
                         {inv.invoice_date}
@@ -539,71 +627,127 @@ export function InvoicesView({
                         {getStatusBadge(inv)}
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDownloadPDF(inv)}
-                          title="Download PDF"
-                          className="h-8 w-8 p-0"
+                        <div
+                          className="relative inline-block text-left"
+                          onMouseEnter={() => setOpenMenuId(inv.id)}
+                          onMouseLeave={() => setOpenMenuId((prev) => (prev === inv.id ? null : prev))}
                         >
-                          <Download className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenEmailModal(inv)}
-                          title="Send via Email"
-                          className="h-8 w-8 p-0"
-                        >
-                          <Mail className="w-3.5 h-3.5" />
-                        </Button>
-
-                        {inv.status === 'DRAFT' && (
                           <Button
-                            size="sm"
-                            onClick={() => handleIssueDraft(inv.id)}
-                            disabled={actionLoadingId === inv.id}
-                            className="h-8 px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
-                          >
-                            Issue
-                          </Button>
-                        )}
-
-                        {inv.amount_due > 0 && inv.status !== 'DRAFT' && inv.status !== 'CANCELLED' && (
-                          <Button
-                            size="sm"
-                            onClick={() => setPaymentModalInvoice(inv)}
-                            className="h-8 px-2.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-                          >
-                            <CreditCard className="w-3 h-3" />
-                            Pay
-                          </Button>
-                        )}
-
-                        {inv.status === 'ISSUED' && inv.amount_paid === 0 && (
-                          <Button
+                            type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleCancel(inv.id)}
-                            disabled={actionLoadingId === inv.id}
-                            title="Cancel Invoice"
-                            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                            onClick={() => setOpenMenuId((prev) => (prev === inv.id ? null : inv.id))}
+                            aria-label="Invoice actions"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
                           >
-                            <Ban className="w-3.5 h-3.5" />
+                            <MoreVertical className="w-4 h-4" />
                           </Button>
-                        )}
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeletingInvoice(inv)}
-                          disabled={actionLoadingId === inv.id}
-                          title="Delete Invoice"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                          {openMenuId === inv.id && (
+                            <div
+                              className={cn(
+                                'absolute right-0 z-50 w-48 rounded-xl border border-border bg-popover p-1.5 shadow-xl text-left',
+                                idx >= paginatedInvoices.length - 2 && paginatedInvoices.length > 2
+                                  ? 'bottom-full mb-1'
+                                  : 'top-full mt-1'
+                              )}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  handlePreviewPDF(inv)
+                                }}
+                                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5 text-muted-foreground" />
+                                Preview
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  handleDownloadPDF(inv)
+                                }}
+                                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5 text-muted-foreground" />
+                                {inv.status === 'PAID' ? 'Download Receipt' : 'Download PDF'}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  handleOpenEmailModal(inv)
+                                }}
+                                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+                              >
+                                <Mail className="w-3.5 h-3.5 text-muted-foreground" />
+                                Send Email
+                              </button>
+
+                              {inv.status === 'DRAFT' && (
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === inv.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    handleIssueDraft(inv.id)
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Issue Invoice
+                                </button>
+                              )}
+
+                              {inv.amount_due > 0 && inv.status !== 'DRAFT' && inv.status !== 'CANCELLED' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    setPaymentModalInvoice(inv)
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-emerald-500 hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                                >
+                                  <CreditCard className="w-3.5 h-3.5" />
+                                  Record Payment
+                                </button>
+                              )}
+
+                              {inv.status === 'ISSUED' && inv.amount_paid === 0 && (
+                                <button
+                                  type="button"
+                                  disabled={actionLoadingId === inv.id}
+                                  onClick={() => {
+                                    setOpenMenuId(null)
+                                    handleCancel(inv.id)
+                                  }}
+                                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <Ban className="w-3.5 h-3.5" />
+                                  Cancel Invoice
+                                </button>
+                              )}
+
+                              <div className="my-1 border-t border-border/60" />
+
+                              <button
+                                type="button"
+                                disabled={actionLoadingId === inv.id}
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setDeletingInvoice(inv)
+                                }}
+                                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Delete
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -747,6 +891,54 @@ export function InvoicesView({
                     ? 'Send Receipt'
                     : 'Send Invoice'}
               </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Invoice / Receipt PDF Preview Modal */}
+      {previewInvoice && previewPdfUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs">
+          <div className="w-[95vw] max-w-4xl h-[90dvh] flex flex-col overflow-hidden bg-card border border-border rounded-2xl shadow-2xl">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
+                  {previewInvoice.status === 'PAID' ? 'Receipt Preview' : 'Invoice Preview'} ·{' '}
+                  {previewInvoice.invoice_number}
+                </h3>
+                <p className="text-xs text-muted-foreground truncate">
+                  {previewInvoice.client_name} · ₹
+                  {previewInvoice.grand_total.toLocaleString('en-IN', {
+                    minimumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleDownloadPDF(previewInvoice)}
+                  className="gap-1.5 text-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {previewInvoice.status === 'PAID' ? 'Download Receipt' : 'Download PDF'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={closePreviewModal}
+                  aria-label="Close preview"
+                  className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 bg-muted/20 p-2 sm:p-3 min-h-0">
+              <iframe
+                src={previewPdfUrl}
+                title={`Preview ${previewInvoice.invoice_number}`}
+                className="w-full h-full rounded-xl border border-border bg-white"
+              />
             </div>
           </div>
         </div>

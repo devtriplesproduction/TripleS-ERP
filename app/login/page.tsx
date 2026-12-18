@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { LoginForm } from './login-form'
+import { LoginCookieCleanup } from '@/components/auth/LoginCookieCleanup'
 import { getCurrentUser } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { getSafeRedirectUrl } from '@/config/rbac'
@@ -47,6 +48,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <Suspense fallback={<LoginFormSkeleton />}>
+      <LoginCookieCleanup />
       <LoginForm initialRedirect={safeRedirect} />
     </Suspense>
   )

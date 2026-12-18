@@ -7,6 +7,7 @@ import { authUserCache, invalidateAuthUserCache } from '@/lib/services/auth-cach
 import { type AppRole } from '@/config/rbac'
 import { getCurrentUser, type AuthUser } from '@/lib/auth'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
+import { invalidateNotificationCache } from '@/actions/notifications.actions'
 
 /**
  * Generate a cryptographically random temporary password.
@@ -77,6 +78,7 @@ import { logSecurityEvent } from '@/lib/utils/audit-logger'
 import { extractSessionIdFromAccessToken, extractUserFromCookies } from '@/lib/utils/auth-token'
 import { checkRateLimit, checkRateLimitDistributed } from '@/lib/utils/rate-limiter'
 import { measureAsync } from '@/lib/utils/perf-monitor'
+import { buildCompactUserMetadata, isLogoutSweepCookie } from '@/lib/utils/cookie-hygiene'
 
 /**
  * Login with email and password.
@@ -284,6 +286,21 @@ export async function loginAction(email: string, password: string): Promise<{ su
       return { success: false, error: 'Your account has been deactivated. Please contact your administrator.' }
     }
 
+    // Strip oversized non-essential fields from user_metadata so Supabase SSR auth cookies stay < 3 KB
+    const compactedMeta = buildCompactUserMetadata(data.user.user_metadata)
+    if (compactedMeta && typeof admin.auth?.admin?.updateUserById === 'function') {
+      try {
+        await admin.auth.admin.updateUserById(data.user.id, {
+          user_metadata: compactedMeta,
+        })
+        if (typeof supabase.auth?.refreshSession === 'function') {
+          await supabase.auth.refreshSession()
+        }
+      } catch (trimErr) {
+        console.warn('[loginAction] Failed to trim oversized user_metadata:', trimErr)
+      }
+    }
+
     // Pre-warm server-side AuthUser cache so downstream page requests resolve in <1ms without DB hits
     if (profile) {
       const is_hod = !!profile.is_hod || !!emp?.is_hod
@@ -377,6 +394,7 @@ export async function logoutAction() {
 
     if (user) {
       invalidateAuthUserCache(user.id)
+      await invalidateNotificationCache(user.id)
       logSecurityEvent({
         eventType: 'logout',
         status: 'Success',
@@ -417,6 +435,26 @@ export async function logoutAction() {
     console.error('[logoutAction] Error logging security event:', e)
   }
   await supabase.auth.signOut({ scope: 'local' })
+
+  // Explicitly expire any leftover Supabase auth/verifier chunks and legacy erp_* cookies
+  try {
+    const cookieStore = await cookies()
+    const isProd = process.env.NODE_ENV === 'production'
+    const seen = new Set<string>()
+    for (const cookie of cookieStore.getAll()) {
+      if (!seen.has(cookie.name) && isLogoutSweepCookie(cookie.name)) {
+        seen.add(cookie.name)
+        cookieStore.set(cookie.name, '', {
+          path: '/',
+          maxAge: 0,
+          secure: isProd,
+        })
+      }
+    }
+  } catch {
+    // Ignore if cookies store is unavailable
+  }
+
   redirect('/login')
 }
 
