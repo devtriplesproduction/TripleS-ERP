@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   FileEdit,
   Plus,
@@ -66,6 +67,7 @@ export function QuotationsView({
   companySettings,
   existingClients = [],
 }: QuotationsViewProps) {
+  const router = useRouter()
   const [quotations, setQuotations] = useState<Quotation[]>(initialQuotations)
   const [searchQuery, setSearchQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState('ALL')
@@ -535,10 +537,14 @@ export function QuotationsView({
                       ITEMS_PER_PAGE
                   )
                   .map((q, idx, pageRows) => (
-                  <tr key={q.id} className="hover:bg-muted/20 transition-colors">
+                  <tr
+                    key={q.id}
+                    onClick={() => router.push(`/accounting/quotations/${q.id}`)}
+                    className="hover:bg-muted/30 transition-colors cursor-pointer"
+                  >
                     <td className="py-3 px-4 font-mono font-bold text-foreground">
                       <div className="flex items-center gap-1.5">
-                        <span>{q.quotation_number}</span>
+                        <span className="hover:text-primary transition-colors">{q.quotation_number}</span>
                         {q.version > 1 && (
                           <span className="text-[10px] font-sans font-semibold bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
                             v{q.version}
@@ -561,7 +567,7 @@ export function QuotationsView({
                     <td className="py-3 px-3 text-center">
                       {getStatusBadge(q.status)}
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <div
                         className="relative inline-block text-left"
                         onMouseEnter={() => setOpenMenuId(q.id)}
