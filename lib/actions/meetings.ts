@@ -78,7 +78,7 @@ const ERP_MEETING_COLUMNS =
   'id, title, description, meeting_mode, status, start_time, end_time, timezone, meet_link, location, organizer_id, organizer_name, organizer_email, participant_ids, external_attendee_emails, department, project_id, visibility, google_event_id, google_calendar_id, google_html_link, synced_with_google, last_synced_at, agenda_notes, created_at, updated_at'
 
 const ERP_MEETING_NAVBAR_COLUMNS =
-  'id, title, meeting_mode, status, start_time, end_time, timezone, meet_link, location, organizer_id, organizer_name, participant_ids, visibility'
+  'id, title, meeting_mode, status, start_time, end_time, timezone, meet_link, location, organizer_id, organizer_name, participant_ids, visibility, synced_with_google, google_calendar_id'
 
 function safeRevalidateMeetings() {
   try {
@@ -241,6 +241,25 @@ async function resolveAttendeeEmails(
   return Array.from(emailSet)
 }
 
+function matchesConnectedGoogleAccount(
+  meeting: Pick<ErpMeeting, 'organizer_id' | 'synced_with_google' | 'google_calendar_id'>,
+  userId: string,
+  connectedEmail: string | null,
+  isConnected: boolean
+): boolean {
+  if (!meeting.synced_with_google || meeting.organizer_id !== userId) {
+    return true
+  }
+  if (!isConnected || !connectedEmail) {
+    return false
+  }
+  const calId = meeting.google_calendar_id?.trim().toLowerCase()
+  if (!calId || calId === 'primary') {
+    return true
+  }
+  return calId === connectedEmail.trim().toLowerCase()
+}
+
 /**
  * Fetches all meetings visible to the current authenticated user, along with stats,
  * participant directory, and safe Google Calendar connection status.
@@ -288,8 +307,10 @@ export async function getMeetingsAction(): Promise<MeetingActionResponse<Meeting
       return { success: false, error: error.message }
     }
 
-    const visibleMeetings = ((data || []) as ErpMeeting[]).filter((m) =>
-      canViewMeeting(user, m)
+    const visibleMeetings = ((data || []) as ErpMeeting[]).filter(
+      (m) =>
+        canViewMeeting(user, m) &&
+        matchesConnectedGoogleAccount(m, user.id, googleStatus.googleEmail, googleStatus.connected)
     )
 
     return {
@@ -344,8 +365,11 @@ export async function getNavbarUpcomingMeetingsAction(): Promise<
       return { success: false, error: error.message }
     }
 
-    const visibleMeetings = ((data || []) as ErpMeeting[]).filter((m) =>
-      canViewMeeting(user, m)
+    const googleStatus = await getGoogleIntegrationStatus(user.id)
+    const visibleMeetings = ((data || []) as ErpMeeting[]).filter(
+      (m) =>
+        canViewMeeting(user, m) &&
+        matchesConnectedGoogleAccount(m, user.id, googleStatus.googleEmail, googleStatus.connected)
     )
 
     return {
@@ -432,7 +456,7 @@ export async function createMeetingAction(
       })
 
       googleEventId = event.id
-      googleCalendarId = 'primary'
+      googleCalendarId = googleStatus.googleEmail || 'primary'
       googleHtmlLink = event.htmlLink || null
       syncedWithGoogle = true
       lastSyncedAt = new Date().toISOString()
@@ -728,6 +752,15 @@ export async function syncGoogleMeetingsAction(): Promise<
     const timeMinIso = getStartOfTodayISTISO()
     const events = await listGoogleCalendarEvents(user.id, timeMinIso, 100)
     const admin = await createAdminClient()
+    const connectedEmail = googleStatus.googleEmail?.trim().toLowerCase() || 'primary'
+
+    // Remove any synced meetings belonging to a previously connected Google account
+    await admin
+      .from('erp_meetings')
+      .delete()
+      .eq('organizer_id', user.id)
+      .eq('synced_with_google', true)
+      .neq('google_calendar_id', connectedEmail)
 
     const { data: existingRows } = await admin
       .from('erp_meetings')
@@ -775,6 +808,7 @@ export async function syncGoogleMeetingsAction(): Promise<
             end_time: endDate.toISOString(),
             meet_link: meetLink,
             location: meetingMode === 'OFFLINE' ? ev.location || null : null,
+            google_calendar_id: connectedEmail,
             google_html_link: ev.htmlLink || null,
             synced_with_google: true,
             last_synced_at: nowIso,
@@ -801,7 +835,7 @@ export async function syncGoogleMeetingsAction(): Promise<
           department: user.department || null,
           visibility: 'PARTICIPANTS_ONLY',
           google_event_id: ev.id,
-          google_calendar_id: 'primary',
+          google_calendar_id: connectedEmail,
           google_html_link: ev.htmlLink || null,
           synced_with_google: true,
           last_synced_at: nowIso,

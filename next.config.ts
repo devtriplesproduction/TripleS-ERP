@@ -1,5 +1,29 @@
 import type { NextConfig } from "next";
 
+function extractOriginHost(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim().replace(/^["']|["']$/g, "");
+  if (!trimmed) return null;
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    return new URL(withProto).host || null;
+  } catch {
+    return trimmed.replace(/^https?:\/\//i, "").replace(/\/+$/, "").split("/")[0] || null;
+  }
+}
+
+const allowedServerActionOrigins = Array.from(
+  new Set(
+    [
+      "office.triplesproduction.com",
+      "*.triplesproduction.com",
+      "localhost:3000",
+      extractOriginHost(process.env.NEXT_PUBLIC_SITE_URL),
+      extractOriginHost(process.env.NEXT_PUBLIC_APP_URL),
+    ].filter((origin): origin is string => Boolean(origin))
+  )
+);
+
 const nextConfig: NextConfig = {
   experimental: {
     authInterrupts: true,
@@ -7,6 +31,7 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ['lucide-react', 'recharts', 'date-fns', 'framer-motion', '@base-ui/react'],
     serverActions: {
       bodySizeLimit: '10mb',
+      allowedOrigins: allowedServerActionOrigins,
     },
   },
   typescript: {

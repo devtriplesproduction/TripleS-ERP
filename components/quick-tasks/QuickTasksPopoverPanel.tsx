@@ -56,9 +56,34 @@ interface QuickTasksPopoverPanelProps {
   user: AuthUser
 }
 
-// Module-level in-memory caches for instant zero-delay opening
-let cachedTasks: QuickTask[] | null = null
-let cachedAssignableEmployees: AssignableEmployee[] | null = null
+// User-scoped in-memory caches for instant zero-delay opening
+const cachedTasksByUser = new Map<string, QuickTask[]>()
+const cachedAssignableByUser = new Map<string, AssignableEmployee[]>()
+
+function readCachedQuickTasks(userId: string): QuickTask[] | null {
+  const mem = cachedTasksByUser.get(userId)
+  if (mem) return mem
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = sessionStorage.getItem(`erp_cached_quick_tasks_${userId}`)
+      if (stored) {
+        const parsed = JSON.parse(stored) as QuickTask[]
+        cachedTasksByUser.set(userId, parsed)
+        return parsed
+      }
+    } catch {}
+  }
+  return null
+}
+
+function writeCachedQuickTasks(userId: string, next: QuickTask[]) {
+  cachedTasksByUser.set(userId, next)
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem(`erp_cached_quick_tasks_${userId}`, JSON.stringify(next))
+    } catch {}
+  }
+}
 
 export function QuickTasksPopoverPanel({
   onClose,
@@ -67,21 +92,9 @@ export function QuickTasksPopoverPanel({
   const router = useRouter()
   const isAdmin = user.role === 'Admin'
 
-  const [tasks, setTasks] = useState<QuickTask[]>(() => {
-    if (cachedTasks) return cachedTasks
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = sessionStorage.getItem('erp_cached_quick_tasks')
-        if (stored) {
-          const parsed = JSON.parse(stored)
-          cachedTasks = parsed
-          return parsed
-        }
-      } catch {}
-    }
-    return []
-  })
-  const [isLoading, setIsLoading] = useState(() => !cachedTasks)
+  const [tasks, setTasks] = useState<QuickTask[]>(() => readCachedQuickTasks(user.id) || [])
+  const [isLoading, setIsLoading] = useState(() => !readCachedQuickTasks(user.id))
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   // Filtering & Search
   const [activeTab, setActiveTab] = useState<'Pending' | 'Completed' | 'All'>('Pending')
@@ -90,7 +103,9 @@ export function QuickTasksPopoverPanel({
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>('ALL')
 
   // Assignable employees (Admin only)
-  const [assignableEmployees, setAssignableEmployees] = useState<AssignableEmployee[]>(() => cachedAssignableEmployees || [])
+  const [assignableEmployees, setAssignableEmployees] = useState<AssignableEmployee[]>(
+    () => cachedAssignableByUser.get(user.id) || []
+  )
 
   // Inline Creation State
   const [isCreatingInline, setIsCreatingInline] = useState(false)
@@ -115,9 +130,10 @@ export function QuickTasksPopoverPanel({
   // Load tasks
   const loadTasks = useCallback(async (isSilent = false) => {
     const seq = ++latestLoadSeqRef.current
-    if (!isSilent && !cachedTasks) {
+    if (!isSilent && !readCachedQuickTasks(user.id)) {
       setIsLoading(true)
     }
+    setLoadError(null)
     try {
       const res = await getQuickTasksAction({
         status: 'All', // Fetch all so tabs can switch instantly without network delay
@@ -132,39 +148,39 @@ export function QuickTasksPopoverPanel({
             return override ? { ...t, status: override } : t
           })
         setTasks(filtered)
-        cachedTasks = filtered
-        if (typeof window !== 'undefined') {
-          try {
-            sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(filtered))
-          } catch {}
-        }
+        writeCachedQuickTasks(user.id, filtered)
       } else {
-        toast.error(res.error || 'Failed to load quick tasks')
+        const msg = res.error || 'Failed to load quick tasks'
+        setLoadError(msg)
+        toast.error(msg)
       }
     } catch (err) {
       console.error('[QuickTasksPopoverPanel] Error loading tasks:', err)
+      const msg = err instanceof Error ? err.message : 'Network error loading quick tasks'
+      setLoadError(msg)
+      toast.error(msg)
     } finally {
       if (seq === latestLoadSeqRef.current) {
         setIsLoading(false)
       }
     }
-  }, [selectedAssigneeId])
+  }, [selectedAssigneeId, user.id])
 
   useEffect(() => {
-    loadTasks(Boolean(cachedTasks))
-  }, [loadTasks])
+    loadTasks(Boolean(readCachedQuickTasks(user.id)))
+  }, [loadTasks, user.id])
 
   // Load assignable employees for Admin once
   useEffect(() => {
-    if (isAdmin && !cachedAssignableEmployees) {
+    if (isAdmin && !cachedAssignableByUser.get(user.id)) {
       getAssignableEmployees().then((res) => {
         if (res.success && res.data) {
-          cachedAssignableEmployees = res.data
+          cachedAssignableByUser.set(user.id, res.data)
           setAssignableEmployees(res.data)
         }
       })
     }
-  }, [isAdmin])
+  }, [isAdmin, user.id])
 
   // Listen to realtime & cross-tab events
   useEffect(() => {
@@ -175,7 +191,7 @@ export function QuickTasksPopoverPanel({
       if (isAdmin) {
         getAssignableEmployees().then((res) => {
           if (res.success && res.data) {
-            cachedAssignableEmployees = res.data
+            cachedAssignableByUser.set(user.id, res.data)
             setAssignableEmployees(res.data)
           }
         })
@@ -240,8 +256,7 @@ export function QuickTasksPopoverPanel({
               }
             : t
         )
-        cachedTasks = next
-        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+        writeCachedQuickTasks(user.id, next)
         return next
       })
 
@@ -279,15 +294,13 @@ export function QuickTasksPopoverPanel({
         } else {
           pendingStatusOverridesRef.current.delete(task.id)
           setTasks(previousTasks)
-          cachedTasks = previousTasks
-          try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+          writeCachedQuickTasks(user.id, previousTasks)
           toast.error(res.error || 'Failed to complete task')
         }
       } catch {
         pendingStatusOverridesRef.current.delete(task.id)
         setTasks(previousTasks)
-        cachedTasks = previousTasks
-        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+        writeCachedQuickTasks(user.id, previousTasks)
         toast.error('Network error updating task')
       }
       return
@@ -307,8 +320,7 @@ export function QuickTasksPopoverPanel({
             }
           : t
       )
-      cachedTasks = next
-      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+      writeCachedQuickTasks(user.id, next)
       return next
     })
 
@@ -325,14 +337,12 @@ export function QuickTasksPopoverPanel({
         } catch {}
       } else {
         setTasks(previousTasks)
-        cachedTasks = previousTasks
-        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+        writeCachedQuickTasks(user.id, previousTasks)
         toast.error(res.error || 'Failed to update task')
       }
     } catch {
       setTasks(previousTasks)
-      cachedTasks = previousTasks
-      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+      writeCachedQuickTasks(user.id, previousTasks)
       toast.error('Network error updating task')
     }
   }
@@ -345,8 +355,7 @@ export function QuickTasksPopoverPanel({
         toast.success('Task cancelled')
         setTasks((prev) => {
           const next = prev.map((t) => (t.id === task.id ? { ...t, status: 'Cancelled' as QuickTaskStatus } : t))
-          cachedTasks = next
-          try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+          writeCachedQuickTasks(user.id, next)
           return next
         })
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
@@ -363,8 +372,7 @@ export function QuickTasksPopoverPanel({
   const handleDeleteTask = async (task: QuickTask) => {
     setTasks((prev) => {
       const next = prev.filter((t) => t.id !== task.id)
-      cachedTasks = next
-      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+      writeCachedQuickTasks(user.id, next)
       return next
     })
     try {
@@ -404,8 +412,7 @@ export function QuickTasksPopoverPanel({
     const completedSet = new Set(completedIds)
     setTasks((prev) => {
       const next = prev.filter((t) => !completedSet.has(t.id))
-      cachedTasks = next
-      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+      writeCachedQuickTasks(user.id, next)
       return next
     })
     setConfirmClearCompleted(false)
@@ -428,15 +435,13 @@ export function QuickTasksPopoverPanel({
       } else {
         completedIds.forEach((id) => pendingRemovedIdsRef.current.delete(id))
         setTasks(previousTasks)
-        cachedTasks = previousTasks
-        try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+        writeCachedQuickTasks(user.id, previousTasks)
         toast.error(res.error || 'Failed to clear completed tasks')
       }
     } catch {
       completedIds.forEach((id) => pendingRemovedIdsRef.current.delete(id))
       setTasks(previousTasks)
-      cachedTasks = previousTasks
-      try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(previousTasks)) } catch {}
+      writeCachedQuickTasks(user.id, previousTasks)
       toast.error('Network error clearing completed tasks')
     } finally {
       setIsClearingCompleted(false)
@@ -476,8 +481,7 @@ export function QuickTasksPopoverPanel({
         // Optimistically add to top of tasks
         setTasks((prev) => {
           const next = [...res.data!, ...prev]
-          cachedTasks = next
-          try { sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(next)) } catch {}
+          writeCachedQuickTasks(user.id, next)
           return next
         })
         setInlineDescription('')
@@ -585,12 +589,7 @@ export function QuickTasksPopoverPanel({
       .map((t, idx) => ({ ...t, order_index: idx }))
 
     setTasks(nextTasks)
-    cachedTasks = nextTasks
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.setItem('erp_cached_quick_tasks', JSON.stringify(nextTasks))
-      } catch {}
-    }
+    writeCachedQuickTasks(user.id, nextTasks)
 
     const res = await reorderQuickTasksAction(nextTasks.map((t) => t.id))
     if (!res.success) {
@@ -972,6 +971,23 @@ export function QuickTasksPopoverPanel({
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
               <Loader2 className="w-5 h-5 animate-spin mb-2" />
               <span className="text-xs">Loading tasks...</span>
+            </div>
+          ) : loadError && tasks.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center space-y-2.5">
+              <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center">
+                <CheckSquare className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-semibold text-foreground">Unable to load quick tasks</p>
+              <p className="text-xs text-muted-foreground max-w-[260px]">{loadError}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => loadTasks(false)}
+                className="h-7 px-3 text-xs cursor-pointer"
+              >
+                Retry
+              </Button>
             </div>
           ) : displayedTasks.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">

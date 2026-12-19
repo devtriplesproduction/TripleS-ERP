@@ -121,7 +121,7 @@ export function Header({ user }: HeaderProps) {
         </span>
 
         <span className="hidden md:inline-flex">
-          <NotesNavbarTrigger />
+          <NotesNavbarTrigger userId={user.id} />
         </span>
 
         <ThemeToggle />

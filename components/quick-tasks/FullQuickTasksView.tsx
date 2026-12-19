@@ -60,6 +60,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
 
   const [tasks, setTasks] = useState<QuickTask[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   // Filters
   const [activeTab, setActiveTab] = useState<'Pending' | 'Completed' | 'All' | 'Recurring'>('Pending')
@@ -90,6 +91,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
     if (!isSilent) {
       setIsLoading(true)
     }
+    setLoadError(null)
     try {
       const res = await getQuickTasksAction({
         status: 'All',
@@ -105,10 +107,14 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
           })
         setTasks(filtered)
       } else {
-        toast.error(res.error || 'Failed to load quick tasks')
+        const msg = res.error || 'Failed to load quick tasks'
+        setLoadError(msg)
+        toast.error(msg)
       }
-    } catch {
-      toast.error('Network error loading tasks')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error loading tasks'
+      setLoadError(msg)
+      toast.error(msg)
     } finally {
       if (seq === latestLoadSeqRef.current) {
         setIsLoading(false)
@@ -825,6 +831,24 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
         <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
           <Loader2 className="w-6 h-6 animate-spin mb-2" />
           <span className="text-sm">Loading tasks...</span>
+        </div>
+      ) : loadError && tasks.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 px-4 text-center glass-card rounded-2xl">
+          <div className="w-14 h-14 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">
+            <CheckSquare className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">Unable to load quick tasks</h3>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-sm">{loadError}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => loadTasks(false)}
+            className="mt-5 text-xs h-9 rounded-lg gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </Button>
         </div>
       ) : displayedTasks.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 px-4 text-center glass-card rounded-2xl">

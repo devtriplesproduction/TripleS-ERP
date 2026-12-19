@@ -50,15 +50,28 @@ export async function createClient() {
 }
 
 export async function createAdminClient() {
-  const url =
-    sanitizeEnv(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) ||
-    'https://placeholder.supabase.co'
-  const serviceKey =
-    sanitizeEnv(
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-        process.env.SUPABASE_SERVICE_KEY ||
-        process.env.SUPABASE_SECRET_KEY
-    ) || 'placeholder'
+  const rawUrl = sanitizeEnv(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL)
+  const rawServiceKey = sanitizeEnv(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.SUPABASE_SERVICE_KEY ||
+      process.env.SUPABASE_SECRET_KEY
+  )
+
+  const isProdOrServerless = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production')
+  if (
+    isProdOrServerless &&
+    (!rawUrl || !rawServiceKey || rawUrl === 'https://placeholder.supabase.co' || rawServiceKey === 'placeholder')
+  ) {
+    console.error(
+      '[Supabase] CRITICAL: Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in production environment. Admin DB operations cannot run.'
+    )
+    throw new Error(
+      'Server configuration error: SUPABASE_SERVICE_ROLE_KEY is missing or invalid.'
+    )
+  }
+
+  const url = rawUrl || 'https://placeholder.supabase.co'
+  const serviceKey = rawServiceKey || 'placeholder'
 
   return createServerClient(
     url,

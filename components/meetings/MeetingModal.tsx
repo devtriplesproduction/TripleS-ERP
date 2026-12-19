@@ -218,6 +218,23 @@ export function MeetingModal({
       return
     }
 
+    // Auto-include any email typed into the input box even if user didn't click "+" first
+    let mergedExternalEmails = externalEmails
+    if (mode === 'ONLINE' && externalEmailInput.trim()) {
+      const pending = externalEmailInput
+        .split(/[\s,;]+/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+      const validPending = pending.filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      if (validPending.length === 0) {
+        toast.error('Please enter a valid external attendee email address')
+        return
+      }
+      mergedExternalEmails = Array.from(new Set([...externalEmails, ...validPending]))
+      setExternalEmails(mergedExternalEmails)
+      setExternalEmailInput('')
+    }
+
     setSubmitting(true)
     try {
       const computedEndTime = addOneHourSameDay(startTime)
@@ -232,7 +249,7 @@ export function MeetingModal({
         meet_link: mode === 'ONLINE' && !(canAutoMeet && autoCreateMeet) ? meetLink.trim() || null : null,
         location: null,
         participant_ids: participantType === 'TEAM' ? selectedParticipantIds : [],
-        external_attendee_emails: mode === 'ONLINE' ? externalEmails : [],
+        external_attendee_emails: mode === 'ONLINE' ? mergedExternalEmails : [],
         agenda_notes: agendaNotes.trim() || null,
       }
 

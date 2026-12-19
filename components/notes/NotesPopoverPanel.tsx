@@ -38,28 +38,47 @@ import dayjs from 'dayjs'
 
 interface NotesPopoverPanelProps {
   onClose: () => void
+  userId?: string
 }
 
-// Module-level in-memory cache for instant zero-delay opening
-let cachedNotes: PersonalNote[] | null = null
+// User-scoped in-memory cache for instant zero-delay opening
+const cachedNotesByUser = new Map<string, PersonalNote[]>()
 
-export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
+function getNotesCacheKey(userId?: string): string {
+  return userId || 'anon'
+}
+
+function readCachedNotes(userId?: string): PersonalNote[] | null {
+  const key = getNotesCacheKey(userId)
+  const mem = cachedNotesByUser.get(key)
+  if (mem) return mem
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = sessionStorage.getItem(`erp_cached_notes_${key}`)
+      if (stored) {
+        const parsed = JSON.parse(stored) as PersonalNote[]
+        cachedNotesByUser.set(key, parsed)
+        return parsed
+      }
+    } catch {}
+  }
+  return null
+}
+
+function writeCachedNotes(userId: string | undefined, next: PersonalNote[]) {
+  const key = getNotesCacheKey(userId)
+  cachedNotesByUser.set(key, next)
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem(`erp_cached_notes_${key}`, JSON.stringify(next))
+    } catch {}
+  }
+}
+
+export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   const router = useRouter()
-  const [notes, setNotes] = useState<PersonalNote[]>(() => {
-    if (cachedNotes) return cachedNotes
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = sessionStorage.getItem('erp_cached_notes')
-        if (stored) {
-          const parsed = JSON.parse(stored)
-          cachedNotes = parsed
-          return parsed
-        }
-      } catch {}
-    }
-    return []
-  })
-  const [isLoading, setIsLoading] = useState(() => !cachedNotes)
+  const [notes, setNotes] = useState<PersonalNote[]>(() => readCachedNotes(userId) || [])
+  const [isLoading, setIsLoading] = useState(() => !readCachedNotes(userId))
   const [loadError, setLoadError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -79,7 +98,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
 
   // Fetch notes
   const loadNotes = useCallback(async (isSilent = false) => {
-    if (!isSilent && !cachedNotes) {
+    if (!isSilent && !readCachedNotes(userId)) {
       setIsLoading(true)
     }
     setLoadError(null)
@@ -87,12 +106,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
       const res = await getPersonalNotesAction({ includeArchived: false })
       if (res.success && res.data) {
         setNotes(res.data)
-        cachedNotes = res.data
-        if (typeof window !== 'undefined') {
-          try {
-            sessionStorage.setItem('erp_cached_notes', JSON.stringify(res.data))
-          } catch {}
-        }
+        writeCachedNotes(userId, res.data)
       } else if (!res.success) {
         const msg = res.error || 'Failed to load notes'
         setLoadError(msg)
@@ -106,12 +120,12 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
-    // If cachedNotes already populated, revalidate silently without wiping UI
-    loadNotes(Boolean(cachedNotes))
-  }, [loadNotes])
+    // If user-scoped cache already populated, revalidate silently without wiping UI
+    loadNotes(Boolean(readCachedNotes(userId)))
+  }, [loadNotes, userId])
 
   // Focus search input when toggled
   useEffect(() => {
@@ -160,8 +174,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
       if (res.success && res.data) {
         setNotes((prev) => {
           const next = [res.data!, ...prev.filter((n) => n.id !== res.data!.id)]
-          cachedNotes = next
-          try { sessionStorage.setItem('erp_cached_notes', JSON.stringify(next)) } catch {}
+          writeCachedNotes(userId, next)
           return next
         })
         setNewTitle('')
@@ -185,8 +198,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
     const nextPin = !note.is_pinned
     setNotes((prev) => {
       const next = prev.map((n) => (n.id === note.id ? { ...n, is_pinned: nextPin } : n))
-      cachedNotes = next
-      try { sessionStorage.setItem('erp_cached_notes', JSON.stringify(next)) } catch {}
+      writeCachedNotes(userId, next)
       return next
     })
     try {
@@ -194,14 +206,13 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
       if (res.success && res.data) {
         setNotes((prev) => {
           const next = prev.map((n) => (n.id === note.id ? res.data! : n))
-          cachedNotes = next
-          try { sessionStorage.setItem('erp_cached_notes', JSON.stringify(next)) } catch {}
+          writeCachedNotes(userId, next)
           return next
         })
       } else {
         setNotes((prev) => {
           const next = prev.map((n) => (n.id === note.id ? { ...n, is_pinned: !nextPin } : n))
-          cachedNotes = next
+          writeCachedNotes(userId, next)
           return next
         })
         toast.error(res.error || 'Failed to pin note')
@@ -209,7 +220,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
     } catch {
       setNotes((prev) => {
         const next = prev.map((n) => (n.id === note.id ? { ...n, is_pinned: !nextPin } : n))
-        cachedNotes = next
+        writeCachedNotes(userId, next)
         return next
       })
       toast.error('Failed to pin note')
@@ -222,8 +233,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
     const previousNotes = notes
     setNotes((prev) => {
       const next = prev.filter((n) => n.id !== noteId)
-      cachedNotes = next
-      try { sessionStorage.setItem('erp_cached_notes', JSON.stringify(next)) } catch {}
+      writeCachedNotes(userId, next)
       return next
     })
     try {
@@ -232,12 +242,12 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
         toast.success('Note archived')
       } else {
         setNotes(previousNotes)
-        cachedNotes = previousNotes
+        writeCachedNotes(userId, previousNotes)
         toast.error(res.error || 'Failed to archive note')
       }
     } catch {
       setNotes(previousNotes)
-      cachedNotes = previousNotes
+      writeCachedNotes(userId, previousNotes)
       toast.error('Failed to archive note')
     }
   }
@@ -248,8 +258,7 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
     const previousNotes = notes
     setNotes((prev) => {
       const next = prev.filter((n) => n.id !== noteId)
-      cachedNotes = next
-      try { sessionStorage.setItem('erp_cached_notes', JSON.stringify(next)) } catch {}
+      writeCachedNotes(userId, next)
       return next
     })
     try {
@@ -258,12 +267,12 @@ export function NotesPopoverPanel({ onClose }: NotesPopoverPanelProps) {
         toast.success('Note deleted')
       } else {
         setNotes(previousNotes)
-        cachedNotes = previousNotes
+        writeCachedNotes(userId, previousNotes)
         toast.error(res.error || 'Failed to delete note')
       }
     } catch {
       setNotes(previousNotes)
-      cachedNotes = previousNotes
+      writeCachedNotes(userId, previousNotes)
       toast.error('Failed to delete note')
     }
   }

@@ -292,21 +292,32 @@ export async function saveGoogleIntegration(params: {
 }): Promise<void> {
   const admin = await createAdminClient()
 
+  const { data: existing } = await admin
+    .from('user_google_integrations')
+    .select('google_email, encrypted_refresh_token')
+    .eq('user_id', params.userId)
+    .maybeSingle()
+
   let encryptedRefreshToken: string
   if (params.refreshToken) {
     encryptedRefreshToken = encryptToken(params.refreshToken)
   } else {
     // Preserve existing refresh token if Google didn't return a new one on re-consent
-    const { data: existing } = await admin
-      .from('user_google_integrations')
-      .select('encrypted_refresh_token')
-      .eq('user_id', params.userId)
-      .maybeSingle()
-
     if (!existing?.encrypted_refresh_token) {
       throw new Error('Google did not return a refresh_token. Please reconnect and grant offline access.')
     }
     encryptedRefreshToken = existing.encrypted_refresh_token
+  }
+
+  // If the user switched to a different Google account, remove synced meetings from the old account
+  const normalizedNewEmail = params.googleEmail.trim().toLowerCase()
+  const previousEmail = existing?.google_email?.trim().toLowerCase()
+  if (previousEmail && previousEmail !== normalizedNewEmail) {
+    await admin
+      .from('erp_meetings')
+      .delete()
+      .eq('organizer_id', params.userId)
+      .eq('synced_with_google', true)
   }
 
   const { error } = await admin.from('user_google_integrations').upsert(
@@ -408,6 +419,14 @@ export async function getGoogleGmailStatus(userId: string): Promise<{
  */
 export async function disconnectGoogleIntegration(userId: string): Promise<void> {
   const admin = await createAdminClient()
+
+  // Remove Google-synced meetings for this user so old account events don't linger
+  await admin
+    .from('erp_meetings')
+    .delete()
+    .eq('organizer_id', userId)
+    .eq('synced_with_google', true)
+
   const { error } = await admin
     .from('user_google_integrations')
     .delete()
@@ -429,11 +448,14 @@ export async function getValidGoogleAccessToken(userId: string): Promise<string 
   const admin = await createAdminClient()
   const { data: row, error } = await admin
     .from('user_google_integrations')
-    .select('id, user_id, google_email, encrypted_access_token, encrypted_refresh_token, token_expires_at, scope, sync_enabled, last_synced_at')
+    .select('user_id, google_email, encrypted_access_token, encrypted_refresh_token, token_expires_at, scope, sync_enabled, created_at, updated_at')
     .eq('user_id', userId)
     .maybeSingle<StoredGoogleIntegrationRow>()
 
-  if (error || !row || !row.sync_enabled) {
+  if (error) {
+    throw new Error(`Failed to load Google integration: ${error.message}`)
+  }
+  if (!row || !row.sync_enabled) {
     return null
   }
 

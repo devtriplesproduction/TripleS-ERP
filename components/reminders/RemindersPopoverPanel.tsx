@@ -25,6 +25,7 @@ import { toast } from 'sonner'
 
 interface RemindersPopoverPanelProps {
   onClose: () => void
+  userId?: string
 }
 
 function getDefaultISTTime(): string {
@@ -52,11 +53,43 @@ function notifyRemindersChanged() {
   } catch {}
 }
 
-let cachedReminders: Reminder[] | null = null
+const cachedRemindersByUser = new Map<string, Reminder[]>()
 
-export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
-  const [reminders, setReminders] = useState<Reminder[]>(() => cachedReminders || [])
-  const [isLoading, setIsLoading] = useState(() => !cachedReminders)
+function getRemindersCacheKey(userId?: string): string {
+  return userId || 'anon'
+}
+
+function readCachedReminders(userId?: string): Reminder[] | null {
+  const key = getRemindersCacheKey(userId)
+  const mem = cachedRemindersByUser.get(key)
+  if (mem) return mem
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = sessionStorage.getItem(`erp_cached_reminders_${key}`)
+      if (stored) {
+        const parsed = JSON.parse(stored) as Reminder[]
+        cachedRemindersByUser.set(key, parsed)
+        return parsed
+      }
+    } catch {}
+  }
+  return null
+}
+
+function writeCachedReminders(userId: string | undefined, next: Reminder[]) {
+  const key = getRemindersCacheKey(userId)
+  cachedRemindersByUser.set(key, next)
+  if (typeof window !== 'undefined') {
+    try {
+      sessionStorage.setItem(`erp_cached_reminders_${key}`, JSON.stringify(next))
+    } catch {}
+  }
+}
+
+export function RemindersPopoverPanel({ onClose, userId }: RemindersPopoverPanelProps) {
+  const [reminders, setReminders] = useState<Reminder[]>(() => readCachedReminders(userId) || [])
+  const [isLoading, setIsLoading] = useState(() => !readCachedReminders(userId))
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<'Active' | 'Completed' | 'All'>('Active')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -76,30 +109,35 @@ export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
   const subjectInputRef = useRef<HTMLInputElement>(null)
 
   const loadReminders = useCallback(async (silent = false) => {
-    if (!silent && !cachedReminders) {
+    if (!silent && !readCachedReminders(userId)) {
       setIsLoading(true)
     }
+    setLoadError(null)
     try {
       const res = await getRemindersAction()
       if (res.success && res.data) {
         setReminders(res.data)
-        cachedReminders = res.data
+        writeCachedReminders(userId, res.data)
       } else {
-        toast.error(res.error || 'Failed to load reminders')
+        const msg = res.error || 'Failed to load reminders'
+        setLoadError(msg)
+        toast.error(msg)
       }
-    } catch {
-      toast.error('Failed to load reminders')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load reminders'
+      setLoadError(msg)
+      toast.error(msg)
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
-    loadReminders(Boolean(cachedReminders))
+    loadReminders(Boolean(readCachedReminders(userId)))
     const handleUpdate = () => loadReminders(true)
     window.addEventListener('erp-reminders-update', handleUpdate)
     return () => window.removeEventListener('erp-reminders-update', handleUpdate)
-  }, [loadReminders])
+  }, [loadReminders, userId])
 
   useEffect(() => {
     if (isSearchOpen && searchInputRef.current) {
@@ -169,7 +207,7 @@ export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
           toast.success('Reminder updated')
           setReminders((prev) => {
             const next = prev.map((r) => (r.id === res.data!.id ? res.data! : r))
-            cachedReminders = next
+            writeCachedReminders(userId, next)
             return next
           })
           resetForm()
@@ -189,7 +227,7 @@ export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
           toast.success('Reminder set')
           setReminders((prev) => {
             const next = [res.data!, ...prev]
-            cachedReminders = next
+            writeCachedReminders(userId, next)
             return next
           })
           resetForm()
@@ -209,7 +247,7 @@ export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
     const nextStatus: ReminderStatus = reminder.status === 'Completed' ? 'Active' : 'Completed'
     setReminders((prev) => {
       const next = prev.map((r) => (r.id === reminder.id ? { ...r, status: nextStatus } : r))
-      cachedReminders = next
+      writeCachedReminders(userId, next)
       return next
     })
     const res = await updateReminderAction(reminder.id, { status: nextStatus })
@@ -225,7 +263,7 @@ export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
   const handleDelete = async (reminder: Reminder) => {
     setReminders((prev) => {
       const next = prev.filter((r) => r.id !== reminder.id)
-      cachedReminders = next
+      writeCachedReminders(userId, next)
       return next
     })
     const res = await deleteReminderAction(reminder.id)
@@ -480,6 +518,23 @@ export function RemindersPopoverPanel({ onClose }: RemindersPopoverPanelProps) {
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <Loader2 className="w-5 h-5 animate-spin mb-2" />
             <span className="text-xs">Loading reminders...</span>
+          </div>
+        ) : loadError && reminders.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 px-4 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center">
+              <AlarmClock className="w-5 h-5" />
+            </div>
+            <p className="text-sm font-semibold text-foreground">Unable to load reminders</p>
+            <p className="text-xs text-muted-foreground max-w-[260px]">{loadError}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => loadReminders(false)}
+              className="h-7 px-3 text-xs cursor-pointer"
+            >
+              Retry
+            </Button>
           </div>
         ) : displayedReminders.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 px-4 text-center">

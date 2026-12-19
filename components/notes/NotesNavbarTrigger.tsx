@@ -14,7 +14,11 @@ const NotesPopoverPanel = dynamic(
   { ssr: false }
 )
 
-export function NotesNavbarTrigger() {
+interface NotesNavbarTriggerProps {
+  userId?: string
+}
+
+export function NotesNavbarTrigger({ userId }: NotesNavbarTriggerProps) {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
@@ -32,7 +36,7 @@ export function NotesNavbarTrigger() {
         sideOffset={8}
         className="w-[calc(100vw-1.5rem)] sm:w-[420px] max-w-[420px] p-0 shadow-2xl glass-popover rounded-2xl overflow-hidden"
       >
-        {isOpen && <NotesPopoverPanel onClose={() => setIsOpen(false)} />}
+        {isOpen && <NotesPopoverPanel onClose={() => setIsOpen(false)} userId={userId} />}
       </PopoverContent>
     </Popover>
   )

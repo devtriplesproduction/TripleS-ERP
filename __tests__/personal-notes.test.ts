@@ -23,49 +23,53 @@ vi.mock('@/lib/auth', () => ({
   },
 }))
 
-// Mock Supabase createClient to simulate PGRST205 or custom responses
-vi.mock('@/lib/supabase/server', () => ({
-  createClient: vi.fn().mockImplementation(async () => ({
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          is: () => ({
-            eq: () => ({
-              order: () => ({
-                order: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } })
-              })
-            }),
+const { mockNotesSupabase } = vi.hoisted(() => ({
+  mockNotesSupabase: vi.fn().mockImplementation(async () => ({
+  from: () => ({
+    select: () => ({
+      eq: () => ({
+        is: () => ({
+          eq: () => ({
             order: () => ({
               order: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } })
             })
+          }),
+          order: () => ({
+            order: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } })
           })
         })
-      }),
-      insert: () => ({
-        select: () => ({
-          single: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } })
-        })
-      }),
-      update: () => ({
-        eq: () => {
-          const updateChain = Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } }) as any
-          updateChain.eq = () => {
-            const inner = Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } }) as any
-            inner.select = () => ({
-              single: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } }),
-            })
-            return inner
-          }
-          return updateChain
-        },
-      }),
-      delete: () => ({
-        eq: () => ({
-          eq: () => Promise.resolve({ error: { code: 'PGRST205', message: 'Table missing' } })
-        })
+      })
+    }),
+    insert: () => ({
+      select: () => ({
+        single: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } })
+      })
+    }),
+    update: () => ({
+      eq: () => {
+        const updateChain = Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } }) as any
+        updateChain.eq = () => {
+          const inner = Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } }) as any
+          inner.select = () => ({
+            single: () => Promise.resolve({ data: null, error: { code: 'PGRST205', message: 'Table missing' } }),
+          })
+          return inner
+        }
+        return updateChain
+      },
+    }),
+    delete: () => ({
+      eq: () => ({
+        eq: () => Promise.resolve({ error: { code: 'PGRST205', message: 'Table missing' } })
       })
     })
-  }))
+  })
+}))
+}))
+
+vi.mock('@/lib/supabase/server', () => ({
+  createClient: mockNotesSupabase,
+  createAdminClient: mockNotesSupabase,
 }))
 
 const STORE_PATH = path.join(process.cwd(), 'scratch', 'personal_notes_test_store.json')

@@ -32,13 +32,15 @@ import dayjs from 'dayjs'
 
 interface FullNotesViewProps {
   initialNotes?: PersonalNote[]
+  initialError?: string | null
 }
 
-export function FullNotesView({ initialNotes = [] }: FullNotesViewProps) {
+export function FullNotesView({ initialNotes = [], initialError = null }: FullNotesViewProps) {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [searchQuery, setSearchQuery] = useState('')
   const [notes, setNotes] = useState<PersonalNote[]>(initialNotes)
-  const [isLoading, setIsLoading] = useState(initialNotes.length === 0)
+  const [isLoading, setIsLoading] = useState(initialNotes.length === 0 && !initialError)
+  const [loadError, setLoadError] = useState<string | null>(initialError)
 
   // Modal states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -49,6 +51,7 @@ export function FullNotesView({ initialNotes = [] }: FullNotesViewProps) {
   // Load notes
   const loadNotes = useCallback(async () => {
     setIsLoading(true)
+    setLoadError(null)
     try {
       const res = await getPersonalNotesAction({
         includeArchived: false,
@@ -56,11 +59,15 @@ export function FullNotesView({ initialNotes = [] }: FullNotesViewProps) {
       if (res.success && res.data) {
         setNotes(res.data)
       } else if (!res.success) {
-        toast.error(res.error || 'Failed to load notes')
+        const msg = res.error || 'Failed to load notes'
+        setLoadError(msg)
+        toast.error(msg)
       }
     } catch (err) {
       console.error('[FullNotesView] Error loading notes:', err)
-      toast.error('Network error loading notes')
+      const msg = err instanceof Error ? err.message : 'Network error loading notes'
+      setLoadError(msg)
+      toast.error(msg)
     } finally {
       setIsLoading(false)
     }
@@ -276,6 +283,24 @@ export function FullNotesView({ initialNotes = [] }: FullNotesViewProps) {
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
           <Loader2 className="w-8 h-8 animate-spin mb-3 text-muted-foreground" />
           <p className="text-sm font-medium">Loading your personal notes...</p>
+        </div>
+      ) : loadError && notes.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 px-4 text-center glass-card rounded-2xl">
+          <div className="w-14 h-14 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-3">
+            <StickyNote className="w-6 h-6" />
+          </div>
+          <h3 className="text-base font-semibold text-foreground">Unable to load personal notes</h3>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-sm">{loadError}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={loadNotes}
+            className="mt-5 text-xs h-9 rounded-lg gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </Button>
         </div>
       ) : filteredNotes.length === 0 ? (
         /* Empty State */

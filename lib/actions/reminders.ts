@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import type {
@@ -63,24 +63,25 @@ function writeFallbackReminders(reminders: Reminder[]): void {
 
 let isRemindersTableAvailable: boolean | null = null
 let lastRemindersProbeTime = 0
-const REMINDERS_TABLE_PROBE_TTL = 60_000
-const isServerlessOrProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production')
+const REMINDERS_TABLE_PROBE_TTL = 5_000
 
 function shouldAllowLocalFallback(): boolean {
-  if (process.env.NODE_ENV === 'test' || process.env.REMINDERS_STORE_PATH) {
-    return true
-  }
-  return !isServerlessOrProd
+  return process.env.NODE_ENV === 'test' || Boolean(process.env.REMINDERS_STORE_PATH)
 }
 
 function shouldProbeRemindersTable(): boolean {
   if (!shouldAllowLocalFallback()) return true
-  if (process.env.NODE_ENV === 'test' || process.env.REMINDERS_STORE_PATH) return true
   if (isRemindersTableAvailable === null) return true
   if (!isRemindersTableAvailable && Date.now() - lastRemindersProbeTime > REMINDERS_TABLE_PROBE_TTL) {
     return true
   }
   return isRemindersTableAvailable
+}
+
+function setRemindersTableUnavailable() {
+  if (!shouldAllowLocalFallback()) return
+  isRemindersTableAvailable = false
+  lastRemindersProbeTime = Date.now()
 }
 
 function isMissingTableError(error: any): boolean {
@@ -140,7 +141,7 @@ export async function getRemindersAction(): Promise<RemindersActionResponse<Remi
     }
 
     if (shouldProbeRemindersTable()) {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { data, error } = await supabase
         .from('reminders')
         .select(REMINDER_COLUMNS)
@@ -152,12 +153,19 @@ export async function getRemindersAction(): Promise<RemindersActionResponse<Remi
         return { success: true, data: sortReminders(data as Reminder[]) }
       }
 
+      if (error) {
+        console.error('[Reminders] getRemindersAction DB error:', {
+          code: error.code,
+          message: error.message,
+          details: (error as any).details,
+        })
+      }
+
       if (error && !isMissingTableError(error)) {
         return { success: false, error: error.message }
       }
 
-      isRemindersTableAvailable = false
-      lastRemindersProbeTime = Date.now()
+      setRemindersTableUnavailable()
     }
 
     if (!shouldAllowLocalFallback()) {
@@ -247,7 +255,7 @@ export async function createReminderAction(
     const nowIso = new Date().toISOString()
 
     if (shouldProbeRemindersTable()) {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { data, error } = await supabase
         .from('reminders')
         .insert({
@@ -270,12 +278,19 @@ export async function createReminderAction(
         return { success: true, data: data as Reminder }
       }
 
+      if (error) {
+        console.error('[Reminders] createReminderAction DB error:', {
+          code: error.code,
+          message: error.message,
+          details: (error as any).details,
+        })
+      }
+
       if (error && !isMissingTableError(error)) {
         return { success: false, error: error.message }
       }
 
-      isRemindersTableAvailable = false
-      lastRemindersProbeTime = Date.now()
+      setRemindersTableUnavailable()
     }
 
     if (!shouldAllowLocalFallback()) {
@@ -321,7 +336,7 @@ export async function updateReminderAction(
     }
 
     if (shouldProbeRemindersTable()) {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { data: existing, error: fetchErr } = await supabase
         .from('reminders')
         .select(REMINDER_COLUMNS)
@@ -371,17 +386,31 @@ export async function updateReminderAction(
           .select(REMINDER_COLUMNS)
           .single()
 
-        if (updErr) return { success: false, error: updErr.message }
+        if (updErr) {
+          console.error('[Reminders] updateReminderAction update DB error:', {
+            code: updErr.code,
+            message: updErr.message,
+            details: (updErr as any).details,
+          })
+          return { success: false, error: updErr.message }
+        }
         safeRevalidatePath('/')
         return { success: true, data: updated as Reminder }
+      }
+
+      if (fetchErr) {
+        console.error('[Reminders] updateReminderAction fetch DB error:', {
+          code: fetchErr.code,
+          message: fetchErr.message,
+          details: (fetchErr as any).details,
+        })
       }
 
       if (fetchErr && !isMissingTableError(fetchErr)) {
         return { success: false, error: fetchErr.message }
       }
 
-      isRemindersTableAvailable = false
-      lastRemindersProbeTime = Date.now()
+      setRemindersTableUnavailable()
     }
 
     if (!shouldAllowLocalFallback()) {
@@ -449,7 +478,7 @@ export async function acknowledgeReminderAction(
     const nowIso = new Date(nowMs).toISOString()
 
     if (shouldProbeRemindersTable()) {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { data: existing, error: fetchErr } = await supabase
         .from('reminders')
         .select(REMINDER_COLUMNS)
@@ -481,17 +510,31 @@ export async function acknowledgeReminderAction(
           .select(REMINDER_COLUMNS)
           .single()
 
-        if (updErr) return { success: false, error: updErr.message }
+        if (updErr) {
+          console.error('[Reminders] acknowledgeReminderAction update DB error:', {
+            code: updErr.code,
+            message: updErr.message,
+            details: (updErr as any).details,
+          })
+          return { success: false, error: updErr.message }
+        }
         safeRevalidatePath('/')
         return { success: true, data: updated as Reminder }
+      }
+
+      if (fetchErr) {
+        console.error('[Reminders] acknowledgeReminderAction fetch DB error:', {
+          code: fetchErr.code,
+          message: fetchErr.message,
+          details: (fetchErr as any).details,
+        })
       }
 
       if (fetchErr && !isMissingTableError(fetchErr)) {
         return { success: false, error: fetchErr.message }
       }
 
-      isRemindersTableAvailable = false
-      lastRemindersProbeTime = Date.now()
+      setRemindersTableUnavailable()
     }
 
     if (!shouldAllowLocalFallback()) {
@@ -546,7 +589,7 @@ export async function snoozeReminderAction(
     const nextTriggerAt = new Date(Date.now() + safeMinutes * 60_000).toISOString()
 
     if (shouldProbeRemindersTable()) {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { data: updated, error } = await supabase
         .from('reminders')
         .update({
@@ -564,12 +607,19 @@ export async function snoozeReminderAction(
         return { success: true, data: updated as Reminder }
       }
 
+      if (error) {
+        console.error('[Reminders] snoozeReminderAction DB error:', {
+          code: error.code,
+          message: error.message,
+          details: (error as any).details,
+        })
+      }
+
       if (error && !isMissingTableError(error)) {
         return { success: false, error: error.message }
       }
 
-      isRemindersTableAvailable = false
-      lastRemindersProbeTime = Date.now()
+      setRemindersTableUnavailable()
     }
 
     if (!shouldAllowLocalFallback()) {
@@ -604,7 +654,7 @@ export async function deleteReminderAction(id: string): Promise<RemindersActionR
     }
 
     if (shouldProbeRemindersTable()) {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { error } = await supabase
         .from('reminders')
         .delete()
@@ -617,12 +667,17 @@ export async function deleteReminderAction(id: string): Promise<RemindersActionR
         return { success: true, data: true }
       }
 
+      console.error('[Reminders] deleteReminderAction DB error:', {
+        code: error.code,
+        message: error.message,
+        details: (error as any).details,
+      })
+
       if (!isMissingTableError(error)) {
         return { success: false, error: error.message }
       }
 
-      isRemindersTableAvailable = false
-      lastRemindersProbeTime = Date.now()
+      setRemindersTableUnavailable()
     }
 
     if (!shouldAllowLocalFallback()) {

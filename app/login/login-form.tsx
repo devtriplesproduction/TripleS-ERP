@@ -39,8 +39,51 @@ export function LoginForm({ initialRedirect }: LoginFormProps = {}) {
         toast.error(result.error || 'Invalid credentials')
         setLoading(false)
       }
-    } catch {
-      toast.error('An unexpected error occurred')
+    } catch (err) {
+      console.error('[LoginForm] login error:', err)
+      const errMessage = err instanceof Error ? err.message : String(err || '')
+      const isStaleServerAction = /failed to find server action/i.test(errMessage)
+
+      // Transparent fallback to Route Handler when reverse proxy alters/blocks Server Action requests
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email: email.trim(), password }),
+        })
+
+        const contentType = res.headers.get('content-type') || ''
+        if (contentType.includes('application/json')) {
+          const fallbackResult = (await res.json()) as { success?: boolean; error?: string }
+          if (fallbackResult.success) {
+            window.location.href = redirectTo
+            return
+          }
+          toast.error(fallbackResult.error || 'Invalid credentials')
+          setLoading(false)
+          return
+        }
+      } catch (fallbackErr) {
+        console.error('[LoginForm] fallback /api/auth/login error:', fallbackErr)
+      }
+
+      if (isStaleServerAction) {
+        const reloadFlag = 'triples_login_action_reloaded'
+        const alreadyReloaded =
+          typeof window !== 'undefined' && window.sessionStorage.getItem(reloadFlag) === '1'
+        if (!alreadyReloaded && typeof window !== 'undefined') {
+          window.sessionStorage.setItem(reloadFlag, '1')
+          toast.error('Application was updated. Refreshing page…')
+          window.location.reload()
+          return
+        }
+        toast.error('Application was recently updated. Please refresh the page and try again.')
+      } else if (/failed to fetch|networkerror|load failed|network request failed/i.test(errMessage)) {
+        toast.error('Network error: unable to reach the server. Please check your connection and try again.')
+      } else {
+        toast.error('Unable to reach the login service. Please refresh the page and try again.')
+      }
       setLoading(false)
     }
   }

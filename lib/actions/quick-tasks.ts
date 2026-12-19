@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import type {
@@ -188,25 +188,17 @@ function writeOrderFallback(userId: string, orderedIds: string[]): void {
   }
 }
 
-// Probe Supabase quick_tasks table; only allow local file fallback in non-production dev/test when explicitly needed
+// Probe Supabase quick_tasks table; only allow local file fallback in test mode
 let isQuickTasksTableAvailable: boolean | null = null
 let lastQuickTasksProbeTime = 0
-const QUICK_TASKS_TABLE_PROBE_TTL = 60_000
-
-const isServerlessOrProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production')
+const QUICK_TASKS_TABLE_PROBE_TTL = 5_000
 
 function shouldAllowLocalFallback(): boolean {
-  if (process.env.NODE_ENV === 'test' || process.env.QUICK_TASKS_STORE_PATH) {
-    return true
-  }
-  return !isServerlessOrProd
+  return process.env.NODE_ENV === 'test' || Boolean(process.env.QUICK_TASKS_STORE_PATH)
 }
 
 function shouldProbeQuickTasksTable(): boolean {
   if (!shouldAllowLocalFallback()) {
-    return true
-  }
-  if (process.env.NODE_ENV === 'test' || process.env.QUICK_TASKS_STORE_PATH) {
     return true
   }
   if (isQuickTasksTableAvailable === null) return true
@@ -217,6 +209,7 @@ function shouldProbeQuickTasksTable(): boolean {
 }
 
 function setQuickTasksTableUnavailable() {
+  if (!shouldAllowLocalFallback()) return
   isQuickTasksTableAvailable = false
   lastQuickTasksProbeTime = Date.now()
 }
@@ -227,9 +220,10 @@ function setQuickTasksTableAvailable() {
 
 let isQuickTasksOrderColumnAvailable: boolean | null = null
 let lastQuickTasksOrderProbeTime = 0
-const QUICK_TASKS_ORDER_PROBE_TTL = 300_000
+const QUICK_TASKS_ORDER_PROBE_TTL = 5_000
 
 function shouldUseOrderIndexColumn(): boolean {
+  if (!shouldAllowLocalFallback()) return true
   if (isQuickTasksOrderColumnAvailable === null) return true
   if (
     !isQuickTasksOrderColumnAvailable &&
@@ -390,7 +384,7 @@ export async function getAssignableUsersAction(): Promise<QuickTasksActionRespon
       return { success: false, error: 'Authentication required' }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     // 1. Fetch profiles with activity lifecycle fields
     const { data: profiles, error: pErr } = await supabase
@@ -580,13 +574,22 @@ export async function ensureTodayRecurringQuickTasks(
     const { data: rules, error: rulesError } = await rulesQuery
 
     if (rulesError) {
-      if (
-        (rulesError.code === 'PGRST205' || rulesError.code === '42703' || rulesError.code === 'PGRST204') &&
-        shouldAllowLocalFallback()
-      ) {
-        const created = ensureTodayRecurringFallback(userId, todayIST, isSunday)
-        if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
-        return { createdCount: created.length, reportDate: todayIST }
+      if (rulesError.code === 'PGRST205' || rulesError.code === '42703' || rulesError.code === 'PGRST204') {
+        console.warn(
+          '[QuickTasks] Recurring rules table/columns missing (migration 20261209150000_quick_tasks_daily_recurring.sql):',
+          { code: rulesError.code, message: rulesError.message, details: (rulesError as any).details }
+        )
+        if (shouldAllowLocalFallback()) {
+          const created = ensureTodayRecurringFallback(userId, todayIST, isSunday)
+          if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
+          return { createdCount: created.length, reportDate: todayIST }
+        }
+      } else {
+        console.error('[QuickTasks] ensureTodayRecurringQuickTasks rulesError:', {
+          code: rulesError.code,
+          message: rulesError.message,
+          details: (rulesError as any).details,
+        })
       }
       return { createdCount: 0, reportDate: todayIST }
     }
@@ -701,15 +704,15 @@ export async function getQuickTasksAction(
       return { success: true, data: getFallbackScopedTasks(user, isAdmin, options) }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     // Try Supabase first
     let query = supabase.from('quick_tasks').select('*')
 
     // Role-based scoping:
     if (!isAdmin) {
-      // Non-Admin: only tasks assigned to current user (both their personal tasks and assigned to them)
-      query = query.eq('assigned_to', user.id)
+      // Non-Admin: only tasks assigned to or created by current user
+      query = query.or(`assigned_to.eq.${user.id},assigned_by.eq.${user.id}`)
     } else {
       // Admin scoping:
       // If filtering specifically for personal tasks:
@@ -731,14 +734,51 @@ export async function getQuickTasksAction(
       query = query.eq('status', options.status)
     }
 
-    const { data, error } = await query
+    let { data, error } = await query
       .order('status', { ascending: false }) // 'Pending' before 'Completed'
       .order('created_at', { ascending: false })
+
+    // Graceful fallback if optional columns (42703 / PGRST204) are missing due to pending migrations
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      console.warn(
+        '[QuickTasks] Missing optional column in quick_tasks (check migrations 20261130000000_quick_tasks_order_index.sql, 20261203000000_quick_tasks_eod_sync.sql, 20261209150000_quick_tasks_daily_recurring.sql). Retrying with core columns.',
+        { code: error.code, message: error.message, details: (error as any).details }
+      )
+      const CORE_COLS =
+        'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, completed_at, completed_by, created_at, updated_at'
+      let coreQuery = supabase.from('quick_tasks').select(CORE_COLS)
+      if (!isAdmin) {
+        coreQuery = coreQuery.or(`assigned_to.eq.${user.id},assigned_by.eq.${user.id}`)
+      } else if (options?.assigneeId && options.assigneeId !== 'ALL' && options.assigneeId !== 'PERSONAL') {
+        coreQuery = coreQuery.eq('assigned_to', options.assigneeId)
+      }
+      if (options?.status && options.status !== 'All') {
+        coreQuery = coreQuery.eq('status', options.status)
+      }
+      const coreRes = await coreQuery
+        .order('status', { ascending: false })
+        .order('created_at', { ascending: false })
+      data = coreRes.data as any
+      error = coreRes.error
+      if (!error && data && isAdmin) {
+        data = data.filter((t: any) => {
+          const isPers = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
+          if (options?.assigneeId === 'PERSONAL' || options?.type === 'Personal') {
+            return isPers && t.assigned_to === user.id
+          }
+          if (options?.assigneeId && options.assigneeId !== 'ALL') {
+            return !isPers && t.assigned_to === options.assigneeId
+          }
+          return t.assigned_to === user.id || !isPers
+        })
+      }
+    }
 
     if (error) {
       console.error('[QuickTasks] getQuickTasksAction DB error:', {
         code: error.code,
         message: error.message,
+        details: (error as any).details,
         payloadShape: {
           hasStatus: Boolean(options?.status),
           hasAssigneeId: Boolean(options?.assigneeId),
@@ -746,7 +786,7 @@ export async function getQuickTasksAction(
           hasSearch: Boolean(options?.search),
         },
       })
-      // If table not yet registered in schema cache or column is_personal missing (PGRST205 / 42703), use fallback only in local dev/test
+      // If table not yet registered in schema cache or column missing (PGRST205 / 42703), use fallback only in test mode
       if ((error.code === 'PGRST205' || error.code === '42703') && shouldAllowLocalFallback()) {
         setQuickTasksTableUnavailable()
         return { success: true, data: getFallbackScopedTasks(user, isAdmin, options) }
@@ -764,8 +804,9 @@ export async function getQuickTasksAction(
     setQuickTasksTableAvailable()
 
     // Attach user names
+    const rows = (data || []) as QuickTask[]
     const userIdsToResolve: string[] = []
-    data.forEach((t: QuickTask) => {
+    rows.forEach((t: QuickTask) => {
       if (t.assigned_by) userIdsToResolve.push(t.assigned_by)
       if (t.assigned_to) userIdsToResolve.push(t.assigned_to)
       if (t.completed_by) userIdsToResolve.push(t.completed_by)
@@ -773,7 +814,7 @@ export async function getQuickTasksAction(
 
     const profileMap = await resolveProfileMap(supabase, userIdsToResolve)
 
-    let enrichedTasks: QuickTask[] = data.map((t: any) => {
+    let enrichedTasks: QuickTask[] = rows.map((t: any) => {
       const isPersonal = Boolean(t.is_personal || t.assigned_by === t.assigned_to)
       return {
         ...t,
@@ -875,7 +916,7 @@ export async function createQuickTasksAction(
       }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     // Server-side active employee validation for assigned Quick Tasks
     if (!isPersonal && assignees.length > 0) {
@@ -1088,7 +1129,7 @@ export async function markQuickTaskCompleteAction(
       return { success: false, error: 'Authentication required' }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const isAdmin = user.role === 'Admin'
     const nowIso = new Date().toISOString()
 
@@ -1096,31 +1137,24 @@ export async function markQuickTaskCompleteAction(
     const completedAt = completed ? nowIso : null
     const completedBy = completed ? user.id : null
 
-    // Try Supabase update
-    let updateQuery = supabase
+    // Verify ownership/RBAC before mutating via admin client
+    const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .update({
-        status: newStatus,
-        completed_at: completedAt,
-        completed_by: completedBy,
-        updated_at: nowIso,
-      })
+      .select('id, assigned_to, assigned_by, is_personal')
       .eq('id', taskId)
+      .single()
 
-    if (!isAdmin) {
-      // Non-admin can only update task if assigned to them
-      updateQuery = updateQuery.eq('assigned_to', user.id)
-    }
-
-    const { data, error } = await updateQuery.select().single()
-
-    if (error) {
-      console.error('[QuickTasks] markQuickTaskCompleteAction DB error:', {
-        code: error.code,
-        message: error.message,
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        return { success: false, error: 'Task not found' }
+      }
+      console.error('[QuickTasks] markQuickTaskCompleteAction fetch DB error:', {
+        code: fetchError.code,
+        message: fetchError.message,
+        details: (fetchError as any).details,
         payloadShape: { hasTaskId: Boolean(taskId), completed },
       })
-      if ((error.code === 'PGRST205' || error.code === '42703') && shouldAllowLocalFallback()) {
+      if ((fetchError.code === 'PGRST205' || fetchError.code === '42703') && shouldAllowLocalFallback()) {
         const allTasks = readFallbackTasks()
         const idx = allTasks.findIndex((t) => t.id === taskId)
         if (idx === -1) {
@@ -1131,7 +1165,7 @@ export async function markQuickTaskCompleteAction(
         const isPersonal = Boolean(task.is_personal || task.assigned_by === task.assigned_to)
 
         // Security check: non-admin can only update their own task
-        if (!isAdmin && task.assigned_to !== user.id) {
+        if (!isAdmin && task.assigned_to !== user.id && task.assigned_by !== user.id) {
           return { success: false, error: 'Unauthorized: You can only complete tasks assigned to you' }
         }
         // Admin cannot touch someone else's personal task
@@ -1156,7 +1190,43 @@ export async function markQuickTaskCompleteAction(
 
         return { success: true, data: updatedTask }
       }
+      return { success: false, error: fetchError.message }
+    }
 
+    if (!existingTask) {
+      return { success: false, error: 'Task not found' }
+    }
+
+    const existingIsPersonal = Boolean(
+      existingTask.is_personal || existingTask.assigned_by === existingTask.assigned_to
+    )
+    if (!isAdmin && existingTask.assigned_to !== user.id && existingTask.assigned_by !== user.id) {
+      return { success: false, error: 'Unauthorized: You can only complete tasks assigned to you' }
+    }
+    if (isAdmin && existingIsPersonal && existingTask.assigned_to !== user.id) {
+      return { success: false, error: 'Unauthorized: Personal tasks are private to their owner' }
+    }
+
+    // Try Supabase update
+    const { data, error } = await supabase
+      .from('quick_tasks')
+      .update({
+        status: newStatus,
+        completed_at: completedAt,
+        completed_by: completedBy,
+        updated_at: nowIso,
+      })
+      .eq('id', taskId)
+      .select()
+      .single()
+
+    if (error) {
+      console.error('[QuickTasks] markQuickTaskCompleteAction DB error:', {
+        code: error.code,
+        message: error.message,
+        details: (error as any).details,
+        payloadShape: { hasTaskId: Boolean(taskId), completed },
+      })
       return { success: false, error: error.message }
     }
 
@@ -1189,7 +1259,7 @@ export async function updateQuickTaskAction(
       return { success: false, error: 'Authentication required' }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const isAdmin = user.role === 'Admin'
     const nowIso = new Date().toISOString()
 
@@ -1218,22 +1288,23 @@ export async function updateQuickTaskAction(
       }
     }
 
-    let updateQuery = supabase.from('quick_tasks').update(updatePayload).eq('id', taskId)
+    const { data: existingTask, error: fetchError } = await supabase
+      .from('quick_tasks')
+      .select('id, assigned_to, assigned_by, is_personal')
+      .eq('id', taskId)
+      .single()
 
-    if (!isAdmin) {
-      // Non-admin can only update their own task
-      updateQuery = updateQuery.eq('assigned_to', user.id)
-    }
-
-    const { data, error } = await updateQuery.select().single()
-
-    if (error) {
-      console.error('[QuickTasks] updateQuickTaskAction DB error:', {
-        code: error.code,
-        message: error.message,
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        return { success: false, error: 'Task not found' }
+      }
+      console.error('[QuickTasks] updateQuickTaskAction fetch DB error:', {
+        code: fetchError.code,
+        message: fetchError.message,
+        details: (fetchError as any).details,
         payloadShape: { hasTaskId: Boolean(taskId), fields: Object.keys(updatePayload) },
       })
-      if ((error.code === 'PGRST205' || error.code === '42703') && shouldAllowLocalFallback()) {
+      if ((fetchError.code === 'PGRST205' || fetchError.code === '42703') && shouldAllowLocalFallback()) {
         const allTasks = readFallbackTasks()
         const idx = allTasks.findIndex((t) => t.id === taskId)
         if (idx === -1) {
@@ -1243,7 +1314,7 @@ export async function updateQuickTaskAction(
         const task = allTasks[idx]
         const isPersonal = Boolean(task.is_personal || task.assigned_by === task.assigned_to)
 
-        if (!isAdmin && task.assigned_to !== user.id) {
+        if (!isAdmin && task.assigned_to !== user.id && task.assigned_by !== user.id) {
           return { success: false, error: 'Unauthorized: You can only edit your own tasks' }
         }
         if (isAdmin && isPersonal && task.assigned_to !== user.id) {
@@ -1263,7 +1334,53 @@ export async function updateQuickTaskAction(
 
         return { success: true, data: updatedTask }
       }
+      return { success: false, error: fetchError.message }
+    }
 
+    if (!existingTask) {
+      return { success: false, error: 'Task not found' }
+    }
+
+    const existingIsPersonal = Boolean(
+      existingTask.is_personal || existingTask.assigned_by === existingTask.assigned_to
+    )
+    if (!isAdmin && existingTask.assigned_to !== user.id && existingTask.assigned_by !== user.id) {
+      return { success: false, error: 'Unauthorized: You can only edit your own tasks' }
+    }
+    if (isAdmin && existingIsPersonal && existingTask.assigned_to !== user.id) {
+      return { success: false, error: 'Unauthorized: Personal tasks are private to their owner' }
+    }
+
+    let { data, error } = await supabase
+      .from('quick_tasks')
+      .update(updatePayload)
+      .eq('id', taskId)
+      .select()
+      .single()
+
+    if (error && (error.code === '42703' || error.code === 'PGRST204') && ('eod_synced_at' in updatePayload || 'eod_report_date' in updatePayload)) {
+      console.warn(
+        '[QuickTasks] Missing EOD sync columns (migration 20261203000000_quick_tasks_eod_sync.sql). Retrying updateQuickTaskAction without eod_synced_at/eod_report_date.',
+        { code: error.code, message: error.message }
+      )
+      const { eod_synced_at: _a, eod_report_date: _b, ...corePayload } = updatePayload
+      const retryRes = await supabase
+        .from('quick_tasks')
+        .update(corePayload)
+        .eq('id', taskId)
+        .select()
+        .single()
+      data = retryRes.data
+      error = retryRes.error
+    }
+
+    if (error) {
+      console.error('[QuickTasks] updateQuickTaskAction DB error:', {
+        code: error.code,
+        message: error.message,
+        details: (error as any).details,
+        payloadShape: { hasTaskId: Boolean(taskId), fields: Object.keys(updatePayload) },
+      })
       return { success: false, error: error.message }
     }
 
@@ -1292,25 +1409,26 @@ export async function deleteQuickTaskAction(
       return { success: false, error: 'Authentication required' }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const isAdmin = user.role === 'Admin'
 
-    let deleteQuery = supabase.from('quick_tasks').delete().eq('id', taskId)
+    const { data: existingTask, error: fetchError } = await supabase
+      .from('quick_tasks')
+      .select('id, assigned_to, assigned_by, is_personal')
+      .eq('id', taskId)
+      .single()
 
-    if (!isAdmin) {
-      // Non-admin can only delete if owner (assigned_to = user.id)
-      deleteQuery = deleteQuery.eq('assigned_to', user.id)
-    }
-
-    const { error } = await deleteQuery
-
-    if (error) {
-      console.error('[QuickTasks] deleteQuickTaskAction DB error:', {
-        code: error.code,
-        message: error.message,
+    if (fetchError) {
+      if (fetchError.code === 'PGRST116') {
+        return { success: false, error: 'Task not found' }
+      }
+      console.error('[QuickTasks] deleteQuickTaskAction fetch DB error:', {
+        code: fetchError.code,
+        message: fetchError.message,
+        details: (fetchError as any).details,
         payloadShape: { hasTaskId: Boolean(taskId) },
       })
-      if ((error.code === 'PGRST205' || error.code === '42703') && shouldAllowLocalFallback()) {
+      if ((fetchError.code === 'PGRST205' || fetchError.code === '42703') && shouldAllowLocalFallback()) {
         const allTasks = readFallbackTasks()
         const idx = allTasks.findIndex((t) => t.id === taskId)
         if (idx === -1) {
@@ -1320,7 +1438,7 @@ export async function deleteQuickTaskAction(
         const task = allTasks[idx]
         const isPersonal = Boolean(task.is_personal || task.assigned_by === task.assigned_to)
 
-        if (!isAdmin && task.assigned_to !== user.id) {
+        if (!isAdmin && task.assigned_to !== user.id && task.assigned_by !== user.id) {
           return { success: false, error: 'Unauthorized: You can only delete your own tasks' }
         }
         if (isAdmin && isPersonal && task.assigned_to !== user.id) {
@@ -1335,7 +1453,32 @@ export async function deleteQuickTaskAction(
 
         return { success: true, data: { id: taskId } }
       }
+      return { success: false, error: fetchError.message }
+    }
 
+    if (!existingTask) {
+      return { success: false, error: 'Task not found' }
+    }
+
+    const existingIsPersonal = Boolean(
+      existingTask.is_personal || existingTask.assigned_by === existingTask.assigned_to
+    )
+    if (!isAdmin && existingTask.assigned_to !== user.id && existingTask.assigned_by !== user.id) {
+      return { success: false, error: 'Unauthorized: You can only delete your own tasks' }
+    }
+    if (isAdmin && existingIsPersonal && existingTask.assigned_to !== user.id) {
+      return { success: false, error: 'Unauthorized: Personal tasks are private to their owner' }
+    }
+
+    const { error } = await supabase.from('quick_tasks').delete().eq('id', taskId)
+
+    if (error) {
+      console.error('[QuickTasks] deleteQuickTaskAction DB error:', {
+        code: error.code,
+        message: error.message,
+        details: (error as any).details,
+        payloadShape: { hasTaskId: Boolean(taskId) },
+      })
       return { success: false, error: error.message }
     }
 
@@ -1405,7 +1548,7 @@ export async function markQuickTasksSeenAction(): Promise<QuickTasksActionRespon
       return { success: true, data: { markedCount: marked } }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     // Update in Supabase
     const { data, error } = await supabase
@@ -1497,7 +1640,7 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
       return getFallbackBadgeState(user)
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     let pendingQuery = supabase
       .from('quick_tasks')
@@ -1528,9 +1671,44 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
       unreadQuery = (unreadQuery as any).is('eod_synced_at', null)
     }
 
-    const [pendingRes, unreadRes] = await Promise.all([pendingQuery, unreadQuery])
+    let [pendingRes, unreadRes] = await Promise.all([pendingQuery, unreadQuery])
 
-    // If PostgREST schema cache misses the table or returns 404/204 or error, fallback to resilient store
+    // Graceful retry without eod_synced_at if 20261203000000_quick_tasks_eod_sync.sql is pending (42703)
+    if (
+      pendingRes.error?.code === '42703' ||
+      pendingRes.error?.code === 'PGRST204' ||
+      unreadRes.error?.code === '42703' ||
+      unreadRes.error?.code === 'PGRST204'
+    ) {
+      console.warn(
+        '[QuickTasks] Missing optional column in badge count query (check migration 20261203000000_quick_tasks_eod_sync.sql). Retrying without eod_synced_at.',
+        {
+          pendingError: pendingRes.error,
+          unreadError: unreadRes.error,
+        }
+      )
+      let corePending = supabase
+        .from('quick_tasks')
+        .select('id', { count: 'exact' })
+        .eq('status', 'Pending')
+      if (user.role !== 'Admin') {
+        corePending = corePending.or(`assigned_to.eq.${user.id},assigned_by.eq.${user.id}`)
+      } else {
+        corePending = corePending.or(`assigned_to.eq.${user.id},and(is_personal.is.false),and(is_personal.is.null)`)
+      }
+      const coreUnread = supabase
+        .from('quick_tasks')
+        .select('id', { count: 'exact' })
+        .eq('assigned_to', user.id)
+        .neq('assigned_by', user.id)
+        .or('is_personal.is.false,is_personal.is.null')
+        .eq('is_read', false)
+        .eq('status', 'Pending')
+
+      ;[pendingRes, unreadRes] = await Promise.all([corePending, coreUnread])
+    }
+
+    // If PostgREST schema cache misses the table or returns error, log details; only fallback in test mode
     if (
       pendingRes.error ||
       unreadRes.error ||
@@ -1539,15 +1717,28 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
       pendingRes.data === null ||
       unreadRes.data === null
     ) {
+      console.error('[QuickTasks] getQuickTasksBadgeCountAction DB error:', {
+        pendingError: pendingRes.error
+          ? { code: pendingRes.error.code, message: pendingRes.error.message, details: (pendingRes.error as any).details }
+          : null,
+        unreadError: unreadRes.error
+          ? { code: unreadRes.error.code, message: unreadRes.error.message, details: (unreadRes.error as any).details }
+          : null,
+      })
       if (
-        pendingRes.error?.code === 'PGRST205' ||
-        pendingRes.error?.code === '42703' ||
-        unreadRes.error?.code === 'PGRST205' ||
-        unreadRes.error?.code === '42703'
+        (pendingRes.error?.code === 'PGRST205' ||
+          pendingRes.error?.code === '42703' ||
+          unreadRes.error?.code === 'PGRST205' ||
+          unreadRes.error?.code === '42703') &&
+        shouldAllowLocalFallback()
       ) {
         setQuickTasksTableUnavailable()
+        return getFallbackBadgeState(user)
       }
-      return getFallbackBadgeState(user)
+      if (shouldAllowLocalFallback()) {
+        return getFallbackBadgeState(user)
+      }
+      return { pendingCount: 0, hasUnreadAssignment: false, unreadAssignmentCount: 0 }
     }
 
     setQuickTasksTableAvailable()
@@ -1561,7 +1752,10 @@ export async function getQuickTasksBadgeCountAction(): Promise<QuickTasksBadgeSt
       unreadAssignmentCount: unreadCount,
     }
   } catch (err) {
-    console.error('[QuickTasks] getQuickTasksBadgeCountAction error, falling back:', err)
+    console.error('[QuickTasks] getQuickTasksBadgeCountAction error:', err)
+    if (!shouldAllowLocalFallback()) {
+      return { pendingCount: 0, hasUnreadAssignment: false, unreadAssignmentCount: 0 }
+    }
     try {
       const user = await getCurrentUser()
       if (!user) return { pendingCount: 0, hasUnreadAssignment: false, unreadAssignmentCount: 0 }
@@ -1608,25 +1802,35 @@ export async function reorderQuickTasksAction(
       return { success: true }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
+    const isAdmin = user.role === 'Admin'
+    const applyOrderScope = (q: any) =>
+      isAdmin
+        ? q.or(`assigned_to.eq.${user.id},is_personal.is.false,is_personal.is.null`)
+        : q.or(`assigned_to.eq.${user.id},assigned_by.eq.${user.id}`)
+
     let results: Array<{ error: any }>
 
     if (isQuickTasksOrderColumnAvailable !== true && cleanIds.length > 1) {
       // Probe with a single update first to avoid N parallel 42703 errors if order_index is not migrated yet
-      const firstResult = await supabase
-        .from('quick_tasks')
-        .update({ order_index: 0 })
-        .eq('id', cleanIds[0])
+      const firstResult = await applyOrderScope(
+        supabase
+          .from('quick_tasks')
+          .update({ order_index: 0 })
+          .eq('id', cleanIds[0])
+      )
 
       if (firstResult.error) {
         results = [firstResult]
       } else {
         const restResults = await Promise.all(
           cleanIds.slice(1).map((id, idx) =>
-            supabase
-              .from('quick_tasks')
-              .update({ order_index: idx + 1 })
-              .eq('id', id)
+            applyOrderScope(
+              supabase
+                .from('quick_tasks')
+                .update({ order_index: idx + 1 })
+                .eq('id', id)
+            )
           )
         )
         results = [firstResult, ...restResults]
@@ -1634,10 +1838,12 @@ export async function reorderQuickTasksAction(
     } else {
       results = await Promise.all(
         cleanIds.map((id, index) =>
-          supabase
-            .from('quick_tasks')
-            .update({ order_index: index })
-            .eq('id', id)
+          applyOrderScope(
+            supabase
+              .from('quick_tasks')
+              .update({ order_index: index })
+              .eq('id', id)
+          )
         )
       )
     }
@@ -1657,9 +1863,15 @@ export async function reorderQuickTasksAction(
           )
           writeFallbackTasks(updated)
         } else {
-          // Schema does not yet have order_index column: cache absence and persist order per-user in fallback order store
-          isQuickTasksOrderColumnAvailable = false
-          lastQuickTasksOrderProbeTime = Date.now()
+          console.warn(
+            '[QuickTasks] order_index column missing (migration 20261130000000_quick_tasks_order_index.sql). Falling back to per-user order store.',
+            { code: firstError.code, message: firstError.message }
+          )
+          // Schema does not yet have order_index column: cache absence only in test mode and persist order per-user in fallback order store
+          if (shouldAllowLocalFallback()) {
+            isQuickTasksOrderColumnAvailable = false
+            lastQuickTasksOrderProbeTime = Date.now()
+          }
           writeOrderFallback(user.id, cleanIds)
         }
         safeRevalidatePath('/quick-tasks')
@@ -1779,7 +1991,7 @@ export async function completeAndMoveQuickTaskToEODAction(
       return completeAndMoveFallbackTask(taskId, user, nowIso, reportDate)
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const isAdmin = user.role === 'Admin'
 
     const { data: existingTask, error: fetchError } = await supabase
@@ -1836,6 +2048,10 @@ export async function completeAndMoveQuickTaskToEODAction(
       .single()
 
     if (updateError && (updateError.code === '42703' || updateError.code === 'PGRST204')) {
+      console.warn(
+        '[QuickTasks] Missing EOD sync columns (migration 20261203000000_quick_tasks_eod_sync.sql). Retrying completeAndMoveQuickTaskToEODAction without eod_synced_at/eod_report_date.',
+        { code: updateError.code, message: updateError.message }
+      )
       const retryRes = await supabase
         .from('quick_tasks')
         .update({
@@ -2073,7 +2289,7 @@ export async function clearCompletedQuickTasksAction(
       return clearFallback()
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     let query = supabase
       .from('quick_tasks')
       .delete()
@@ -2140,7 +2356,7 @@ export async function markSyncedQuickTasksConsumedForEOD(
 
     if (!shouldProbeQuickTasksTable()) return
 
-    const supabase = supabaseClient || (await createClient())
+    const supabase = supabaseClient || (await createAdminClient())
     await supabase
       .from('eod_completed_quick_tasks')
       .update({ consumed_in_eod: true })
@@ -2167,7 +2383,7 @@ export async function getRecurringQuickTaskRulesAction(): Promise<
       return { success: false, error: 'Unauthorized: Only Admin can manage recurring Quick Tasks' }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     const getFallbackRules = async () => {
       const rules = readFallbackRecurringRules().sort(
@@ -2250,7 +2466,7 @@ export async function toggleRecurringQuickTaskRuleAction(
     if (!shouldProbeQuickTasksTable()) {
       result = toggleFallback()
     } else {
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const { data, error } = await supabase
         .from('quick_task_recurring_rules')
         .update({ is_active: isActive, updated_at: nowIso })
@@ -2317,7 +2533,7 @@ export async function deleteRecurringQuickTaskRuleAction(
       return res
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { error } = await supabase
       .from('quick_task_recurring_rules')
       .delete()
@@ -2370,7 +2586,7 @@ export async function getDashboardDailyQuickTasksAction(
         if (t.status !== 'Pending') return false
         return Boolean(t.is_recurring || t.recurring_rule_id || t.occurrence_date === todayIST || t.due_date === todayIST)
       })
-      const supabase = await createClient()
+      const supabase = await createAdminClient()
       const ids = scoped.map((t) => t.assigned_by).filter(Boolean)
       const profileMap = await resolveProfileMap(supabase, ids)
       return sortQuickTasks(
@@ -2385,7 +2601,7 @@ export async function getDashboardDailyQuickTasksAction(
       return { success: true, data: await getFallbackDashboardTasks() }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('quick_tasks')
       .select('*')

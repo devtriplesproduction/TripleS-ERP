@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
 import { getCurrentUser } from '@/lib/auth'
 import { revalidatePath } from 'next/cache'
 import type {
@@ -64,25 +64,17 @@ function writeFallbackNotes(notes: PersonalNote[]): void {
   }
 }
 
-// Caches whether personal_notes table exists in Supabase to eliminate redundant network failures
+// Caches whether personal_notes table exists in test mode to eliminate redundant network failures
 let isPersonalNotesTableAvailable: boolean | null = null
 let lastNotesTableProbeTime = 0
-const NOTES_TABLE_PROBE_TTL = 60 * 1000 // 1 minute
-
-const isServerlessOrProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production')
+const NOTES_TABLE_PROBE_TTL = 5 * 1000 // 5 seconds in test mode only
 
 function shouldAllowLocalFallback(): boolean {
-  if (process.env.NODE_ENV === 'test' || process.env.PERSONAL_NOTES_STORE_PATH) {
-    return true
-  }
-  return !isServerlessOrProd
+  return process.env.NODE_ENV === 'test' || Boolean(process.env.PERSONAL_NOTES_STORE_PATH)
 }
 
 function shouldProbeNotesTable(): boolean {
   if (!shouldAllowLocalFallback()) {
-    return true
-  }
-  if (process.env.NODE_ENV === 'test' || process.env.PERSONAL_NOTES_STORE_PATH) {
     return true
   }
   if (isPersonalNotesTableAvailable === null) return true
@@ -93,6 +85,7 @@ function shouldProbeNotesTable(): boolean {
 }
 
 function setNotesTableUnavailable() {
+  if (!shouldAllowLocalFallback()) return
   isPersonalNotesTableAvailable = false
   lastNotesTableProbeTime = Date.now()
 }
@@ -144,7 +137,7 @@ export async function getPersonalNotesAction(
       return { success: true, data: userNotes }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     let query = supabase
       .from('personal_notes')
@@ -164,6 +157,7 @@ export async function getPersonalNotesAction(
       console.error('[PersonalNotes] getPersonalNotesAction DB error:', {
         code: error.code,
         message: error.message,
+        details: (error as any).details,
         payloadShape: {
           includeArchived: Boolean(options?.includeArchived),
           hasSearch: Boolean(options?.search),
@@ -269,7 +263,7 @@ export async function createPersonalNoteAction(
       return { success: true, data: newNote }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { data: inserted, error } = await supabase
       .from('personal_notes')
       .insert({
@@ -289,6 +283,7 @@ export async function createPersonalNoteAction(
       console.error('[PersonalNotes] createPersonalNoteAction DB error:', {
         code: error.code,
         message: error.message,
+        details: (error as any).details,
         payloadShape: {
           hasTitle: Boolean(title),
           contentLength: newNote.content.length,
@@ -369,7 +364,7 @@ export async function updatePersonalNoteAction(
       return { success: true, data: notes[idx] }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { data: updated, error } = await supabase
       .from('personal_notes')
       .update(updates)
@@ -382,6 +377,7 @@ export async function updatePersonalNoteAction(
       console.error('[PersonalNotes] updatePersonalNoteAction DB error:', {
         code: error.code,
         message: error.message,
+        details: (error as any).details,
         payloadShape: { hasId: Boolean(id), fields: Object.keys(updates) },
       })
       if (error.code === 'PGRST205' && shouldAllowLocalFallback()) {
@@ -468,7 +464,7 @@ export async function deletePersonalNoteAction(
       return { success: true }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
 
     if (permanent) {
       const { error } = await supabase
@@ -481,6 +477,7 @@ export async function deletePersonalNoteAction(
         console.error('[PersonalNotes] deletePersonalNoteAction (permanent) DB error:', {
           code: error.code,
           message: error.message,
+          details: (error as any).details,
           payloadShape: { hasId: Boolean(id), permanent: true },
         })
         if (error.code === 'PGRST205' && shouldAllowLocalFallback()) {
@@ -514,6 +511,7 @@ export async function deletePersonalNoteAction(
         console.error('[PersonalNotes] deletePersonalNoteAction (soft) DB error:', {
           code: error.code,
           message: error.message,
+          details: (error as any).details,
           payloadShape: { hasId: Boolean(id), permanent: false },
         })
         if (error.code === 'PGRST205' && shouldAllowLocalFallback()) {
@@ -572,7 +570,7 @@ export async function restorePersonalNoteAction(
       return { success: true }
     }
 
-    const supabase = await createClient()
+    const supabase = await createAdminClient()
     const { error } = await supabase
       .from('personal_notes')
       .update({ deleted_at: null, updated_at: now })
@@ -580,7 +578,13 @@ export async function restorePersonalNoteAction(
       .eq('user_id', user.id)
 
     if (error) {
-      if (error.code === 'PGRST205') {
+      console.error('[PersonalNotes] restorePersonalNoteAction DB error:', {
+        code: error.code,
+        message: error.message,
+        details: (error as any).details,
+        payloadShape: { hasId: Boolean(id) },
+      })
+      if (error.code === 'PGRST205' && shouldAllowLocalFallback()) {
         setNotesTableUnavailable()
         const notes = readFallbackNotes()
         const idx = notes.findIndex((n) => n.id === id && n.user_id === user.id)
@@ -592,7 +596,13 @@ export async function restorePersonalNoteAction(
         safeRevalidatePath('/notes')
         return { success: true }
       }
-      return { success: false, error: error.message }
+      return {
+        success: false,
+        error:
+          error.code === 'PGRST205'
+            ? 'Notes table is missing in the database. Run pending Supabase migrations.'
+            : error.message,
+      }
     }
 
     setNotesTableAvailable()

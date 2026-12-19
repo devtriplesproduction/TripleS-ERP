@@ -14,26 +14,31 @@ vi.mock('@/lib/auth', () => ({
   getCurrentUser: () => mockCurrentUser(),
 }))
 
+const { mockRemindersSupabase } = vi.hoisted(() => ({
+  mockRemindersSupabase: async () => ({
+  from: () => {
+    const missingTableResult = {
+      data: null,
+      error: { code: '42P01', message: 'relation "public.reminders" does not exist' },
+    }
+    const chain: any = {
+      select: () => chain,
+      insert: () => chain,
+      update: () => chain,
+      delete: () => chain,
+      eq: () => chain,
+      order: () => Promise.resolve(missingTableResult),
+      single: () => Promise.resolve(missingTableResult),
+      then: (resolve: any) => resolve(missingTableResult),
+    }
+    return chain
+  },
+})
+}))
+
 vi.mock('@/lib/supabase/server', () => ({
-  createClient: async () => ({
-    from: () => {
-      const missingTableResult = {
-        data: null,
-        error: { code: '42P01', message: 'relation "public.reminders" does not exist' },
-      }
-      const chain: any = {
-        select: () => chain,
-        insert: () => chain,
-        update: () => chain,
-        delete: () => chain,
-        eq: () => chain,
-        order: () => Promise.resolve(missingTableResult),
-        single: () => Promise.resolve(missingTableResult),
-        then: (resolve: any) => resolve(missingTableResult),
-      }
-      return chain
-    },
-  }),
+  createClient: mockRemindersSupabase,
+  createAdminClient: mockRemindersSupabase,
 }))
 
 import {
