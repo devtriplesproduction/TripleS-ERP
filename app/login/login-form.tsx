@@ -45,6 +45,7 @@ export function LoginForm({ initialRedirect }: LoginFormProps = {}) {
       const isStaleServerAction = /failed to find server action/i.test(errMessage)
 
       // Transparent fallback to Route Handler when reverse proxy alters/blocks Server Action requests
+      let fallbackStatus: number | null = null
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
@@ -52,6 +53,7 @@ export function LoginForm({ initialRedirect }: LoginFormProps = {}) {
           credentials: 'same-origin',
           body: JSON.stringify({ email: email.trim(), password }),
         })
+        fallbackStatus = res.status
 
         const contentType = res.headers.get('content-type') || ''
         if (contentType.includes('application/json')) {
@@ -64,6 +66,13 @@ export function LoginForm({ initialRedirect }: LoginFormProps = {}) {
           setLoading(false)
           return
         }
+
+        const textSnippet = (await res.text().catch(() => '')).slice(0, 200)
+        console.error('[LoginForm] fallback /api/auth/login non-JSON response:', {
+          status: res.status,
+          contentType,
+          textSnippet,
+        })
       } catch (fallbackErr) {
         console.error('[LoginForm] fallback /api/auth/login error:', fallbackErr)
       }
@@ -81,6 +90,8 @@ export function LoginForm({ initialRedirect }: LoginFormProps = {}) {
         toast.error('Application was recently updated. Please refresh the page and try again.')
       } else if (/failed to fetch|networkerror|load failed|network request failed/i.test(errMessage)) {
         toast.error('Network error: unable to reach the server. Please check your connection and try again.')
+      } else if (fallbackStatus && fallbackStatus >= 400) {
+        toast.error(`Login service returned HTTP ${fallbackStatus}. Please refresh the page and try again.`)
       } else {
         toast.error('Unable to reach the login service. Please refresh the page and try again.')
       }

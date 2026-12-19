@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const pendingCookies: Array<{ name: string; value: string; options?: CookieOptions }> = []
+    const pendingCookies = new Map<string, { name: string; value: string; options?: CookieOptions }>()
 
     const supabase = createServerClient(envCheck.url, envCheck.anonKey, {
       cookies: {
@@ -24,8 +24,18 @@ export async function POST(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
+          const setsAuthCookie = cookiesToSet.some(({ name }) =>
+            /^sb-[a-zA-Z0-9_-]+-auth-token(?:\.\d+)?$/.test(name)
+          )
+          if (setsAuthCookie) {
+            for (const key of Array.from(pendingCookies.keys())) {
+              if (/^sb-[a-zA-Z0-9_-]+-auth-token(?:\.\d+)?$/.test(key)) {
+                pendingCookies.delete(key)
+              }
+            }
+          }
           cookiesToSet.forEach(({ name, value, options }) => {
-            pendingCookies.push({ name, value, options })
+            pendingCookies.set(name, { name, value, options })
           })
         },
       },
@@ -40,7 +50,7 @@ export async function POST(request: NextRequest) {
       status: result.success ? 200 : 401,
     })
 
-    for (const { name, value, options } of pendingCookies) {
+    for (const { name, value, options } of pendingCookies.values()) {
       response.cookies.set(name, value, options)
     }
 
