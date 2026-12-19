@@ -44,14 +44,33 @@ export async function POST(request: NextRequest) {
     const result = await performLogin(email, password, {
       supabase,
       headerStore: request.headers,
+      includeSessionTokens: true,
     })
 
-    const response = NextResponse.json(result, {
+    const totalCookieBytes = Array.from(pendingCookies.values()).reduce(
+      (sum, c) => sum + c.name.length + c.value.length + 128,
+      0
+    )
+
+    // Hostinger hcdn/Nginx returns HTTP 500 HTML when Set-Cookie headers exceed ~4KB.
+    // When auth cookies exceed 3KB, defer cookie writing to the browser client via setSession().
+    const deferCookiesToClient =
+      result.success &&
+      totalCookieBytes > 3000 &&
+      Boolean(result.sessionTokens?.access_token && result.sessionTokens?.refresh_token)
+
+    const responseBody = deferCookiesToClient
+      ? { success: true, session: result.sessionTokens }
+      : { success: result.success, ...(result.error ? { error: result.error } : {}) }
+
+    const response = NextResponse.json(responseBody, {
       status: result.success ? 200 : 401,
     })
 
-    for (const { name, value, options } of pendingCookies.values()) {
-      response.cookies.set(name, value, options)
+    if (!deferCookiesToClient) {
+      for (const { name, value, options } of pendingCookies.values()) {
+        response.cookies.set(name, value, options)
+      }
     }
 
     return response

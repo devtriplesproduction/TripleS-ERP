@@ -20,6 +20,10 @@ import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 export interface LoginResult {
   success: boolean
   error?: string
+  sessionTokens?: {
+    access_token: string
+    refresh_token: string
+  }
 }
 
 function sanitizeEnv(value: string | undefined): string {
@@ -120,6 +124,7 @@ export async function performLogin(
   options?: {
     supabase?: SupabaseClient
     headerStore?: Headers
+    includeSessionTokens?: boolean
   }
 ): Promise<LoginResult> {
   try {
@@ -275,6 +280,8 @@ export async function performLogin(
         return { success: false, error: friendlyError }
       }
 
+      let activeSession = data?.session ?? null
+
       if (data?.user) {
         const admin = await createAdminClient()
         const [profileRes, onboardingRes] = await Promise.all([
@@ -380,7 +387,10 @@ export async function performLogin(
               user_metadata: compactedMeta,
             })
             if (typeof supabase.auth?.refreshSession === 'function') {
-              await supabase.auth.refreshSession()
+              const refreshed = await supabase.auth.refreshSession()
+              if (refreshed?.data?.session) {
+                activeSession = refreshed.data.session
+              }
             }
           }
         } catch (trimErr) {
@@ -461,6 +471,20 @@ export async function performLogin(
           })
         } catch (auditErr) {
           console.warn('[loginAction] Failed to dispatch login_success event:', auditErr)
+        }
+      }
+
+      if (
+        options?.includeSessionTokens &&
+        activeSession?.access_token &&
+        activeSession?.refresh_token
+      ) {
+        return {
+          success: true,
+          sessionTokens: {
+            access_token: activeSession.access_token,
+            refresh_token: activeSession.refresh_token,
+          },
         }
       }
 

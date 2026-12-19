@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { loginAction } from '@/actions/auth.actions'
+import { createClient as createBrowserSupabaseClient } from '@/lib/supabase/client'
 import { getSafeRedirectUrl } from '@/config/rbac'
 import { Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
 import Image from 'next/image'
@@ -57,8 +58,25 @@ export function LoginForm({ initialRedirect }: LoginFormProps = {}) {
 
         const contentType = res.headers.get('content-type') || ''
         if (contentType.includes('application/json')) {
-          const fallbackResult = (await res.json()) as { success?: boolean; error?: string }
+          const fallbackResult = (await res.json()) as {
+            success?: boolean
+            error?: string
+            session?: { access_token: string; refresh_token: string }
+          }
           if (fallbackResult.success) {
+            if (fallbackResult.session?.access_token && fallbackResult.session?.refresh_token) {
+              const supabase = createBrowserSupabaseClient()
+              const { error: setSessionError } = await supabase.auth.setSession({
+                access_token: fallbackResult.session.access_token,
+                refresh_token: fallbackResult.session.refresh_token,
+              })
+              if (setSessionError) {
+                console.error('[LoginForm] setSession error:', setSessionError)
+                toast.error('Failed to establish browser session. Please try again.')
+                setLoading(false)
+                return
+              }
+            }
             window.location.href = redirectTo
             return
           }
