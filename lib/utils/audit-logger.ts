@@ -649,8 +649,9 @@ export async function isSessionRevokedDistributed(
         )
       }
 
-      // 4. Also terminate session in time_sessions if revoked or logged out
-      if (newStatus === 'Revoked' || newStatus === 'Logged Out') {
+      // 4. Also terminate session in time_sessions if revoked or logged out (only when sessionId is a UUID)
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)
+      if (isUuid && (newStatus === 'Revoked' || newStatus === 'Logged Out')) {
         await withTimeout(
           admin
             .from('time_sessions')

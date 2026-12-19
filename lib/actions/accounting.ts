@@ -7632,7 +7632,8 @@ export async function getProjectFinancialSummaryAction(
     // Fetch allocated budget from project store or Supabase
     let allocatedBudget = 0
     let budgetCurrency = 'INR'
-    if (!shouldSkipProjectsBudgetColumns()) {
+    const isProjectUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)
+    if (isProjectUuid && !shouldSkipProjectsBudgetColumns()) {
       try {
         const admin = await createAdminClient()
         const { data: projData, error: projErr } = await admin
