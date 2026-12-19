@@ -3,9 +3,22 @@ import { getCurrentUser } from '@/lib/auth'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { withApiTiming } from '@/lib/utils/api-timing'
 
+let _summaryAdminSupa: ReturnType<typeof createSupabaseAdmin<any>> | null = null
+function getSummaryAdminSupabase() {
+  if (!_summaryAdminSupa) {
+    _summaryAdminSupa = createSupabaseAdmin<any>(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    )
+  }
+  return _summaryAdminSupa
+}
+
 export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextRequest) => {
+  const tStart = performance.now()
   try {
     const user = await getCurrentUser()
+    const tAuth = performance.now()
     if (!user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Authentication required' },
@@ -43,10 +56,7 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
     const isToday = date === today
     const now = Date.now()
 
-    const adminSupa = createSupabaseAdmin(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-    )
+    const adminSupa = getSummaryAdminSupabase()
 
     // Helper to test if a string is a valid UUID
     const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val)
@@ -104,11 +114,13 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
 
     // time_sessions.employee_id is strictly a UUID column referencing profiles.id
     // Filter in SQL by target date or active (un-clocked-out) sessions to avoid full-history scans
+    const tLookup = performance.now()
     const { data: rawSessions, error } = await adminSupa
       .from('time_sessions')
       .select('id, employee_id, session_date, clock_in, clock_out, status, worked_minutes, active_minutes, suspended_seconds')
       .eq('employee_id', canonicalUuid)
       .or(`session_date.eq.${date},clock_out.is.null`)
+    const tSessions = performance.now()
 
     if (error) {
       console.error('[API /api/time-tracking/summary] Database error:', error)
@@ -152,6 +164,14 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
         .in('session_id', sessionIds)
       if (bData) sessionBreaks = bData
     }
+    const tBreaks = performance.now()
+
+    const breaksBySession = new Map<string, any[]>()
+    for (const b of sessionBreaks) {
+      const list = breaksBySession.get(b.session_id)
+      if (list) list.push(b)
+      else breaksBySession.set(b.session_id, [b])
+    }
 
     // Accumulate all non-overlapping sessions with real-time dynamic duration for open sessions
     let totalWorked = 0
@@ -164,7 +184,7 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
       if (!s.clock_out && isToday && (s.status === 'working' || s.status === 'on_break')) {
         const cIn = new Date(s.clock_in).getTime()
         if (!isNaN(cIn)) {
-          const sBreaks = sessionBreaks.filter(b => b.session_id === s.id)
+          const sBreaks = breaksBySession.get(s.id) || []
           let bMs = 0
           for (const b of sBreaks) {
             const bStart = new Date(b.start_time).getTime()
@@ -195,6 +215,11 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
     const workedM = totalWorked % 60
     const activeH = Math.floor(totalActive / 60)
     const activeM = totalActive % 60
+
+    const tEnd = performance.now()
+    console.info(
+      `[PERF][GET /api/time-tracking/summary] date=${date} sessions=${formattedSessionsList.length} | auth=${(tAuth - tStart).toFixed(1)}ms lookup=${(tLookup - tAuth).toFixed(1)}ms sessions=${(tSessions - tLookup).toFixed(1)}ms breaks=${(tBreaks - tSessions).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+    )
 
     return NextResponse.json({
       success: true,

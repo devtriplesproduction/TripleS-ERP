@@ -12,8 +12,10 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export const GET = withApiTiming('/api/time-tracking/admin/reports', async (req: NextRequest) => {
+  const tStart = performance.now()
   try {
     const user = await getCurrentUser()
+    const tAuth = performance.now()
     if (!user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Authentication required' },
@@ -62,7 +64,13 @@ export const GET = withApiTiming('/api/time-tracking/admin/reports', async (req:
         pageSize,
         search,
         sortOrder,
+        skipAuthCheck: true,
       })
+
+      const tEnd = performance.now()
+      console.info(
+        `[PERF][GET /api/time-tracking/admin/reports] mode=screenshots auth=${(tAuth - tStart).toFixed(1)}ms action=${(tEnd - tAuth).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+      )
 
       if (!screenshotsResult.success) {
         const isAuthErr = screenshotsResult.error?.toLowerCase().includes('unauthorized') ||
@@ -80,8 +88,14 @@ export const GET = withApiTiming('/api/time-tracking/admin/reports', async (req:
     if (mode === 'monthly') {
       const summaryResult = await getMonthlyTrackingSummary({
         month,
-        department
+        department,
+        skipAuthCheck: true,
       })
+
+      const tEnd = performance.now()
+      console.info(
+        `[PERF][GET /api/time-tracking/admin/reports] mode=monthly auth=${(tAuth - tStart).toFixed(1)}ms action=${(tEnd - tAuth).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+      )
 
       if (!summaryResult.success) {
         const isAuthErr = summaryResult.error?.toLowerCase().includes('unauthorized') ||
@@ -101,8 +115,14 @@ export const GET = withApiTiming('/api/time-tracking/admin/reports', async (req:
       date,
       department,
       status,
-      employeeId
+      employeeId,
+      skipAuthCheck: true,
     })
+
+    const tEnd = performance.now()
+    console.info(
+      `[PERF][GET /api/time-tracking/admin/reports] mode=daily auth=${(tAuth - tStart).toFixed(1)}ms action=${(tEnd - tAuth).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+    )
 
     if (!dailyResult.success) {
       const isAuthErr = dailyResult.error?.toLowerCase().includes('unauthorized') ||

@@ -218,6 +218,7 @@ export async function getTimeTrackingDashboardData(params?: {
   department?: string
   status?: string
   employeeId?: string
+  skipAuthCheck?: boolean
 }): Promise<{
   success: boolean
   date: string
@@ -225,9 +226,13 @@ export async function getTimeTrackingDashboardData(params?: {
   employees: EmployeeReportItem[]
   error?: string
 }> {
+  const tStart = performance.now()
   try {
     // STRICT ADMIN & HR ROLE GUARD
-    await guardServerAction(['Admin', 'HR'])
+    if (!params?.skipAuthCheck) {
+      await guardServerAction(['Admin', 'HR'])
+    }
+    const tAuth = performance.now()
     const adminSupa = getAdminSupabase()
     const targetDate = params?.date || getTodayIST()
     const filterDept = params?.department || 'All'
@@ -244,6 +249,7 @@ export async function getTimeTrackingDashboardData(params?: {
         .from('employee_onboarding')
         .select('employee_id_number, employment_status, employment_type')
     ])
+    const tProfiles = performance.now()
 
     if (profilesRes.error) {
       throw new Error(`Failed to query employee profiles: ${profilesRes.error.message}`)
@@ -283,22 +289,24 @@ export async function getTimeTrackingDashboardData(params?: {
     })
 
     // 2. Fetch real time sessions for target business date (including open sessions for today)
+    const targetEmpIds = filterEmpId !== 'All'
+      ? profiles
+          .map(p => p.id)
+          .filter((id): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
+      : []
+
     let sessionQuery = adminSupa
       .from('time_sessions')
       .select('id, employee_id, session_date, clock_in, clock_out, status, worked_minutes, active_minutes, suspended_seconds, updated_at')
       .or(`session_date.eq.${targetDate},clock_out.is.null`)
 
-    if (filterEmpId !== 'All') {
-      const targetEmpIds = profiles
-        .map(p => p.id)
-        .filter((id): id is string => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
-      if (targetEmpIds.length > 0) {
-        sessionQuery = sessionQuery.in('employee_id', targetEmpIds)
-      }
+    if (targetEmpIds.length > 0) {
+      sessionQuery = sessionQuery.in('employee_id', targetEmpIds)
     }
 
     const { data: dbSessions, error: sessionErr } = await sessionQuery
       .order('clock_in', { ascending: true })
+    const tSessions = performance.now()
 
     if (sessionErr) {
       throw new Error(`Failed to query time sessions: ${sessionErr.message}`)
@@ -313,6 +321,17 @@ export async function getTimeTrackingDashboardData(params?: {
     let sessionMeetings: any[] = []
     let activityLogs: any[] = []
     let sessionScreenshots: any[] = []
+
+    const buildScreensQuery = () => {
+      let q = adminSupa
+        .from('session_screenshots')
+        .select('id, session_id, employee_id, session_date, captured_at, storage_path, image_url, file_size_bytes, app_name, window_title')
+        .eq('session_date', targetDate)
+      if (targetEmpIds.length > 0) {
+        q = q.in('employee_id', targetEmpIds)
+      }
+      return q.order('captured_at', { ascending: false })
+    }
 
     if (sessionIds.length > 0) {
       const [breaksRes, meetingsRes, logsRes, screensRes] = await Promise.all([
@@ -331,11 +350,7 @@ export async function getTimeTrackingDashboardData(params?: {
           .select('id, session_id, employee_id, start_time, end_time, active_seconds, app_name, window_title')
           .in('session_id', sessionIds)
           .order('start_time', { ascending: true }),
-        adminSupa
-          .from('session_screenshots')
-          .select('id, session_id, employee_id, session_date, captured_at, storage_path, image_url, file_size_bytes, app_name, window_title')
-          .eq('session_date', targetDate)
-          .order('captured_at', { ascending: false })
+        buildScreensQuery()
       ])
 
       if (!breaksRes.error && breaksRes.data) {
@@ -352,38 +367,109 @@ export async function getTimeTrackingDashboardData(params?: {
       }
     } else {
       // No sessions today, check if any screenshots exist for targetDate
-      const { data: screensData, error: screenErr } = await adminSupa
-        .from('session_screenshots')
-        .select('id, session_id, employee_id, session_date, captured_at, storage_path, image_url, file_size_bytes, app_name, window_title')
-        .eq('session_date', targetDate)
-        .order('captured_at', { ascending: false })
+      const { data: screensData, error: screenErr } = await buildScreensQuery()
 
       if (!screenErr && screensData) {
         sessionScreenshots = screensData.filter(sc => validEmpIdSet.has(sc.employee_id))
       }
     }
+    const tChildren = performance.now()
 
     const now = Date.now()
     const isToday = targetDate === getTodayIST()
     const storageBaseUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL || ''}/storage/v1/object/public/screenshots/`
 
+    // Pre-index records into Maps for O(N + M) lookup instead of O(N * M) nested scans
+    const sessionsByEmp = new Map<string, any[]>()
+    for (const s of sessions) {
+      if (s.session_date !== targetDate) continue
+      const list = sessionsByEmp.get(s.employee_id)
+      if (list) list.push(s)
+      else sessionsByEmp.set(s.employee_id, [s])
+    }
+
+    const breaksBySession = new Map<string, any[]>()
+    for (const b of sessionBreaks) {
+      const list = breaksBySession.get(b.session_id)
+      if (list) list.push(b)
+      else breaksBySession.set(b.session_id, [b])
+    }
+
+    const meetingsBySession = new Map<string, any[]>()
+    for (const m of sessionMeetings) {
+      const list = meetingsBySession.get(m.session_id)
+      if (list) list.push(m)
+      else meetingsBySession.set(m.session_id, [m])
+    }
+
+    const logsBySession = new Map<string, any[]>()
+    const logsByEmp = new Map<string, any[]>()
+    for (const l of activityLogs) {
+      if (l.session_id) {
+        const sList = logsBySession.get(l.session_id)
+        if (sList) sList.push(l)
+        else logsBySession.set(l.session_id, [l])
+      }
+      if (l.employee_id) {
+        const eList = logsByEmp.get(l.employee_id)
+        if (eList) eList.push(l)
+        else logsByEmp.set(l.employee_id, [l])
+      }
+    }
+
+    const screensBySession = new Map<string, any[]>()
+    const screensByEmp = new Map<string, any[]>()
+    for (const sc of sessionScreenshots) {
+      if (sc.session_id) {
+        const sList = screensBySession.get(sc.session_id)
+        if (sList) sList.push(sc)
+        else screensBySession.set(sc.session_id, [sc])
+      }
+      if (sc.employee_id) {
+        const eList = screensByEmp.get(sc.employee_id)
+        if (eList) eList.push(sc)
+        else screensByEmp.set(sc.employee_id, [sc])
+      }
+    }
+
     // 6. Build Employee Report items
     const employees: EmployeeReportItem[] = profiles.map(profile => {
       // Session matching: match by UUID or employee_id string, strictly isolated to targetDate
-      const empSessions = sessions.filter(s => {
-        const matchesEmp = s.employee_id === profile.id || (profile.employee_id && s.employee_id === profile.employee_id)
-        if (!matchesEmp) return false
-        return s.session_date === targetDate
-      })
-      const empBreaks = sessionBreaks.filter(b => empSessions.some(sess => sess.id === b.session_id))
-      const empMeetings = sessionMeetings.filter(m => empSessions.some(sess => sess.id === m.session_id))
-      const empLogs = activityLogs.filter(l =>
-        l.employee_id === profile.id || (profile.employee_id && l.employee_id === profile.employee_id) || empSessions.some(sess => sess.id === l.session_id)
-      )
-      const empScreenshotsRaw = sessionScreenshots.filter(sc =>
-        sc.session_date === targetDate &&
-        (sc.employee_id === profile.id || (profile.employee_id && sc.employee_id === profile.employee_id) || empSessions.some(sess => sess.id === sc.session_id))
-      )
+      const empSessionsById = sessionsByEmp.get(profile.id) || []
+      const empSessionsByCode = (profile.employee_id && profile.employee_id !== profile.id)
+        ? (sessionsByEmp.get(profile.employee_id) || [])
+        : []
+      const empSessions = empSessionsByCode.length > 0
+        ? [...empSessionsById, ...empSessionsByCode]
+        : empSessionsById
+
+      const empBreaks: any[] = []
+      const empMeetings: any[] = []
+      const empLogSet = new Set<any>()
+      const empScreenSet = new Set<any>()
+
+      for (const sess of empSessions) {
+        const sb = breaksBySession.get(sess.id)
+        if (sb) empBreaks.push(...sb)
+        const sm = meetingsBySession.get(sess.id)
+        if (sm) empMeetings.push(...sm)
+        const sl = logsBySession.get(sess.id)
+        if (sl) for (const l of sl) empLogSet.add(l)
+        const ss = screensBySession.get(sess.id)
+        if (ss) for (const sc of ss) empScreenSet.add(sc)
+      }
+
+      for (const l of (logsByEmp.get(profile.id) || [])) empLogSet.add(l)
+      if (profile.employee_id) {
+        for (const l of (logsByEmp.get(profile.employee_id) || [])) empLogSet.add(l)
+      }
+      for (const sc of (screensByEmp.get(profile.id) || [])) empScreenSet.add(sc)
+      if (profile.employee_id) {
+        for (const sc of (screensByEmp.get(profile.employee_id) || [])) empScreenSet.add(sc)
+      }
+
+      const empLogs = Array.from(empLogSet)
+      const empScreenshotsRaw = Array.from(empScreenSet)
 
       // Retain preview screenshots for card view (avoid serial SDK object generation)
       const maxScreenshotsToLoad = filterEmpId !== 'All' ? empScreenshotsRaw.length : 10
@@ -420,9 +506,9 @@ export async function getTimeTrackingDashboardData(params?: {
       let suspendedSecs = 0
 
       const formattedSessions = empSessions.map(s => {
-        const sBreaks = empBreaks.filter(b => b.session_id === s.id)
-        const sMeetings = empMeetings.filter(m => m.session_id === s.id)
-        const sLogs = empLogs.filter(l => l.session_id === s.id)
+        const sBreaks = breaksBySession.get(s.id) || []
+        const sMeetings = meetingsBySession.get(s.id) || []
+        const sLogs = logsBySession.get(s.id) || []
         const suspSecs = s.suspended_seconds || 0
         suspendedSecs += suspSecs
 
@@ -868,16 +954,16 @@ export async function getTimeTrackingDashboardData(params?: {
       { hour: '6 PM', worked: 0, active: 0 }
     ]
 
+    const istHourFormatter = new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hour12: false,
+      timeZone: 'Asia/Kolkata'
+    })
+
     for (const log of activityLogs) {
       if (!log.start_time) continue
       const logDate = new Date(log.start_time)
-      const istHours = Number(
-        new Intl.DateTimeFormat('en-US', {
-          hour: 'numeric',
-          hour12: false,
-          timeZone: 'Asia/Kolkata'
-        }).format(logDate)
-      )
+      const istHours = Number(istHourFormatter.format(logDate))
 
       if (istHours >= 9 && istHours <= 18) {
         const slotIdx = istHours - 9
@@ -886,6 +972,11 @@ export async function getTimeTrackingDashboardData(params?: {
         }
       }
     }
+
+    const tEnd = performance.now()
+    console.info(
+      `[PERF][getTimeTrackingDashboardData] date=${targetDate} employees=${employees.length} sessions=${sessions.length} logs=${activityLogs.length} screens=${sessionScreenshots.length} | auth=${(tAuth - tStart).toFixed(1)}ms profiles=${(tProfiles - tAuth).toFixed(1)}ms sessions=${(tSessions - tProfiles).toFixed(1)}ms children=${(tChildren - tSessions).toFixed(1)}ms build=${(tEnd - tChildren).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+    )
 
     return {
       success: true,
@@ -941,15 +1032,20 @@ export async function getTimeTrackingDashboardData(params?: {
 export async function getMonthlyTrackingSummary(params?: {
   month?: string
   department?: string
+  skipAuthCheck?: boolean
 }): Promise<{
   success: boolean
   overview: MonthlyOverviewMetrics
   employees: MonthlyEmployeeSummary[]
   error?: string
 }> {
+  const tStart = performance.now()
   try {
     // STRICT ADMIN & HR ROLE GUARD
-    await guardServerAction(['Admin', 'HR'])
+    if (!params?.skipAuthCheck) {
+      await guardServerAction(['Admin', 'HR'])
+    }
+    const tAuth = performance.now()
     const adminSupa = getAdminSupabase()
     const targetMonth = params?.month || getCurrentMonthIST()
     const filterDept = params?.department || 'All'
@@ -991,6 +1087,7 @@ export async function getMonthlyTrackingSummary(params?: {
         .from('employee_onboarding')
         .select('employee_id_number, employment_status, employment_type, joining_date, deactivated_at, notes, updated_at')
     ])
+    const tProfiles = performance.now()
 
     if (profilesRes.error) {
       throw new Error(`Failed to query profiles: ${profilesRes.error.message}`)
@@ -1037,6 +1134,7 @@ export async function getMonthlyTrackingSummary(params?: {
       .select('id, employee_id, session_date, clock_in, clock_out, status, worked_minutes, active_minutes')
       .gte('session_date', startDate)
       .lte('session_date', endDate)
+    const tSessions = performance.now()
 
     if (sessionErr) {
       throw new Error(`Failed to query monthly sessions: ${sessionErr.message}`)
@@ -1045,9 +1143,19 @@ export async function getMonthlyTrackingSummary(params?: {
     // Strictly restrict monthly sessions to valid non-excluded employees
     const sessions = (dbSessions || []).filter(s => validEmpIdSet.has(s.employee_id))
 
+    // Pre-index sessions by employee_id for O(N + M) lookup
+    const sessionsByEmp = new Map<string, typeof sessions>()
+    for (const s of sessions) {
+      const list = sessionsByEmp.get(s.employee_id)
+      if (list) list.push(s)
+      else sessionsByEmp.set(s.employee_id, [s])
+    }
+
     // Map summaries per employee using real per-day grouped IST sessions
     const employeeSummaries: MonthlyEmployeeSummary[] = profiles.map(p => {
-      const empSessions = sessions.filter(s => s.employee_id === p.id || (p.employee_id && s.employee_id === p.employee_id))
+      const byId = sessionsByEmp.get(p.id) || []
+      const byCode = (p.employee_id && p.employee_id !== p.id) ? (sessionsByEmp.get(p.employee_id) || []) : []
+      const empSessions = byCode.length > 0 ? [...byId, ...byCode] : byId
 
       // Group sessions by IST date
       const dayMap = new Map<string, typeof empSessions>()
@@ -1166,6 +1274,11 @@ export async function getMonthlyTrackingSummary(params?: {
         activeHours: Number((data.active / 60).toFixed(2))
       }))
 
+    const tEnd = performance.now()
+    console.info(
+      `[PERF][getMonthlyTrackingSummary] month=${targetMonth} employees=${filtered.length} sessions=${sessions.length} | auth=${(tAuth - tStart).toFixed(1)}ms profiles=${(tProfiles - tAuth).toFixed(1)}ms sessions=${(tSessions - tProfiles).toFixed(1)}ms build=${(tEnd - tSessions).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+    )
+
     return {
       success: true,
       overview: {
@@ -1216,6 +1329,7 @@ export interface ScreenshotQueryParams {
   pageSize?: number
   search?: string
   sortOrder?: 'asc' | 'desc'
+  skipAuthCheck?: boolean
 }
 
 export interface DeleteScreenshotsResult {
@@ -1243,7 +1357,11 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
   total: number
   error?: string
 }> {
-  await guardServerAction(['Admin', 'HR'])
+  const tStart = performance.now()
+  if (!params?.skipAuthCheck) {
+    await guardServerAction(['Admin', 'HR'])
+  }
+  const tAuth = performance.now()
 
   try {
     const adminSupa = getAdminSupabase()
@@ -1256,6 +1374,7 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
     const { data: dbProfiles } = await adminSupa
       .from('profiles')
       .select('id, first_name, last_name, employee_id, role')
+    const tProfiles = performance.now()
 
     const profileMap = new Map<string, string>()
     const excludedProfileIds = new Set<string>([
@@ -1318,6 +1437,7 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
     }
 
     const { data: rawScreens, error } = await query
+    const tScreens = performance.now()
 
     if (error) {
       throw new Error(`Failed to query screenshots: ${error.message}`)
@@ -1345,7 +1465,31 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
       })
     }
 
-    let screenshots: ScreenshotItem[] = filteredScreens.map(s => {
+    if (params?.search && params.search.trim()) {
+      const q = params.search.toLowerCase().trim()
+      filteredScreens = filteredScreens.filter(s => {
+        const empName = profileMap.get(s.employee_id) || 'Employee'
+        const appName = s.app_name || 'Active Screen'
+        const winTitle = s.window_title || ''
+        return (
+          appName.toLowerCase().includes(q) ||
+          winTitle.toLowerCase().includes(q) ||
+          empName.toLowerCase().includes(q)
+        )
+      })
+    }
+
+    const total = filteredScreens.length
+    const hasPagination = Boolean(params?.page && params?.pageSize && params.pageSize > 0)
+    const pagedRaw = hasPagination
+      ? filteredScreens.slice(
+          (params!.page! - 1) * params!.pageSize!,
+          params!.page! * params!.pageSize!
+        )
+      : filteredScreens
+
+    // Defer storage URL resolution and date formatting to only the paginated slice
+    const paginatedScreenshots: ScreenshotItem[] = pagedRaw.map(s => {
       let url = s.image_url
       if (!url && s.storage_path) {
         const cleanPath = normalizeStoragePath(s.storage_path)
@@ -1375,23 +1519,10 @@ export async function getScreenshotsForEmployeeAndDate(params?: ScreenshotQueryP
       }
     })
 
-    if (params?.search && params.search.trim()) {
-      const q = params.search.toLowerCase().trim()
-      screenshots = screenshots.filter(s =>
-        s.appName.toLowerCase().includes(q) ||
-        s.windowTitle.toLowerCase().includes(q) ||
-        (s.employeeName || '').toLowerCase().includes(q)
-      )
-    }
-
-    const total = screenshots.length
-    const hasPagination = Boolean(params?.page && params?.pageSize && params.pageSize > 0)
-    const paginatedScreenshots = hasPagination
-      ? screenshots.slice(
-          (params!.page! - 1) * params!.pageSize!,
-          params!.page! * params!.pageSize!
-        )
-      : screenshots
+    const tEnd = performance.now()
+    console.info(
+      `[PERF][getScreenshotsForEmployeeAndDate] range=${startDate}..${endDate} total=${total} returned=${paginatedScreenshots.length} | auth=${(tAuth - tStart).toFixed(1)}ms profiles=${(tProfiles - tAuth).toFixed(1)}ms query=${(tScreens - tProfiles).toFixed(1)}ms format=${(tEnd - tScreens).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
+    )
 
     return {
       success: true,

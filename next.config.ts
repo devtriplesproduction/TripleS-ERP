@@ -1,4 +1,29 @@
 import type { NextConfig } from "next";
+import { execSync } from "node:child_process";
+
+function resolveDeploymentId(): string | undefined {
+  const raw =
+    process.env.NEXT_DEPLOYMENT_ID ||
+    process.env.DEPLOYMENT_VERSION ||
+    process.env.GIT_COMMIT_SHA ||
+    process.env.COMMIT_SHA ||
+    process.env.VERCEL_GIT_COMMIT_SHA;
+
+  const candidate = raw?.trim() || (() => {
+    try {
+      return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    } catch {
+      return "";
+    }
+  })();
+
+  const sanitized = candidate.replace(/[^a-zA-Z0-9_-]/g, "");
+  return sanitized || undefined;
+}
+
+const deploymentId = resolveDeploymentId();
 
 function extractOriginHost(url?: string): string | null {
   if (!url) return null;
@@ -25,6 +50,7 @@ const allowedServerActionOrigins = Array.from(
 );
 
 const nextConfig: NextConfig = {
+  ...(deploymentId ? { deploymentId } : {}),
   experimental: {
     authInterrupts: true,
     turbopackPluginRuntimeStrategy: 'workerThreads',
@@ -88,6 +114,15 @@ const nextConfig: NextConfig = {
           {
             key: 'X-Content-Type-Options',
             value: 'nosniff',
+          },
+        ],
+      },
+      {
+        source: '/((?!_next/static|_next/image|api|sw\\.js|manifest\\.webmanifest|\\.well-known|downloads|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|apk)$).*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
           },
         ],
       },
