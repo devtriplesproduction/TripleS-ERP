@@ -312,7 +312,136 @@ export function MeetingsBigCalendar({
 
       {/* MONTH VIEW */}
       {viewMode === 'month' && (
-        <div className="overflow-x-auto">
+        <>
+          {/* Mobile Agenda + 7-Day Week Strip (< 640px) */}
+          <div className="sm:hidden p-3 space-y-3">
+            <div className="grid grid-cols-7 gap-1">
+              {getWeekDayKeys(anchorKey).map((dayKey) => {
+                const dayDate = parseDateKey(dayKey)
+                const weekdayLetter = WEEKDAYS[dayDate.getUTCDay()].slice(0, 1)
+                const dayNum = Number(dayKey.split('-')[2])
+                const isSelected = dayKey === anchorKey
+                const isToday = dayKey === todayKey
+                const hasMeetings = (meetingsByDay.get(dayKey) || []).length > 0
+
+                return (
+                  <button
+                    key={dayKey}
+                    type="button"
+                    onClick={() => setAnchorKey(dayKey)}
+                    className={cn(
+                      'flex flex-col items-center justify-center py-2 rounded-xl border transition-colors cursor-pointer min-h-[54px]',
+                      isSelected
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : isToday
+                          ? 'bg-primary/10 text-foreground border-primary/40'
+                          : 'bg-background/50 text-foreground border-border/50 hover:bg-accent'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'text-[10px] font-medium uppercase',
+                        isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                      )}
+                    >
+                      {weekdayLetter}
+                    </span>
+                    <span className="text-sm font-bold leading-tight mt-0.5">{dayNum}</span>
+                    <span
+                      className={cn(
+                        'mt-1 h-1 w-1 rounded-full',
+                        hasMeetings
+                          ? isSelected
+                            ? 'bg-primary-foreground'
+                            : 'bg-primary'
+                          : 'bg-transparent'
+                      )}
+                    />
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-xs font-semibold text-muted-foreground">
+                {formatDayHeading(anchorKey)}
+              </p>
+              {onCreateForDate && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onCreateForDate(anchorKey)}
+                  className="h-8 px-2.5 text-xs shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Add
+                </Button>
+              )}
+            </div>
+
+            {(() => {
+              const selectedDayMeetings = meetingsByDay.get(anchorKey) || []
+              if (selectedDayMeetings.length === 0) {
+                return (
+                  <div className="rounded-xl border border-dashed border-border/70 bg-muted/15 p-5 text-center space-y-2">
+                    <p className="text-xs font-medium text-foreground">No meetings on this day</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Tap another date above or schedule a new meeting.
+                    </p>
+                  </div>
+                )
+              }
+
+              return (
+                <div className="space-y-2">
+                  {selectedDayMeetings.map((m) => {
+                    const isOnline = m.meeting_mode === 'ONLINE'
+                    const effective = getEffectiveMeetingStatus(m)
+                    const isLive = effective === 'LIVE'
+                    const isCompleted = effective === 'COMPLETED'
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => onSelectMeeting(m)}
+                        className={cn(
+                          'w-full text-left p-3 rounded-xl border transition-all active:scale-[0.99] cursor-pointer space-y-1.5',
+                          isCompleted
+                            ? 'bg-emerald-500/10 border-emerald-500/35'
+                            : 'bg-background/70 border-border/70 hover:border-border',
+                          isLive && 'ring-1 ring-primary/50'
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                            {isLive && (
+                              <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
+                            )}
+                            <Clock className="h-3.5 w-3.5 shrink-0" />
+                            {formatISTRange(m.start_time, m.end_time)}
+                          </span>
+                          <Badge variant="outline" className="text-[10px] shrink-0">
+                            {isOnline ? (
+                              <><Video className="h-3 w-3 mr-1" />Online</>
+                            ) : (
+                              <><MapPin className="h-3 w-3 mr-1" />In-Person</>
+                            )}
+                          </Badge>
+                        </div>
+                        <p className="text-sm font-semibold text-foreground line-clamp-2">
+                          {m.title}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            })()}
+          </div>
+
+          {/* Desktop/Tablet 7-Column Month Grid (>= 640px) */}
+          <div className="hidden sm:block overflow-x-auto">
           <div className="min-w-[680px]">
             {/* Weekday headers */}
             <div className="grid grid-cols-7 border-b border-border/60 bg-muted/10">
@@ -426,7 +555,8 @@ export function MeetingsBigCalendar({
               })}
             </div>
           </div>
-        </div>
+          </div>
+        </>
       )}
 
       {/* WEEK VIEW */}

@@ -295,7 +295,7 @@ export function UpscalingClientPage({
         title="Upscaling"
         icon={GraduationCap}
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
             {isHR && (
               <TabsList className="glass-card border border-border/60 p-1 max-w-full overflow-x-auto no-scrollbar">
                 <TabsTrigger value="my-upscaling" className="gap-1.5">
@@ -313,10 +313,11 @@ export function UpscalingClientPage({
                 variant="outline"
                 size="sm"
                 onClick={() => setTopicModalOpen(true)}
-                className="gap-1.5 h-9"
+                className="gap-1.5 h-9 px-3 text-xs sm:text-sm whitespace-nowrap shrink-0"
               >
-                <Plus className="h-4 w-4" />
-                Assign Learning Topic
+                <Plus className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Assign Topic</span>
+                <span className="hidden sm:inline">Assign Learning Topic</span>
               </Button>
             )}
             <MonthYearPicker value={period} onChange={handlePeriodChange} />
@@ -327,8 +328,8 @@ export function UpscalingClientPage({
         {/* MY UPSCALING TAB (Employee, Manager, HR only) */}
         {!isAdmin && (
           <TabsContent value="my-upscaling" className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="glass-card rounded-xl p-4 border border-border/60">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Planned Topics</span>
                 <BookOpen className="h-4 w-4 text-primary" />
@@ -336,7 +337,7 @@ export function UpscalingClientPage({
               <p className="text-2xl font-bold mt-2">{myStats.total}</p>
             </div>
 
-            <div className="glass-card rounded-xl p-4 border border-border/60">
+            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Completed</span>
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -344,7 +345,7 @@ export function UpscalingClientPage({
               <p className="text-2xl font-bold mt-2">{myStats.completed}</p>
             </div>
 
-            <div className="glass-card rounded-xl p-4 border border-border/60">
+            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>In Progress</span>
                 <SlidersHorizontal className="h-4 w-4 text-blue-500" />
@@ -352,7 +353,7 @@ export function UpscalingClientPage({
               <p className="text-2xl font-bold mt-2">{myStats.inProgress}</p>
             </div>
 
-            <div className="glass-card rounded-xl p-4 border border-border/60">
+            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Avg Progress</span>
                 <TrendingUp className="h-4 w-4 text-amber-500" />
@@ -511,8 +512,8 @@ export function UpscalingClientPage({
           <TabsContent value="org-audit" className="space-y-5">
             {auditData && (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                  <div className="glass-card rounded-xl p-4 border border-border/60">
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Plans Submitted</span>
                       <BookOpen className="h-4 w-4 text-primary" />
@@ -522,7 +523,7 @@ export function UpscalingClientPage({
                     </p>
                   </div>
 
-                  <div className="glass-card rounded-xl p-4 border border-border/60">
+                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Active Learners</span>
                       <UserCheck className="h-4 w-4 text-emerald-500" />
@@ -533,7 +534,7 @@ export function UpscalingClientPage({
                   </div>
 
                   <div
-                    className="glass-card rounded-xl p-4 border border-border/60 cursor-pointer hover:border-amber-500/40 transition-colors"
+                    className="glass-card rounded-xl p-3 sm:p-4 border border-border/60 cursor-pointer hover:border-amber-500/40 transition-colors"
                     onClick={() => setShowMissingOnly((v) => !v)}
                   >
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -545,7 +546,7 @@ export function UpscalingClientPage({
                     </p>
                   </div>
 
-                  <div className="glass-card rounded-xl p-4 border border-border/60">
+                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Avg Progress</span>
                       <TrendingUp className="h-4 w-4 text-blue-500" />
@@ -553,20 +554,20 @@ export function UpscalingClientPage({
                     <p className="text-2xl font-bold mt-2">{orgAvgProgress}%</p>
                   </div>
 
-                  <div className="glass-card rounded-xl p-4 border border-border/60">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>Pending Audit</span>
-                      <Award className="h-4 w-4 text-rose-500" />
+                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60 col-span-2 lg:col-span-1 flex items-center justify-between lg:block">
+                    <div className="flex items-center gap-2 lg:justify-between text-xs text-muted-foreground">
+                      <Award className="h-4 w-4 text-rose-500 lg:order-2 shrink-0" />
+                      <span className="lg:order-1">Pending Audit</span>
                     </div>
-                    <p className="text-2xl font-bold mt-2">
+                    <p className="text-2xl font-bold lg:mt-2">
                       {auditData.summary.pendingAuditCount}
                     </p>
                   </div>
                 </div>
 
                 {/* Filters */}
-                <div className="glass-card rounded-xl p-4 border border-border/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  <div className="relative">
+                <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60 grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">
+                  <div className="relative col-span-2 lg:col-span-1">
                     <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                     <Input
                       placeholder="Search employee or topic..."
@@ -670,25 +671,25 @@ export function UpscalingClientPage({
                             type="button"
                             onClick={() => toggleEmployeeExpand(group.user_id)}
                             className={cn(
-                              'w-full text-left flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer',
+                              'w-full text-left flex items-center justify-between gap-2.5 sm:gap-3 px-4 py-3 sm:px-5 sm:py-3.5 bg-muted/30 hover:bg-muted/50 transition-colors cursor-pointer',
                               isExpanded && 'border-b border-border/50'
                             )}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
                               {isExpanded ? (
                                 <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
                               ) : (
                                 <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                               )}
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-sm">
+                              <div className="min-w-0 flex-1 sm:space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                                  <span className="font-semibold text-sm leading-snug truncate sm:whitespace-normal">
                                     {group.employee_name}
                                   </span>
                                   <Badge
                                     variant="outline"
                                     className={cn(
-                                      'text-[10px]',
+                                      'hidden sm:inline-flex text-[10px] shrink-0 whitespace-nowrap',
                                       group.employee_role === 'HR'
                                         ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
                                         : group.employee_role === 'Manager'
@@ -699,24 +700,24 @@ export function UpscalingClientPage({
                                     {group.employee_role}
                                   </Badge>
                                   {group.employee_code && (
-                                    <span className="text-xs text-muted-foreground">
+                                    <span className="hidden sm:inline text-xs text-muted-foreground whitespace-nowrap shrink-0">
                                       {group.employee_code}
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="hidden sm:block text-xs text-muted-foreground truncate">
                                   {[group.department, group.designation].filter(Boolean).join(' • ') ||
                                     'General'}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-3 text-xs">
-                              <span className="text-muted-foreground">
+                            <div className="flex items-center justify-end gap-3 text-xs shrink-0 whitespace-nowrap">
+                              <span className="hidden sm:inline text-muted-foreground">
                                 Topics: <strong className="text-foreground">{group.items.length}</strong>
                               </span>
                               <span className="text-muted-foreground">
-                                Avg Progress:{' '}
+                                <span className="hidden sm:inline">Avg Progress: </span>
                                 <strong className="text-foreground">
                                   {group.items.length > 0
                                     ? Math.round(group.totalProgress / group.items.length)
@@ -732,39 +733,41 @@ export function UpscalingClientPage({
                             {group.items.map((item) => (
                               <div
                                 key={item.id}
-                                className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                                className="px-4 py-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"
                               >
-                                <div className="space-y-1.5 flex-1 min-w-0">
-                                  <div className="flex flex-wrap items-center gap-2">
+                                <div className="space-y-2 flex-1 min-w-0">
+                                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-2">
                                     <button
                                       type="button"
                                       onClick={() => {
                                         setAuditModalReadOnly(!canHrAuditGroup)
                                         setAuditModalItem(item)
                                       }}
-                                      className="font-medium text-sm text-left hover:text-primary hover:underline cursor-pointer"
+                                      className="font-semibold text-sm text-left leading-snug hover:text-primary hover:underline cursor-pointer"
                                     >
                                       {item.title}
                                     </button>
-                                    <Badge variant="outline" className="text-[10px]">
-                                      {item.category}
-                                    </Badge>
-                                    <Badge
-                                      variant="outline"
-                                      className={cn(
-                                        'text-[10px]',
-                                        getStatusBadgeClass(item.status)
-                                      )}
-                                    >
-                                      {item.status} ({item.progress_percent}%)
-                                    </Badge>
-                                    {(item.checklist?.length || 0) > 0 && (
-                                      <Badge variant="outline" className="text-[10px] gap-1">
-                                        <ListChecks className="h-3 w-3 text-primary" />
-                                        {(item.checklist || []).filter((c) => c.is_completed).length}/
-                                        {(item.checklist || []).length} Checklist
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <Badge variant="outline" className="text-[10px]">
+                                        {item.category}
                                       </Badge>
-                                    )}
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          'text-[10px]',
+                                          getStatusBadgeClass(item.status)
+                                        )}
+                                      >
+                                        {item.status} ({item.progress_percent}%)
+                                      </Badge>
+                                      {(item.checklist?.length || 0) > 0 && (
+                                        <Badge variant="outline" className="text-[10px] gap-1">
+                                          <ListChecks className="h-3 w-3 text-primary" />
+                                          {(item.checklist || []).filter((c) => c.is_completed).length}/
+                                          {(item.checklist || []).length} Checklist
+                                        </Badge>
+                                      )}
+                                    </div>
                                   </div>
 
                                   {item.description && (
@@ -832,12 +835,12 @@ export function UpscalingClientPage({
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 pt-0.5 lg:pt-0">
                                   {canHrAuditGroup ? (
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      className="gap-1.5 text-xs"
+                                      className="w-full sm:w-auto justify-center gap-1.5 h-9 sm:h-8 text-xs"
                                       onClick={() => {
                                         setAuditModalReadOnly(false)
                                         setAuditModalItem(item)
@@ -850,7 +853,7 @@ export function UpscalingClientPage({
                                     <Button
                                       size="sm"
                                       variant="outline"
-                                      className="gap-1.5 text-xs"
+                                      className="w-full sm:w-auto justify-center gap-1.5 h-9 sm:h-8 text-xs"
                                       onClick={() => {
                                         setAuditModalReadOnly(true)
                                         setAuditModalItem(item)

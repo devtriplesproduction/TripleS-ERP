@@ -76,8 +76,29 @@ export function ProjectHeader({
         </div>
       </div>
 
-      {/* Center: Tabs Dropdown */}
-      <div className="shrink-0 flex items-center">
+      {/* Mobile Horizontal Scrollable Tab Strip (< 640px) */}
+      <div className="sm:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full pb-0.5">
+        {tabOptions.map((tab) => {
+          const isActive = currentTab === tab.value
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => onTabChange?.(tab.value)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-secondary/60 text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Center: Tabs Dropdown (Desktop/Tablet >= 640px) */}
+      <div className="hidden sm:flex shrink-0 items-center">
         <Dropdown
           value={currentTab}
           onChange={(val) => onTabChange?.(val)}
@@ -88,11 +109,11 @@ export function ProjectHeader({
       </div>
 
       {/* Right: Actions (+ New Task) */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
         {canManageTasks && onAddTask && (
           <Button 
             onClick={onAddTask} 
-            className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg font-bold btn-primary-glow tracking-wide text-xs sm:text-[13px] shrink-0 cursor-pointer"
+            className="h-9 sm:h-10 w-full sm:w-auto px-3.5 sm:px-4 rounded-lg font-bold btn-primary-glow tracking-wide text-xs sm:text-[13px] shrink-0 cursor-pointer"
           >
             <Plus className="mr-1.5 h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={3} /> New Task
           </Button>

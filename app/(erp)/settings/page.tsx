@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { UserChangePasswordButton } from '@/components/settings/UserChangePasswordModal'
+import { SettingsSignOutButton } from '@/components/settings/SettingsSignOutButton'
 import { UserProfileIdCardButton } from '@/components/id-card/UserProfileIdCardButton'
 import { TimeTrackerDownloadButtons } from '@/components/settings/TimeTrackerDownloadButtons'
 import { MobileAppDownloadButtons } from '@/components/settings/MobileAppDownloadButtons'
@@ -189,12 +190,13 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
             </div>
           </div>
 
-          <div className="pt-1">
+          <div className="pt-1 space-y-2.5">
             <UserChangePasswordButton
               userEmail={user.email}
               userName={user.employee_name}
               className="w-full"
             />
+            <SettingsSignOutButton />
           </div>
         </CardContent>
       </Card>

@@ -24,6 +24,7 @@ import { DashboardMyTasks } from '@/components/dashboard/DashboardMyTasks'
 import { DashboardMyProjects } from '@/components/dashboard/DashboardMyProjects'
 import type { DashboardTimeTrackingSummary } from '@/components/dashboard/AdminDashboardView'
 import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader'
+import { MobileDashboardKpiStrip } from '@/components/dashboard/MobileDashboardKpiStrip'
 import { DashboardDailyQuickTasksCard } from '@/components/dashboard/DashboardDailyQuickTasksCard'
 import type { QuickTask } from '@/types/quick-tasks'
 
@@ -379,7 +380,7 @@ export function UnifiedDashboardView({
     }
 
     return (
-      <div className="flex items-center glass rounded-xl p-1 w-full lg:w-auto shrink-0">
+      <div className="flex items-center gap-0.5 glass rounded-xl p-1 w-full max-w-full overflow-x-auto no-scrollbar lg:w-auto shrink-0">
         {effectiveAllowedViews.map((viewId) => {
           const meta = DASHBOARD_VIEW_META[viewId]
           const Icon = VIEW_ICONS[viewId]
@@ -393,7 +394,7 @@ export function UnifiedDashboardView({
               onFocus={() => prefetchTabChunk(viewId)}
               onClick={() => setActiveDashboardTab(viewId)}
               className={cn(
-                "flex-1 lg:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                "flex-none lg:flex-initial shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
                 isActive
                   ? "glass-active font-semibold"
                   : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -442,6 +443,18 @@ export function UnifiedDashboardView({
           {renderTabControls()}
         </div>
       ) : null}
+
+      {/* Mobile 2x2 At-a-Glance Actionable KPI Strip (< 768px only) */}
+      <MobileDashboardKpiStrip
+        userRole={user.role}
+        isHod={user.is_hod}
+        allTasks={allTasks}
+        taskData={taskData}
+        allProjects={allProjects}
+        myProjects={myProjects}
+        announcementsCount={announcements.length}
+        pendingLeavesCount={hrLeaves.filter((l: any) => l?.status === 'Pending').length}
+      />
 
       {/* 0. ADMIN VIEW */}
       {effectiveAllowedViews.includes('ADMIN') && activeDashboardTab === 'ADMIN' && isAdmin && (

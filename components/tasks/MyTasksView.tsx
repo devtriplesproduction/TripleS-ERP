@@ -379,9 +379,48 @@ export function MyTasksView({
             </div>
           </div>
         ) : viewMode === 'list' ? (
-          /* Table View for List Mode */
+          /* Table View for List Mode (Desktop) + Stacked Cards (Mobile) */
           <>
-          <div className="w-full overflow-x-auto rounded-xl border border-border/80 bg-card shadow-xs">
+          <div className="md:hidden space-y-2.5">
+            {paginatedTasks.map((task) => {
+              const isOverdue = task.is_overdue && task.status !== 'DONE'
+              return (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => handleTaskClick(task)}
+                  className="w-full text-left glass-card rounded-xl border border-border/70 px-4 py-3 space-y-2 active:scale-[0.99] transition-transform cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-secondary/60 border border-border/60 text-muted-foreground">
+                      {task.task_id_display}
+                    </span>
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-secondary/70 text-foreground">
+                      {task.status.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-foreground line-clamp-2">
+                    {task.title}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-0.5">
+                    <span className="truncate max-w-[55%]">
+                      {task.project_name || 'General'}
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={cn('font-medium', isOverdue && 'text-destructive')}>
+                        {task.due_date ? dayjs(task.due_date).format('DD MMM YYYY') : 'No due date'}
+                      </span>
+                      <span className="font-mono text-foreground/80">
+                        {task.worked_hours ? `${task.worked_hours}h` : '0h'}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="hidden md:block w-full overflow-x-auto rounded-xl border border-border/80 bg-card shadow-xs">
             <table className="w-full text-left text-xs sm:text-sm whitespace-nowrap">
               <thead className="bg-secondary/40 border-b border-border/70 text-[11px] text-muted-foreground uppercase font-semibold tracking-wider select-none">
                 <tr>

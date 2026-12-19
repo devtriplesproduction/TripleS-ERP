@@ -16,6 +16,7 @@ import {
   isIosDeviceUserAgent,
 } from '@/lib/pwa/install'
 import { MobileAppDownloadButtons } from '@/components/settings/MobileAppDownloadButtons'
+import { getNetworkBannerState } from '@/components/pwa/NetworkStatusBanner'
 import {
   SETTINGS_TABS,
   SettingsShell,
@@ -281,6 +282,15 @@ describe('PWA Install Prompt helpers', () => {
       )
 
       expect(html).toContain('Google Calendar &amp; Meet')
+    })
+  })
+
+  describe('NetworkStatusBanner state helper', () => {
+    it('returns offline when disconnected, reconnected when restored, and hidden otherwise', () => {
+      expect(getNetworkBannerState(false, false)).toBe('offline')
+      expect(getNetworkBannerState(false, true)).toBe('offline')
+      expect(getNetworkBannerState(true, true)).toBe('reconnected')
+      expect(getNetworkBannerState(true, false)).toBe('hidden')
     })
   })
 })

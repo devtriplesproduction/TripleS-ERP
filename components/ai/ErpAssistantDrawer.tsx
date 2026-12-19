@@ -534,11 +534,17 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
   }
 
   return (
-    <aside
-      role="dialog"
-      aria-label="Onki AI"
-      className="fixed bottom-5 right-3 sm:right-5 z-50 w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(640px,82dvh)] rounded-2xl bg-card/95 dark:bg-[#0B0B0D]/95 backdrop-blur-xl border border-border/80 shadow-2xl flex flex-col overflow-hidden"
-    >
+    <>
+      <div
+        className="sm:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        role="dialog"
+        aria-label="Onki AI"
+        className="fixed bottom-5 right-3 sm:right-5 z-50 w-[calc(100vw-1.5rem)] sm:w-[420px] h-[min(640px,82dvh)] rounded-2xl bg-card/95 dark:bg-[#0B0B0D]/95 backdrop-blur-xl border border-border/80 shadow-2xl flex flex-col overflow-hidden max-sm:inset-x-0 max-sm:bottom-0 max-sm:right-0 max-sm:w-full max-sm:h-[88dvh] max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:bg-card max-sm:dark:bg-[#0B0B0D] max-sm:pb-[env(safe-area-inset-bottom)]"
+      >
       {/* Header */}
       <div className="bg-card dark:bg-[#111114]/98 border-b border-border/70 px-4 py-3 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -671,12 +677,14 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
                 Quick Starters
               </p>
               <div className="flex flex-col gap-1.5">
-                {starterPrompts.map((prompt) => (
+                {starterPrompts.map((prompt, idx) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => void handleSendText(prompt)}
-                    className="text-left text-xs px-3 py-2 rounded-xl border border-border/70 bg-muted/60 hover:bg-accent dark:bg-zinc-900/80 dark:hover:bg-zinc-800 text-foreground transition-colors cursor-pointer"
+                    className={`text-left text-xs px-3 py-2.5 sm:py-2 rounded-xl border border-border/70 bg-muted/60 hover:bg-accent dark:bg-zinc-900/80 dark:hover:bg-zinc-800 text-foreground transition-colors cursor-pointer ${
+                      idx >= 4 ? 'hidden sm:block' : ''
+                    }`}
                   >
                     {prompt}
                   </button>
@@ -848,10 +856,10 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask Onki AI about tasks, EOD, Comp-Off, payroll…"
+          placeholder="Ask Onki AI…"
           rows={1}
           aria-label="Chat message"
-          className="flex-1 resize-none rounded-xl border border-border/80 bg-background dark:bg-zinc-950/90 px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring max-h-28"
+          className="flex-1 resize-none rounded-xl border border-border/80 bg-background dark:bg-zinc-950/90 px-3 py-2.5 sm:py-2 min-h-[40px] text-xs text-foreground placeholder:text-muted-foreground placeholder:truncate focus:outline-none focus:ring-2 focus:ring-ring max-h-28"
         />
         {isStreaming ? (
           <button
@@ -859,7 +867,7 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
             onClick={() => stop()}
             aria-label="Stop generating"
             title="Stop generating"
-            className="h-9 w-9 rounded-xl border border-border/70 bg-muted hover:bg-accent flex items-center justify-center text-foreground transition-colors shrink-0 cursor-pointer"
+            className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl border border-border/70 bg-muted hover:bg-accent flex items-center justify-center text-foreground transition-colors shrink-0 cursor-pointer"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
           </button>
@@ -869,12 +877,13 @@ export function ErpAssistantDrawer({ user, open, onClose }: ErpAssistantDrawerPr
             disabled={!input.trim()}
             aria-label="Send message"
             title="Send message"
-            className="h-9 w-9 rounded-xl glass-active border border-border/70 flex items-center justify-center text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0 cursor-pointer"
+            className="h-10 w-10 sm:h-9 sm:w-9 rounded-xl glass-active border border-border/70 flex items-center justify-center text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shrink-0 cursor-pointer"
           >
             <Send className="h-4 w-4" />
           </button>
         )}
       </form>
     </aside>
+    </>
   )
 }

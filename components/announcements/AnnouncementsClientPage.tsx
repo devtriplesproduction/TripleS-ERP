@@ -270,15 +270,15 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
           subtitle="Publish and manage company announcements"
           icon={Megaphone}
           actions={
-            <Button onClick={() => { resetForm(); setIsOpen(true) }} className="h-9 sm:h-10 rounded-xl gap-2 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
-              <Plus className="mr-2 h-4 w-4" /> New Announcement
+            <Button onClick={() => { resetForm(); setIsOpen(true) }} className="h-9 sm:h-10 w-full sm:w-auto rounded-xl gap-1.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
+              <Plus className="h-4 w-4 shrink-0" /> New Announcement
             </Button>
           }
         />
 
-        {/* Search, Filters & Stats all in One Single Line */}
-        <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar max-w-full">
-          <div className="relative w-64 sm:w-80 h-10 flex items-center shrink-0">
+        {/* Search, Filters & Stats */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:overflow-x-auto no-scrollbar max-w-full">
+          <div className="relative w-full sm:w-80 h-10 flex items-center shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
             <Input 
               placeholder="Search announcements..." 
@@ -287,44 +287,46 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
               className="pl-9 h-10 text-xs sm:text-sm w-full rounded-lg"
             />
           </div>
-          <Dropdown
-            value={priorityFilter}
-            onChange={(v) => setPriorityFilter(v)}
-            options={[
-              { value: 'all', label: 'All Priorities' },
-              { value: 'urgent', label: 'Urgent' },
-              { value: 'high', label: 'High' },
-              { value: 'medium', label: 'Medium' },
-              { value: 'low', label: 'Low' },
-            ]}
-            className="w-[130px] h-10 space-y-0 shrink-0 flex items-center"
-            buttonClassName="glass capitalize h-10 min-h-10 text-xs sm:text-sm rounded-lg"
-          />
-          <Dropdown
-            value={statusFilter}
-            onChange={(v) => setStatusFilter(v)}
-            options={[
-              { value: 'all', label: 'All Status' },
-              { value: 'active', label: 'Active' },
-              { value: 'inactive', label: 'Inactive' },
-            ]}
-            className="w-[130px] h-10 space-y-0 shrink-0 flex items-center"
-            buttonClassName="glass capitalize h-10 min-h-10 text-xs sm:text-sm rounded-lg"
-          />
+          <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <Dropdown
+              value={priorityFilter}
+              onChange={(v) => setPriorityFilter(v)}
+              options={[
+                { value: 'all', label: 'All Priorities' },
+                { value: 'urgent', label: 'Urgent' },
+                { value: 'high', label: 'High' },
+                { value: 'medium', label: 'Medium' },
+                { value: 'low', label: 'Low' },
+              ]}
+              className="w-full sm:w-[130px] h-10 space-y-0 shrink-0 flex items-center min-w-0"
+              buttonClassName="glass capitalize h-10 min-h-10 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
+            />
+            <Dropdown
+              value={statusFilter}
+              onChange={(v) => setStatusFilter(v)}
+              options={[
+                { value: 'all', label: 'All Status' },
+                { value: 'active', label: 'Active' },
+                { value: 'inactive', label: 'Inactive' },
+              ]}
+              className="w-full sm:w-[130px] h-10 space-y-0 shrink-0 flex items-center min-w-0"
+              buttonClassName="glass capitalize h-10 min-h-10 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
+            />
 
-          {/* Combined Summary Dropdown (Total, Active, Inactive, Urgent) */}
-          <Dropdown
-            value={summaryFilter}
-            onChange={(v) => setSummaryFilter(v as 'total' | 'active' | 'inactive' | 'urgent')}
-            options={[
-              { value: 'total', label: `Total (${stats.total})` },
-              { value: 'active', label: `Active (${stats.active})` },
-              { value: 'inactive', label: `Inactive (${stats.inactive})` },
-              { value: 'urgent', label: `Urgent (${stats.urgent})` },
-            ]}
-            className="w-[140px] h-10 space-y-0 shrink-0 flex items-center"
-            buttonClassName="glass h-10 min-h-10 text-xs sm:text-sm rounded-lg"
-          />
+            {/* Combined Summary Dropdown (Total, Active, Inactive, Urgent) */}
+            <Dropdown
+              value={summaryFilter}
+              onChange={(v) => setSummaryFilter(v as 'total' | 'active' | 'inactive' | 'urgent')}
+              options={[
+                { value: 'total', label: `Total (${stats.total})` },
+                { value: 'active', label: `Active (${stats.active})` },
+                { value: 'inactive', label: `Inactive (${stats.inactive})` },
+                { value: 'urgent', label: `Urgent (${stats.urgent})` },
+              ]}
+              className="w-full sm:w-[140px] h-10 space-y-0 shrink-0 flex items-center min-w-0"
+              buttonClassName="glass h-10 min-h-10 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
+            />
+          </div>
         </div>
       </div>
 

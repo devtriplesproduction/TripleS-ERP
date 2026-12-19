@@ -112,13 +112,14 @@ export function ProjectGrid({
         title="Projects"
         subtitle="Active client projects and deliverables"
         icon={FolderKanban}
+        className="flex-row items-center"
         actions={
           canCreate ? (
             <Button
               onClick={handleOpenCreateModal}
-              className="h-9 px-4 btn-primary-glow font-medium text-xs sm:text-sm rounded-lg shrink-0 self-start sm:self-auto"
+              className="h-9 px-3 sm:px-4 btn-primary-glow font-medium text-xs sm:text-sm rounded-lg shrink-0 ml-auto"
             >
-              <Plus className="mr-1.5 h-4 w-4" />
+              <Plus className="mr-1 sm:mr-1.5 h-4 w-4" />
               New Project
             </Button>
           ) : null
@@ -126,27 +127,68 @@ export function ProjectGrid({
       />
 
       {/* Compact Filters Row matching Task Board page styling */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5 sm:gap-3">
-        {/* Left: Search input extending till filters */}
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10 pointer-events-none" />
-          <Input
-            placeholder="Search projects by name, client, or ID..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
-            className="!h-9 !min-h-[36px] !max-h-[36px] !pl-9 !pr-4 !text-xs rounded-lg font-normal focus-visible:ring-1 focus-visible:ring-foreground/20 text-foreground w-full placeholder:text-muted-foreground"
-          />
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2 sm:gap-3">
+        {/* Left: Search input (+ mobile Grid/List switcher on right) */}
+        <div className="flex items-center gap-2 flex-1 min-w-0">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground z-10 pointer-events-none" />
+            <Input
+              placeholder="Search projects by name, client, or ID..."
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
+              className="!h-9 !min-h-[36px] !max-h-[36px] !pl-9 !pr-4 !text-xs rounded-lg font-normal focus-visible:ring-1 focus-visible:ring-foreground/20 text-foreground w-full placeholder:text-muted-foreground"
+            />
+          </div>
+
+          {/* Mobile Grid/List Switcher (< 640px) */}
+          <div
+            role="radiogroup"
+            aria-label="Projects view options"
+            className="flex sm:hidden items-center h-9 p-0.5 rounded-lg glass shrink-0"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={viewMode === 'GRID'}
+              aria-label="Grid view"
+              title="Grid View"
+              onClick={() => setViewMode('GRID')}
+              className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'GRID'
+                ? 'glass-active text-foreground'
+                : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+
+            <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
+
+            <button
+              type="button"
+              role="radio"
+              aria-checked={viewMode === 'LIST'}
+              aria-label="List view"
+              title="List View"
+              onClick={() => setViewMode('LIST')}
+              className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'LIST'
+                ? 'glass-active text-foreground'
+                : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+                }`}
+            >
+              <List className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Right: Filters on left, then Segmented View Switcher on far right */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
+        {/* Right: 3-col Filters on mobile, inline on desktop + Desktop Grid/List Switcher */}
+        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2.5 shrink-0 w-full sm:w-auto">
           {/* All Departments Filter */}
           <Dropdown
             value={departmentFilter}
             onChange={(val) => { setDepartmentFilter(val || 'ALL'); setCurrentPage(1); }}
             options={departmentOptions}
-            className="w-auto space-y-0 shrink-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg glass font-normal min-w-[145px]"
+            className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg glass font-normal sm:min-w-[145px]"
           />
 
           {/* All Clients Filter */}
@@ -157,8 +199,8 @@ export function ProjectGrid({
               { value: 'ALL', label: 'All Clients' },
               ...clients.map(c => ({ value: c.id, label: c.name }))
             ]}
-            className="w-auto space-y-0 shrink-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg glass font-normal min-w-[130px]"
+            className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg glass font-normal sm:min-w-[130px]"
           />
 
           {/* All Priorities Filter */}
@@ -172,15 +214,15 @@ export function ProjectGrid({
               { value: 'HIGH', label: 'High' },
               { value: 'URGENT', label: 'Urgent' },
             ]}
-            className="w-auto space-y-0 shrink-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg glass font-normal min-w-[120px]"
+            className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg glass font-normal sm:min-w-[120px]"
           />
 
-          {/* Segmented View Switcher: Grid | List (on right side) */}
+          {/* Segmented View Switcher: Grid | List (desktop/tablet >= 640px) */}
           <div
             role="radiogroup"
             aria-label="Projects view options"
-            className="flex items-center h-9 p-0.5 rounded-lg glass shrink-0"
+            className="hidden sm:flex items-center h-9 p-0.5 rounded-lg glass shrink-0"
           >
             <button
               type="button"

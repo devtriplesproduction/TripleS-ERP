@@ -449,7 +449,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
     <>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger
-          className="relative p-1.5 sm:p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer shrink-0"
+          className="relative w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer shrink-0 active:scale-95"
           aria-label={isMounted && unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         >
           <Bell className="h-4.5 w-4.5 sm:h-5 sm:w-5" />

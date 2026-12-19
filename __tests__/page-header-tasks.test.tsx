@@ -47,7 +47,7 @@ describe('PageHeader Component and Design System', () => {
     expect(html).toContain('text-foreground')
 
     // Typography hierarchy (font-bold, tracking-tight, leading-tight)
-    expect(html).toContain('text-lg sm:text-2xl font-bold tracking-tight text-foreground leading-tight line-clamp-2 sm:truncate font-sans')
+    expect(html).toContain('text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-tight line-clamp-2 sm:truncate font-sans')
   })
 
   it('renders actions and custom icon when explicitly provided', () => {

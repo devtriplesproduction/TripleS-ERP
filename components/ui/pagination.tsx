@@ -114,12 +114,12 @@ export function EmployeePagination({
   return (
     <div
       className={cn(
-        'mt-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 py-2 px-1 pb-16 sm:pb-2 sm:pr-40',
+        'mt-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 py-2 px-1 sm:pb-2 sm:pr-40',
         className
       )}
     >
-      {/* Left: Showing X to Y of Z + Per page selector */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 text-xs sm:text-sm text-muted-foreground text-center sm:text-left">
+      {/* Left (Desktop/Tablet): Showing X to Y of Z + Per page selector */}
+      <div className="hidden sm:flex flex-wrap items-center justify-start gap-3 text-sm text-muted-foreground text-left">
         <p>
           Showing <span className="font-medium text-foreground">{startItem}</span> to{' '}
           <span className="font-medium text-foreground">{endItem}</span> of{' '}
@@ -143,8 +143,8 @@ export function EmployeePagination({
         )}
       </div>
 
-      {/* Right (Mobile): Prev + "Page X of Y" + Next */}
-      <div className="flex sm:hidden items-center gap-2">
+      {/* Mobile: Compact single-row Prev + Page X / Y + Next */}
+      <div className="flex sm:hidden items-center justify-between w-full gap-2">
         <Button
           type="button"
           variant="outline"
@@ -157,9 +157,9 @@ export function EmployeePagination({
           <ChevronLeft className="h-3.5 w-3.5 mr-1" />
           Prev
         </Button>
-        <span className="text-xs text-muted-foreground px-1">
-          Page <span className="font-medium text-foreground">{resolvedPage}</span> of{' '}
-          <span className="font-medium text-foreground">{computedTotalPages}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          <span className="font-semibold text-foreground">{resolvedPage}</span> / {computedTotalPages}
+          <span className="ml-1.5 text-[11px] opacity-75">({resolvedTotal})</span>
         </span>
         <Button
           type="button"

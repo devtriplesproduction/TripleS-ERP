@@ -58,7 +58,7 @@ export function ReminderTriggerPopup({
       }}
     >
       <DialogContent
-        className="sm:max-w-[420px] rounded-2xl border border-border/80 shadow-2xl"
+        className="sm:max-w-[420px] rounded-2xl border border-border/80 shadow-2xl max-sm:top-1/2 max-sm:bottom-auto max-sm:left-1/2 max-sm:right-auto max-sm:w-[calc(100vw-1.5rem)] max-sm:max-w-[420px] max-sm:-translate-x-1/2 max-sm:-translate-y-1/2 max-sm:[translate:-50%_-50%] max-sm:rounded-2xl max-sm:pb-4"
         data-testid="reminder-trigger-popup"
       >
         <DialogHeader className="space-y-3 text-left">

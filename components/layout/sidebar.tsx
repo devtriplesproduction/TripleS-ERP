@@ -667,7 +667,7 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
         </nav>
       </div>
 
-      <div className="p-3 sm:p-4 border-t border-border/70 shrink-0">
+      <div className="p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/70 shrink-0">
         <Link
           href="/settings"
           onClick={closeSidebar}
@@ -741,7 +741,7 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
           />
 
           {/* Drawer Panel */}
-          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] glass-shell border-r border-border/70 shadow-2xl flex flex-col z-50 animate-in slide-in-from-left duration-300">
+          <div className="fixed inset-y-0 left-0 w-72 max-w-[85vw] glass-shell border-r border-border/70 shadow-2xl flex flex-col z-50 pt-[env(safe-area-inset-top)] animate-in slide-in-from-left duration-300">
             <div className="h-16 flex items-center justify-between px-4 border-b border-border/70 shrink-0">
               <div className="flex items-center text-foreground">
                 <div className="relative h-10 w-10 overflow-hidden rounded-lg shrink-0">

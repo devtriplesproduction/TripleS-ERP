@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { getMobileNavItems, getRoleNavItems } from '@/components/layout/sidebar'
+import { getMobileBottomTabs } from '@/components/layout/MobileBottomNav'
+import { buildMobileDashboardKpis } from '@/components/dashboard/MobileDashboardKpiStrip'
 import { ALL_ROLES, hasRouteAccess } from '@/config/rbac'
 import { buildDeadlineItems, groupDeadlineItems } from '@/lib/utils/deadlines'
 import type { Project, Task } from '@/types/project-management'
@@ -187,5 +189,73 @@ describe('Mobile Navigation Allowlist & Deadlines', () => {
     expect(grouped.today.map((i) => i.title)).toEqual(['Today Task'])
     expect(grouped.week.map((i) => i.title)).toEqual(['Alpha — Week Milestone'])
     expect(grouped.upcoming.map((i) => i.title)).toEqual(['Alpha'])
+  })
+
+  it('caps mobile bottom navigation route tabs at 4 (5 total including More) per role', () => {
+    const adminTabs = getMobileBottomTabs('Admin', false, true, true)
+    expect(adminTabs.length).toBeLessThanOrEqual(4)
+    expect(adminTabs.map((t) => t.href)).toEqual([
+      '/dashboard',
+      '/tasks',
+      '/projects',
+      '/attendance',
+    ])
+
+    const basicEmployeeTabs = getMobileBottomTabs('Employee', false, false, false)
+    expect(basicEmployeeTabs.length).toBeLessThanOrEqual(4)
+    expect(basicEmployeeTabs.map((t) => t.href)).toEqual([
+      '/dashboard',
+      '/deadlines',
+      '/attendance',
+      '/leave',
+    ])
+  })
+
+  it('builds a 2x2 actionable mobile KPI strip per role', () => {
+    const adminKpis = buildMobileDashboardKpis({
+      userRole: 'Admin',
+      allTasks: [
+        {
+          id: 't1',
+          task_id_display: 'TSK-1',
+          title: 'Overdue',
+          description: null,
+          project_id: 'p1',
+          priority: 'HIGH',
+          status: 'TODO',
+          start_date: null,
+          due_date: '2026-12-10',
+          estimated_hours: null,
+          worked_hours: null,
+          dependencies: [],
+          attachments: [],
+          order_index: 0,
+          created_by: null,
+          created_at: '',
+          updated_at: '',
+          is_overdue: true,
+        },
+      ],
+      allProjects: [],
+      announcementsCount: 4,
+    })
+    expect(adminKpis).toHaveLength(4)
+    expect(adminKpis.map((k) => k.href)).toEqual([
+      '/tasks',
+      '/deadlines',
+      '/projects',
+      '/announcements',
+    ])
+    expect(adminKpis[1].value).toBe(1)
+    expect(adminKpis[1].tone).toBe('danger')
+
+    const hrKpis = buildMobileDashboardKpis({
+      userRole: 'HR',
+      myProjects: [],
+      pendingLeavesCount: 3,
+    })
+    expect(hrKpis).toHaveLength(4)
+    expect(hrKpis[2].href).toBe('/leave')
+    expect(hrKpis[3].value).toBe(3)
   })
 })

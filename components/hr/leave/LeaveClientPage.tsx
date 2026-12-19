@@ -21,6 +21,7 @@ import {
   TrendingUp,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
 } from "lucide-react"
 import { format } from "date-fns"
 import { formatDateReadable, formatDateTimeReadable } from "@/lib/utils/date"
@@ -48,6 +49,7 @@ import { reviewLeaveAction, cancelLeaveAction } from "@/actions/leave.actions"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/PageHeader"
 import { Dropdown } from "@/components/ui/Dropdown"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Input } from "@/components/ui/input"
 import { CompHoursView } from "./CompHoursView"
 import { WorklogView } from "./WorklogView"
@@ -590,7 +592,30 @@ export function LeaveClientPage({
 
       {/* Shared Page Header matching ERP standard */}
       <PageHeader
-        title={headerInfo.title}
+        title={
+          activeTab === 'worklog' ? (
+            <span className="flex items-center justify-between gap-2 w-full">
+              <span className="truncate">{headerInfo.title}</span>
+              <span className="sm:hidden shrink-0 font-normal">
+                <MonthYearPicker
+                  value={{ month: worklogMonth, year: worklogYear }}
+                  onChange={({ month: m, year: y }) => {
+                    setWorklogMonth(m)
+                    setWorklogYear(y)
+                    if (typeof window !== "undefined") {
+                      const url = new URL(window.location.href)
+                      url.searchParams.set("month", String(m))
+                      url.searchParams.set("year", String(y))
+                      window.history.replaceState({}, "", url.toString())
+                    }
+                  }}
+                />
+              </span>
+            </span>
+          ) : (
+            headerInfo.title
+          )
+        }
         subtitle={headerInfo.subtitle}
         icon={headerInfo.icon}
         actions={
@@ -616,21 +641,23 @@ export function LeaveClientPage({
               </Button>
             )}
 
-            {/* Compact Month-Year Picker (Worklog tab only) */}
+            {/* Compact Month-Year Picker (Worklog tab only - desktop/tablet) */}
             {activeTab === 'worklog' && (
-              <MonthYearPicker
-                value={{ month: worklogMonth, year: worklogYear }}
-                onChange={({ month: m, year: y }) => {
-                  setWorklogMonth(m)
-                  setWorklogYear(y)
-                  if (typeof window !== "undefined") {
-                    const url = new URL(window.location.href)
-                    url.searchParams.set("month", String(m))
-                    url.searchParams.set("year", String(y))
-                    window.history.replaceState({}, "", url.toString())
-                  }
-                }}
-              />
+              <span className="hidden sm:inline-flex shrink-0">
+                <MonthYearPicker
+                  value={{ month: worklogMonth, year: worklogYear }}
+                  onChange={({ month: m, year: y }) => {
+                    setWorklogMonth(m)
+                    setWorklogYear(y)
+                    if (typeof window !== "undefined") {
+                      const url = new URL(window.location.href)
+                      url.searchParams.set("month", String(m))
+                      url.searchParams.set("year", String(y))
+                      window.history.replaceState({}, "", url.toString())
+                    }
+                  }}
+                />
+              </span>
             )}
 
             {/* Tab Switcher for Admins/HR */}
@@ -723,58 +750,60 @@ export function LeaveClientPage({
             />
           </div>
 
-          {/* Request Type Filter */}
-          <div className="w-full sm:w-[170px] lg:w-[190px] shrink-0">
-            <Dropdown
-              className="!space-y-0 !w-full"
-              buttonClassName="!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
-              value={typeFilter}
-              onChange={(val) => setTypeFilter(val as string)}
-              placeholder="All Types"
-              options={[
-                { label: 'All Types', value: 'ALL' },
-                { label: 'Work From Home', value: 'WFH' },
-                { label: 'Sick Leave', value: 'Sick Leave' },
-                { label: 'Casual Leave', value: 'Casual Leave' },
-                { label: 'Compensatory Off', value: 'Compensatory Off' },
-                { label: 'Paid Leave', value: 'Paid Leave' },
-              ]}
-            />
-          </div>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            {/* Request Type Filter */}
+            <div className="w-full sm:w-[170px] lg:w-[190px] shrink-0">
+              <Dropdown
+                className="!space-y-0 !w-full"
+                buttonClassName="!h-10 sm:!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
+                value={typeFilter}
+                onChange={(val) => setTypeFilter(val as string)}
+                placeholder="All Types"
+                options={[
+                  { label: 'All Types', value: 'ALL' },
+                  { label: 'Work From Home', value: 'WFH' },
+                  { label: 'Sick Leave', value: 'Sick Leave' },
+                  { label: 'Casual Leave', value: 'Casual Leave' },
+                  { label: 'Compensatory Off', value: 'Compensatory Off' },
+                  { label: 'Paid Leave', value: 'Paid Leave' },
+                ]}
+              />
+            </div>
 
-          {/* Status Filter */}
-          <div className="w-full sm:w-[150px] lg:w-[170px] shrink-0">
-            <Dropdown
-              className="!space-y-0 !w-full"
-              buttonClassName="!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
-              value={statusFilter}
-              onChange={(val) => setStatusFilter(val as string)}
-              placeholder="All Statuses"
-              options={[
-                { label: 'All Statuses', value: 'All Statuses' },
-                { label: 'Approved', value: 'Approved' },
-                { label: 'Pending', value: 'Pending' },
-                { label: 'Rejected', value: 'Rejected' },
-                { label: 'Cancelled', value: 'Cancelled' },
-              ]}
-            />
-          </div>
+            {/* Status Filter */}
+            <div className="w-full sm:w-[150px] lg:w-[170px] shrink-0">
+              <Dropdown
+                className="!space-y-0 !w-full"
+                buttonClassName="!h-10 sm:!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val as string)}
+                placeholder="All Statuses"
+                options={[
+                  { label: 'All Statuses', value: 'All Statuses' },
+                  { label: 'Approved', value: 'Approved' },
+                  { label: 'Pending', value: 'Pending' },
+                  { label: 'Rejected', value: 'Rejected' },
+                  { label: 'Cancelled', value: 'Cancelled' },
+                ]}
+              />
+            </div>
 
-          {/* Datewise Sort */}
-          <div className="w-full sm:w-[190px] lg:w-[210px] shrink-0">
-            <Dropdown
-              className="!space-y-0 !w-full"
-              buttonClassName="!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
-              value={dateSort}
-              onChange={(val) => setDateSort(val as string)}
-              placeholder="Sort by"
-              options={[
-                { label: 'Leave Date (Newest)', value: 'leave_desc' },
-                { label: 'Leave Date (Oldest)', value: 'leave_asc' },
-                { label: 'Applied Date (Newest)', value: 'applied_desc' },
-                { label: 'Applied Date (Oldest)', value: 'applied_asc' },
-              ]}
-            />
+            {/* Datewise Sort */}
+            <div className="col-span-2 sm:col-span-1 w-full sm:w-[190px] lg:w-[210px] shrink-0">
+              <Dropdown
+                className="!space-y-0 !w-full"
+                buttonClassName="!h-10 sm:!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
+                value={dateSort}
+                onChange={(val) => setDateSort(val as string)}
+                placeholder="Sort by"
+                options={[
+                  { label: 'Leave Date (Newest)', value: 'leave_desc' },
+                  { label: 'Leave Date (Oldest)', value: 'leave_asc' },
+                  { label: 'Applied Date (Newest)', value: 'applied_desc' },
+                  { label: 'Applied Date (Oldest)', value: 'applied_asc' },
+                ]}
+              />
+            </div>
           </div>
         </div>
       )}
@@ -852,10 +881,10 @@ export function LeaveClientPage({
                             </div>
                             {leave.created_at && (
                               <div
-                                className="flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground shrink-0"
+                                className="hidden sm:flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground shrink-0"
                                 title={`Applied on ${formatDateTimeReadable(leave.created_at)}`}
                               >
-                                <span className="text-muted-foreground/40 hidden sm:inline">•</span>
+                                <span className="text-muted-foreground/40">•</span>
                                 <span>
                                   Applied: <span className="font-medium text-foreground/80">{formatDateReadable(leave.created_at)}</span>
                                 </span>
@@ -866,7 +895,7 @@ export function LeaveClientPage({
                       </div>
 
                       {/* ZONE 3: Right - Duration, Status Badge, Cancel */}
-                      <div className="flex items-center justify-between lg:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/40">
+                      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-border/40">
                         {/* Duration Column */}
                         <div className="flex items-center gap-2 shrink-0 min-w-[80px]">
                           <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border/70 flex items-center justify-center text-muted-foreground shrink-0">
@@ -966,7 +995,8 @@ export function LeaveClientPage({
                               {firstName} {lastName}
                             </h3>
                             <span className="text-[11px] text-muted-foreground truncate">
-                              • {leave.request_type === 'WFH' ? 'Work From Home' : leave.leave_type}
+                              <span className="hidden sm:inline">• </span>
+                              {leave.request_type === 'WFH' ? 'Work From Home' : leave.leave_type}
                               {department ? ` (${department})` : ''}
                             </span>
                             {leave.is_half_day && (
@@ -995,10 +1025,10 @@ export function LeaveClientPage({
                             </div>
                             {leave.created_at && (
                               <div
-                                className="flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground shrink-0"
+                                className="hidden sm:flex items-center gap-1.5 text-[11px] sm:text-xs text-muted-foreground shrink-0"
                                 title={`Applied on ${formatDateTimeReadable(leave.created_at)}`}
                               >
-                                <span className="text-muted-foreground/40 hidden sm:inline">•</span>
+                                <span className="text-muted-foreground/40">•</span>
                                 <span>
                                   Applied: <span className="font-medium text-foreground/80">{formatDateReadable(leave.created_at)}</span>
                                 </span>
@@ -1009,52 +1039,99 @@ export function LeaveClientPage({
                       </div>
 
                       {/* ZONE 3: Right - Duration, Status Badge, Approve/Reject */}
-                      <div className="flex items-center justify-between lg:justify-end gap-2.5 sm:gap-3 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-border/40">
+                      <div className="flex flex-nowrap items-center justify-between lg:justify-end gap-1.5 sm:gap-3 shrink-0 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-border/40 min-w-0">
                         {/* Duration Column */}
-                        <div className="flex items-center gap-2 shrink-0 min-w-[80px]">
-                          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-border/70 flex items-center justify-center text-muted-foreground shrink-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:min-w-[80px]">
+                          <div className="hidden sm:flex w-8 h-8 rounded-lg border border-border/70 items-center justify-center text-muted-foreground shrink-0">
                             <Clock className="w-3.5 h-3.5" />
                           </div>
                           <div className="leading-tight">
                             <div className="text-[10px] sm:text-[11px] text-muted-foreground font-medium">Duration</div>
-                            <div className="text-xs sm:text-sm font-bold text-foreground">
+                            <div className="text-xs sm:text-sm font-bold text-foreground whitespace-nowrap">
                               {calculateDuration(leave.start_date, leave.end_date, leave.is_half_day)}
                             </div>
                           </div>
                         </div>
 
-                        {/* Status Badge */}
-                        {getStatusBadge(leave.status)}
-
-                        {/* Approval Action Buttons (when pending) */}
-                        {isPending && (
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              onClick={() => handleUpdateStatus(leave.id, 'Approved')}
-                              disabled={submittingId === leave.id}
-                              className="h-9 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                            >
-                              {submittingId === leave.id ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                              ) : (
-                                <Check className="w-3.5 h-3.5 shrink-0" />
-                              )}
-                              <span>Approve</span>
-                            </button>
-                            <button
-                              onClick={() => handleUpdateStatus(leave.id, 'Rejected')}
-                              disabled={submittingId === leave.id}
-                              className="h-9 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                            >
-                              {submittingId === leave.id ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                              ) : (
-                                <X className="w-3.5 h-3.5 shrink-0" />
-                              )}
-                              <span>Reject</span>
-                            </button>
+                        {/* Status Badge + Approval Action Buttons in one line */}
+                        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                          <div className="shrink-0 [&>span]:h-8 sm:[&>span]:h-9 [&>span]:px-2.5 [&>span]:py-0 [&>span]:inline-flex [&>span]:items-center [&>span]:rounded-lg sm:[&>span]:rounded-xl [&>span]:text-xs">
+                            {getStatusBadge(leave.status)}
                           </div>
-                        )}
+
+                          {isPending && (
+                            <>
+                              {/* Mobile Actions Dropdown (< 640px) */}
+                              <div className="sm:hidden shrink-0">
+                                <Popover>
+                                  <PopoverTrigger
+                                    disabled={submittingId === leave.id}
+                                    className="h-8 px-2.5 rounded-lg border border-border/80 bg-secondary/60 hover:bg-secondary text-foreground text-xs font-medium flex items-center gap-1 transition-colors disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {submittingId === leave.id ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                    ) : (
+                                      <span>Actions</span>
+                                    )}
+                                    <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                  </PopoverTrigger>
+                                  <PopoverContent
+                                    align="end"
+                                    sideOffset={6}
+                                    className="w-40 p-1.5 glass-popover rounded-xl shadow-xl border-border/70 space-y-1"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateStatus(leave.id, 'Approved')}
+                                      disabled={submittingId === leave.id}
+                                      className="w-full h-9 px-2.5 rounded-lg text-emerald-500 dark:text-emerald-400 hover:bg-emerald-500/15 text-xs font-medium flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                                    >
+                                      <Check className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Approve</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateStatus(leave.id, 'Rejected')}
+                                      disabled={submittingId === leave.id}
+                                      className="w-full h-9 px-2.5 rounded-lg text-rose-500 dark:text-rose-400 hover:bg-rose-500/15 text-xs font-medium flex items-center gap-2 transition-colors disabled:opacity-50 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5 shrink-0" />
+                                      <span>Reject</span>
+                                    </button>
+                                  </PopoverContent>
+                                </Popover>
+                              </div>
+
+                              {/* Desktop Inline Approve/Reject (>= 640px) */}
+                              <div className="hidden sm:flex items-center gap-2 shrink-0">
+                                <button
+                                  onClick={() => handleUpdateStatus(leave.id, 'Approved')}
+                                  disabled={submittingId === leave.id}
+                                  className="h-9 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+                                >
+                                  {submittingId === leave.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                  ) : (
+                                    <Check className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <span>Approve</span>
+                                </button>
+                                <button
+                                  onClick={() => handleUpdateStatus(leave.id, 'Rejected')}
+                                  disabled={submittingId === leave.id}
+                                  className="h-9 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+                                >
+                                  {submittingId === leave.id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                                  ) : (
+                                    <X className="w-3.5 h-3.5 shrink-0" />
+                                  )}
+                                  <span>Reject</span>
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>

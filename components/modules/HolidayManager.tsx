@@ -164,7 +164,7 @@ export function HolidayManager({ initialHolidays, isAdmin }: { initialHolidays: 
             </div>
 
             {isAdmin && (
-              <Button onClick={handleOpenNew} className="h-9 sm:h-10 rounded-xl gap-2 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
+              <Button onClick={handleOpenNew} className="h-9 sm:h-10 w-full sm:w-auto rounded-xl gap-2 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
                 <Plus className="w-4 h-4" /> Add Holiday
               </Button>
             )}

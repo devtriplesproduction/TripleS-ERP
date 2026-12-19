@@ -82,7 +82,7 @@ export function MeetingsClient({ initialData, initialWarning }: MeetingsClientPr
               setModalInitialDate(null)
               setModalOpen(true)
             }}
-            className="gap-1.5 h-9"
+            className="gap-1.5 h-9 w-full sm:w-auto text-xs sm:text-sm"
           >
             <Plus className="h-4 w-4" />
             Schedule Meeting

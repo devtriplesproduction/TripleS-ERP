@@ -486,7 +486,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                     setNewRule({ status: 'Draft', category: activeCategory })
                     setIsAddOpen(true)
                   }}
-                  className="h-10 px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center gap-2 transition-colors self-start sm:self-auto shrink-0 shadow-xs"
+                  className="h-9 sm:h-10 w-full sm:w-auto px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-2 transition-colors shrink-0 shadow-xs"
                 >
                   <Plus className="h-4 w-4" /> Add Rule
                 </Button>
@@ -509,7 +509,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                       setSearchQuery('')
                     }}
                     className={cn(
-                      "relative flex items-center gap-2 px-4 py-2.5 rounded-t-lg text-xs sm:text-sm font-medium transition-all shrink-0",
+                      "relative flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-4 sm:py-2.5 rounded-t-lg text-xs sm:text-sm font-medium transition-all shrink-0",
                       isActive
                         ? "bg-card border border-border border-b-transparent text-foreground shadow-xs font-semibold"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent"
@@ -624,19 +624,19 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                     {/* Horizontal Card Row */}
                     <div
                       onClick={() => toggleExpand(rule.id)}
-                      className="flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer select-none group"
+                      className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 cursor-pointer select-none group"
                     >
                       {/* Left: Document Icon & Details */}
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
                         {/* Document Icon Box */}
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-secondary/50 dark:bg-zinc-900/80 border border-border flex items-center justify-center shrink-0 group-hover:border-foreground/30 transition-colors">
-                          <FileText className="w-5 h-5 sm:w-6 sm:h-6 text-muted-foreground group-hover:text-foreground transition-colors" />
+                        <div className="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-secondary/50 dark:bg-zinc-900/80 border border-border flex items-center justify-center shrink-0 group-hover:border-foreground/30 transition-colors">
+                          <FileText className="w-4 h-4 sm:w-6 sm:h-6 text-muted-foreground group-hover:text-foreground transition-colors" />
                         </div>
 
                         {/* Content Details */}
-                        <div className="min-w-0 flex-1 space-y-1">
+                        <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-1">
                           {/* Title + Badges horizontally beside it */}
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
                             <h3 className="text-sm sm:text-base font-bold text-foreground tracking-tight group-hover:text-foreground/90 transition-colors">
                               {rule.title}
                             </h3>
@@ -659,17 +659,17 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                           </div>
 
                           {/* Dates below title with calendar icon */}
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs text-muted-foreground">
                             <Calendar className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                            <span>Effective: {effectiveDateStr}</span>
-                            <span className="text-muted-foreground/60">|</span>
-                            <span>Published: {publishedDateStr}</span>
+                            <span className="whitespace-nowrap">Effective: {effectiveDateStr}</span>
+                            <span className="text-muted-foreground/60">•</span>
+                            <span className="whitespace-nowrap">Published: {publishedDateStr}</span>
                           </div>
                         </div>
                       </div>
 
                       {/* Right: Status Badge & Expand Chevron */}
-                      <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
+                      <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 w-full md:w-auto pt-2.5 md:pt-0 border-t border-border/50 md:border-t-0">
                         {/* Status Pill */}
                         {isDraft ? (
                           <div className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-medium shrink-0">

@@ -109,33 +109,35 @@ export function AttendanceList({
                 className="h-10 pl-9 rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm"
               />
             </div>
-            <Select value={department} onValueChange={v => setDepartment(v || "All")}>
-              <SelectTrigger className="h-10 w-[155px] sm:w-[170px] rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm shrink-0">
-                <span className="truncate flex-1 text-left">
-                  {department === "All" ? "All Departments" : department}
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map(d => (
-                  <SelectItem key={d} value={d}>
-                    {d === "All" ? "All Departments" : d}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <MonthYearPicker
-              value={{ month, year }}
-              onChange={({ month: m, year: y }) => {
-                setMonth(m)
-                setYear(y)
-                if (typeof window !== "undefined") {
-                  const url = new URL(window.location.href)
-                  url.searchParams.set("month", String(m))
-                  url.searchParams.set("year", String(y))
-                  window.history.replaceState({}, "", url.toString())
-                }
-              }}
-            />
+            <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+              <Select value={department} onValueChange={v => setDepartment(v || "All")}>
+                <SelectTrigger className="h-10 flex-1 sm:flex-none sm:w-[170px] rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm min-w-0">
+                  <span className="truncate flex-1 text-left">
+                    {department === "All" ? "All Departments" : department}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map(d => (
+                    <SelectItem key={d} value={d}>
+                      {d === "All" ? "All Departments" : d}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <MonthYearPicker
+                value={{ month, year }}
+                onChange={({ month: m, year: y }) => {
+                  setMonth(m)
+                  setYear(y)
+                  if (typeof window !== "undefined") {
+                    const url = new URL(window.location.href)
+                    url.searchParams.set("month", String(m))
+                    url.searchParams.set("year", String(y))
+                    window.history.replaceState({}, "", url.toString())
+                  }
+                }}
+              />
+            </div>
           </div>
         }
       />
@@ -145,7 +147,7 @@ export function AttendanceList({
           <Card key={emp.id} className="p-4 sm:p-5 hover:bg-muted/50 transition-colors cursor-pointer border-border" onClick={() => router.push(`${basePath}/${emp.id}`)}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
-                <Avatar className="shrink-0">
+                <Avatar className="h-10 w-10 shrink-0">
                   <AvatarImage src={emp.profile_photo || ''} />
                   <AvatarFallback>{emp.first_name?.[0]}{emp.last_name?.[0]}</AvatarFallback>
                 </Avatar>

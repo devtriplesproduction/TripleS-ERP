@@ -136,113 +136,128 @@ export function KanbanBoard({
     router.refresh()
   }
 
+  const renderViewSwitcher = () => (
+    <div
+      role="radiogroup"
+      aria-label="Tasks view options"
+      className="flex items-center h-9 p-0.5 rounded-lg border border-border/80 bg-card shadow-xs shrink-0"
+    >
+      <button
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'kanban'}
+        aria-label="Kanban board view"
+        title="Kanban Board"
+        onClick={() => setViewMode('kanban')}
+        className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'kanban'
+          ? 'bg-secondary text-foreground shadow-xs'
+          : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+          }`}
+      >
+        <Columns3 className="h-4 w-4" />
+      </button>
+
+      <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
+
+      <button
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'gantt'}
+        aria-label="Gantt chart view"
+        title="Gantt Chart"
+        onClick={() => setViewMode('gantt')}
+        className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'gantt'
+          ? 'bg-secondary text-foreground shadow-xs'
+          : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+          }`}
+      >
+        <Workflow className="h-4 w-4" />
+      </button>
+
+      <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
+
+      <button
+        type="button"
+        role="radio"
+        aria-checked={viewMode === 'calendar'}
+        aria-label="Calendar view"
+        title="Calendar View"
+        onClick={() => setViewMode('calendar')}
+        className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'calendar'
+          ? 'bg-secondary text-foreground shadow-xs'
+          : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+          }`}
+      >
+        <Calendar className="h-4 w-4" />
+      </button>
+    </div>
+  )
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Tasks Board"
+        title={
+          <span className="flex items-center justify-between gap-2 w-full">
+            <span className="truncate">Tasks Board</span>
+            <span className="sm:hidden shrink-0 font-normal">
+              {renderViewSwitcher()}
+            </span>
+          </span>
+        }
         subtitle={hideHeaderSubtitle ? undefined : "Project tasks and workflow status"}
         icon={hideHeaderIcon ? undefined : Kanban}
         hideIcon={hideHeaderIcon}
         actions={
-          <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
-            {/* Segmented View Switcher: Kanban | Gantt | Calendar */}
-            <div
-              role="radiogroup"
-              aria-label="Tasks view options"
-              className="flex items-center h-9 p-0.5 rounded-lg border border-border/80 bg-card shadow-xs shrink-0"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={viewMode === 'kanban'}
-                aria-label="Kanban board view"
-                title="Kanban Board"
-                onClick={() => setViewMode('kanban')}
-                className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'kanban'
-                  ? 'bg-secondary text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
-                  }`}
-              >
-                <Columns3 className="h-4 w-4" />
-              </button>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0">
+            {/* Segmented View Switcher (Desktop/Tablet >= 640px) */}
+            <span className="hidden sm:inline-flex shrink-0">
+              {renderViewSwitcher()}
+            </span>
 
-              <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
+            <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto shrink-0">
+              {/* All Assignees Filter */}
+              <Dropdown
+                value={selectedAssignee}
+                onChange={(val) => setSelectedAssignee(val || 'ALL')}
+                options={[
+                  { value: 'ALL', label: 'All Assignees' },
+                  ...employees.map((e) => ({ value: e.id, label: e.name })),
+                ]}
+                className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+                buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg border-border/80 bg-card font-normal sm:min-w-[125px] shadow-xs hover:border-foreground/30 transition-colors"
+              />
 
-              <button
-                type="button"
-                role="radio"
-                aria-checked={viewMode === 'gantt'}
-                aria-label="Gantt chart view"
-                title="Gantt Chart"
-                onClick={() => setViewMode('gantt')}
-                className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'gantt'
-                  ? 'bg-secondary text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
-                  }`}
-              >
-                <Workflow className="h-4 w-4" />
-              </button>
+              {/* All Priority Filter */}
+              <Dropdown
+                value={selectedPriority}
+                onChange={(val) => setSelectedPriority(val || 'ALL')}
+                options={[
+                  { value: 'ALL', label: 'All Priority' },
+                  { value: 'LOW', label: 'Low' },
+                  { value: 'MEDIUM', label: 'Medium' },
+                  { value: 'HIGH', label: 'High' },
+                  { value: 'URGENT', label: 'Urgent' },
+                ]}
+                className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+                buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg border-border/80 bg-card font-normal sm:min-w-[110px] shadow-xs hover:border-foreground/30 transition-colors"
+              />
 
-              <div className="w-px h-4 bg-border/60 mx-0.5 shrink-0" aria-hidden="true" />
-
-              <button
-                type="button"
-                role="radio"
-                aria-checked={viewMode === 'calendar'}
-                aria-label="Calendar view"
-                title="Calendar View"
-                onClick={() => setViewMode('calendar')}
-                className={`h-7.5 w-8 flex items-center justify-center rounded-md transition-colors cursor-pointer ${viewMode === 'calendar'
-                  ? 'bg-secondary text-foreground shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
-                  }`}
-              >
-                <Calendar className="h-4 w-4" />
-              </button>
+              {/* All Status Filter */}
+              <Dropdown
+                value={selectedStatus}
+                onChange={(val) => setSelectedStatus(val || 'ALL')}
+                options={[
+                  { value: 'ALL', label: 'All Status' },
+                  { value: 'TODO', label: 'To Do' },
+                  { value: 'IN_PROGRESS', label: 'In Progress' },
+                  { value: 'IN_REVIEW', label: 'In Review' },
+                  { value: 'DONE', label: 'Done' },
+                  { value: 'ON_HOLD', label: 'On Hold' },
+                ]}
+                className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+                buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg border-border/80 bg-card font-normal sm:min-w-[110px] shadow-xs hover:border-foreground/30 transition-colors"
+              />
             </div>
-
-            {/* All Assignees Filter */}
-            <Dropdown
-              value={selectedAssignee}
-              onChange={(val) => setSelectedAssignee(val || 'ALL')}
-              options={[
-                { value: 'ALL', label: 'All Assignees' },
-                ...employees.map((e) => ({ value: e.id, label: e.name })),
-              ]}
-              className="w-auto space-y-0 shrink-0"
-              buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg border-border/80 bg-card font-normal min-w-[125px] shadow-xs hover:border-foreground/30 transition-colors"
-            />
-
-            {/* All Priority Filter */}
-            <Dropdown
-              value={selectedPriority}
-              onChange={(val) => setSelectedPriority(val || 'ALL')}
-              options={[
-                { value: 'ALL', label: 'All Priority' },
-                { value: 'LOW', label: 'Low' },
-                { value: 'MEDIUM', label: 'Medium' },
-                { value: 'HIGH', label: 'High' },
-                { value: 'URGENT', label: 'Urgent' },
-              ]}
-              className="w-auto space-y-0 shrink-0"
-              buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg border-border/80 bg-card font-normal min-w-[110px] shadow-xs hover:border-foreground/30 transition-colors"
-            />
-
-            {/* All Status Filter */}
-            <Dropdown
-              value={selectedStatus}
-              onChange={(val) => setSelectedStatus(val || 'ALL')}
-              options={[
-                { value: 'ALL', label: 'All Status' },
-                { value: 'TODO', label: 'To Do' },
-                { value: 'IN_PROGRESS', label: 'In Progress' },
-                { value: 'IN_REVIEW', label: 'In Review' },
-                { value: 'DONE', label: 'Done' },
-                { value: 'ON_HOLD', label: 'On Hold' },
-              ]}
-              className="w-auto space-y-0 shrink-0"
-              buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-3 rounded-lg border-border/80 bg-card font-normal min-w-[110px] shadow-xs hover:border-foreground/30 transition-colors"
-            />
           </div>
         }
       />

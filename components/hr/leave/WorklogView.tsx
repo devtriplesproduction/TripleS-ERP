@@ -78,83 +78,83 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
   return (
     <div className="space-y-6 w-full min-w-0">
       {/* 2. Four Summary KPI Cards matching WorkLedger Layout */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Card 1: TOTAL MONTH HOURS */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[110px] relative overflow-hidden">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] relative overflow-hidden min-w-0">
           <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               TOTAL MONTH HOURS
             </span>
-            <div className="flex items-baseline gap-1.5 pt-1">
-              <span className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
+            <div className="flex items-baseline gap-1 sm:gap-1.5 pt-0.5 sm:pt-1">
+              <span className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
                 {isLoading ? "—" : kpis.totalMonthHours.toFixed(1)}
               </span>
-              <span className="text-sm font-medium text-muted-foreground font-sans">
+              <span className="text-xs sm:text-sm font-medium text-muted-foreground font-sans">
                 hrs
               </span>
             </div>
           </div>
-          <span className="text-[11px] text-muted-foreground/75 truncate block mt-2">
+          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
             Approved EOD hours in {data?.monthName || "month"}
           </span>
         </div>
 
         {/* Card 2: THIS WEEK */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[110px]">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] min-w-0">
           <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               THIS WEEK
             </span>
-            <div className="flex items-baseline gap-1.5 pt-1">
-              <span className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
+            <div className="flex items-baseline gap-1 sm:gap-1.5 pt-0.5 sm:pt-1">
+              <span className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
                 {isLoading ? "—" : kpis.thisWeekHours.toFixed(1)}
               </span>
-              <span className="text-sm font-medium text-muted-foreground font-sans">
+              <span className="text-xs sm:text-sm font-medium text-muted-foreground font-sans">
                 hrs
               </span>
             </div>
           </div>
-          <span className="text-[11px] text-muted-foreground/75 truncate block mt-2">
+          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
             Monday–Sunday current week
           </span>
         </div>
 
         {/* Card 3: TODAY */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[110px]">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] min-w-0">
           <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               TODAY
             </span>
-            <div className="flex items-baseline gap-1.5 pt-1">
-              <span className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
+            <div className="flex items-baseline gap-1 sm:gap-1.5 pt-0.5 sm:pt-1">
+              <span className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
                 {isLoading ? "—" : kpis.todayHours.toFixed(1)}
               </span>
-              <span className="text-sm font-medium text-muted-foreground font-sans">
+              <span className="text-xs sm:text-sm font-medium text-muted-foreground font-sans">
                 hrs
               </span>
             </div>
           </div>
-          <span className="text-[11px] text-muted-foreground/75 truncate block mt-2">
+          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
             Approved work today (IST)
           </span>
         </div>
 
         {/* Card 4: AVERAGE DAILY */}
-        <div className="rounded-2xl border border-border/80 bg-card p-4 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[110px]">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] min-w-0">
           <div className="space-y-1">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
+            <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               AVERAGE DAILY
             </span>
-            <div className="flex items-baseline gap-1.5 pt-1">
-              <span className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
+            <div className="flex items-baseline gap-1 sm:gap-1.5 pt-0.5 sm:pt-1">
+              <span className="text-2xl sm:text-4xl font-bold tracking-tight text-foreground font-sans tabular-nums">
                 {isLoading ? "—" : kpis.averageDailyHours.toFixed(1)}
               </span>
-              <span className="text-sm font-medium text-muted-foreground font-sans">
+              <span className="text-xs sm:text-sm font-medium text-muted-foreground font-sans">
                 hrs
               </span>
             </div>
           </div>
-          <span className="text-[11px] text-muted-foreground/75 truncate block mt-2">
+          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
             {kpis.activeDaysCount > 0
               ? `Across ${kpis.activeDaysCount} active ${kpis.activeDaysCount === 1 ? 'day' : 'days'}`
               : "No active days recorded"}
@@ -273,8 +273,8 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
 
                     {isExpanded && (
                       <div className="px-2 pb-3 pt-1 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-muted-foreground">
+                        <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2">
+                          <span className="text-[11px] text-muted-foreground leading-relaxed">
                             {avgMode === "employee"
                               ? "Calculated on employee's worked days"
                               : "Calculated on company working days (incl. worked Sundays & holidays)"}
@@ -282,7 +282,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                           <div
                             role="tablist"
                             aria-label="Average calculation mode"
-                            className="inline-flex p-0.5 glass rounded-lg border border-border/60 shrink-0"
+                            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-0.5 glass rounded-lg border border-border/60 shrink-0"
                           >
                             <button
                               type="button"
