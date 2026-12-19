@@ -11,7 +11,10 @@ import { logSecurityEvent } from '@/lib/utils/audit-logger'
 import { extractSessionIdFromAccessToken } from '@/lib/utils/auth-token'
 import { checkRateLimitDistributed } from '@/lib/utils/rate-limiter'
 import { measureAsync } from '@/lib/utils/perf-monitor'
-import { buildCompactUserMetadata } from '@/lib/utils/cookie-hygiene'
+import {
+  buildCompactAppMetadata,
+  buildCompactUserMetadata,
+} from '@/lib/utils/cookie-hygiene'
 import { authUserCache } from '@/lib/services/auth-cache.service'
 import { type AppRole } from '@/config/rbac'
 import { type AuthUser } from '@/lib/auth'
@@ -379,12 +382,17 @@ export async function performLogin(
           }
         }
 
-        // Strip oversized non-essential fields from user_metadata so Supabase SSR auth cookies stay < 3 KB
+        // Strip oversized non-essential fields from user_metadata/app_metadata so Supabase SSR auth cookies stay < 3 KB
         try {
           const compactedMeta = buildCompactUserMetadata(data.user.user_metadata)
-          if (compactedMeta && typeof admin.auth?.admin?.updateUserById === 'function') {
+          const compactedAppMeta = buildCompactAppMetadata(data.user.app_metadata)
+          if (
+            (compactedMeta || compactedAppMeta) &&
+            typeof admin.auth?.admin?.updateUserById === 'function'
+          ) {
             await admin.auth.admin.updateUserById(data.user.id, {
-              user_metadata: compactedMeta,
+              ...(compactedMeta ? { user_metadata: compactedMeta } : {}),
+              ...(compactedAppMeta ? { app_metadata: compactedAppMeta } : {}),
             })
             if (typeof supabase.auth?.refreshSession === 'function') {
               const refreshed = await supabase.auth.refreshSession()
@@ -394,7 +402,7 @@ export async function performLogin(
             }
           }
         } catch (trimErr) {
-          console.warn('[loginAction] Failed to trim oversized user_metadata:', trimErr)
+          console.warn('[loginAction] Failed to trim oversized metadata:', trimErr)
         }
 
         // Pre-warm server-side AuthUser cache so downstream page requests resolve in <1ms without DB hits

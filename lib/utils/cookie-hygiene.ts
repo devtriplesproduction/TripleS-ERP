@@ -90,3 +90,38 @@ export function buildCompactUserMetadata(
   }
   return compacted
 }
+
+/**
+ * Compacts oversized `app_metadata` (specifically `erp_notification_state` arrays
+ * that can grow to thousands of bytes and bloat Supabase JWTs / SSR cookies past
+ * reverse-proxy header limits). Preserves `provider`, `providers`, `deactivated`,
+ * `clearedAt`, `readAllAt`, and the most recent 5 notification IDs.
+ * Returns `null` when no trimming is needed.
+ */
+export function buildCompactAppMetadata(
+  appMetadata: Record<string, unknown> | null | undefined
+): Record<string, unknown> | null {
+  const safeMeta = appMetadata && typeof appMetadata === 'object' ? appMetadata : {}
+  if (JSON.stringify(safeMeta).length <= MAX_USER_METADATA_BYTES) {
+    return null
+  }
+
+  const notifState = safeMeta.erp_notification_state
+  if (!notifState || typeof notifState !== 'object') {
+    return null
+  }
+
+  const raw = notifState as Record<string, unknown>
+  const clearedIds = Array.isArray(raw.clearedIds) ? raw.clearedIds.slice(-5) : []
+  const readIds = Array.isArray(raw.readIds) ? raw.readIds.slice(-5) : []
+
+  return {
+    ...safeMeta,
+    erp_notification_state: {
+      clearedAt: typeof raw.clearedAt === 'string' ? raw.clearedAt : null,
+      clearedIds,
+      readAllAt: typeof raw.readAllAt === 'string' ? raw.readAllAt : null,
+      readIds,
+    },
+  }
+}
