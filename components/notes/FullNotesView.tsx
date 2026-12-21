@@ -27,6 +27,7 @@ import {
 import { NoteCard } from './NoteCard'
 import { CreatePersonalNoteModal } from './CreatePersonalNoteModal'
 import { EditPersonalNoteModal } from './EditPersonalNoteModal'
+import { formatNoteHtmlForDisplay, isNoteContentEmpty, stripNoteHtml } from '@/lib/notes/rich-text'
 import { toast } from 'sonner'
 import dayjs from 'dayjs'
 
@@ -45,7 +46,6 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
   // Modal states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [editingNote, setEditingNote] = useState<PersonalNote | null>(null)
-  const [inlineEditingNoteId, setInlineEditingNoteId] = useState<string | null>(null)
   const [noteToDelete, setNoteToDelete] = useState<PersonalNote | null>(null)
 
   // Load notes
@@ -146,13 +146,13 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
   const filteredNotes = useMemo(() => {
     let result = notes
 
-    // Search query
+    // Search query (strip HTML tags/attributes so tag names and colors don't pollute search)
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim()
       result = result.filter(
         (n) =>
           n.title?.toLowerCase().includes(q) ||
-          n.content?.toLowerCase().includes(q)
+          stripNoteHtml(n.content || '').toLowerCase().includes(q)
       )
     }
 
@@ -342,17 +342,9 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                     key={note.id}
                     note={note}
                     viewMode="grid"
-                    isEditing={inlineEditingNoteId === note.id}
-                    onStartEdit={() => setInlineEditingNoteId(note.id)}
-                    onCancelEdit={() => setInlineEditingNoteId(null)}
-                    onSave={(updated) => {
-                      setNotes((prev) =>
-                        prev.map((n) => (n.id === updated.id ? updated : n))
-                      )
-                    }}
+                    onStartEdit={() => setEditingNote(note)}
                     onTogglePin={(e) => handleTogglePin(e, note)}
                     onDelete={(e) => handleSoftDelete(e, note.id)}
-                    onPermanentDelete={() => setNoteToDelete(note)}
                   />
                 ))}
               </div>
@@ -373,17 +365,9 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                     key={note.id}
                     note={note}
                     viewMode="grid"
-                    isEditing={inlineEditingNoteId === note.id}
-                    onStartEdit={() => setInlineEditingNoteId(note.id)}
-                    onCancelEdit={() => setInlineEditingNoteId(null)}
-                    onSave={(updated) => {
-                      setNotes((prev) =>
-                        prev.map((n) => (n.id === updated.id ? updated : n))
-                      )
-                    }}
+                    onStartEdit={() => setEditingNote(note)}
                     onTogglePin={(e) => handleTogglePin(e, note)}
                     onDelete={(e) => handleSoftDelete(e, note.id)}
-                    onPermanentDelete={() => setNoteToDelete(note)}
                   />
                 ))}
               </div>
@@ -422,10 +406,24 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                   </td>
 
                   {/* Content Preview */}
-                  <td className="px-3.5 py-3 text-xs text-muted-foreground">
-                    <span className="max-w-[420px] truncate block font-normal">
-                      {note.content || <span className="italic text-muted-foreground/60">No content</span>}
-                    </span>
+                  <td
+                    className="px-3.5 py-3 text-xs text-muted-foreground"
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('a')) {
+                        e.stopPropagation()
+                      }
+                    }}
+                  >
+                    {!isNoteContentEmpty(note.content || '') ? (
+                      <div
+                        className="note-rich-content max-w-[420px] truncate font-normal [&_*]:inline [&_*]:m-0"
+                        dangerouslySetInnerHTML={{
+                          __html: formatNoteHtmlForDisplay(note.content || ''),
+                        }}
+                      />
+                    ) : (
+                      <span className="italic text-muted-foreground/60">No content</span>
+                    )}
                   </td>
 
                   {/* Updated Date */}
@@ -493,8 +491,11 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
         isOpen={Boolean(editingNote)}
         onClose={() => setEditingNote(null)}
         onNoteUpdated={(updated) => {
-          setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)))}
-        }
+          setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)))
+        }}
+        onNoteArchived={(noteId) => {
+          setNotes((prev) => prev.filter((n) => n.id !== noteId))
+        }}
         onDeleteNote={(note) => {
           setNoteToDelete(note)
         }}

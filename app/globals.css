@@ -749,3 +749,109 @@
     overscroll-behavior-y: contain;
   }
 }
+
+/* Personal Notes Rich-Text Rendering */
+.note-rich-content {
+  word-break: break-word;
+}
+
+.note-rich-content p {
+  margin: 0.125rem 0;
+}
+
+.note-rich-content ul:not(.note-checklist) {
+  list-style-type: disc;
+  padding-left: 1.25rem;
+  margin: 0.25rem 0;
+}
+
+.note-rich-content ol {
+  list-style-type: decimal;
+  padding-left: 1.25rem;
+  margin: 0.25rem 0;
+}
+
+.note-rich-content li {
+  margin: 0.125rem 0;
+}
+
+.note-rich-content ul.note-checklist {
+  list-style: none;
+  padding-left: 0.125rem;
+  margin: 0.25rem 0;
+}
+
+.note-rich-content li.note-check-item {
+  position: relative;
+  padding-left: 1.35rem;
+}
+
+.note-rich-content li.note-check-item::before {
+  content: '';
+  position: absolute;
+  left: 0.125rem;
+  top: 0.28em;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 0.22rem;
+  border: 1.5px solid color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+  background: transparent;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.note-rich-content li.note-check-item.note-check-done {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.note-rich-content li.note-check-item.note-check-done::before {
+  background-color: var(--foreground);
+  border-color: var(--foreground);
+}
+
+.note-rich-content li.note-check-item.note-check-done::after {
+  content: '✓';
+  position: absolute;
+  left: 0.26rem;
+  top: 0.1em;
+  font-size: 0.65rem;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--background);
+}
+
+.note-rich-content a {
+  color: #0284c7;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.dark .note-rich-content a {
+  color: #38bdf8;
+}
+
+.note-rich-content a:hover {
+  opacity: 0.8;
+}
+
+.note-rich-content code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.88em;
+  padding: 0.08rem 0.3rem;
+  border-radius: 0.25rem;
+  background-color: color-mix(in oklab, var(--muted) 85%, transparent);
+}
+
+.note-rich-content span[style*="background-color"] {
+  padding: 0.04rem 0.18rem;
+  border-radius: 0.22rem;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.note-rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+  pointer-events: none;
+}

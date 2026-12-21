@@ -11,7 +11,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Plus,
   Pin,
@@ -20,6 +19,8 @@ import {
 } from 'lucide-react'
 import type { PersonalNote } from '@/types/notes'
 import { createPersonalNoteAction } from '@/lib/actions/notes'
+import { RichNoteEditor } from './RichNoteEditor'
+import { isNoteContentEmpty, sanitizeNoteHtml } from '@/lib/notes/rich-text'
 import { toast } from 'sonner'
 
 interface CreatePersonalNoteModalProps {
@@ -51,9 +52,9 @@ export function CreatePersonalNoteModal({
     if (isSubmitting) return
 
     const trimmedTitle = title.trim()
-    const trimmedContent = content.trim()
+    const sanitizedContent = sanitizeNoteHtml(content)
 
-    if (!trimmedTitle && !trimmedContent) {
+    if (!trimmedTitle && isNoteContentEmpty(sanitizedContent)) {
       toast.error('Please enter a note title or content')
       return
     }
@@ -62,20 +63,18 @@ export function CreatePersonalNoteModal({
     try {
       const res = await createPersonalNoteAction({
         title: trimmedTitle,
-        content: trimmedContent,
+        content: sanitizedContent,
         is_pinned: isPinned,
       })
 
       if (res.success && res.data) {
         toast.success('Note created successfully')
         onNoteCreated(res.data)
-        // Reset state after successful save
         setTitle('')
         setContent('')
         setIsPinned(false)
         onClose()
       } else {
-        // Do NOT clear user-entered content on failure
         toast.error(res.error || 'Failed to create note')
       }
     } catch {
@@ -85,9 +84,11 @@ export function CreatePersonalNoteModal({
     }
   }
 
+  const isEmpty = !title.trim() && isNoteContentEmpty(content)
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[480px] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none">
+      <DialogContent className="sm:max-w-[540px] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none">
         <DialogHeader className="p-0 border-b border-border/50 pb-3">
           <DialogTitle className="text-base font-bold text-foreground flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -110,7 +111,7 @@ export function CreatePersonalNoteModal({
             </button>
           </DialogTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Capture quick thoughts, checklists, or personal ideas completely private to you.
+            Capture formatted thoughts, checklists, and clickable links completely private to you.
           </p>
         </DialogHeader>
 
@@ -130,50 +131,56 @@ export function CreatePersonalNoteModal({
             />
           </div>
 
-          {/* Note Content */}
+          {/* Rich Note Content */}
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-foreground flex items-center justify-between">
               <span>Content</span>
-              <span className="text-[10px] text-muted-foreground font-normal">Details / Checklists</span>
+              <span className="text-[10px] text-muted-foreground font-normal">Rich Text / Links / Checklists</span>
             </Label>
-            <Textarea
+            <RichNoteEditor
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Take a note..."
-              rows={5}
-              className="text-xs bg-background min-h-[110px] max-h-[220px] rounded-lg border-border resize-none leading-relaxed focus-visible:ring-1 focus-visible:ring-foreground"
+              onChange={setContent}
+              placeholder="Take a note... Paste or type a URL to auto-link."
+              minHeight={140}
+              maxHeight={260}
+              onSubmitShortcut={() => handleSubmit()}
             />
           </div>
 
-          <DialogFooter className="p-0 pt-3 border-t border-border/40 flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleClose}
-              disabled={isSubmitting}
-              className="text-xs h-8 rounded-lg cursor-pointer border-border"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isSubmitting || (!title.trim() && !content.trim())}
-              className="text-xs h-8 font-medium rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer shadow-xs gap-1.5"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <>
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Save Note</span>
-                </>
-              )}
-            </Button>
+          <DialogFooter className="p-0 pt-3 border-t border-border/40 flex items-center justify-between gap-2">
+            <span className="text-[10px] text-muted-foreground hidden sm:inline">
+              Ctrl+Enter to save
+            </span>
+            <div className="flex items-center gap-2 ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleClose}
+                disabled={isSubmitting}
+                className="text-xs h-8 rounded-lg cursor-pointer border-border"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSubmitting || isEmpty}
+                className="text-xs h-8 font-medium rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer shadow-xs gap-1.5"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Save Note</span>
+                  </>
+                )}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

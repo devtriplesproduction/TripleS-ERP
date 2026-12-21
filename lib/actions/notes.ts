@@ -13,6 +13,11 @@ import type {
 import fs from 'fs'
 import path from 'path'
 import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
+import {
+  sanitizeNoteHtml,
+  stripNoteHtml,
+  isNoteContentEmpty,
+} from '@/lib/notes/rich-text'
 
 function safeRevalidatePath(pathUrl: string) {
   try {
@@ -122,7 +127,7 @@ export async function getPersonalNotesAction(
         userNotes = userNotes.filter(
           (n) =>
             n.title?.toLowerCase().includes(q) ||
-            n.content?.toLowerCase().includes(q)
+            stripNoteHtml(n.content || '').toLowerCase().includes(q)
         )
       }
 
@@ -180,7 +185,7 @@ export async function getPersonalNotesAction(
           userNotes = userNotes.filter(
             (n) =>
               n.title?.toLowerCase().includes(q) ||
-              n.content?.toLowerCase().includes(q)
+              stripNoteHtml(n.content || '').toLowerCase().includes(q)
           )
         }
 
@@ -212,7 +217,7 @@ export async function getPersonalNotesAction(
       notes = notes.filter(
         (n) =>
           n.title?.toLowerCase().includes(q) ||
-          n.content?.toLowerCase().includes(q)
+          stripNoteHtml(n.content || '').toLowerCase().includes(q)
       )
     }
 
@@ -236,9 +241,9 @@ export async function createPersonalNoteAction(
     }
 
     const title = (data.title || '').trim()
-    const content = (data.content || '').trim()
+    const sanitizedContent = sanitizeNoteHtml(data.content || '')
 
-    if (!title && !content) {
+    if (!title && isNoteContentEmpty(sanitizedContent)) {
       return { success: false, error: 'Cannot create an empty note' }
     }
 
@@ -247,7 +252,7 @@ export async function createPersonalNoteAction(
       id: crypto.randomUUID(),
       user_id: user.id,
       title,
-      content: data.content || '',
+      content: sanitizedContent,
       is_pinned: !!data.is_pinned,
       is_archived: false,
       created_at: now,
@@ -335,14 +340,17 @@ export async function updatePersonalNoteAction(
       updated_at: now,
     }
 
-    if (data.title !== undefined && data.content !== undefined) {
-      if (!data.title.trim() && !data.content.trim()) {
+    const sanitizedContent =
+      data.content !== undefined ? sanitizeNoteHtml(data.content) : undefined
+
+    if (data.title !== undefined && sanitizedContent !== undefined) {
+      if (!data.title.trim() && isNoteContentEmpty(sanitizedContent)) {
         return { success: false, error: 'Note cannot be empty' }
       }
     }
 
     if (data.title !== undefined) updates.title = data.title.trim()
-    if (data.content !== undefined) updates.content = data.content
+    if (sanitizedContent !== undefined) updates.content = sanitizedContent
     if (data.is_pinned !== undefined) updates.is_pinned = data.is_pinned
     if (data.is_archived !== undefined) {
       updates.is_archived = data.is_archived
