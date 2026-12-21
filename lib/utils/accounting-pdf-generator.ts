@@ -8,7 +8,7 @@
  *  - Credit Notes
  */
 
-import { jsPDF } from 'jspdf'
+import { jsPDF, GState } from 'jspdf'
 import {
   Invoice,
   Quotation,
@@ -19,6 +19,8 @@ import {
 } from '@/types/accounting'
 import { numberToWordsINR } from './gst-calculator'
 import { TSP_LOGO_DATA_URL } from './tsp-logo-data'
+import { CEO_SIGNATURE_DATA_URL } from './ceo-signature-data'
+import { THANK_YOU_SCRIPT_FONT_BASE64 } from './thankyou-script-font'
 
 const PRIMARY_COLOR: [number, number, number] = [17, 24, 39] // Zinc 900
 const ACCENT_COLOR: [number, number, number] = [16, 185, 129] // Emerald 600
@@ -550,13 +552,20 @@ export function generatePaymentReceiptPDF(
   const MUTED: [number, number, number] = [64, 64, 64]
   const GRID: [number, number, number] = [100, 100, 100]
 
+  // 0. Subtle centered company logo watermark
+  doc.saveGraphicsState()
+  doc.setGState(new GState({ opacity: 0.06 }))
+  const wmSize = 95
+  doc.addImage(TSP_LOGO_DATA_URL, 'PNG', (210 - wmSize) / 2, (297 - wmSize) / 2, wmSize, wmSize)
+  doc.restoreGraphicsState()
+
   // 1. Top Header Row
   drawBrandLogo(doc, DARK)
 
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(17)
   doc.setTextColor(...DARK)
-  doc.text(`Payment Receipt: ${receipt.receipt_number}`, 196, 21, { align: 'right' })
+  doc.text('Payment Receipt', 196, 21, { align: 'right' })
 
   // Divider line
   doc.setDrawColor(...DARK)
@@ -565,17 +574,19 @@ export function generatePaymentReceiptPDF(
 
   // 2. Dark Meta Box (top-right)
   doc.setFillColor(...DARK)
-  doc.rect(118, 31, 78, 18, 'F')
+  doc.rect(114, 31, 82, 24, 'F')
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9.5)
-  doc.text('Payment Date:', 122, 38)
-  doc.text(formatDateDDMMYYYY(receipt.receipt_date), 192, 38, { align: 'right' })
-  doc.text('Mode of Payment:', 122, 45)
-  doc.text(String(receipt.payment_method || 'Online'), 192, 45, { align: 'right' })
+  doc.text('Receipt No:', 118, 37.5)
+  doc.text(String(receipt.receipt_number || '—'), 192, 37.5, { align: 'right' })
+  doc.text('Payment Date:', 118, 44)
+  doc.text(formatDateDDMMYYYY(receipt.receipt_date), 192, 44, { align: 'right' })
+  doc.text('Mode of Payment:', 118, 50.5)
+  doc.text(String(receipt.payment_method || 'Online'), 192, 50.5, { align: 'right' })
 
   // 3. Receipt From / Receipt To
-  let y = 58
+  let y = 63
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -707,7 +718,8 @@ export function generatePaymentReceiptPDF(
   doc.text(formatReceiptINR(receipt.amount_received), 190, y + 15, { align: 'right' })
 
   // 6. Authorised Signature
-  const sigY = Math.max(y + 42, 225)
+  const sigY = Math.max(y + 48, 228)
+  doc.addImage(CEO_SIGNATURE_DATA_URL, 'PNG', 151, sigY - 29, 45, 30)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -719,8 +731,10 @@ export function generatePaymentReceiptPDF(
 
   // 7. Thank You Footer
   const footerY = Math.max(sigY + 26, 266)
-  doc.setFont('times', 'bolditalic')
-  doc.setFontSize(22)
+  doc.addFileToVFS('AlexBrush-Regular.ttf', THANK_YOU_SCRIPT_FONT_BASE64)
+  doc.addFont('AlexBrush-Regular.ttf', 'ThankYouScript', 'normal')
+  doc.setFont('ThankYouScript', 'normal')
+  doc.setFontSize(28)
   doc.setTextColor(...DARK)
   doc.text('Thank You', 105, footerY, { align: 'center' })
 

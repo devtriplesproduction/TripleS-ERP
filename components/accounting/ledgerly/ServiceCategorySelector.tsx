@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo, useEffect } from 'react'
-import { Check, ChevronsUpDown, Search } from 'lucide-react'
+import { Check, ChevronsUpDown, Search, CornerDownRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CONTENT_SERVICES, ALL_DEVELOPMENT_SERVICES } from '@/lib/constants/project-services'
 import {
   getLedgerlyServicesAction,
-  getAccountingCategorySettingsAction,
   type LedgerlyServiceItem,
 } from '@/lib/actions/ledgerly-accounting'
 
@@ -20,7 +19,7 @@ interface ServiceCategorySelectorProps {
   className?: string
 }
 
-type ServiceDepartmentOption = 'Content' | 'Development' | 'General'
+type ServiceDepartmentOption = 'Content' | 'Development'
 
 export function ServiceCategorySelector({
   value,
@@ -30,21 +29,14 @@ export function ServiceCategorySelector({
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [dynamicServices, setDynamicServices] = useState<LedgerlyServiceItem[] | null>(null)
-  const [generalIncomeCategories, setGeneralIncomeCategories] = useState<string[]>([])
   const [department, setDepartment] = useState<ServiceDepartmentOption>('Content')
 
   useEffect(() => {
     let active = true
-    Promise.all([
-      getLedgerlyServicesAction(),
-      getAccountingCategorySettingsAction(),
-    ]).then(([svcRes, catRes]) => {
+    getLedgerlyServicesAction().then((svcRes) => {
       if (!active) return
       if (svcRes.success && svcRes.data) {
         setDynamicServices(svcRes.data.services.filter((s) => s.status === 'Active'))
-      }
-      if (catRes.success && catRes.data?.income) {
-        setGeneralIncomeCategories(catRes.data.income)
       }
     })
     return () => {
@@ -52,16 +44,58 @@ export function ServiceCategorySelector({
     }
   }, [open])
 
+  interface ServiceOptionItem {
+    name: string
+    isSubService?: boolean
+    parentName?: string
+  }
+
   const { contentServices, devServices } = useMemo(() => {
+    const buildOrdered = (items: LedgerlyServiceItem[]): ServiceOptionItem[] => {
+      const topLevel = items.filter((s) => !s.parent_id)
+      const topById = new Map(topLevel.map((s) => [s.id, s]))
+      const childrenByParent = new Map<string, LedgerlyServiceItem[]>()
+      const orphans: LedgerlyServiceItem[] = []
+
+      for (const item of items) {
+        if (item.parent_id) {
+          if (topById.has(item.parent_id)) {
+            const list = childrenByParent.get(item.parent_id) || []
+            list.push(item)
+            childrenByParent.set(item.parent_id, list)
+          } else {
+            orphans.push(item)
+          }
+        }
+      }
+
+      const ordered: ServiceOptionItem[] = []
+      for (const parent of topLevel) {
+        ordered.push({ name: parent.name, isSubService: false })
+        const children = childrenByParent.get(parent.id) || []
+        for (const child of children) {
+          ordered.push({
+            name: child.name,
+            isSubService: true,
+            parentName: parent.name,
+          })
+        }
+      }
+      for (const orphan of orphans) {
+        ordered.push({ name: orphan.name, isSubService: true })
+      }
+      return ordered
+    }
+
     if (dynamicServices && dynamicServices.length > 0) {
       return {
-        contentServices: dynamicServices.filter((s) => s.department === 'Content').map((s) => s.name),
-        devServices: dynamicServices.filter((s) => s.department === 'Development').map((s) => s.name),
+        contentServices: buildOrdered(dynamicServices.filter((s) => s.department === 'Content')),
+        devServices: buildOrdered(dynamicServices.filter((s) => s.department === 'Development')),
       }
     }
     return {
-      contentServices: [...CONTENT_SERVICES] as string[],
-      devServices: [...ALL_DEVELOPMENT_SERVICES] as string[],
+      contentServices: [...CONTENT_SERVICES].map((name) => ({ name, isSubService: false })),
+      devServices: [...ALL_DEVELOPMENT_SERVICES].map((name) => ({ name, isSubService: false })),
     }
   }, [dynamicServices])
 
@@ -69,38 +103,33 @@ export function ServiceCategorySelector({
   useEffect(() => {
     if (!value) return
     const lower = value.toLowerCase()
-    if (devServices.some((s) => s.toLowerCase() === lower)) {
+    if (devServices.some((s) => s.name.toLowerCase() === lower)) {
       setDepartment('Development')
-    } else if (contentServices.some((s) => s.toLowerCase() === lower)) {
+    } else if (contentServices.some((s) => s.name.toLowerCase() === lower)) {
       setDepartment('Content')
-    } else if (generalIncomeCategories.some((s) => s.toLowerCase() === lower)) {
-      setDepartment('General')
     }
-  }, [value, contentServices, devServices, generalIncomeCategories])
+  }, [value, contentServices, devServices])
 
-  const activeDeptServices =
-    department === 'Content'
-      ? contentServices
-      : department === 'Development'
-        ? devServices
-        : generalIncomeCategories
+  const activeDeptServices: ServiceOptionItem[] =
+    department === 'Content' ? contentServices : devServices
   const q = search.trim().toLowerCase()
   const filteredServices = useMemo(
-    () => activeDeptServices.filter((s) => s.toLowerCase().includes(q)),
+    () =>
+      activeDeptServices.filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          (s.parentName ? s.parentName.toLowerCase().includes(q) : false)
+      ),
     [activeDeptServices, q]
   )
 
   const handleDepartmentChange = (nextDept: string | null) => {
-    if (nextDept !== 'Content' && nextDept !== 'Development' && nextDept !== 'General') return
+    if (nextDept !== 'Content' && nextDept !== 'Development') return
     setDepartment(nextDept)
-    const nextList =
-      nextDept === 'Content'
-        ? contentServices
-        : nextDept === 'Development'
-          ? devServices
-          : generalIncomeCategories
-    if (nextList.length > 0 && !nextList.some((s) => s.toLowerCase() === value.toLowerCase())) {
-      onChange(nextList[0])
+    const nextList: ServiceOptionItem[] =
+      nextDept === 'Content' ? contentServices : devServices
+    if (nextList.length > 0 && !nextList.some((s) => s.name.toLowerCase() === value.toLowerCase())) {
+      onChange(nextList[0].name)
     } else if (nextList.length === 0) {
       onChange('')
     }
@@ -117,9 +146,6 @@ export function ServiceCategorySelector({
           <SelectContent className="z-[200]">
             <SelectItem value="Content">Content</SelectItem>
             <SelectItem value="Development">Development</SelectItem>
-            {generalIncomeCategories.length > 0 && (
-              <SelectItem value="General">General</SelectItem>
-            )}
           </SelectContent>
         </Select>
       </div>
@@ -156,19 +182,30 @@ export function ServiceCategorySelector({
                 filteredServices.map((service) => (
                   <button
                     type="button"
-                    key={service}
+                    key={`${service.parentName || 'root'}-${service.name}`}
                     onClick={() => {
-                      onChange(service)
+                      onChange(service.name)
                       setOpen(false)
                       setSearch('')
                     }}
                     className={cn(
-                      'flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted/60',
-                      value === service && 'bg-muted font-medium text-primary'
+                      'flex w-full items-center justify-between rounded-md py-1.5 pr-2.5 text-left text-sm transition-colors hover:bg-muted/60',
+                      service.isSubService ? 'pl-5' : 'pl-2.5',
+                      value === service.name && 'bg-muted font-medium text-primary'
                     )}
                   >
-                    <span className="truncate">{service}</span>
-                    {value === service && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      {service.isSubService && (
+                        <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      )}
+                      <span className="truncate">{service.name}</span>
+                      {service.isSubService && service.parentName && q.length > 0 && (
+                        <span className="text-[11px] text-muted-foreground truncate">
+                          ({service.parentName})
+                        </span>
+                      )}
+                    </span>
+                    {value === service.name && <Check className="h-4 w-4 shrink-0 text-primary" />}
                   </button>
                 ))
               )}

@@ -235,16 +235,16 @@ export function LedgerAccountDetailView({ initialData }: LedgerAccountDetailView
       {/* Transactions Ledger Table */}
       <div className="rounded-lg border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-[110px] font-semibold">Date</TableHead>
-              <TableHead className="w-[120px] font-semibold">JE Number</TableHead>
-              <TableHead className="w-[130px] font-semibold">Reference</TableHead>
-              <TableHead className="w-[140px] font-semibold">Type</TableHead>
-              <TableHead className="font-semibold">Narration / Description</TableHead>
-              <TableHead className="w-[130px] text-right font-semibold">Debit (₹)</TableHead>
-              <TableHead className="w-[130px] text-right font-semibold">Credit (₹)</TableHead>
-              <TableHead className="w-[140px] text-right font-semibold">Running Balance</TableHead>
+ <TableHead className="w-[110px] font-semibold">Date</TableHead>
+ <TableHead className="w-[120px] font-semibold">JE Number</TableHead>
+ <TableHead className="w-[130px] font-semibold">Reference</TableHead>
+ <TableHead className="w-[140px] font-semibold">Type</TableHead>
+ <TableHead className="font-semibold">Narration / Description</TableHead>
+ <TableHead className="w-[130px] text-right font-semibold">Debit (₹)</TableHead>
+ <TableHead className="w-[130px] text-right font-semibold">Credit (₹)</TableHead>
+ <TableHead className="w-[140px] text-right font-semibold">Running Balance</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

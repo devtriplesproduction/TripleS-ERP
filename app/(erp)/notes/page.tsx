@@ -11,13 +11,14 @@ export const metadata: Metadata = {
 }
 
 export default async function PersonalNotesPage() {
-  await requireRole('/notes')
+  const user = await requireRole('/notes')
   const res = await getPersonalNotesAction({ includeArchived: false })
 
   return (
     <FullNotesView
       initialNotes={res.success && res.data ? res.data : []}
       initialError={res.success ? null : (res.error || 'Failed to load personal notes')}
+      currentUserId={user.id}
     />
   )
 }

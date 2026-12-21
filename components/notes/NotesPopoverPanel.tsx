@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   Search,
@@ -14,6 +14,9 @@ import {
   Lightbulb,
   Loader2,
   ArrowLeft,
+  Users,
+  Copy,
+  LogOut,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { PersonalNote } from '@/types/notes'
@@ -24,10 +27,14 @@ import {
   togglePinNoteAction,
   toggleArchiveNoteAction,
   deletePersonalNoteAction,
+  leaveSharedNoteAction,
 } from '@/lib/actions/notes'
+import { getNoteShareMembersAction, type AssignableEmployee } from '@/lib/actions/team'
 import { NoteCard } from './NoteCard'
 import { RichNoteEditor } from './RichNoteEditor'
+import { NoteShareToggle } from './NoteShareToggle'
 import {
+  formatNoteHtmlForDisplay,
   isNoteContentEmpty,
   sanitizeNoteHtml,
   stripNoteHtml,
@@ -39,8 +46,8 @@ interface NotesPopoverPanelProps {
   userId?: string
 }
 
-// User-scoped in-memory cache for instant zero-delay opening
 const cachedNotesByUser = new Map<string, PersonalNote[]>()
+const cachedMembersByUser = new Map<string, AssignableEmployee[]>()
 
 function getNotesCacheKey(userId?: string): string {
   return userId || 'anon'
@@ -73,6 +80,8 @@ function writeCachedNotes(userId: string | undefined, next: PersonalNote[]) {
   }
 }
 
+type PopoverOwnershipFilter = 'all' | 'mine' | 'shared'
+
 export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   const router = useRouter()
   const [notes, setNotes] = useState<PersonalNote[]>(() => readCachedNotes(userId) || [])
@@ -80,12 +89,21 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [ownershipFilter, setOwnershipFilter] = useState<PopoverOwnershipFilter>('all')
+
+  // Shareable Team Members
+  const [shareableMembers, setShareableMembers] = useState<AssignableEmployee[]>(
+    () => cachedMembersByUser.get(getNotesCacheKey(userId)) || []
+  )
+  const [isLoadingMembers, setIsLoadingMembers] = useState(false)
 
   // Creation State
   const [isExpanded, setIsExpanded] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newContent, setNewContent] = useState('')
   const [isNewPinned, setIsNewPinned] = useState(false)
+  const [isNewShared, setIsNewShared] = useState(false)
+  const [newSharedWith, setNewSharedWith] = useState<string[]>([])
   const [isCreating, setIsCreating] = useState(false)
 
   // Focused Rich-Text Edit View State
@@ -93,12 +111,13 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   const [editTitle, setEditTitle] = useState('')
   const [editContent, setEditContent] = useState('')
   const [editPinned, setEditPinned] = useState(false)
+  const [editIsShared, setEditIsShared] = useState(false)
+  const [editSharedWith, setEditSharedWith] = useState<string[]>([])
   const [isSavingEdit, setIsSavingEdit] = useState(false)
 
   const searchInputRef = useRef<HTMLInputElement>(null)
   const creatorRef = useRef<HTMLDivElement>(null)
 
-  // Fetch notes
   const loadNotes = useCallback(
     async (isSilent = false) => {
       if (!isSilent && !readCachedNotes(userId)) {
@@ -132,20 +151,41 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   }, [loadNotes, userId])
 
   useEffect(() => {
+    const key = getNotesCacheKey(userId)
+    if (cachedMembersByUser.has(key)) return
+    setIsLoadingMembers(true)
+    getNoteShareMembersAction()
+      .then((res) => {
+        if (res.success && res.data) {
+          cachedMembersByUser.set(key, res.data)
+          setShareableMembers(res.data)
+        }
+      })
+      .finally(() => setIsLoadingMembers(false))
+  }, [userId])
+
+  useEffect(() => {
+    const handleNotesUpdate = () => loadNotes(true)
+    window.addEventListener('erp-notes-update', handleNotesUpdate)
+    return () => window.removeEventListener('erp-notes-update', handleNotesUpdate)
+  }, [loadNotes])
+
+  useEffect(() => {
     if (isSearchOpen && searchInputRef.current) {
       searchInputRef.current.focus()
     }
   }, [isSearchOpen])
 
-  // Open focused mini editor for a note
   const handleStartEdit = (note: PersonalNote) => {
     setEditingNote(note)
     setEditTitle(note.title || '')
     setEditContent(note.content || '')
     setEditPinned(Boolean(note.is_pinned))
+    const initialShared = Array.isArray(note.shared_with) ? note.shared_with : []
+    setEditIsShared(initialShared.length > 0)
+    setEditSharedWith(initialShared)
   }
 
-  // Create new note
   const handleSaveNewNote = useCallback(async () => {
     if (isCreating) return
 
@@ -155,8 +195,12 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     if (!titleTrim && isNoteContentEmpty(sanitizedContent)) {
       setIsExpanded(false)
       setIsNewPinned(false)
+      setIsNewShared(false)
+      setNewSharedWith([])
       return
     }
+
+    const sharedIds = isNewShared ? newSharedWith : []
 
     setIsCreating(true)
     try {
@@ -164,6 +208,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
         title: titleTrim,
         content: sanitizedContent,
         is_pinned: isNewPinned,
+        shared_with: sharedIds,
       })
 
       if (res.success && res.data) {
@@ -175,8 +220,18 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
         setNewTitle('')
         setNewContent('')
         setIsNewPinned(false)
+        setIsNewShared(false)
+        setNewSharedWith([])
         setIsExpanded(false)
-        toast.success('Note saved')
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
+        if (sharedIds.length > 0) {
+          window.dispatchEvent(new CustomEvent('erp-notification-update'))
+        }
+        toast.success(
+          sharedIds.length > 0
+            ? `Note saved & shared with ${sharedIds.length}`
+            : 'Note saved'
+        )
       } else {
         toast.error(res.error || 'Failed to save note')
       }
@@ -185,15 +240,18 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     } finally {
       setIsCreating(false)
     }
-  }, [isCreating, newTitle, newContent, isNewPinned, userId])
+  }, [isCreating, newTitle, newContent, isNewPinned, isNewShared, newSharedWith, userId])
 
-  // Click outside creator to auto-save/collapse
   useEffect(() => {
     if (!isExpanded || editingNote) return
 
     function handleClickOutside(e: MouseEvent) {
       const target = e.target as HTMLElement | null
-      if (target?.closest('[data-rich-editor-popover="true"]')) {
+      if (
+        target?.closest('[data-rich-editor-popover="true"]') ||
+        target?.closest('[data-radix-popper-content-wrapper]') ||
+        target?.closest('[data-slot="popover-content"]')
+      ) {
         return
       }
       if (creatorRef.current && !creatorRef.current.contains(e.target as Node)) {
@@ -206,7 +264,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     }
   }, [isExpanded, editingNote, handleSaveNewNote])
 
-  // Save edited note from focused mini editor
   const handleSaveEditedNote = async () => {
     if (!editingNote || isSavingEdit) return
 
@@ -218,10 +275,17 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
       return
     }
 
+    const nextSharedIds = editIsShared ? editSharedWith : []
+    const prevSharedIds = Array.isArray(editingNote.shared_with) ? editingNote.shared_with : []
+    const sameShares =
+      nextSharedIds.length === prevSharedIds.length &&
+      [...nextSharedIds].sort().every((v, i) => v === [...prevSharedIds].sort()[i])
+
     if (
       trimmedTitle === (editingNote.title || '').trim() &&
       sanitizedContent === (editingNote.content || '') &&
-      editPinned === Boolean(editingNote.is_pinned)
+      editPinned === Boolean(editingNote.is_pinned) &&
+      sameShares
     ) {
       setEditingNote(null)
       return
@@ -233,6 +297,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
         title: trimmedTitle,
         content: sanitizedContent,
         is_pinned: editPinned,
+        shared_with: nextSharedIds,
       })
 
       if (res.success && res.data) {
@@ -242,6 +307,8 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
           return next
         })
         setEditingNote(null)
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
+        window.dispatchEvent(new CustomEvent('erp-notification-update'))
         toast.success('Note updated')
       } else {
         toast.error(res.error || 'Failed to update note')
@@ -253,7 +320,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     }
   }
 
-  // Toggle Pin on existing note
   const handleTogglePin = async (e: React.MouseEvent, note: PersonalNote) => {
     e.stopPropagation()
     const nextPin = !note.is_pinned
@@ -288,7 +354,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     }
   }
 
-  // Archive existing note
   const handleArchiveNote = async (e: React.MouseEvent, noteId: string) => {
     e.stopPropagation()
     const previousNotes = notes
@@ -302,6 +367,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
       const res = await toggleArchiveNoteAction(noteId, true)
       if (res.success) {
         toast.success('Note archived')
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
       } else {
         setNotes(previousNotes)
         writeCachedNotes(userId, previousNotes)
@@ -314,7 +380,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     }
   }
 
-  // Delete existing note
   const handleDeleteNote = async (e: React.MouseEvent, noteId: string) => {
     e.stopPropagation()
     const previousNotes = notes
@@ -328,6 +393,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
       const res = await deletePersonalNoteAction(noteId, false)
       if (res.success) {
         toast.success('Note deleted')
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
       } else {
         setNotes(previousNotes)
         writeCachedNotes(userId, previousNotes)
@@ -340,28 +406,171 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     }
   }
 
+  const handleLeaveShared = async (e: React.MouseEvent, noteId: string) => {
+    e.stopPropagation()
+    const previousNotes = notes
+    setNotes((prev) => {
+      const next = prev.filter((n) => n.id !== noteId)
+      writeCachedNotes(userId, next)
+      return next
+    })
+    if (editingNote?.id === noteId) setEditingNote(null)
+    try {
+      const res = await leaveSharedNoteAction(noteId)
+      if (res.success) {
+        toast.success('Removed shared note from your list')
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
+      } else {
+        setNotes(previousNotes)
+        writeCachedNotes(userId, previousNotes)
+        toast.error(res.error || 'Failed to remove shared note')
+      }
+    } catch {
+      setNotes(previousNotes)
+      writeCachedNotes(userId, previousNotes)
+      toast.error('Failed to remove shared note')
+    }
+  }
+
+  const handleCopySharedNote = async (note: PersonalNote) => {
+    try {
+      const res = await createPersonalNoteAction({
+        title: note.title ? `${note.title} (Copy)` : 'Copied Shared Note',
+        content: note.content || '',
+        is_pinned: false,
+        shared_with: [],
+      })
+      if (res.success && res.data) {
+        setNotes((prev) => {
+          const next = [res.data!, ...prev.filter((n) => n.id !== res.data!.id)]
+          writeCachedNotes(userId, next)
+          return next
+        })
+        setEditingNote(null)
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
+        toast.success('Copied to your personal notes')
+      } else {
+        toast.error(res.error || 'Failed to copy note')
+      }
+    } catch {
+      toast.error('Failed to copy note')
+    }
+  }
+
   const handleOpenFullPage = () => {
     onClose()
     router.push('/notes')
   }
 
-  // Search filter strips HTML tags/colors so only visible note text is matched
-  const filteredNotes = notes.filter((n) => {
-    if (!searchQuery.trim()) return true
-    const q = searchQuery.toLowerCase().trim()
-    return (
-      n.title?.toLowerCase().includes(q) ||
-      stripNoteHtml(n.content || '').toLowerCase().includes(q)
-    )
-  })
+  const filteredNotes = useMemo(() => {
+    return notes.filter((n) => {
+      if (userId && ownershipFilter !== 'all') {
+        if (ownershipFilter === 'mine' && n.user_id !== userId) return false
+        if (ownershipFilter === 'shared' && n.user_id === userId) return false
+      }
+      if (!searchQuery.trim()) return true
+      const q = searchQuery.toLowerCase().trim()
+      return (
+        n.title?.toLowerCase().includes(q) ||
+        stripNoteHtml(n.content || '').toLowerCase().includes(q)
+      )
+    })
+  }, [notes, searchQuery, ownershipFilter, userId])
 
-  const pinnedNotes = filteredNotes.filter((n) => n.is_pinned)
-  const otherNotes = filteredNotes.filter((n) => !n.is_pinned)
+  const pinnedNotes = filteredNotes.filter(
+    (n) => n.is_pinned && (!userId || n.user_id === userId)
+  )
+  const otherNotes = filteredNotes.filter(
+    (n) => !(n.is_pinned && (!userId || n.user_id === userId))
+  )
 
   // ==========================================
-  // FOCUSED RICH-TEXT MINI EDITOR VIEW
+  // FOCUSED VIEW / EDIT PANEL
   // ==========================================
   if (editingNote) {
+    const isEditingOwner = !userId || editingNote.user_id === userId
+
+    if (!isEditingOwner) {
+      const readHtml = formatNoteHtmlForDisplay(editingNote.content || '')
+      return (
+        <div className="flex flex-col max-h-[85vh] w-full select-none bg-card text-card-foreground">
+          <div className="flex items-center justify-between px-3 py-2.5 border-b border-border/40 shrink-0">
+            <button
+              type="button"
+              onClick={() => setEditingNote(null)}
+              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground px-2 py-1 rounded-lg hover:bg-muted/80 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </button>
+            <div className="flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+                <Users className="w-2.5 h-2.5" />
+                {editingNote.owner_name || 'Shared'}
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                title="Close"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5">
+            <h4 className="text-sm font-semibold text-foreground">
+              {editingNote.title || 'Untitled Note'}
+            </h4>
+            <div className="rounded-xl border border-border/60 bg-background/50 p-3 max-h-[260px] overflow-y-auto">
+              {!isNoteContentEmpty(editingNote.content || '') ? (
+                <div
+                  className="note-rich-content text-xs text-foreground leading-relaxed select-text"
+                  dangerouslySetInnerHTML={{ __html: readHtml }}
+                />
+              ) : (
+                <p className="text-xs italic text-muted-foreground">No content</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between px-3 py-2.5 border-t border-border/40 bg-muted/20 shrink-0 gap-2">
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleCopySharedNote(editingNote)}
+                className="h-7 px-2.5 text-[11px] rounded-lg cursor-pointer gap-1 border-border"
+              >
+                <Copy className="w-3 h-3" />
+                <span>Copy</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={(e) => handleLeaveShared(e, editingNote.id)}
+                className="h-7 px-2.5 text-[11px] rounded-lg cursor-pointer gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
+              >
+                <LogOut className="w-3 h-3" />
+                <span>Leave</span>
+              </Button>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setEditingNote(null)}
+              className="h-7 px-3 text-xs font-medium rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer"
+            >
+              Done
+            </Button>
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div className="flex flex-col max-h-[85vh] w-full select-none bg-card text-card-foreground">
         {/* Mini Editor Header */}
@@ -437,10 +646,20 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
             variant="compact"
             placeholder="Take a note..."
             minHeight={56}
-            maxHeight={260}
+            maxHeight={220}
             autoFocus
             onSubmitShortcut={handleSaveEditedNote}
             onEscape={() => setEditingNote(null)}
+          />
+
+          <NoteShareToggle
+            isShared={editIsShared}
+            onToggleShare={setEditIsShared}
+            selectedUserIds={editSharedWith}
+            onChangeUsers={setEditSharedWith}
+            members={shareableMembers}
+            isLoadingMembers={isLoadingMembers}
+            compact
           />
         </div>
 
@@ -475,7 +694,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
 
   return (
     <div className="flex flex-col h-[540px] max-h-[85vh] w-full select-none bg-card text-card-foreground">
-      {/* Top Header matching Google Keep style */}
+      {/* Top Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-base font-semibold text-foreground tracking-tight">
@@ -484,7 +703,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
         </div>
 
         <div className="flex items-center gap-1">
-          {/* Search Toggle */}
           <button
             type="button"
             onClick={() => setIsSearchOpen((prev) => !prev)}
@@ -498,7 +716,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
             <Search className="w-4 h-4" />
           </button>
 
-          {/* Open Full Page */}
           <button
             type="button"
             onClick={handleOpenFullPage}
@@ -508,7 +725,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
             <ExternalLink className="w-4 h-4" />
           </button>
 
-          {/* Close Panel */}
           <button
             type="button"
             onClick={onClose}
@@ -547,7 +763,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
       )}
 
       {/* Body Content */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
+      <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {/* Creator Box: "+ Take a note..." */}
         <div ref={creatorRef}>
           {!isExpanded ? (
@@ -577,7 +793,6 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
             </div>
           ) : (
             <div className="p-3 bg-card border border-border rounded-xl shadow-md transition-all space-y-2">
-              {/* Title & Pin */}
               <div className="flex items-center justify-between gap-2">
                 <input
                   type="text"
@@ -607,23 +822,33 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                 </button>
               </div>
 
-              {/* Rich Content Editor */}
               <RichNoteEditor
                 value={newContent}
                 onChange={setNewContent}
                 variant="compact"
                 placeholder="Take a note..."
                 minHeight={56}
-                maxHeight={180}
+                maxHeight={160}
                 onSubmitShortcut={handleSaveNewNote}
                 onEscape={() => {
                   setNewTitle('')
                   setNewContent('')
+                  setIsNewShared(false)
+                  setNewSharedWith([])
                   setIsExpanded(false)
                 }}
               />
 
-              {/* Footer Toolbar */}
+              <NoteShareToggle
+                isShared={isNewShared}
+                onToggleShare={setIsNewShared}
+                selectedUserIds={newSharedWith}
+                onChangeUsers={setNewSharedWith}
+                members={shareableMembers}
+                isLoadingMembers={isLoadingMembers}
+                compact
+              />
+
               <div className="flex items-center justify-between pt-1 text-xs">
                 <button
                   type="button"
@@ -631,6 +856,8 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                     setNewTitle('')
                     setNewContent('')
                     setIsNewPinned(false)
+                    setIsNewShared(false)
+                    setNewSharedWith([])
                     setIsExpanded(false)
                   }}
                   className="text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded transition-colors cursor-pointer"
@@ -651,6 +878,32 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
             </div>
           )}
         </div>
+
+        {/* Ownership Filter Pills */}
+        {userId && notes.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All Notes' },
+                { id: 'mine', label: 'My Notes' },
+                { id: 'shared', label: 'Shared with Me' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setOwnershipFilter(tab.id)}
+                className={`h-6.5 px-2.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+                  ownershipFilter === tab.id
+                    ? 'glass-active text-foreground font-semibold'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Notes List, Error State, or Empty State */}
         {isLoading ? (
@@ -689,11 +942,14 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
           </div>
         ) : filteredNotes.length === 0 ? (
           <div className="py-12 text-center text-xs text-muted-foreground">
-            No notes match &ldquo;{searchQuery}&rdquo;
+            {searchQuery
+              ? `No notes match "${searchQuery}"`
+              : ownershipFilter === 'shared'
+                ? 'No notes have been shared with you yet.'
+                : 'No personal notes found.'}
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Pinned Notes Section */}
             {pinnedNotes.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -705,17 +961,18 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                     <NoteCard
                       key={note.id}
                       note={note}
+                      currentUserId={userId}
                       onStartEdit={() => handleStartEdit(note)}
                       onTogglePin={(e) => handleTogglePin(e, note)}
                       onArchive={(e) => handleArchiveNote(e, note.id)}
                       onDelete={(e) => handleDeleteNote(e, note.id)}
+                      onLeaveShared={(e) => handleLeaveShared(e, note.id)}
                     />
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Other Notes Section */}
             {otherNotes.length > 0 && (
               <div className="space-y-2">
                 {pinnedNotes.length > 0 && (
@@ -728,10 +985,12 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                     <NoteCard
                       key={note.id}
                       note={note}
+                      currentUserId={userId}
                       onStartEdit={() => handleStartEdit(note)}
                       onTogglePin={(e) => handleTogglePin(e, note)}
                       onArchive={(e) => handleArchiveNote(e, note.id)}
                       onDelete={(e) => handleDeleteNote(e, note.id)}
+                      onLeaveShared={(e) => handleLeaveShared(e, note.id)}
                     />
                   ))}
                 </div>

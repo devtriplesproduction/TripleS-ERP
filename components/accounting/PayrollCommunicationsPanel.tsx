@@ -369,15 +369,15 @@ export function PayrollCommunicationsPanel() {
         {/* Per-Employee Dispatch Table */}
         <div className="rounded-lg border border-border overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="bg-muted/40 border-b border-border text-muted-foreground">
+ <thead className="bg-muted/40 border-b border-border text-muted-foreground">
               <tr>
-                <th className="text-left font-semibold px-3.5 py-2.5">Employee</th>
-                <th className="text-left font-semibold px-3.5 py-2.5">Registered Email</th>
-                <th className="text-right font-semibold px-3.5 py-2.5">Net Pay</th>
-                <th className="text-left font-semibold px-3.5 py-2.5">Email Status</th>
-                <th className="text-left font-semibold px-3.5 py-2.5">Notification</th>
-                <th className="text-left font-semibold px-3.5 py-2.5">Timestamp</th>
-                <th className="text-right font-semibold px-3.5 py-2.5">Actions</th>
+ <th className="text-left font-semibold px-3.5 py-2.5">Employee</th>
+ <th className="text-left font-semibold px-3.5 py-2.5">Registered Email</th>
+ <th className="text-right font-semibold px-3.5 py-2.5">Net Pay</th>
+ <th className="text-left font-semibold px-3.5 py-2.5">Email Status</th>
+ <th className="text-left font-semibold px-3.5 py-2.5">Notification</th>
+ <th className="text-left font-semibold px-3.5 py-2.5">Timestamp</th>
+ <th className="text-right font-semibold px-3.5 py-2.5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border [&>tr>td]:align-middle">

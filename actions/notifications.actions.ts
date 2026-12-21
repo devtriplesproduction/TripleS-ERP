@@ -8,13 +8,13 @@ import { readTicketNotificationsStore } from '@/lib/utils/tickets-store'
 
 import { formatISTDate, formatISTRange } from '@/lib/utils/meetings'
 
-export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY' | 'meeting'
+export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY' | 'meeting' | 'note_share'
 
 export interface ERPNotificationItem {
   id: string
   rawId: string
   type: NotificationType
-  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready' | 'Meeting' | 'Shoot'
+  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready' | 'Meeting' | 'Shoot' | 'Shared Note'
   title: string
   description: string
   creatorName: string
@@ -518,7 +518,7 @@ async function fetchNotificationCandidates(
   // Query user-specific notifications from `notifications` table (ticket, rulebook reminders, PAYSLIP_READY)
   let dbTicketNotifs: any[] = []
   try {
-    const [ticketsRes, rulebookRemindersRes, payslipsRes] = await Promise.all([
+    const [ticketsRes, rulebookRemindersRes, payslipsRes, noteShareRes] = await Promise.all([
       supabase
         .from('notifications')
         .select('id, user_id, title, message, link, type, is_read, metadata, created_at')
@@ -540,10 +540,39 @@ async function fetchNotificationCandidates(
         .eq('type', 'PAYSLIP_READY')
         .order('created_at', { ascending: false })
         .limit(Math.min(maxPerSource, 50)),
+      supabase
+        .from('notifications')
+        .select('id, user_id, title, message, link, type, is_read, metadata, created_at')
+        .eq('user_id', user.id)
+        .eq('type', 'note_share')
+        .order('created_at', { ascending: false })
+        .limit(Math.min(maxPerSource, 50)),
     ])
 
     if (!ticketsRes.error && ticketsRes.data) {
       dbTicketNotifs = ticketsRes.data
+    }
+
+    if (!noteShareRes.error && noteShareRes.data) {
+      for (const sn of noteShareRes.data) {
+        const snCreatedIso = sn.created_at || nowIso
+        candidates.push({
+          item: {
+            id: `note_share_${sn.id}`,
+            rawId: sn.id,
+            type: 'note_share',
+            typeLabel: 'Shared Note',
+            title: sn.title || 'Shared Note',
+            description: sn.message || 'Someone shared a note with you.',
+            creatorName: sn.metadata?.sender_name || 'Team Member',
+            date: sn.created_at,
+            createdAt: snCreatedIso,
+            link: sn.link || '/notes',
+            meta: sn.metadata || sn,
+          },
+          initialReadAt: sn.is_read ? snCreatedIso : null,
+        })
+      }
     }
 
     if (!rulebookRemindersRes.error && rulebookRemindersRes.data) {
@@ -795,6 +824,7 @@ async function markOwnNotificationRowRead(
   const isNotificationsTableType =
     type === 'PAYSLIP_READY' ||
     type === 'ticket' ||
+    type === 'note_share' ||
     (type === 'rulebook' && Boolean(notifId?.startsWith('rule_reminder_')))
   if (!isNotificationsTableType) return
 

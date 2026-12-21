@@ -259,13 +259,13 @@ export function TrialBalanceView({ initialData }: TrialBalanceViewProps) {
       {/* Trial Balance Table */}
       <div className="rounded-lg border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-[110px] font-semibold">Account Code</TableHead>
-              <TableHead className="font-semibold">Account Title</TableHead>
-              <TableHead className="w-[130px] font-semibold">Classification</TableHead>
-              <TableHead className="w-[160px] text-right font-semibold">Debit Balance (₹)</TableHead>
-              <TableHead className="w-[160px] text-right font-semibold">Credit Balance (₹)</TableHead>
+ <TableHead className="w-[110px] font-semibold">Account Code</TableHead>
+ <TableHead className="font-semibold">Account Title</TableHead>
+ <TableHead className="w-[130px] font-semibold">Classification</TableHead>
+ <TableHead className="w-[160px] text-right font-semibold">Debit Balance (₹)</TableHead>
+ <TableHead className="w-[160px] text-right font-semibold">Credit Balance (₹)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -198,6 +198,15 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
                     onClick: () => router.push('/payroll'),
                   },
                 })
+              } else if (row?.type === 'note_share') {
+                toast.info(row.title || 'Shared Note', {
+                  description: row.message || 'A team member shared a note with you.',
+                  action: {
+                    label: 'View Note',
+                    onClick: () => router.push('/notes'),
+                  },
+                })
+                window.dispatchEvent(new CustomEvent('erp-notes-update'))
               }
               loadNotifications()
             }

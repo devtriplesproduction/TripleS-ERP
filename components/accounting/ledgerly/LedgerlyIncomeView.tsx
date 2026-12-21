@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, Fragment as Blank, Suspense, useCallback } from 'react'
+import { useState, useEffect, Suspense, useCallback, useMemo } from 'react'
 import { startOfMonth, endOfMonth, format } from 'date-fns'
-import { Plus, Search, Pencil, Trash2, IndianRupee, BarChart3, ArrowDownLeft } from 'lucide-react'
+import { Plus, Search, Pencil, Trash2, IndianRupee, BarChart3, ArrowDownLeft, Receipt, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,15 @@ import {
   updateIncomeAction,
   deleteIncomeAction,
 } from '@/lib/actions/accounting'
-import type { IncomeRecord, PaymentMethod } from '@/types/accounting'
+import { getPaymentReceipts } from '@/lib/actions/accounting-documents'
+import type { LedgerlyServiceItem } from '@/lib/actions/ledgerly-accounting'
+import { generatePaymentReceiptPDF } from '@/lib/utils/accounting-pdf-generator'
+import type {
+  IncomeRecord,
+  PaymentMethod,
+  PaymentReceipt,
+  AccountingCompanySettings,
+} from '@/types/accounting'
 
 interface IncomeItem {
   id: string
@@ -39,6 +47,8 @@ interface IncomeItem {
   description: string
   status: string
   payment_method: PaymentMethod
+  bank_account_id?: string | null
+  bank_name?: string | null
   isScheduled?: boolean
   contractId?: string
 }
@@ -46,9 +56,15 @@ interface IncomeItem {
 interface LedgerlyIncomeViewProps {
   initialIncome: IncomeRecord[]
   clients: Array<{ id: string; name: string }>
+  initialReceipts?: PaymentReceipt[]
+  companySettings?: Partial<AccountingCompanySettings>
+  bankAccounts?: Array<{ id: string; bank_name?: string; account_name?: string }>
+  services?: LedgerlyServiceItem[]
 }
 
 const DEFAULT_SERVICE = CONTENT_SERVICES[0] as string
+const PAYMENT_VIA_DEFAULT_KEY = 'tsp_income_default_payment_method'
+const VALID_PAYMENT_METHODS: PaymentMethod[] = ['Bank Transfer', 'UPI', 'Credit Card', 'Cash']
 
 function ProjectDetailPopover({ description }: { description: string }) {
   const [open, setOpen] = useState(false)
@@ -97,16 +113,173 @@ function mapIncomeRecord(item: IncomeRecord): IncomeItem {
     description: item.description || '',
     status: item.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED',
     payment_method: item.payment_method || 'Bank Transfer',
+    bank_account_id: item.bank_account_id || null,
+    bank_name: item.bank_account_name || item.bank_name || item.account_name || null,
   }
 }
 
-export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeViewProps) {
+export function LedgerlyIncomeView({
+  initialIncome,
+  clients,
+  initialReceipts = [],
+  companySettings = { company_name: 'Triple S Production' },
+  bankAccounts = [],
+  services = [],
+}: LedgerlyIncomeViewProps) {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isTrendsOpen, setIsTrendsOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [receipts, setReceipts] = useState<PaymentReceipt[]>(initialReceipts)
+  const [receiptPreview, setReceiptPreview] = useState<{
+    receipt: PaymentReceipt
+    url: string
+  } | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (receiptPreview?.url) {
+        URL.revokeObjectURL(receiptPreview.url)
+      }
+    }
+  }, [receiptPreview])
+
+  const resolveReceiptForIncome = useCallback(
+    async (item: IncomeItem): Promise<PaymentReceipt> => {
+      let currentReceipts = receipts
+      if (currentReceipts.length === 0) {
+        const res = await getPaymentReceipts().catch(() => ({ success: false, data: [] as PaymentReceipt[] }))
+        if (res.success && res.data) {
+          currentReceipts = res.data
+          setReceipts(res.data)
+        }
+      }
+
+      const byIncomeId = currentReceipts.find((r) => r.income_id && r.income_id === item.id)
+      if (byIncomeId) return byIncomeId
+
+      const recMatch = item.description?.match(/REC-[A-Z0-9-]+/i)
+      if (recMatch) {
+        const byNumber = currentReceipts.find(
+          (r) => r.receipt_number.toLowerCase() === recMatch[0].toLowerCase()
+        )
+        if (byNumber) return byNumber
+      }
+
+      const fallbackDate = item.date || format(new Date(), 'yyyy-MM-dd')
+      const fallbackNumber = `REC-${fallbackDate.slice(0, 7).replace('-', '')}-${item.id
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .slice(-5)
+        .toUpperCase()}`
+
+      return {
+        id: item.id,
+        receipt_number: fallbackNumber,
+        receipt_type: 'MONEY_RECEIPT',
+        receipt_date: fallbackDate,
+        client_id: item.client_id,
+        client_name: item.client || 'Client',
+        amount_received: Number(item.amount || 0),
+        tds_amount: 0,
+        bank_charges: 0,
+        total_credit_amount: Number(item.amount || 0),
+        advance_amount: 0,
+        gst_rate: 0,
+        cgst_amount: 0,
+        sgst_amount: 0,
+        igst_amount: 0,
+        payment_method: item.payment_method || 'Bank Transfer',
+        notes: item.description ? `${item.category} — ${item.description}` : item.category,
+        income_id: item.id,
+        created_at: fallbackDate,
+        updated_at: fallbackDate,
+      }
+    },
+    [receipts]
+  )
+
+  const subCategoryParentMap = useMemo(() => {
+    const byId = new Map(services.map((s) => [s.id, s]))
+    const map = new Map<string, string>()
+    for (const s of services) {
+      if (s.parent_id) {
+        const parent = byId.get(s.parent_id)
+        if (parent) {
+          map.set(s.name.trim().toLowerCase(), parent.name)
+        }
+      }
+    }
+    return map
+  }, [services])
+
+  const bankAccountNameMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const b of bankAccounts) {
+      const label = b.bank_name || b.account_name
+      if (b.id && label) {
+        map.set(b.id, label)
+      }
+    }
+    return map
+  }, [bankAccounts])
+
+  const resolveBankName = useCallback(
+    (item: IncomeItem): string | null => {
+      if (item.bank_name) return item.bank_name
+      if (item.bank_account_id) {
+        const mapped = bankAccountNameMap.get(item.bank_account_id)
+        if (mapped) return mapped
+      }
+      const byIncomeId = receipts.find((r) => r.income_id && r.income_id === item.id)
+      const recMatch = !byIncomeId ? item.description?.match(/REC-[A-Z0-9-]+/i) : null
+      const matchedReceipt =
+        byIncomeId ||
+        (recMatch
+          ? receipts.find((r) => r.receipt_number.toLowerCase() === recMatch[0].toLowerCase())
+          : undefined)
+      if (matchedReceipt) {
+        if (matchedReceipt.bank_account_name) return matchedReceipt.bank_account_name
+        if (matchedReceipt.bank_account_id) {
+          return bankAccountNameMap.get(matchedReceipt.bank_account_id) || null
+        }
+      }
+      return null
+    },
+    [bankAccountNameMap, receipts]
+  )
+
+  const handleShowReceipt = useCallback(
+    async (item: IncomeItem) => {
+      try {
+        const receipt = await resolveReceiptForIncome(item)
+        const doc = generatePaymentReceiptPDF(receipt, companySettings)
+        const blob = doc.output('blob')
+        const url = URL.createObjectURL(blob)
+        setReceiptPreview((prev) => {
+          if (prev?.url) URL.revokeObjectURL(prev.url)
+          return { receipt, url }
+        })
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Failed to generate receipt'
+        toast.error(msg)
+      }
+    },
+    [resolveReceiptForIncome, companySettings]
+  )
+
+  const handleDownloadPreviewReceipt = useCallback(() => {
+    if (!receiptPreview) return
+    try {
+      const doc = generatePaymentReceiptPDF(receiptPreview.receipt, companySettings)
+      doc.save(`${receiptPreview.receipt.receipt_number}.pdf`)
+      toast.success(`Downloaded ${receiptPreview.receipt.receipt_number}.pdf`)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'PDF download failed'
+      toast.error(msg)
+    }
+  }, [receiptPreview, companySettings])
 
   const [formData, setFormData] = useState({
     client_id: '',
@@ -155,8 +328,10 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
     return () => clearInterval(interval)
   }, [dateRange])
 
-  const fetchIncome = useCallback(async () => {
-    setIsLoading(true)
+  const fetchIncome = useCallback(async (opts?: { silent?: boolean }) => {
+    if (!opts?.silent) {
+      setIsLoading(true)
+    }
     try {
       const fromStr = format(dateRange.from, 'yyyy-MM-dd')
       const toStr = format(dateRange.to, 'yyyy-MM-dd')
@@ -218,7 +393,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
                 category: contract.service || 'Retainer',
                 amount: Number(ms.amount || 0),
                 description: `${contract.contract_name} - ${ms.milestone_label}`,
-                status: 'UPCOMING / SCHEDULED',
+                status: 'UPCOMING',
                 payment_method: 'Bank Transfer',
                 isScheduled: true,
                 contractId: contract.id,
@@ -235,7 +410,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
               category: contract.service || 'Retainer',
               amount: Number(bill.amount || contract.monthly_price || 0),
               description: `${contract.contract_name} - ${bill.month_label}`,
-              status: 'UPCOMING / SCHEDULED',
+              status: 'UPCOMING',
               payment_method: 'Bank Transfer',
               isScheduled: true,
               contractId: contract.id,
@@ -257,6 +432,15 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
     fetchIncome()
   }, [fetchIncome])
 
+  const getDefaultPaymentMethod = useCallback((): PaymentMethod => {
+    if (typeof window === 'undefined') return 'Bank Transfer'
+    const stored = localStorage.getItem(PAYMENT_VIA_DEFAULT_KEY) as PaymentMethod | null
+    if (stored && VALID_PAYMENT_METHODS.includes(stored)) {
+      return stored
+    }
+    return 'Bank Transfer'
+  }, [])
+
   const openAddModal = () => {
     setIsEditing(false)
     setCurrentId(null)
@@ -268,7 +452,7 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
       description: '',
       date: format(new Date(), 'yyyy-MM-dd'),
       status: 'RECEIVED',
-      payment_method: 'Bank Transfer',
+      payment_method: getDefaultPaymentMethod(),
     })
     setIsModalOpen(true)
   }
@@ -296,10 +480,10 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
       if (!res.success) {
         toast.error(res.error || 'Error deleting income')
       } else {
-        toast.success('Income record deleted')
+        setIncomeData((prev) => prev.filter((item) => item.id !== id))
         setConfirmDeleteOpen(false)
         setIsModalOpen(false)
-        fetchIncome()
+        toast.success('Income record deleted')
       }
     } finally {
       setIsSubmitting(false)
@@ -335,6 +519,16 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
           toast.error(res.error || 'Failed to update income')
           return
         }
+        if (res.data) {
+          const updatedItem = mapIncomeRecord(res.data)
+          setIncomeData((prev) =>
+            prev
+              .map((item) => (item.id === updatedItem.id ? updatedItem : item))
+              .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+          )
+        } else {
+          fetchIncome({ silent: true })
+        }
         toast.success('Income updated')
       } else {
         const res = await createIncomeAction({
@@ -352,10 +546,23 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
           toast.error(res.error || 'Failed to create income')
           return
         }
+        if (res.data) {
+          const createdItem = mapIncomeRecord(res.data)
+          const fromStr = format(dateRange.from, 'yyyy-MM-dd')
+          const toStr = format(dateRange.to, 'yyyy-MM-dd')
+          if (createdItem.date >= fromStr && createdItem.date <= toStr) {
+            setIncomeData((prev) =>
+              [createdItem, ...prev].sort(
+                (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+              )
+            )
+          }
+        } else {
+          fetchIncome({ silent: true })
+        }
         toast.success('Income recorded')
       }
       setIsModalOpen(false)
-      fetchIncome()
     } finally {
       setIsSubmitting(false)
     }
@@ -372,6 +579,15 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
   const safePage = Math.min(page, totalPages)
   const paginatedIncome = filteredIncome.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
+  const selectedMonthIncome = filteredIncome
+    .filter((item) => item.status === 'RECEIVED')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
+
+  const selectedPeriodLabel =
+    format(dateRange.from, 'yyyy-MM') === format(dateRange.to, 'yyyy-MM')
+      ? `${format(dateRange.from, 'MMM yyyy')} Income`
+      : 'Period Income'
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -379,7 +595,15 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
         subtitle="Manage revenue streams and income entries."
         icon={ArrowDownLeft}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="h-9 px-3 rounded-lg border border-border bg-card flex items-center gap-2 shadow-xs">
+              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                {selectedPeriodLabel}:
+              </span>
+              <span className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                ₹{selectedMonthIncome.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
             <Button type="button" variant="outline" onClick={() => setIsTrendsOpen(true)}>
               <BarChart3 className="h-4 w-4" />
               View Revenue Trends
@@ -413,27 +637,27 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
 
       <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border">
-              <TableHead className="w-[120px] text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap pl-4">
+ <TableHead className="w-[120px] text-xs font-semibold tracking-wider text-muted-foreground whitespace-nowrap pl-4">
                 Date
               </TableHead>
-              <TableHead className="w-[20%] text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="w-[20%] text-xs font-semibold tracking-wider text-muted-foreground">
                 Client
               </TableHead>
-              <TableHead className="w-[25%] text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="w-[25%] text-xs font-semibold tracking-wider text-muted-foreground">
                 Project Details
               </TableHead>
-              <TableHead className="w-[15%] text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="w-[15%] text-xs font-semibold tracking-wider text-muted-foreground">
                 Category
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
                 Amount
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground w-[120px]">
+ <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground w-[120px]">
                 Status
               </TableHead>
-              <TableHead className="w-[50px]" />
+ <TableHead className="w-[50px]" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -450,73 +674,88 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
                 </TableCell>
               </TableRow>
             ) : (
-              Object.entries(
-                paginatedIncome.reduce((acc: Record<string, IncomeItem[]>, item) => {
-                  const d = new Date(item.date)
-                  const monthKey = isNaN(d.getTime()) ? 'Other' : format(d, 'MMMM')
-                  if (!acc[monthKey]) acc[monthKey] = []
-                  acc[monthKey].push(item)
-                  return acc
-                }, {})
-              ).map(([month, items]) => (
-                <Blank key={month}>
-                  <TableRow className="border-border pointer-events-none">
-                    <TableCell colSpan={7} className="py-2.5 pl-4">
-                      <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md border border-primary/20">
-                          {month}
-                        </span>
-                        <div className="h-px flex-1 bg-border" />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                  {items.map((item) => (
-                    <TableRow key={item.id} className="border-border hover:bg-muted/30 transition-colors">
-                      <TableCell className="font-medium text-muted-foreground pl-4">
-                        {isNaN(new Date(item.date).getTime())
-                          ? item.date
-                          : format(new Date(item.date), 'MMM dd')}
-                      </TableCell>
-                      <TableCell className="font-semibold text-foreground">{item.client}</TableCell>
-                      <TableCell>
-                        <ProjectDetailPopover description={item.description} />
-                      </TableCell>
-                      <TableCell>
+              paginatedIncome.map((item) => {
+                const parentCategory = subCategoryParentMap.get(item.category.trim().toLowerCase())
+                const bankName = item.status === 'RECEIVED' ? resolveBankName(item) : null
+                return (
+                <TableRow key={item.id} className="border-border hover:bg-muted/30 transition-colors">
+                  <TableCell className="font-medium text-muted-foreground pl-4">
+                    {isNaN(new Date(item.date).getTime())
+                      ? item.date
+                      : format(new Date(item.date), 'MMM dd')}
+                  </TableCell>
+                  <TableCell className="font-semibold text-foreground">{item.client}</TableCell>
+                  <TableCell>
+                    <ProjectDetailPopover description={item.description} />
+                  </TableCell>
+                  <TableCell>
+                    {parentCategory ? (
+                      <div className="flex flex-col items-start gap-1">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
-                          {item.category}
+                          {parentCategory}
                         </span>
-                      </TableCell>
-                      <TableCell className="text-right font-bold text-foreground font-mono">
-                        ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell className="text-right">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-primary/10 text-primary border border-primary/20 uppercase">
+                          ↳ {item.category}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
+                        {item.category}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right font-bold text-foreground font-mono">
+                    ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex flex-col items-end gap-0.5">
+                      <span
+                        className={
+                          item.status === 'RECEIVED'
+                            ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400'
+                            : item.isScheduled
+                              ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap'
+                              : 'text-[10px] font-bold text-amber-600 dark:text-amber-400'
+                        }
+                      >
+                        {item.status}
+                      </span>
+                      {bankName && (
                         <span
-                          className={
-                            item.status === 'RECEIVED'
-                              ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400'
-                              : item.isScheduled
-                                ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap'
-                                : 'text-[10px] font-bold text-amber-600 dark:text-amber-400'
-                          }
+                          className="text-[10px] text-muted-foreground truncate max-w-[140px]"
+                          title={bankName}
                         >
-                          {item.status}
+                          {bankName}
                         </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          title="Edit income"
-                          onClick={() => openEditModal(item)}
-                        >
-                          <Pencil size={14} />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </Blank>
-              ))
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        title={item.isScheduled ? 'Receipt available once received' : 'Show receipt'}
+                        disabled={item.isScheduled}
+                        onClick={() => handleShowReceipt(item)}
+                      >
+                        <Receipt size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Edit income"
+                        onClick={() => openEditModal(item)}
+                      >
+                        <Pencil size={14} />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+                )
+              })
             )}
           </TableBody>
         </Table>
@@ -592,9 +831,14 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
                 <Label className="text-xs text-muted-foreground">Payment Via</Label>
                 <Select
                   value={formData.payment_method}
-                  onValueChange={(val) =>
-                    val && setFormData({ ...formData, payment_method: val as PaymentMethod })
-                  }
+                  onValueChange={(val) => {
+                    if (!val) return
+                    const nextMethod = val as PaymentMethod
+                    setFormData({ ...formData, payment_method: nextMethod })
+                    if (typeof window !== 'undefined') {
+                      localStorage.setItem(PAYMENT_VIA_DEFAULT_KEY, nextMethod)
+                    }
+                  }}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -662,6 +906,53 @@ export function LedgerlyIncomeView({ initialIncome, clients }: LedgerlyIncomeVie
         onOpenChange={setIsTrendsOpen}
         dateRange={dateRange}
       />
+
+      <Dialog
+        open={Boolean(receiptPreview)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setReceiptPreview((prev) => {
+              if (prev?.url) URL.revokeObjectURL(prev.url)
+              return null
+            })
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-4xl h-[88dvh] flex flex-col gap-3 p-4 sm:p-6">
+          <DialogHeader className="!static !pb-2 flex-row items-center justify-between gap-3">
+            <DialogTitle className="text-base sm:text-lg">
+              Payment Receipt {receiptPreview?.receipt.receipt_number ? `— ${receiptPreview.receipt.receipt_number}` : ''}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-muted/20">
+            {receiptPreview?.url && (
+              <iframe
+                src={receiptPreview.url}
+                title={`Receipt ${receiptPreview.receipt.receipt_number}`}
+                className="w-full h-full border-0"
+              />
+            )}
+          </div>
+          <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-3 !mt-0 border-t border-border sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setReceiptPreview((prev) => {
+                  if (prev?.url) URL.revokeObjectURL(prev.url)
+                  return null
+                })
+              }}
+            >
+              Close
+            </Button>
+            <Button type="button" onClick={handleDownloadPreviewReceipt}>
+              <Download size={14} />
+              Download PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

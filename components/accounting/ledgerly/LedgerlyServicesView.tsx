@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { Plus, Check, MoreHorizontal, Briefcase } from 'lucide-react'
+import { Plus, Check, Briefcase, Trash2, CornerDownRight, Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -11,10 +11,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
+import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { cn } from '@/lib/utils'
 import {
   getLedgerlyServicesAction,
   upsertLedgerlyServiceAction,
+  deleteLedgerlyServiceAction,
   type LedgerlyServiceItem,
   type LedgerlyServiceStats,
   type LedgerlyServiceStatus,
@@ -38,15 +41,19 @@ export function LedgerlyServicesView({
   const [newService, setNewService] = useState<{
     name: string
     department: 'Content' | 'Development'
+    parent_id: string | null
     status: LedgerlyServiceStatus
   }>({
     name: '',
     department: 'Content',
+    parent_id: null,
     status: 'Active',
   })
   const [isEditing, setIsEditing] = useState(false)
   const [currentServiceId, setCurrentServiceId] = useState<string | null>(null)
   const [validationError, setValidationError] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<LedgerlyServiceItem | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const fetchServices = async () => {
     setIsLoading(true)
@@ -77,6 +84,7 @@ export function LedgerlyServicesView({
         id: isEditing ? currentServiceId : null,
         name: trimmedName,
         department: newService.department,
+        parent_id: newService.parent_id || null,
         status: newService.status,
       })
 
@@ -87,7 +95,7 @@ export function LedgerlyServicesView({
 
       toast.success(isEditing ? 'Service updated' : 'Service created')
       setIsAddServiceOpen(false)
-      setNewService({ name: '', department: 'Content', status: 'Active' })
+      setNewService({ name: '', department: 'Content', parent_id: null, status: 'Active' })
       setValidationError('')
       setIsEditing(false)
       setCurrentServiceId(null)
@@ -104,6 +112,83 @@ export function LedgerlyServicesView({
     if (departmentFilter === 'all') return onlyDept
     return onlyDept.filter((s) => s.department === departmentFilter)
   }, [services, departmentFilter])
+
+  const hierarchicalServices = useMemo(() => {
+    const topLevel = departmentServices.filter((s) => !s.parent_id)
+    const childrenByParent = new Map<string, LedgerlyServiceItem[]>()
+    const topIds = new Set(topLevel.map((s) => s.id))
+    const orphans: LedgerlyServiceItem[] = []
+
+    for (const s of departmentServices) {
+      if (s.parent_id) {
+        if (topIds.has(s.parent_id)) {
+          const list = childrenByParent.get(s.parent_id) || []
+          list.push(s)
+          childrenByParent.set(s.parent_id, list)
+        } else {
+          orphans.push(s)
+        }
+      }
+    }
+
+    const ordered: LedgerlyServiceItem[] = []
+    for (const parent of topLevel) {
+      ordered.push(parent)
+      const kids = childrenByParent.get(parent.id)
+      if (kids && kids.length > 0) {
+        ordered.push(...kids)
+      }
+    }
+    ordered.push(...orphans)
+    return ordered
+  }, [departmentServices])
+
+  const parentServiceOptions = useMemo<DropdownOption[]>(() => {
+    const topLevelCandidates = services.filter(
+      (s) =>
+        !s.parent_id &&
+        s.id !== currentServiceId &&
+        (s.department === 'Content' || s.department === 'Development')
+    )
+    return [
+      {
+        value: '',
+        label: 'None (Top-level Service)',
+        sublabel: 'Creates a main service category',
+      },
+      ...topLevelCandidates.map((s) => ({
+        value: s.id,
+        label: s.name,
+        sublabel: `${s.department || 'Content'} • ${s.status}`,
+      })),
+    ]
+  }, [services, currentServiceId])
+
+  const editingServiceHasChildren = useMemo(() => {
+    if (!isEditing || !currentServiceId) return false
+    return services.some((s) => s.parent_id === currentServiceId)
+  }, [isEditing, currentServiceId, services])
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setIsDeleting(true)
+    try {
+      const res = await deleteLedgerlyServiceAction(deleteTarget.id)
+      if (res.success) {
+        toast.success(`"${deleteTarget.name}" deleted`)
+        setDeleteTarget(null)
+        await fetchServices()
+      } else {
+        toast.error(res.error || 'Cannot delete service')
+        setDeleteTarget(null)
+      }
+    } catch {
+      toast.error('Failed to delete service')
+      setDeleteTarget(null)
+    } finally {
+      setIsDeleting(false)
+    }
+  }
 
   const contentCount = services.filter((s) => s.department === 'Content').length
   const devCount = services.filter((s) => s.department === 'Development').length
@@ -146,6 +231,7 @@ export function LedgerlyServicesView({
                 setNewService({
                   name: '',
                   department: departmentFilter === 'Development' ? 'Development' : 'Content',
+                  parent_id: null,
                   status: 'Active',
                 })
                 setValidationError('')
@@ -160,9 +246,17 @@ export function LedgerlyServicesView({
       />
 
       <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
-        <DialogContent className="sm:max-w-[500px] gap-2">
-          <DialogHeader className="pb-2">
-            <DialogTitle>{isEditing ? 'Edit Service' : 'Add Service Category'}</DialogTitle>
+        <DialogContent className="sm:max-w-[500px] gap-2 overflow-visible">
+          <DialogHeader className="!static !pb-2">
+            <DialogTitle>
+              {isEditing
+                ? newService.parent_id
+                  ? 'Edit Sub-Service'
+                  : 'Edit Service'
+                : newService.parent_id
+                  ? 'Add Sub-Service'
+                  : 'Add Service Category'}
+            </DialogTitle>
           </DialogHeader>
 
           <form onSubmit={handleSaveService} className="grid gap-3.5">
@@ -172,6 +266,7 @@ export function LedgerlyServicesView({
               </Label>
               <Select
                 value={newService.department}
+                disabled={Boolean(newService.parent_id)}
                 onValueChange={(val) =>
                   val && setNewService({ ...newService, department: val as 'Content' | 'Development' })
                 }
@@ -184,11 +279,50 @@ export function LedgerlyServicesView({
                   <SelectItem value="Development">Development</SelectItem>
                 </SelectContent>
               </Select>
+              {newService.parent_id && (
+                <p className="text-[11px] text-muted-foreground">
+                  Department is inherited from the selected parent service.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Parent Service (Optional — leave empty for main service)
+              </Label>
+              <Dropdown
+                options={parentServiceOptions}
+                value={newService.parent_id || ''}
+                disabled={editingServiceHasChildren}
+                onChange={(val) => {
+                  const selectedParent = val ? services.find((s) => s.id === val) : null
+                  setNewService({
+                    ...newService,
+                    parent_id: val || null,
+                    department: selectedParent
+                      ? selectedParent.department === 'Development'
+                        ? 'Development'
+                        : 'Content'
+                      : newService.department,
+                  })
+                  setValidationError('')
+                }}
+                searchable
+                searchPlaceholder="Search parent service..."
+                placeholder="None (Top-level Service)"
+                listMaxHeightClass="max-h-48"
+                contentClassName="z-[200]"
+              />
+              {editingServiceHasChildren && (
+                <p className="text-[11px] text-muted-foreground">
+                  This service has sub-services, so it must remain a top-level service.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="service-name" className="text-xs font-medium text-muted-foreground">
-                Service Name *
+                {newService.parent_id ? 'Sub-Service Name *' : 'Service Name *'}
               </Label>
               <Input
                 id="service-name"
@@ -203,26 +337,28 @@ export function LedgerlyServicesView({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="service-status" className="text-xs font-medium text-muted-foreground">
-                Status
-              </Label>
-              <Select
-                value={newService.status}
-                onValueChange={(val) =>
-                  val && setNewService({ ...newService, status: val as LedgerlyServiceStatus })
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="z-[200]">
-                  <SelectItem value="Active">Active</SelectItem>
-                  <SelectItem value="Inactive">Inactive</SelectItem>
-                  <SelectItem value="Archived">Archived</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {isEditing && (
+              <div className="space-y-1.5">
+                <Label htmlFor="service-status" className="text-xs font-medium text-muted-foreground">
+                  Status
+                </Label>
+                <Select
+                  value={newService.status}
+                  onValueChange={(val) =>
+                    val && setNewService({ ...newService, status: val as LedgerlyServiceStatus })
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="z-[200]">
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Inactive">Inactive</SelectItem>
+                    <SelectItem value="Archived">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {validationError && (
               <div className="bg-destructive/10 border border-destructive/20 rounded-lg px-4 py-3">
@@ -230,20 +366,28 @@ export function LedgerlyServicesView({
               </div>
             )}
 
-            <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
+            <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
                   setIsAddServiceOpen(false)
-                  setNewService({ name: '', department: 'Content', status: 'Active' })
+                  setNewService({ name: '', department: 'Content', parent_id: null, status: 'Active' })
                   setValidationError('')
                 }}
               >
                 Cancel
               </Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving...' : isEditing ? 'Update Service' : 'Create Service'}
+                {isSubmitting
+                  ? 'Saving...'
+                  : isEditing
+                    ? newService.parent_id
+                      ? 'Update Sub-Service'
+                      : 'Update Service'
+                    : newService.parent_id
+                      ? 'Create Sub-Service'
+                      : 'Create Service'}
               </Button>
             </DialogFooter>
           </form>
@@ -252,24 +396,24 @@ export function LedgerlyServicesView({
 
       <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border">
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground pl-6">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground pl-6">
                 Service Category
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                 Department
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                 Lifetime Income
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                 Total Clients
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                 Status
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground pr-6" />
+ <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground pr-6" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -279,14 +423,14 @@ export function LedgerlyServicesView({
                   Loading services...
                 </TableCell>
               </TableRow>
-            ) : departmentServices.length === 0 ? (
+            ) : hierarchicalServices.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   No department services found.
                 </TableCell>
               </TableRow>
             ) : (
-              departmentServices.map((service) => (
+              hierarchicalServices.map((service) => (
                 <ServiceRow
                   key={service.id}
                   name={service.name}
@@ -294,10 +438,29 @@ export function LedgerlyServicesView({
                   status={service.status}
                   totalIncome={serviceStats[service.id]?.income || 0}
                   totalClients={serviceStats[service.id]?.clients || 0}
+                  isSubService={Boolean(service.parent_id)}
+                  hasChildren={services.some((s) => s.parent_id === service.id)}
+                  onAddSubService={
+                    !service.parent_id
+                      ? () => {
+                          setIsEditing(false)
+                          setCurrentServiceId(null)
+                          setNewService({
+                            name: '',
+                            department: service.department === 'Development' ? 'Development' : 'Content',
+                            parent_id: service.id,
+                            status: 'Active',
+                          })
+                          setValidationError('')
+                          setIsAddServiceOpen(true)
+                        }
+                      : undefined
+                  }
                   onEdit={() => {
                     setNewService({
                       name: service.name,
                       department: service.department === 'Development' ? 'Development' : 'Content',
+                      parent_id: service.parent_id ?? null,
                       status: service.status,
                     })
                     setCurrentServiceId(service.id)
@@ -305,12 +468,30 @@ export function LedgerlyServicesView({
                     setValidationError('')
                     setIsAddServiceOpen(true)
                   }}
+                  onDelete={() => setDeleteTarget(service)}
                 />
               ))
             )}
           </TableBody>
         </Table>
       </div>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title={deleteTarget?.parent_id ? 'Delete Sub-Service' : 'Delete Service'}
+        description={
+          deleteTarget
+            ? `Are you sure you want to delete "${deleteTarget.name}"? Services linked to any sub-services, accounting entries, or projects cannot be deleted.`
+            : ''
+        }
+        confirmText="Delete"
+        variant="destructive"
+        isLoading={isDeleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   )
 }
@@ -321,18 +502,54 @@ function ServiceRow({
   status,
   totalIncome,
   totalClients,
+  isSubService,
+  hasChildren,
+  onAddSubService,
   onEdit,
+  onDelete,
 }: {
   name: string
   department: string
   status: string
   totalIncome: number
   totalClients: number
+  isSubService?: boolean
+  hasChildren?: boolean
+  onAddSubService?: () => void
   onEdit: () => void
+  onDelete: () => void
 }) {
+  const isLinked = Boolean(hasChildren || totalIncome > 0 || totalClients > 0)
   return (
-    <TableRow className="border-border hover:bg-muted/30 transition-colors">
-      <TableCell className="font-medium text-foreground pl-6 py-3.5 text-sm">{name}</TableCell>
+    <TableRow
+      className={cn(
+        'border-border hover:bg-muted/30 transition-colors',
+        isSubService && 'bg-muted/10'
+      )}
+    >
+      <TableCell
+        className={cn(
+          'font-medium text-foreground py-3.5 text-sm',
+          isSubService ? 'pl-11' : 'pl-6'
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {isSubService && (
+            <CornerDownRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          )}
+          <span className={cn(isSubService && 'text-muted-foreground font-normal text-[13px]')}>
+            {name}
+          </span>
+          {isSubService && (
+            <Badge
+              variant="outline"
+              className="text-[10px] font-medium px-1.5 py-0 text-muted-foreground border-border/70"
+            >
+              Sub-Service
+            </Badge>
+          )}
+        </div>
+      </TableCell>
       <TableCell>
         <Badge variant="outline" className="text-[10px] font-semibold">
           {department}
@@ -366,9 +583,45 @@ function ServiceRow({
         </span>
       </TableCell>
       <TableCell className="text-right pr-6">
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onEdit}>
-          <MoreHorizontal size={16} />
-        </Button>
+        <div className="inline-flex items-center justify-end gap-1">
+          {onAddSubService && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              title="Add Sub-Service"
+              onClick={onAddSubService}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Plus size={14} />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            title="Edit"
+            onClick={onEdit}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Pencil size={14} />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            disabled={isLinked}
+            title={
+              isLinked
+                ? 'Cannot delete: linked to existing data. Set status to Inactive or Archived instead.'
+                : 'Delete'
+            }
+            onClick={onDelete}
+            className="text-muted-foreground hover:text-destructive disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            <Trash2 size={14} />
+          </Button>
+        </div>
       </TableCell>
     </TableRow>
   )

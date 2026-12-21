@@ -451,11 +451,11 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
               <h1>${company} — ${statement.title}</h1>
               <div class="meta">Period: ${statement.period} | Generated: ${new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })}</div>
               <table>
-                <thead>
+ <thead>
                   <tr>
-                    <th>Item Description</th>
-                    <th>Account Class</th>
-                    <th class="amount">Amount (INR)</th>
+ <th>Item Description</th>
+ <th>Account Class</th>
+ <th class="amount">Amount (INR)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1560,15 +1560,15 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
           </div>
 
           <Table>
-            <TableHeader>
+ <TableHeader>
               <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                   Project Name
                 </TableHead>
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                   Client
                 </TableHead>
-                <TableHead
+ <TableHead
                   onClick={() => {
                     if (leaderboardSortKey === 'revenue') setLeaderboardSortAsc(!leaderboardSortAsc)
                     else { setLeaderboardSortKey('revenue'); setLeaderboardSortAsc(false) }
@@ -1580,7 +1580,7 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                     <ArrowUpDown className="w-3 h-3 text-muted-foreground" />
                   </div>
                 </TableHead>
-                <TableHead
+ <TableHead
                   onClick={() => {
                     if (leaderboardSortKey === 'directCosts') setLeaderboardSortAsc(!leaderboardSortAsc)
                     else { setLeaderboardSortKey('directCosts'); setLeaderboardSortAsc(false) }
@@ -1592,7 +1592,7 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                     <ArrowUpDown className="w-3 h-3 text-muted-foreground" />
                   </div>
                 </TableHead>
-                <TableHead
+ <TableHead
                   onClick={() => {
                     if (leaderboardSortKey === 'grossMargin') setLeaderboardSortAsc(!leaderboardSortAsc)
                     else { setLeaderboardSortKey('grossMargin'); setLeaderboardSortAsc(false) }
@@ -1604,7 +1604,7 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                     <ArrowUpDown className="w-3 h-3 text-muted-foreground" />
                   </div>
                 </TableHead>
-                <TableHead
+ <TableHead
                   onClick={() => {
                     if (leaderboardSortKey === 'marginPct') setLeaderboardSortAsc(!leaderboardSortAsc)
                     else { setLeaderboardSortKey('marginPct'); setLeaderboardSortAsc(false) }
@@ -1616,7 +1616,7 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                     <ArrowUpDown className="w-3 h-3 text-muted-foreground" />
                   </div>
                 </TableHead>
-                <TableHead
+ <TableHead
                   onClick={() => {
                     if (leaderboardSortKey === 'budgetUtilizationPct') setLeaderboardSortAsc(!leaderboardSortAsc)
                     else { setLeaderboardSortKey('budgetUtilizationPct'); setLeaderboardSortAsc(false) }
@@ -1739,18 +1739,18 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
           </div>
 
           <Table>
-            <TableHeader>
+ <TableHeader>
               <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                   Report Name
                 </TableHead>
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                   Period
                 </TableHead>
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                   Generated
                 </TableHead>
-                <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right w-24">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right w-24">
                   Action
                 </TableHead>
               </TableRow>

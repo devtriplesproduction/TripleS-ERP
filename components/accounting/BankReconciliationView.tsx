@@ -923,16 +923,16 @@ export function BankReconciliationView({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow className="text-[10px] uppercase text-muted-foreground hover:bg-transparent">
-                      <TableHead className="h-8">Session #</TableHead>
-                      <TableHead className="h-8">Date</TableHead>
-                      <TableHead className="h-8">Bank Account</TableHead>
-                      <TableHead className="h-8 text-right">Statement Closing</TableHead>
-                      <TableHead className="h-8 text-right">GL Book Balance</TableHead>
-                      <TableHead className="h-8 text-right">Difference</TableHead>
-                      <TableHead className="h-8">Status</TableHead>
-                      <TableHead className="h-8 text-right">Actions</TableHead>
+ <TableHeader>
+                    <TableRow className="text-[10px] text-muted-foreground hover:bg-transparent">
+ <TableHead className="h-8">Session #</TableHead>
+ <TableHead className="h-8">Date</TableHead>
+ <TableHead className="h-8">Bank Account</TableHead>
+ <TableHead className="h-8 text-right">Statement Closing</TableHead>
+ <TableHead className="h-8 text-right">GL Book Balance</TableHead>
+ <TableHead className="h-8 text-right">Difference</TableHead>
+ <TableHead className="h-8">Status</TableHead>
+ <TableHead className="h-8 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -1014,15 +1014,15 @@ export function BankReconciliationView({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow className="text-[10px] uppercase text-muted-foreground hover:bg-transparent">
-                      <TableHead className="h-8">Statement Name</TableHead>
-                      <TableHead className="h-8">Date Range</TableHead>
-                      <TableHead className="h-8 text-right">Deposits</TableHead>
-                      <TableHead className="h-8 text-right">Withdrawals</TableHead>
-                      <TableHead className="h-8 text-right">Closing Balance</TableHead>
-                      <TableHead className="h-8">Lines</TableHead>
-                      <TableHead className="h-8 text-right">Actions</TableHead>
+ <TableHeader>
+                    <TableRow className="text-[10px] text-muted-foreground hover:bg-transparent">
+ <TableHead className="h-8">Statement Name</TableHead>
+ <TableHead className="h-8">Date Range</TableHead>
+ <TableHead className="h-8 text-right">Deposits</TableHead>
+ <TableHead className="h-8 text-right">Withdrawals</TableHead>
+ <TableHead className="h-8 text-right">Closing Balance</TableHead>
+ <TableHead className="h-8">Lines</TableHead>
+ <TableHead className="h-8 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -1180,15 +1180,15 @@ export function BankReconciliationView({
                   {/* Sample Lines Table */}
                   <div className="border border-border/50 rounded-lg overflow-hidden">
                     <Table>
-                      <TableHeader>
-                        <TableRow className="text-[10px] uppercase text-muted-foreground hover:bg-transparent">
-                          <TableHead className="h-7">#</TableHead>
-                          <TableHead className="h-7">Date</TableHead>
-                          <TableHead className="h-7">Description</TableHead>
-                          <TableHead className="h-7">Ref / UTR</TableHead>
-                          <TableHead className="h-7 text-right">Withdrawal (Dr)</TableHead>
-                          <TableHead className="h-7 text-right">Deposit (Cr)</TableHead>
-                          <TableHead className="h-7 text-right">Running Bal</TableHead>
+ <TableHeader>
+                        <TableRow className="text-[10px] text-muted-foreground hover:bg-transparent">
+ <TableHead className="h-7">#</TableHead>
+ <TableHead className="h-7">Date</TableHead>
+ <TableHead className="h-7">Description</TableHead>
+ <TableHead className="h-7">Ref / UTR</TableHead>
+ <TableHead className="h-7 text-right">Withdrawal (Dr)</TableHead>
+ <TableHead className="h-7 text-right">Deposit (Cr)</TableHead>
+ <TableHead className="h-7 text-right">Running Bal</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="text-xs font-mono">
@@ -1374,13 +1374,13 @@ export function BankReconciliationView({
 
               <CardContent className="p-0 flex-1 overflow-auto">
                 <Table>
-                  <TableHeader>
-                    <TableRow className="text-[10px] uppercase text-muted-foreground hover:bg-transparent">
-                      <TableHead className="h-7">Date</TableHead>
-                      <TableHead className="h-7">Description</TableHead>
-                      <TableHead className="h-7 text-right">Amount</TableHead>
-                      <TableHead className="h-7">Status</TableHead>
-                      <TableHead className="h-7 text-right">Action</TableHead>
+ <TableHeader>
+                    <TableRow className="text-[10px] text-muted-foreground hover:bg-transparent">
+ <TableHead className="h-7">Date</TableHead>
+ <TableHead className="h-7">Description</TableHead>
+ <TableHead className="h-7 text-right">Amount</TableHead>
+ <TableHead className="h-7">Status</TableHead>
+ <TableHead className="h-7 text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -1506,13 +1506,13 @@ export function BankReconciliationView({
 
               <CardContent className="p-0 flex-1 overflow-auto">
                 <Table>
-                  <TableHeader>
-                    <TableRow className="text-[10px] uppercase text-muted-foreground hover:bg-transparent">
-                      <TableHead className="h-7">Date</TableHead>
-                      <TableHead className="h-7">Description & Ref</TableHead>
-                      <TableHead className="h-7">Type</TableHead>
-                      <TableHead className="h-7 text-right">Amount</TableHead>
-                      <TableHead className="h-7">Status</TableHead>
+ <TableHeader>
+                    <TableRow className="text-[10px] text-muted-foreground hover:bg-transparent">
+ <TableHead className="h-7">Date</TableHead>
+ <TableHead className="h-7">Description & Ref</TableHead>
+ <TableHead className="h-7">Type</TableHead>
+ <TableHead className="h-7 text-right">Amount</TableHead>
+ <TableHead className="h-7">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -1824,12 +1824,12 @@ export function BankReconciliationView({
                 </div>
               ) : (
                 <Table>
-                  <TableHeader>
-                    <TableRow className="text-[10px] uppercase text-muted-foreground hover:bg-transparent">
-                      <TableHead className="h-8">Timestamp</TableHead>
-                      <TableHead className="h-8">Action</TableHead>
-                      <TableHead className="h-8">Performed By</TableHead>
-                      <TableHead className="h-8">Event Details</TableHead>
+ <TableHeader>
+                    <TableRow className="text-[10px] text-muted-foreground hover:bg-transparent">
+ <TableHead className="h-8">Timestamp</TableHead>
+ <TableHead className="h-8">Action</TableHead>
+ <TableHead className="h-8">Performed By</TableHead>
+ <TableHead className="h-8">Event Details</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -1944,12 +1944,12 @@ export function BankReconciliationView({
                   </CardHeader>
                   <CardContent className="p-0">
                     <Table>
-                      <TableHeader>
-                        <TableRow className="text-[10px] uppercase text-muted-foreground">
-                          <TableHead className="h-7">Reference Key</TableHead>
-                          <TableHead className="h-7">Occurrences</TableHead>
-                          <TableHead className="h-7 text-right">Combined Amount</TableHead>
-                          <TableHead className="h-7">Sample Narration</TableHead>
+ <TableHeader>
+                        <TableRow className="text-[10px] text-muted-foreground">
+ <TableHead className="h-7">Reference Key</TableHead>
+ <TableHead className="h-7">Occurrences</TableHead>
+ <TableHead className="h-7 text-right">Combined Amount</TableHead>
+ <TableHead className="h-7">Sample Narration</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="text-xs font-mono">
@@ -1999,12 +1999,12 @@ export function BankReconciliationView({
 
           <div className="flex-1 overflow-auto border border-border/50 rounded-lg">
             <Table>
-              <TableHeader>
-                <TableRow className="text-[10px] uppercase text-muted-foreground">
-                  <TableHead className="w-8"></TableHead>
-                  <TableHead className="h-7">Date</TableHead>
-                  <TableHead className="h-7">Description & Ref</TableHead>
-                  <TableHead className="h-7 text-right">Amount</TableHead>
+ <TableHeader>
+                <TableRow className="text-[10px] text-muted-foreground">
+ <TableHead className="w-8"></TableHead>
+ <TableHead className="h-7">Date</TableHead>
+ <TableHead className="h-7">Description & Ref</TableHead>
+ <TableHead className="h-7 text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-xs">

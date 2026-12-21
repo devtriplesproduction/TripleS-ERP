@@ -48,6 +48,11 @@ import {
   createExpenseAction,
   updateExpenseAction,
 } from '@/lib/actions/accounting'
+import {
+  validateClientPhoneNumber,
+  sanitizePhoneInput,
+  getPhoneDigitBadge,
+} from '@/lib/validations/client'
 import type { ExpenseRecord, PaymentMethod, Vendor } from '@/types/accounting'
 
 interface LedgerlyVendorPaymentsViewProps {
@@ -90,6 +95,7 @@ export function LedgerlyVendorPaymentsView({
   // Add Vendor dialog
   const [isAddVendorOpen, setIsAddVendorOpen] = useState(false)
   const [isSavingVendor, setIsSavingVendor] = useState(false)
+  const [phoneError, setPhoneError] = useState(false)
   const [vendorForm, setVendorForm] = useState({
     name: '',
     payment_terms: 'Net 30',
@@ -274,13 +280,19 @@ export function LedgerlyVendorPaymentsView({
       toast.error('Vendor name is required')
       return
     }
+    const phoneCheck = validateClientPhoneNumber(vendorForm.contact_phone, 'Phone')
+    if (!phoneCheck.valid) {
+      setPhoneError(true)
+      toast.error(phoneCheck.message || 'Enter a valid 10-digit number')
+      return
+    }
     setIsSavingVendor(true)
     try {
       const res = await createVendorAction({
         name: vendorForm.name.trim(),
         payment_terms: vendorForm.payment_terms.trim() || 'Net 30',
         contact_email: vendorForm.contact_email.trim() || undefined,
-        contact_phone: vendorForm.contact_phone.trim() || undefined,
+        contact_phone: phoneCheck.normalized || undefined,
         gstin: vendorForm.gstin.trim() || undefined,
         pan: vendorForm.pan.trim() || undefined,
       })
@@ -366,241 +378,50 @@ export function LedgerlyVendorPaymentsView({
         </Card>
       </div>
 
-      {/* Tabs + Filters */}
+      {/* Header + Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('payments')
+        <h2 className="text-sm font-semibold text-foreground">
+          Vendors Directory ({filteredVendors.length})
+        </h2>
+
+        <div className="relative w-64 ml-auto">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search vendors..."
+            className="pl-9 h-9 text-xs"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value)
               setPage(1)
             }}
-            className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              activeTab === 'payments'
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Vendor Payments ({filteredPayments.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('vendors')}
-            className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              activeTab === 'vendors'
-                ? 'bg-background text-foreground shadow-xs'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            Vendors Directory ({vendors.length})
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
-          {vendorFilter && activeTab === 'payments' && (
-            <Badge variant="outline" className="gap-1.5 py-1 px-2.5 text-xs">
-              Vendor: {vendorFilter}
-              <button
-                type="button"
-                onClick={() => {
-                  setVendorFilter(null)
-                  setPage(1)
-                }}
-                className="hover:text-destructive cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </Badge>
-          )}
-          {activeTab === 'payments' && (
-            <Select
-              value={statusFilter}
-              onValueChange={(v) => {
-                if (v) {
-                  setStatusFilter(v as 'all' | 'PAID' | 'PENDING')
-                  setPage(1)
-                }
-              }}
-            >
-              <SelectTrigger className="w-[140px] h-9 text-xs">
-                <SelectValue>
-                  {statusFilter === 'all' ? 'All Statuses' : statusFilter === 'PAID' ? 'Paid' : 'Pending'}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="PAID">Paid</SelectItem>
-                <SelectItem value="PENDING">Pending</SelectItem>
-              </SelectContent>
-            </Select>
-          )}
-          <div className="relative w-64">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder={activeTab === 'payments' ? 'Search vendor or category...' : 'Search vendors...'}
-              className="pl-9 h-9 text-xs"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(1)
-              }}
-            />
-          </div>
+          />
         </div>
       </div>
 
-      {/* Content Table */}
-      {activeTab === 'payments' ? (
-        <>
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-border">
-                  <TableHead className="pl-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Date
-                  </TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Vendor / Payee
-                  </TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Category
-                  </TableHead>
-                  <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Payment Via
-                  </TableHead>
-                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Status
-                  </TableHead>
-                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Amount
-                  </TableHead>
-                  <TableHead className="w-[140px] text-right pr-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Actions
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {paginatedPayments.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                      No vendor payments found.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  paginatedPayments.map((item) => (
-                    <TableRow key={item.id} className="border-border hover:bg-muted/30 transition-colors">
-                      <TableCell className="pl-6 text-xs text-muted-foreground whitespace-nowrap">
-                        {isNaN(new Date(item.date).getTime())
-                          ? item.date
-                          : format(new Date(item.date), 'MMM dd, yyyy')}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-semibold text-foreground text-sm">{item.vendor}</div>
-                        {item.description && item.description !== item.vendor && (
-                          <div className="text-xs text-muted-foreground truncate max-w-[240px]">
-                            {item.description}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
-                          {item.category}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {item.payment_method}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span
-                          className={cn(
-                            'text-[10px] font-bold',
-                            item.status === 'PAID'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                          )}
-                        >
-                          {item.status}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right font-bold font-mono text-foreground whitespace-nowrap">
-                        ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell className="text-right pr-6">
-                        <div className="flex items-center justify-end gap-1.5">
-                          {item.status === 'PENDING' && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={markingPaidId === item.id}
-                              onClick={() => handleMarkPaid(item.id)}
-                              className="h-7 px-2.5 text-[11px] font-semibold text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10"
-                            >
-                              {markingPaidId === item.id ? 'Saving...' : 'Mark Paid'}
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() =>
-                              setEditingPayment({
-                                id: item.id,
-                                date: item.date,
-                                description: item.description,
-                                category: item.category,
-                                amount: item.amount,
-                                payment_method: item.payment_method,
-                                vendor: item.vendor,
-                                status: item.status,
-                              })
-                            }
-                          >
-                            <Pencil size={14} />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          <Pagination
-            total={filteredPayments.length}
-            page={page}
-            pageSize={ITEMS_PER_PAGE}
-            onPageChange={setPage}
-            itemLabel="vendor payments"
-          />
-        </>
-      ) : (
-        <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border">
-                <TableHead className="pl-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Vendor Name
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      {/* Vendors Directory Table */}
+      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-border">
+              <TableHead className="pl-6 text-xs font-semibold tracking-wider text-muted-foreground">
+                Vendor Name
+              </TableHead>
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                   Terms
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                   Contact
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                   GSTIN / PAN
                 </TableHead>
-                <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
                   Total Paid
                 </TableHead>
-                <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
                   Pending
                 </TableHead>
-                <TableHead className="w-[120px] text-right pr-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="w-[120px] text-right pr-6 text-xs font-semibold tracking-wider text-muted-foreground">
                   Actions
                 </TableHead>
               </TableRow>
@@ -625,17 +446,7 @@ export function LedgerlyVendorPaymentsView({
                   return (
                     <TableRow key={v.id} className="border-border hover:bg-muted/30 transition-colors">
                       <TableCell className="pl-6">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setVendorFilter(v.name)
-                            setActiveTab('payments')
-                            setPage(1)
-                          }}
-                          className="font-semibold text-foreground hover:underline text-left cursor-pointer"
-                        >
-                          {v.name}
-                        </button>
+                        <span className="font-semibold text-foreground">{v.name}</span>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {v.payment_terms || 'Net 30'}
@@ -669,9 +480,8 @@ export function LedgerlyVendorPaymentsView({
                 })
               )}
             </TableBody>
-          </Table>
-        </div>
-      )}
+        </Table>
+      </div>
 
       {/* Record Vendor Payment Dialog */}
       <Dialog open={isPayOpen} onOpenChange={setIsPayOpen}>
@@ -844,11 +654,27 @@ export function LedgerlyVendorPaymentsView({
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label className="text-xs text-muted-foreground">Phone</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs text-muted-foreground">Phone</Label>
+                  <span className="text-[11px] text-muted-foreground font-normal">
+                    {getPhoneDigitBadge(vendorForm.contact_phone)}
+                  </span>
+                </div>
                 <Input
-                  placeholder="+91 ..."
+                  type="tel"
+                  placeholder="+91 1234567891 or 1234567891"
                   value={vendorForm.contact_phone}
-                  onChange={(e) => setVendorForm({ ...vendorForm, contact_phone: e.target.value })}
+                  onChange={(e) => {
+                    setPhoneError(false)
+                    setVendorForm({ ...vendorForm, contact_phone: sanitizePhoneInput(e.target.value) })
+                  }}
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    setPhoneError(false)
+                    const pasted = e.clipboardData.getData('text')
+                    setVendorForm({ ...vendorForm, contact_phone: sanitizePhoneInput(pasted) })
+                  }}
+                  className={phoneError ? 'border-destructive focus-visible:border-destructive' : ''}
                 />
               </div>
             </div>

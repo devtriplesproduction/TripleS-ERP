@@ -44,7 +44,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
   const [greeting, setGreeting] = useState('')
   const [currentDate, setCurrentDate] = useState('')
   const [forecastRange, setForecastRange] = useState('30')
-  const [kpiPeriod, setKpiPeriod] = useState<'lifetime' | 'monthly'>('lifetime')
+  const [kpiPeriod, setKpiPeriod] = useState<'lifetime' | 'monthly'>('monthly')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [formData, setFormData] = useState({

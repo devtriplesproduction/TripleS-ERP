@@ -840,6 +840,27 @@ export interface UpdateRetainerContractInput extends Partial<CreateRetainerContr
 // ==========================================
 // Recurring Expenses
 // ==========================================
+export interface RecurringExpenseVersion {
+  id: string
+  monthly_amount: number
+  effective_date: string
+  is_current?: boolean
+}
+
+export interface RecurringExpenseBillingRecord {
+  id: string
+  month_code: string
+  month_label: string
+  period_start: string
+  period_end: string
+  due_date: string
+  amount: number
+  status: 'Paid' | 'Pending' | 'Overdue'
+  paid_date?: string | null
+  payment_method?: string
+  expense_id?: string | null
+}
+
 export interface RecurringExpenseRule {
   id: string
   internal_name: string
@@ -854,6 +875,8 @@ export interface RecurringExpenseRule {
   expense_scope?: ExpenseScope
   project_id?: string | null
   cost_center_id?: string | null
+  price_versions?: RecurringExpenseVersion[]
+  billing_history?: RecurringExpenseBillingRecord[]
   created_at: string
   updated_at: string
 }

@@ -13,6 +13,9 @@ import {
   StickyNote,
   RefreshCw,
   Pencil,
+  Users,
+  Eye,
+  LogOut,
 } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -23,7 +26,10 @@ import {
   getPersonalNotesAction,
   togglePinNoteAction,
   deletePersonalNoteAction,
+  leaveSharedNoteAction,
+  markSharedNoteNotificationsReadAction,
 } from '@/lib/actions/notes'
+import { getNoteShareMembersAction, type AssignableEmployee } from '@/lib/actions/team'
 import { NoteCard } from './NoteCard'
 import { CreatePersonalNoteModal } from './CreatePersonalNoteModal'
 import { EditPersonalNoteModal } from './EditPersonalNoteModal'
@@ -34,12 +40,21 @@ import dayjs from 'dayjs'
 interface FullNotesViewProps {
   initialNotes?: PersonalNote[]
   initialError?: string | null
+  currentUserId?: string
 }
 
-export function FullNotesView({ initialNotes = [], initialError = null }: FullNotesViewProps) {
+type NoteOwnershipFilter = 'all' | 'mine' | 'shared'
+
+export function FullNotesView({
+  initialNotes = [],
+  initialError = null,
+  currentUserId,
+}: FullNotesViewProps) {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
+  const [ownershipFilter, setOwnershipFilter] = useState<NoteOwnershipFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [notes, setNotes] = useState<PersonalNote[]>(initialNotes)
+  const [shareableMembers, setShareableMembers] = useState<AssignableEmployee[]>([])
   const [isLoading, setIsLoading] = useState(initialNotes.length === 0 && !initialError)
   const [loadError, setLoadError] = useState<string | null>(initialError)
 
@@ -75,6 +90,30 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
 
   useEffect(() => {
     loadNotes()
+    getNoteShareMembersAction().then((res) => {
+      if (res.success && res.data) {
+        setShareableMembers(res.data)
+      }
+    })
+    if (currentUserId) {
+      try {
+        localStorage.setItem(`erp_notes_shared_seen_${currentUserId}`, new Date().toISOString())
+      } catch {}
+      markSharedNoteNotificationsReadAction()
+        .then(() => {
+          window.dispatchEvent(new CustomEvent('erp-notes-update'))
+          window.dispatchEvent(new CustomEvent('erp-notification-update'))
+        })
+        .catch(() => {})
+    }
+  }, [loadNotes, currentUserId])
+
+  useEffect(() => {
+    const handleNotesUpdate = () => {
+      loadNotes()
+    }
+    window.addEventListener('erp-notes-update', handleNotesUpdate)
+    return () => window.removeEventListener('erp-notes-update', handleNotesUpdate)
   }, [loadNotes])
 
   // Toggle Pin
@@ -142,9 +181,37 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
     }
   }
 
-  // Filter notes based on search query
+  // Leave a shared note (for recipients)
+  const handleLeaveShared = async (e: React.MouseEvent, noteId: string) => {
+    e.stopPropagation()
+    const previousNotes = notes
+    setNotes((prev) => prev.filter((n) => n.id !== noteId))
+    try {
+      const res = await leaveSharedNoteAction(noteId)
+      if (res.success) {
+        toast.success('Removed shared note from your list')
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
+      } else {
+        setNotes(previousNotes)
+        toast.error(res.error || 'Failed to remove shared note')
+      }
+    } catch {
+      setNotes(previousNotes)
+      toast.error('Failed to remove shared note')
+    }
+  }
+
+  // Filter notes based on ownership filter & search query
   const filteredNotes = useMemo(() => {
     let result = notes
+
+    if (currentUserId && ownershipFilter !== 'all') {
+      result = result.filter((n) =>
+        ownershipFilter === 'mine'
+          ? n.user_id === currentUserId
+          : n.user_id !== currentUserId
+      )
+    }
 
     // Search query (strip HTML tags/attributes so tag names and colors don't pollute search)
     if (searchQuery.trim()) {
@@ -156,22 +223,30 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
       )
     }
 
-    // Sort: Pinned first, then newest updated
+    // Sort: Owner's Pinned first, then newest updated
     return [...result].sort((a, b) => {
-      if (a.is_pinned !== b.is_pinned) {
-        return a.is_pinned ? -1 : 1
+      const aPinned = (!currentUserId || a.user_id === currentUserId) && a.is_pinned
+      const bPinned = (!currentUserId || b.user_id === currentUserId) && b.is_pinned
+      if (aPinned !== bPinned) {
+        return aPinned ? -1 : 1
       }
       return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
     })
-  }, [notes, searchQuery])
+  }, [notes, searchQuery, ownershipFilter, currentUserId])
 
   const pinnedNotes = useMemo(
-    () => filteredNotes.filter((n) => n.is_pinned),
-    [filteredNotes]
+    () =>
+      filteredNotes.filter(
+        (n) => n.is_pinned && (!currentUserId || n.user_id === currentUserId)
+      ),
+    [filteredNotes, currentUserId]
   )
   const otherNotes = useMemo(
-    () => filteredNotes.filter((n) => !n.is_pinned),
-    [filteredNotes]
+    () =>
+      filteredNotes.filter(
+        (n) => !(n.is_pinned && (!currentUserId || n.user_id === currentUserId))
+      ),
+    [filteredNotes, currentUserId]
   )
 
   return (
@@ -278,6 +353,32 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
         </div>
       </div>
 
+      {/* Ownership Filter Pills: All Notes / My Notes / Shared with Me */}
+      {currentUserId && (
+        <div role="group" aria-label="Filter notes by ownership" className="flex items-center gap-1.5 flex-wrap">
+          {(
+            [
+              { id: 'all', label: 'All Notes' },
+              { id: 'mine', label: 'My Notes' },
+              { id: 'shared', label: 'Shared with Me' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setOwnershipFilter(tab.id)}
+              className={`h-8 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                ownershipFilter === tab.id
+                  ? 'glass-active text-foreground font-semibold'
+                  : 'glass text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Main Notes Content (Starts immediately below the toolbar) */}
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
@@ -341,10 +442,12 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                   <NoteCard
                     key={note.id}
                     note={note}
+                    currentUserId={currentUserId}
                     viewMode="grid"
                     onStartEdit={() => setEditingNote(note)}
                     onTogglePin={(e) => handleTogglePin(e, note)}
                     onDelete={(e) => handleSoftDelete(e, note.id)}
+                    onLeaveShared={(e) => handleLeaveShared(e, note.id)}
                   />
                 ))}
               </div>
@@ -364,10 +467,12 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                   <NoteCard
                     key={note.id}
                     note={note}
+                    currentUserId={currentUserId}
                     viewMode="grid"
                     onStartEdit={() => setEditingNote(note)}
                     onTogglePin={(e) => handleTogglePin(e, note)}
                     onDelete={(e) => handleSoftDelete(e, note.id)}
+                    onLeaveShared={(e) => handleLeaveShared(e, note.id)}
                   />
                 ))}
               </div>
@@ -387,7 +492,10 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
-              {filteredNotes.map((note) => (
+              {filteredNotes.map((note) => {
+                const isOwner = !currentUserId || note.user_id === currentUserId
+                const sharedCount = Array.isArray(note.shared_with) ? note.shared_with.length : 0
+                return (
                 <tr
                   key={note.id}
                   onClick={() => setEditingNote(note)}
@@ -395,13 +503,24 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                 >
                   {/* Note Title */}
                   <td className="px-3.5 py-3 font-medium text-foreground">
-                    <div className="flex items-center gap-2 max-w-[260px]">
-                      {note.is_pinned && (
+                    <div className="flex items-center gap-2 max-w-[280px]">
+                      {isOwner && note.is_pinned && (
                         <Pin className="w-3.5 h-3.5 text-foreground fill-current shrink-0" />
                       )}
                       <span className="truncate font-semibold text-xs sm:text-sm">
                         {note.title || 'Untitled Note'}
                       </span>
+                      {!isOwner ? (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/10 text-sky-600 dark:text-sky-400 shrink-0">
+                          <Users className="w-2.5 h-2.5" />
+                          {note.owner_name || 'Shared'}
+                        </span>
+                      ) : sharedCount > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground shrink-0">
+                          <Users className="w-2.5 h-2.5" />
+                          {sharedCount}
+                        </span>
+                      ) : null}
                     </div>
                   </td>
 
@@ -434,43 +553,64 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
                   {/* Actions */}
                   <td className="px-3.5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
-                      {/* Pin toggle */}
-                      <button
-                        type="button"
-                        onClick={(e) => handleTogglePin(e, note)}
-                        title={note.is_pinned ? 'Unpin note' : 'Pin note'}
-                        className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                          note.is_pinned
-                            ? 'text-foreground bg-muted'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                        }`}
-                      >
-                        <Pin className={`w-3.5 h-3.5 ${note.is_pinned ? 'fill-current' : ''}`} />
-                      </button>
+                      {isOwner ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => handleTogglePin(e, note)}
+                            title={note.is_pinned ? 'Unpin note' : 'Pin note'}
+                            className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                              note.is_pinned
+                                ? 'text-foreground bg-muted'
+                                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                            }`}
+                          >
+                            <Pin className={`w-3.5 h-3.5 ${note.is_pinned ? 'fill-current' : ''}`} />
+                          </button>
 
-                      {/* Edit button */}
-                      <button
-                        type="button"
-                        onClick={() => setEditingNote(note)}
-                        title="Edit note"
-                        className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingNote(note)}
+                            title="Edit note"
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
 
-                      {/* Delete button */}
-                      <button
-                        type="button"
-                        onClick={(e) => handleSoftDelete(e, note.id)}
-                        title="Delete note"
-                        className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleSoftDelete(e, note.id)}
+                            title="Delete note"
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setEditingNote(note)}
+                            title="View shared note"
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleLeaveShared(e, note.id)}
+                            title="Remove from my view"
+                            className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                          >
+                            <LogOut className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -480,6 +620,7 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
       <CreatePersonalNoteModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
+        shareableMembers={shareableMembers}
         onNoteCreated={(newNote) => {
           setNotes((prev) => [newNote, ...prev.filter((n) => n.id !== newNote.id)])
         }}
@@ -489,11 +630,19 @@ export function FullNotesView({ initialNotes = [], initialError = null }: FullNo
       <EditPersonalNoteModal
         note={editingNote}
         isOpen={Boolean(editingNote)}
+        currentUserId={currentUserId}
+        shareableMembers={shareableMembers}
         onClose={() => setEditingNote(null)}
         onNoteUpdated={(updated) => {
           setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)))
         }}
+        onNoteCreated={(newNote) => {
+          setNotes((prev) => [newNote, ...prev.filter((n) => n.id !== newNote.id)])
+        }}
         onNoteArchived={(noteId) => {
+          setNotes((prev) => prev.filter((n) => n.id !== noteId))
+        }}
+        onNoteLeft={(noteId) => {
           setNotes((prev) => prev.filter((n) => n.id !== noteId))
         }}
         onDeleteNote={(note) => {

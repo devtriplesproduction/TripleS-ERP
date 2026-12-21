@@ -115,3 +115,96 @@ export const getAssignableEmployees = cache(async (): Promise<{ success: boolean
     return { success: false, data: [], error: err.message || 'Failed to fetch employees' }
   }
 })
+
+/**
+ * Fetch all active ERP team members (including Admin, HR, Managers, HODs, and Employees)
+ * across all departments for Personal Note sharing, excluding the current user and
+ * deactivated accounts.
+ * STRICT SECURITY RULE: Never queries or exposes salary, bank, or financial PII.
+ */
+export async function getNoteShareMembersAction(): Promise<{
+  success: boolean
+  data: AssignableEmployee[]
+  error?: string
+}> {
+  try {
+    const user = await getCurrentUser()
+    if (!user) {
+      return { success: false, data: [], error: 'Authentication required' }
+    }
+
+    const admin = await createAdminClient()
+
+    const [profilesRes, onboardingRes] = await Promise.all([
+      admin
+        .from('profiles')
+        .select('id, first_name, last_name, employee_id, department, role, is_active, deactivated_at')
+        .order('first_name', { ascending: true }),
+      admin
+        .from('employee_onboarding')
+        .select('employee_id_number, department, designation, profile_photo, employment_status, employment_type, deactivated_at'),
+    ])
+
+    const profiles = profilesRes.data
+    const onboarding = onboardingRes.data
+
+    if (profilesRes.error || !profiles) {
+      return { success: true, data: [] }
+    }
+
+    const onboardingMap = new Map<string, any>()
+    if (onboarding) {
+      for (const emp of onboarding) {
+        if (emp.employee_id_number) {
+          onboardingMap.set(emp.employee_id_number, emp)
+        }
+      }
+    }
+
+    const result: AssignableEmployee[] = profiles
+      .filter((p: any) => {
+        if (p.id === user.id) return false
+        if (p.is_active === false || p.deactivated_at != null) return false
+
+        const emp = p.employee_id ? onboardingMap.get(p.employee_id) : null
+        if (emp) {
+          const status = (emp.employment_status || '').toLowerCase()
+          if (
+            status === 'inactive' ||
+            status === 'terminated' ||
+            (status && status !== 'active') ||
+            emp.deactivated_at != null
+          ) {
+            return false
+          }
+        }
+        return true
+      })
+      .map((p: any) => {
+        const emp = p.employee_id ? onboardingMap.get(p.employee_id) : null
+        const fullName =
+          `${p.first_name || ''} ${p.last_name || ''}`.trim() ||
+          (p.role ? String(p.role) : 'Team Member')
+
+        return {
+          id: p.id,
+          name: fullName,
+          employee_id: p.employee_id || null,
+          department: emp?.department || p.department || null,
+          designation: emp?.designation || (p.role ? String(p.role) : null),
+          profile_photo: getProfilePhotoUrl(emp?.profile_photo),
+          employment_status: emp?.employment_status || 'Active',
+          employment_type: emp?.employment_type || null,
+        }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
+
+    return { success: true, data: result }
+  } catch (err: any) {
+    return {
+      success: false,
+      data: [],
+      error: err.message || 'Failed to fetch team members',
+    }
+  }
+}

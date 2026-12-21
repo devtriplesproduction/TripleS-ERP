@@ -288,15 +288,15 @@ export function LedgerAccountList({ initialAccounts }: LedgerAccountListProps) {
       {/* Accounts Table */}
       <div className="rounded-lg border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-[100px] font-semibold">Code</TableHead>
-              <TableHead className="font-semibold">Account Name</TableHead>
-              <TableHead className="w-[120px] font-semibold">Type</TableHead>
-              <TableHead className="w-[140px] text-right font-semibold">Opening Balance</TableHead>
-              <TableHead className="w-[150px] text-right font-semibold">Current Balance</TableHead>
-              <TableHead className="w-[100px] text-center font-semibold">Status</TableHead>
-              <TableHead className="w-[140px] text-right font-semibold">Actions</TableHead>
+ <TableHead className="w-[100px] font-semibold">Code</TableHead>
+ <TableHead className="font-semibold">Account Name</TableHead>
+ <TableHead className="w-[120px] font-semibold">Type</TableHead>
+ <TableHead className="w-[140px] text-right font-semibold">Opening Balance</TableHead>
+ <TableHead className="w-[150px] text-right font-semibold">Current Balance</TableHead>
+ <TableHead className="w-[100px] text-center font-semibold">Status</TableHead>
+ <TableHead className="w-[140px] text-right font-semibold">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

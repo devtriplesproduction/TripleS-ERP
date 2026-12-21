@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, Fragment as Blank, Suspense, useCallback } from 'react'
+import { useState, useEffect, Suspense, useCallback } from 'react'
 import { startOfMonth, endOfMonth, format } from 'date-fns'
 import { Search, Pencil, ArrowUpRight } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
@@ -99,13 +99,34 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
   const safePage = Math.min(page, totalPages)
   const paginatedExpenses = filteredExpenses.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE)
 
+  const selectedMonthExpense = filteredExpenses
+    .filter((item) => item.status === 'PAID')
+    .reduce((sum, item) => sum + Number(item.amount || 0), 0)
+
+  const selectedPeriodLabel =
+    format(dateRange.from, 'yyyy-MM') === format(dateRange.to, 'yyyy-MM')
+      ? `${format(dateRange.from, 'MMM yyyy')} Expense`
+      : 'Period Expense'
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Expenses"
         subtitle="Track operational costs and expenses."
         icon={ArrowUpRight}
-        actions={<AddExpenseDialog onSuccess={fetchExpenses} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="h-9 px-3 rounded-lg border border-border bg-card flex items-center gap-2 shadow-xs">
+              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                {selectedPeriodLabel}:
+              </span>
+              <span className="text-sm font-bold font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                ₹{selectedMonthExpense.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+            <AddExpenseDialog onSuccess={fetchExpenses} />
+          </div>
+        }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-3 rounded-xl border border-border shadow-xs">
@@ -129,24 +150,24 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
 
       <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border">
-              <TableHead className="w-[150px] text-xs font-semibold uppercase tracking-wider text-muted-foreground pl-6">
+ <TableHead className="w-[150px] text-xs font-semibold tracking-wider text-muted-foreground pl-6">
                 Date
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                 Merchant
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
                 Category
               </TableHead>
-              <TableHead className="w-[100px] text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="w-[100px] text-right text-xs font-semibold tracking-wider text-muted-foreground">
                 Status
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
                 Amount
               </TableHead>
-              <TableHead className="w-[80px]" />
+ <TableHead className="w-[80px]" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -163,68 +184,46 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
                 </TableCell>
               </TableRow>
             ) : (
-              Object.entries(
-                paginatedExpenses.reduce((acc: Record<string, LedgerlyExpenseRow[]>, item) => {
-                  const d = new Date(item.date)
-                  const monthKey = isNaN(d.getTime()) ? 'Other' : format(d, 'MMMM')
-                  if (!acc[monthKey]) acc[monthKey] = []
-                  acc[monthKey].push(item)
-                  return acc
-                }, {})
-              ).map(([month, items]) => (
-                <Blank key={month}>
-                  <TableRow className="border-border pointer-events-none">
-                    <TableCell colSpan={6} className="py-2 pl-6">
-                      <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md border border-primary/20">
-                          {month}
-                        </span>
-                        <div className="h-px flex-1 bg-border" />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                  {items.map((item) => (
-                    <TableRow key={item.id} className="border-border hover:bg-muted/30 transition-colors">
-                      <TableCell className="font-medium text-muted-foreground pl-6">
-                        {isNaN(new Date(item.date).getTime())
-                          ? item.date
-                          : format(new Date(item.date), 'MMM dd')}
-                      </TableCell>
-                      <TableCell className="font-semibold text-foreground">{item.vendor}</TableCell>
-                      <TableCell>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
-                          {item.category}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <span
-                          className={`text-[10px] font-bold ${
-                            item.status === 'PAID'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right font-bold text-foreground font-mono">
-                        ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setEditingExpense(item)}
-                          >
-                            <Pencil size={14} />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </Blank>
+              paginatedExpenses.map((item) => (
+                <TableRow key={item.id} className="border-border hover:bg-muted/30 transition-colors">
+                  <TableCell className="font-medium text-muted-foreground pl-6">
+                    {isNaN(new Date(item.date).getTime())
+                      ? item.date
+                      : format(new Date(item.date), 'MMM dd')}
+                  </TableCell>
+                  <TableCell className="font-semibold text-foreground">{item.vendor}</TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
+                      {item.category}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span
+                      className={`text-[10px] font-bold ${
+                        item.status === 'PAID'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right font-bold text-foreground font-mono">
+                    ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setEditingExpense(item)}
+                      >
+                        <Pencil size={14} />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
               ))
             )}
           </TableBody>

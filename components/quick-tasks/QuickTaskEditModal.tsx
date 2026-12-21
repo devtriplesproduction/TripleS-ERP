@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -126,7 +125,7 @@ export function QuickTaskEditModal({
         overlayClassName="z-[100]"
         className="sm:max-w-[420px] z-[100] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none"
       >
-        <DialogHeader className="p-0 border-b border-border/50 pb-3">
+        <DialogHeader className="p-0 bg-transparent border-b border-border/50 pb-3">
           <div className="flex items-center justify-between pr-10 gap-2">
             <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
               <span className="p-1 rounded-md bg-muted text-foreground">
@@ -169,7 +168,7 @@ export function QuickTaskEditModal({
             />
           </div>
 
-          <DialogFooter className="p-0 pt-3 border-t border-border/40 flex items-center justify-between sm:justify-between w-full">
+          <div className="pt-3 border-t border-border/50 flex items-center justify-between w-full">
             <Button
               type="button"
               variant="ghost"
@@ -209,7 +208,7 @@ export function QuickTaskEditModal({
                 )}
               </Button>
             </div>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
       <ConfirmModal

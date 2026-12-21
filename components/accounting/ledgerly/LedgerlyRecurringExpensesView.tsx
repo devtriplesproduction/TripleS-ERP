@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, IndianRupee, PlayCircle, PauseCircle, Trash2, Pencil, CreditCard } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Plus, IndianRupee, PlayCircle, PauseCircle, Trash2, Pencil, CreditCard, FileText, Calendar, ChevronRight } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -44,6 +45,7 @@ function getOrdinal(n: number) {
 export function LedgerlyRecurringExpensesView({
   initialRules,
 }: LedgerlyRecurringExpensesViewProps) {
+  const router = useRouter()
   const [rules, setRules] = useState<RecurringExpenseRule[]>(initialRules)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -196,122 +198,132 @@ export function LedgerlyRecurringExpensesView({
         }
       />
 
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
-        <Table>
-          <TableHeader>
-            <TableRow className="border-border">
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground pl-6">
-                Rule Name
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Vendor
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Category
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Schedule
-              </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Status
-              </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Monthly Amount
-              </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground pr-6">
-                Actions
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rules.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  No recurring expense rules found.
-                </TableCell>
-              </TableRow>
-            ) : (
-              rules.map((rule) => (
-                <TableRow key={rule.id} className="border-border hover:bg-muted/30 transition-colors">
-                  <TableCell className="font-semibold text-foreground pl-6">{rule.internal_name}</TableCell>
-                  <TableCell className="text-muted-foreground">{rule.vendor_name || rule.internal_name}</TableCell>
-                  <TableCell>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
-                      {rule.category}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    <div className="flex flex-col gap-1">
-                      <span>
-                        {rule.due_day_of_month}
-                        {getOrdinal(rule.due_day_of_month)} of every month
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex w-fit items-center rounded border px-1.5 py-0.5 text-[10px] font-medium',
-                          rule.payment_mode === 'autopay'
-                            ? 'border-sky-500/20 bg-sky-500/10 text-sky-400'
-                            : 'border-border bg-muted/60 text-muted-foreground'
-                        )}
-                      >
-                        {rule.payment_mode === 'autopay' ? 'Auto Pay' : 'Manual Pay'}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'text-[10px] font-semibold border',
-                        rule.status === 'Active'
-                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                          : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                      )}
-                    >
-                      {rule.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-bold text-foreground font-mono">
-                    ₹{Number(rule.monthly_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </TableCell>
-                  <TableCell className="text-right pr-6">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => toggleStatus(rule.id)}
-                        title={rule.status === 'Active' ? 'Pause rule' : 'Resume rule'}
-                      >
-                        {rule.status === 'Active' ? <PauseCircle size={15} /> : <PlayCircle size={15} />}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => handleEditClick(rule)}
-                        title="Edit rule"
-                      >
-                        <Pencil size={14} />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="hover:text-destructive"
-                        onClick={() => setDeleteId(rule.id)}
-                        title="Delete rule"
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {rules.map((rule) => (
+          <Card
+            key={rule.id}
+            onClick={() => router.push(`/accounting/recurring-expenses/${rule.id}`)}
+            className="border-border bg-card hover:border-border/80 transition-all relative group cursor-pointer shadow-xs"
+          >
+            <CardContent className="p-4">
+              <div className="absolute top-4 right-4">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-muted-foreground hover:text-destructive"
+                  title="Delete rule"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setDeleteId(rule.id)
+                  }}
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </div>
+
+              <div className="mb-3 pr-8">
+                <h3 className="font-semibold text-base text-foreground truncate">{rule.internal_name}</h3>
+                <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                  {rule.vendor_name || rule.internal_name}
+                </p>
+              </div>
+
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[10px] font-semibold border',
+                    rule.status === 'Active'
+                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                      : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                  )}
+                >
+                  {rule.status}
+                </Badge>
+                <span className="text-xs font-mono text-primary font-semibold">
+                  ₹{Number(rule.monthly_amount).toLocaleString('en-IN')}/mo
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium',
+                    rule.payment_mode === 'autopay'
+                      ? 'border-sky-500/20 bg-sky-500/10 text-sky-400'
+                      : 'border-border bg-muted/60 text-muted-foreground'
+                  )}
+                >
+                  {rule.payment_mode === 'autopay' ? 'Auto Pay' : 'Manual Pay'}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center text-xs text-muted-foreground">
+                  <FileText size={13} className="mr-2 opacity-70 shrink-0" />
+                  <span className="truncate">{rule.category}</span>
+                </div>
+                <div className="flex items-center text-xs text-muted-foreground">
+                  <Calendar size={13} className="mr-2 opacity-70 shrink-0" />
+                  <span>
+                    {rule.due_day_of_month}
+                    {getOrdinal(rule.due_day_of_month)} of every month
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-border flex justify-between items-center">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    toggleStatus(rule.id)
+                  }}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  {rule.status === 'Active' ? (
+                    <>
+                      <PauseCircle size={13} />
+                      <span>Pause</span>
+                    </>
+                  ) : (
+                    <>
+                      <PlayCircle size={13} />
+                      <span>Resume</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleEditClick(rule)
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground font-semibold tracking-wide uppercase hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <Pencil size={12} />
+                  Edit
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
+
+      {rules.length === 0 && (
+        <div className="text-center py-16 text-muted-foreground bg-card rounded-xl border border-border border-dashed">
+          <p className="text-sm">No recurring expense rules found.</p>
+          <Button
+            type="button"
+            variant="link"
+            onClick={() => {
+              resetForm()
+              setIsAddModalOpen(true)
+            }}
+          >
+            Create one now
+          </Button>
+        </div>
+      )}
 
       <Dialog
         open={isAddModalOpen}
@@ -401,11 +413,13 @@ export function LedgerlyRecurringExpensesView({
                 }
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Select payment method" />
+                  <SelectValue placeholder="Select payment method">
+                    {formData.payment_mode === 'autopay' ? 'Auto Pay' : 'Manual Pay'}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent className="z-[220]">
-                  <SelectItem value="manual">Manual Pay (You log it when paid)</SelectItem>
-                  <SelectItem value="autopay">Auto Pay (Automatically marked paid)</SelectItem>
+                  <SelectItem value="manual">Manual Pay</SelectItem>
+                  <SelectItem value="autopay">Auto Pay</SelectItem>
                 </SelectContent>
               </Select>
             </div>

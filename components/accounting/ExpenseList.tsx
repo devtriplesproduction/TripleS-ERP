@@ -493,30 +493,30 @@ export function ExpenseList({
           <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
             <CardContent className="p-0">
               <Table>
-                <TableHeader>
+ <TableHeader>
                   <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Date
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Vendor / Supplier
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Scope
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Project Attribution
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Category
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Amount
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Status
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right w-20">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right w-20">
                       Actions
                     </TableHead>
                   </TableRow>

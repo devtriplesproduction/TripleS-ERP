@@ -439,14 +439,14 @@ export function RecordPaymentModal({
             ) : (
               <div className="border border-border/80 rounded-xl overflow-x-auto bg-muted/10">
                 <table className="w-full text-left text-xs min-w-[650px]">
-                  <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+ <thead className="bg-muted/40 border-b border-border text-[11px] font-bold tracking-wider text-muted-foreground">
                     <tr>
-                      <th className="py-2.5 px-3">Invoice #</th>
-                      <th className="py-2.5 px-3">Invoice Date</th>
-                      <th className="py-2.5 px-3 text-right">Total (₹)</th>
-                      <th className="py-2.5 px-3 text-right">Due (₹)</th>
-                      <th className="py-2.5 px-3 w-40 text-right">Allocate Amount (₹)</th>
-                      <th className="py-2.5 px-3 w-32 text-right">TDS (₹)</th>
+ <th className="py-2.5 px-3">Invoice #</th>
+ <th className="py-2.5 px-3">Invoice Date</th>
+ <th className="py-2.5 px-3 text-right">Total (₹)</th>
+ <th className="py-2.5 px-3 text-right">Due (₹)</th>
+ <th className="py-2.5 px-3 w-40 text-right">Allocate Amount (₹)</th>
+ <th className="py-2.5 px-3 w-32 text-right">TDS (₹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">

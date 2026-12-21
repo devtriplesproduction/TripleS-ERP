@@ -545,15 +545,15 @@ export function QuotationDetailView({
           {/* 4. Services Table (minimum 5 rows, matching PDF grid) */}
           <div className="overflow-x-auto pt-2">
             <table className="w-full border-collapse text-xs min-w-[540px]">
-              <thead>
+ <thead>
                 <tr className="bg-zinc-900 dark:bg-zinc-800 text-white">
-                  <th className="py-2.5 px-3 text-center font-bold w-20 border border-zinc-900 dark:border-zinc-700">
+ <th className="py-2.5 px-3 text-center font-bold w-20 border border-zinc-900 dark:border-zinc-700">
                     Sr.No
                   </th>
-                  <th className="py-2.5 px-4 text-center font-bold border border-zinc-900 dark:border-zinc-700">
+ <th className="py-2.5 px-4 text-center font-bold border border-zinc-900 dark:border-zinc-700">
                     Service
                   </th>
-                  <th className="py-2.5 px-4 text-center font-bold w-40 border border-zinc-900 dark:border-zinc-700">
+ <th className="py-2.5 px-4 text-center font-bold w-40 border border-zinc-900 dark:border-zinc-700">
                     Amount
                   </th>
                 </tr>

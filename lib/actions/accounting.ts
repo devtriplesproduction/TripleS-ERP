@@ -6487,6 +6487,274 @@ export async function deleteRecurringExpenseAction(id: string): Promise<Accounti
   }
 }
 
+function buildRecurringExpenseSchedule(rule: RecurringExpenseRule): RecurringExpenseRule {
+  const now = new Date()
+  const todayStr = now.toISOString().split('T')[0]
+
+  const versions =
+    rule.price_versions && rule.price_versions.length > 0
+      ? [...rule.price_versions]
+      : [
+          {
+            id: `ver-exp-${rule.id}-1`,
+            monthly_amount: Number(rule.monthly_amount || 0),
+            effective_date: rule.first_payment_date || todayStr,
+            is_current: true,
+          },
+        ]
+
+  const sortedAscVersions = [...versions].sort((a, b) =>
+    String(a.effective_date || '').localeCompare(String(b.effective_date || ''))
+  )
+
+  const getPriceForDate = (dateStr: string): number => {
+    let price = Number(rule.monthly_amount || 0)
+    for (const v of sortedAscVersions) {
+      if (String(v.effective_date || '') <= dateStr) {
+        price = Number(v.monthly_amount || price)
+      }
+    }
+    return price
+  }
+
+  const startDate = new Date(rule.first_payment_date || todayStr)
+  const startMonth = isNaN(startDate.getTime())
+    ? new Date(now.getFullYear(), now.getMonth(), 1)
+    : new Date(startDate.getFullYear(), startDate.getMonth(), 1)
+  const endMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1) // 1 month ahead
+
+  const existingByKey = new Map(
+    (rule.billing_history || []).map((b) => [b.period_start.slice(0, 7), b])
+  )
+
+  const history: NonNullable<RecurringExpenseRule['billing_history']> = []
+  const cursor = new Date(startMonth)
+  let guard = 0
+  while (cursor <= endMonth && guard < 120) {
+    guard++
+    const y = cursor.getFullYear()
+    const m = cursor.getMonth()
+    const mm = String(m + 1).padStart(2, '0')
+    const monthKey = `${y}-${mm}`
+    const lastDayOfMonth = new Date(y, m + 1, 0).getDate()
+    const dueDay = Math.min(Math.max(1, Number(rule.due_day_of_month || 1)), lastDayOfMonth)
+    const dueDate = `${monthKey}-${String(dueDay).padStart(2, '0')}`
+    const periodStart = `${monthKey}-01`
+    const periodEnd = `${monthKey}-${String(lastDayOfMonth).padStart(2, '0')}`
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    const fullMonthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+    const existing = existingByKey.get(monthKey)
+    if (existing) {
+      let nextStatus = existing.status
+      if (nextStatus !== 'Paid') {
+        if (rule.payment_mode === 'autopay' && dueDate <= todayStr) {
+          nextStatus = 'Paid'
+        } else if (dueDate < todayStr) {
+          nextStatus = 'Overdue'
+        } else {
+          nextStatus = 'Pending'
+        }
+      }
+      history.push({
+        ...existing,
+        status: nextStatus,
+        paid_date: nextStatus === 'Paid' ? existing.paid_date || dueDate : existing.paid_date,
+      })
+    } else {
+      const isAutoPaid = rule.payment_mode === 'autopay' && dueDate <= todayStr
+      const status: 'Paid' | 'Pending' | 'Overdue' = isAutoPaid
+        ? 'Paid'
+        : dueDate < todayStr
+          ? 'Overdue'
+          : 'Pending'
+      history.push({
+        id: `exp-bill-${rule.id}-${monthKey}`,
+        month_code: monthNames[m].toUpperCase(),
+        month_label: `${fullMonthNames[m]} ${y}`,
+        period_start: periodStart,
+        period_end: periodEnd,
+        due_date: dueDate,
+        amount: getPriceForDate(dueDate),
+        status,
+        paid_date: isAutoPaid ? dueDate : null,
+        payment_method: isAutoPaid ? 'Bank Transfer' : undefined,
+        expense_id: null,
+      })
+    }
+    cursor.setMonth(cursor.getMonth() + 1)
+  }
+
+  return {
+    ...rule,
+    price_versions: versions,
+    billing_history: history,
+  }
+}
+
+export async function getRecurringExpenseById(
+  id: string
+): Promise<AccountingActionResponse<RecurringExpenseRule>> {
+  const __accountingAuth = await requireAccountingAdmin()
+  if (!__accountingAuth.authorized) {
+    return __accountingAuth.response
+  }
+  try {
+    const store = readStore()
+    if (!store.recurringExpenses) return { success: false, error: 'Rule not found' }
+    const idx = store.recurringExpenses.findIndex((r) => r.id === id)
+    if (idx === -1) return { success: false, error: 'Rule not found' }
+
+    const enriched = buildRecurringExpenseSchedule(store.recurringExpenses[idx])
+    store.recurringExpenses[idx] = enriched
+    writeStore(store)
+    return { success: true, data: enriched }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to fetch recurring expense rule' }
+  }
+}
+
+export async function addRecurringExpensePriceVersionAction(
+  ruleId: string,
+  monthlyAmount: number,
+  effectiveDate: string
+): Promise<AccountingActionResponse<RecurringExpenseRule>> {
+  const __accountingAuth = await requireAccountingAdmin()
+  if (!__accountingAuth.authorized) {
+    return __accountingAuth.response
+  }
+  try {
+    if (!monthlyAmount || Number(monthlyAmount) <= 0) {
+      return { success: false, error: 'Monthly amount must be greater than 0' }
+    }
+    const store = readStore()
+    if (!store.recurringExpenses) return { success: false, error: 'Rule not found' }
+    const idx = store.recurringExpenses.findIndex((r) => r.id === ruleId)
+    if (idx === -1) return { success: false, error: 'Rule not found' }
+
+    const rule = buildRecurringExpenseSchedule(store.recurringExpenses[idx])
+    const rounded = Math.round(Number(monthlyAmount) * 100) / 100
+    const prevVersions = (rule.price_versions || []).map((v) => ({ ...v, is_current: false }))
+    const newVersion = {
+      id: `ver-exp-${Date.now()}`,
+      monthly_amount: rounded,
+      effective_date: effectiveDate,
+      is_current: true,
+    }
+    const nextVersions = [newVersion, ...prevVersions]
+    const nextHistory = (rule.billing_history || []).map((b) =>
+      b.status !== 'Paid' && b.due_date >= effectiveDate ? { ...b, amount: rounded } : b
+    )
+
+    const updated: RecurringExpenseRule = {
+      ...rule,
+      monthly_amount: rounded,
+      price_versions: nextVersions,
+      billing_history: nextHistory,
+      updated_at: new Date().toISOString(),
+    }
+    store.recurringExpenses[idx] = updated
+    writeStore(store)
+    safeRevalidatePath('/accounting/recurring-expenses')
+    safeRevalidatePath(`/accounting/recurring-expenses/${ruleId}`)
+    safeRevalidatePath('/accounting/dashboard')
+    return { success: true, data: updated }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to add price version' }
+  }
+}
+
+export async function toggleRecurringExpenseBillingStatusAction(
+  ruleId: string,
+  billId: string,
+  paymentMethod: PaymentMethod = 'Bank Transfer'
+): Promise<AccountingActionResponse<RecurringExpenseRule>> {
+  const __accountingAuth = await requireAccountingAdmin()
+  if (!__accountingAuth.authorized) {
+    return __accountingAuth.response
+  }
+  try {
+    const store = readStore()
+    if (!store.recurringExpenses) return { success: false, error: 'Rule not found' }
+    const idx = store.recurringExpenses.findIndex((r) => r.id === ruleId)
+    if (idx === -1) return { success: false, error: 'Rule not found' }
+
+    const rule = buildRecurringExpenseSchedule(store.recurringExpenses[idx])
+    const history = [...(rule.billing_history || [])]
+    const bIdx = history.findIndex((b) => b.id === billId)
+    if (bIdx === -1) return { success: false, error: 'Billing record not found' }
+
+    const target = history[bIdx]
+    const todayStr = new Date().toISOString().split('T')[0]
+    if (!store.expenses) store.expenses = []
+
+    if (target.status === 'Paid') {
+      if (target.expense_id) {
+        store.expenses = store.expenses.filter((e) => e.id !== target.expense_id)
+      }
+      history[bIdx] = {
+        ...target,
+        status: target.due_date < todayStr ? 'Overdue' : 'Pending',
+        paid_date: null,
+        expense_id: null,
+      }
+    } else {
+      const expenseId = `exp-rec-${target.id}`
+      const now = new Date().toISOString()
+      const existingExpIdx = store.expenses.findIndex((e) => e.id === expenseId)
+      const expenseEntry: ExpenseRecord = {
+        id: expenseId,
+        expense_number: `EXP-REC-${target.month_code}-${Date.now().toString().slice(-4)}`,
+        expense_date: todayStr,
+        vendor_payee: rule.vendor_name || rule.internal_name,
+        vendor_id: rule.vendor_id || null,
+        description: `${rule.internal_name} — ${target.month_label}`,
+        category: rule.category || 'Recurring',
+        amount: target.amount,
+        tax_type: 'No Tax',
+        tax_rate: 0,
+        tax_amount: 0,
+        total_amount: target.amount,
+        payment_method: paymentMethod,
+        cheque_status: 'Cleared',
+        status: 'Paid',
+        paid_amount: target.amount,
+        pending_amount: 0,
+        expense_scope: rule.expense_scope || 'IN_HOUSE_OVERHEAD',
+        created_at: now,
+        updated_at: now,
+      }
+      if (existingExpIdx >= 0) {
+        store.expenses[existingExpIdx] = expenseEntry
+      } else {
+        store.expenses.unshift(expenseEntry)
+      }
+      history[bIdx] = {
+        ...target,
+        status: 'Paid',
+        paid_date: todayStr,
+        payment_method: paymentMethod,
+        expense_id: expenseId,
+      }
+    }
+
+    const updated: RecurringExpenseRule = {
+      ...rule,
+      billing_history: history,
+      updated_at: new Date().toISOString(),
+    }
+    store.recurringExpenses[idx] = updated
+    writeStore(store)
+    safeRevalidatePath('/accounting/recurring-expenses')
+    safeRevalidatePath(`/accounting/recurring-expenses/${ruleId}`)
+    safeRevalidatePath('/accounting/expenses')
+    safeRevalidatePath('/accounting/dashboard')
+    return { success: true, data: updated }
+  } catch (err: any) {
+    return { success: false, error: err.message || 'Failed to update billing status' }
+  }
+}
+
 // ==========================================
 // Receivables Actions
 // ==========================================

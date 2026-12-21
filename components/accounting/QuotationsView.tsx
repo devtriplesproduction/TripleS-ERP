@@ -508,15 +508,15 @@ export function QuotationsView({
       <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
         <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-left text-xs min-w-[800px]">
-            <thead className="bg-muted/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+ <thead className="bg-muted/40 border-b border-border text-[11px] font-bold tracking-wider text-muted-foreground">
               <tr>
-                <th className="py-3 px-4">Quotation #</th>
-                <th className="py-3 px-4">Client</th>
-                <th className="py-3 px-3">Date</th>
-                <th className="py-3 px-3">Valid Until</th>
-                <th className="py-3 px-4 text-right">Grand Total (₹)</th>
-                <th className="py-3 px-3 text-center">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+ <th className="py-3 px-4">Quotation #</th>
+ <th className="py-3 px-4">Client</th>
+ <th className="py-3 px-3">Date</th>
+ <th className="py-3 px-3">Valid Until</th>
+ <th className="py-3 px-4 text-right">Grand Total (₹)</th>
+ <th className="py-3 px-3 text-center">Status</th>
+ <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">

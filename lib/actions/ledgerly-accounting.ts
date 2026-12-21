@@ -27,8 +27,9 @@ import {
   extendReceivableDateAction,
   updateExpenseAction,
 } from '@/lib/actions/accounting'
-import { getInvoices } from '@/lib/actions/accounting-documents'
+import { getInvoices, getQuotations } from '@/lib/actions/accounting-documents'
 import { getClients } from '@/lib/actions/clients'
+import { createAdminClient } from '@/lib/supabase/server'
 
 export interface LedgerlyForecastPoint {
   name: string
@@ -254,7 +255,10 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
         })
       })
 
-    scheduleReceivables.sort((a, b) => a.rawDate.localeCompare(b.rawDate))
+    const future45Str = format(addDays(today, 45), 'yyyy-MM-dd')
+    const upcomingReceivables = scheduleReceivables
+      .filter((item) => item.rawDate >= todayStr && item.rawDate <= future45Str)
+      .sort((a, b) => a.rawDate.localeCompare(b.rawDate))
 
     const schedulePayables: LedgerlyScheduleItem[] = expenseList
       .filter((e) => (e.due_date && e.due_date >= todayStr) || e.expense_date > todayStr || e.cheque_status === 'Pending')
@@ -310,9 +314,10 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
     schedulePayables.sort((a, b) => a.rawDate.localeCompare(b.rawDate))
     const topPayables = schedulePayables.slice(0, 50)
 
-    // 4. Recent Transactions (Past/Received Income + Paid Expenses)
+    // 4. Recent Transactions (Past 45 days Received Income + Paid Expenses)
+    const past45Str = format(addDays(today, -45), 'yyyy-MM-dd')
     const formattedIncome: LedgerlyRecentTx[] = incomeList
-      .filter((i) => i.income_date <= todayStr)
+      .filter((i) => i.income_date >= past45Str && i.income_date <= todayStr)
       .slice(0, 25)
       .map((i) => ({
         id: i.id,
@@ -324,7 +329,7 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
       }))
 
     const formattedExpenses: LedgerlyRecentTx[] = expenseList
-      .filter((e) => e.expense_date <= todayStr)
+      .filter((e) => e.expense_date >= past45Str && e.expense_date <= todayStr)
       .slice(0, 25)
       .map((e) => ({
         id: e.id,
@@ -355,7 +360,7 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
           margin: monthMargin,
         },
         performanceTrend,
-        receivables: scheduleReceivables.slice(0, 50),
+        receivables: upcomingReceivables.slice(0, 50),
         payables: topPayables,
         recentTransactions,
         clients,
@@ -585,6 +590,7 @@ export interface LedgerlyServiceItem {
   id: string
   name: string
   department?: string
+  parent_id?: string | null
   status: LedgerlyServiceStatus
   created_at: string
   updated_at: string
@@ -593,6 +599,8 @@ export interface LedgerlyServiceItem {
 export interface LedgerlyServiceStats {
   income: number
   clients: number
+  directIncome?: number
+  directClients?: number
 }
 
 const SERVICES_STORE_PATH = path.join(process.cwd(), 'scratch', 'accounting-services.json')
@@ -613,6 +621,7 @@ function readServicesStore(): LedgerlyServiceItem[] {
       .map((item) => ({
         ...item,
         department: item.department || inferServiceDepartment(item.name),
+        parent_id: item.parent_id ?? null,
       }))
       .filter((item) => item.department === 'Content' || item.department === 'Development')
   }
@@ -622,6 +631,7 @@ function readServicesStore(): LedgerlyServiceItem[] {
     id: `svc-${idx + 1}`,
     name,
     department: inferServiceDepartment(name),
+    parent_id: null,
     status: 'Active',
     created_at: now,
     updated_at: now,
@@ -671,13 +681,41 @@ export async function getLedgerlyServicesAction(): Promise<{
     })
 
     const stats: Record<string, LedgerlyServiceStats> = {}
+    // First compute direct stats for every service & sub-service
     services.forEach((s) => {
       const entry = agg[s.name.toLowerCase()]
       stats[s.id] = {
         income: entry?.income || 0,
         clients: entry?.clients.size || 0,
+        directIncome: entry?.income || 0,
+        directClients: entry?.clients.size || 0,
       }
     })
+
+    // Roll up sub-service totals into top-level parent services without double-counting clients
+    services
+      .filter((s) => !s.parent_id)
+      .forEach((parent) => {
+        const children = services.filter((c) => c.parent_id === parent.id)
+        if (children.length === 0) return
+
+        const mergedClients = new Set<string>(agg[parent.name.toLowerCase()]?.clients || [])
+        let rolledIncome = agg[parent.name.toLowerCase()]?.income || 0
+
+        children.forEach((child) => {
+          const childEntry = agg[child.name.toLowerCase()]
+          if (childEntry) {
+            rolledIncome += childEntry.income
+            childEntry.clients.forEach((cl) => mergedClients.add(cl))
+          }
+        })
+
+        stats[parent.id] = {
+          ...stats[parent.id],
+          income: rolledIncome,
+          clients: mergedClients.size,
+        }
+      })
 
     return { success: true, data: { services, stats } }
   } catch (err: any) {
@@ -689,6 +727,7 @@ export async function upsertLedgerlyServiceAction(input: {
   id?: string | null
   name: string
   department?: string
+  parent_id?: string | null
   status: LedgerlyServiceStatus
 }): Promise<{ success: boolean; data?: LedgerlyServiceItem; error?: string }> {
   const auth = await requireAccountingAdmin()
@@ -701,14 +740,46 @@ export async function upsertLedgerlyServiceAction(input: {
     return { success: false, error: 'Service name is required' }
   }
 
-  const resolvedDepartment =
+  const services = readServicesStore()
+  const resolvedParentId = input.parent_id ? String(input.parent_id).trim() || null : null
+  let resolvedDepartment =
     input.department === 'Content' || input.department === 'Development'
       ? input.department
       : inferServiceDepartment(trimmedName) || 'Content'
 
-  const services = readServicesStore()
+  if (resolvedParentId) {
+    if (input.id && resolvedParentId === input.id) {
+      return { success: false, error: 'A service cannot be its own parent.' }
+    }
+    const parent = services.find((s) => s.id === resolvedParentId)
+    if (!parent) {
+      return { success: false, error: 'Selected parent service was not found.' }
+    }
+    if (parent.parent_id) {
+      return { success: false, error: 'Sub-services can only be nested under a top-level service.' }
+    }
+    // Align sub-service department with parent service department
+    if (parent.department === 'Content' || parent.department === 'Development') {
+      resolvedDepartment = parent.department
+    }
+  }
+
+  if (input.id && resolvedParentId) {
+    const hasChildren = services.some((s) => s.parent_id === input.id)
+    if (hasChildren) {
+      return {
+        success: false,
+        error: 'Cannot convert a parent service with existing sub-services into a sub-service.',
+      }
+    }
+  }
+
   const duplicate = services.find(
-    (s) => s.name.toLowerCase() === trimmedName.toLowerCase() && s.id !== input.id
+    (s) =>
+      s.name.toLowerCase() === trimmedName.toLowerCase() &&
+      (s.parent_id || null) === resolvedParentId &&
+      s.department === resolvedDepartment &&
+      s.id !== input.id
   )
   if (duplicate) {
     return { success: false, error: `Service "${duplicate.name}" already exists` }
@@ -726,15 +797,26 @@ export async function upsertLedgerlyServiceAction(input: {
       ...services[idx],
       name: trimmedName,
       department: resolvedDepartment,
+      parent_id: resolvedParentId,
       status: input.status || 'Active',
       updated_at: now,
     }
     services[idx] = saved
+
+    // Keep child sub-services aligned if parent's department changed
+    if (!resolvedParentId) {
+      for (let i = 0; i < services.length; i++) {
+        if (services[i].parent_id === saved.id && services[i].department !== resolvedDepartment) {
+          services[i] = { ...services[i], department: resolvedDepartment, updated_at: now }
+        }
+      }
+    }
   } else {
     saved = {
       id: `svc-${Date.now()}`,
       name: trimmedName,
       department: resolvedDepartment,
+      parent_id: resolvedParentId,
       status: input.status || 'Active',
       created_at: now,
       updated_at: now,
@@ -747,6 +829,130 @@ export async function upsertLedgerlyServiceAction(input: {
   revalidatePath('/accounting/dashboard')
   revalidatePath('/accounting/income')
   return { success: true, data: saved }
+}
+
+export async function deleteLedgerlyServiceAction(id: string): Promise<{
+  success: boolean
+  linkedCount?: number
+  error?: string
+}> {
+  const auth = await requireAccountingAdmin()
+  if (!auth.authorized) {
+    return { success: false, error: auth.response.error || 'Forbidden' }
+  }
+
+  const services = readServicesStore()
+  const target = services.find((s) => s.id === id)
+  if (!target) {
+    return { success: false, error: 'Service not found' }
+  }
+
+  const targetNameLower = target.name.trim().toLowerCase()
+  const matchesService = (val?: string | null) =>
+    Boolean(val && val.trim().toLowerCase() === targetNameLower)
+
+  const reasons: string[] = []
+  let linkedCount = 0
+
+  // 1. Child sub-services
+  const childCount = services.filter((s) => s.parent_id === id).length
+  if (childCount > 0) {
+    linkedCount += childCount
+    reasons.push('Sub-services')
+  }
+
+  // 2. Accounting records (Income, Expenses, Recurring Income, Invoices, Quotations, Receivables)
+  const [incomeRes, expensesRes, retainersRes, invoicesRes, quotationsRes, receivablesRes] =
+    await Promise.all([
+      getIncomeRecords().catch(() => ({ success: false, data: [] })),
+      getExpenseRecords().catch(() => ({ success: false, data: [] })),
+      getRetainerContracts().catch(() => ({ success: false, data: [] })),
+      getInvoices().catch(() => ({ success: false, data: [] })),
+      getQuotations().catch(() => ({ success: false, data: [] })),
+      getReceivables().catch(() => ({ success: false, data: [] })),
+    ])
+
+  const incMatches = (incomeRes.data || []).filter(
+    (i: any) => matchesService(i.category) || i.service_id === id
+  ).length
+  if (incMatches > 0) {
+    linkedCount += incMatches
+    reasons.push('Income')
+  }
+
+  const expMatches = (expensesRes.data || []).filter(
+    (e: any) => matchesService(e.category) || e.service_id === id
+  ).length
+  if (expMatches > 0) {
+    linkedCount += expMatches
+    reasons.push('Expenses')
+  }
+
+  const retMatches = (retainersRes.data || []).filter(
+    (r: any) => matchesService(r.service) || r.service_id === id
+  ).length
+  if (retMatches > 0) {
+    linkedCount += retMatches
+    reasons.push('Recurring Income')
+  }
+
+  const invMatches = (invoicesRes.data || []).filter((inv: any) =>
+    (inv.items || []).some(
+      (it: any) => matchesService(it.description) || matchesService(it.category) || it.service_id === id
+    )
+  ).length
+  if (invMatches > 0) {
+    linkedCount += invMatches
+    reasons.push('Invoices')
+  }
+
+  const qtnMatches = (quotationsRes.data || []).filter((q: any) =>
+    (q.items || []).some(
+      (it: any) => matchesService(it.description) || matchesService(it.category) || it.service_id === id
+    )
+  ).length
+  if (qtnMatches > 0) {
+    linkedCount += qtnMatches
+    reasons.push('Quotations')
+  }
+
+  const recMatches = (receivablesRes.data || []).filter(
+    (r: any) => matchesService(r.service) || matchesService(r.project_plan)
+  ).length
+  if (recMatches > 0) {
+    linkedCount += recMatches
+    reasons.push('Receivables')
+  }
+
+  // 3. Projects (Supabase projects.services array)
+  try {
+    const admin = await createAdminClient()
+    const { data: projData } = await admin.from('projects').select('id, services')
+    const projMatches = (projData || []).filter(
+      (p: any) => Array.isArray(p.services) && p.services.some((s: string) => matchesService(s))
+    ).length
+    if (projMatches > 0) {
+      linkedCount += projMatches
+      reasons.push('Projects')
+    }
+  } catch {
+    // Ignore if Supabase client is unavailable in isolated test environments
+  }
+
+  if (linkedCount > 0) {
+    return {
+      success: false,
+      linkedCount,
+      error: `Cannot delete '${target.name}' because it is linked to ${linkedCount} existing record(s) (${reasons.join(' / ')}). You can set its status to Inactive or Archived instead.`,
+    }
+  }
+
+  const remaining = services.filter((s) => s.id !== id)
+  writeServicesStore(remaining)
+  revalidatePath('/accounting/services')
+  revalidatePath('/accounting/dashboard')
+  revalidatePath('/accounting/income')
+  return { success: true }
 }
 
 

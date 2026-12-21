@@ -84,16 +84,16 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
       {/* Desktop Table (md+) */}
       <div className="hidden md:block border border-border/80 rounded-xl overflow-auto max-h-[40dvh] bg-muted/10">
         <table className="w-full text-left text-xs">
-          <thead className="bg-muted/50 border-b border-border text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sticky top-0 z-10">
+ <thead className="bg-muted/50 border-b border-border text-[11px] font-semibold tracking-wider text-muted-foreground sticky top-0 z-10">
             <tr>
-              <th className="py-2.5 px-3 min-w-[230px]">Description</th>
-              <th className="py-2.5 px-2 w-20 text-right">Qty</th>
-              <th className="py-2.5 px-2 w-28">Unit</th>
-              <th className="py-2.5 px-2 w-28 text-right">Rate (₹)</th>
-              <th className="py-2.5 px-2 w-20 text-right">Disc %</th>
-              <th className="py-2.5 px-2 w-28">GST %</th>
-              <th className="py-2.5 px-3 w-28 text-right">Total (₹)</th>
-              <th className="py-2.5 px-2 w-10"></th>
+ <th className="py-2.5 px-3 min-w-[230px]">Description</th>
+ <th className="py-2.5 px-2 w-20 text-right">Qty</th>
+ <th className="py-2.5 px-2 w-28">Unit</th>
+ <th className="py-2.5 px-2 w-28 text-right">Rate (₹)</th>
+ <th className="py-2.5 px-2 w-20 text-right">Disc %</th>
+ <th className="py-2.5 px-2 w-28">GST %</th>
+ <th className="py-2.5 px-3 w-28 text-right">Total (₹)</th>
+ <th className="py-2.5 px-2 w-10"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">

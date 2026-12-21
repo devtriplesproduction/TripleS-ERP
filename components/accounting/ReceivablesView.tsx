@@ -451,27 +451,27 @@ export function ReceivablesView({
         <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
           <CardContent className="p-0">
             <Table>
-              <TableHeader>
+ <TableHeader>
                 <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Invoice #
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Client / Project
                   </TableHead>
-                  <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider">
                     Due Date
                   </TableHead>
-                  <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-center">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider text-center">
                     Aging Bracket
                   </TableHead>
-                  <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                     Invoice Total
                   </TableHead>
-                  <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                     Amount Due
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                     Actions
                   </TableHead>
                 </TableRow>
@@ -557,21 +557,21 @@ export function ReceivablesView({
         <Card className="border-border bg-card shadow-xs rounded-xl overflow-hidden">
           <CardContent className="p-0">
             <Table>
-              <TableHeader>
+ <TableHeader>
                 <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Client / Project
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-40">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-40">
                     Expected Date
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
                     Overdue By
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
                     Amount
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider w-36 text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36 text-right">
                     Actions
                   </TableHead>
                 </TableRow>

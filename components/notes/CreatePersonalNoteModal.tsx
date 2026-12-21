@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -19,7 +19,9 @@ import {
 } from 'lucide-react'
 import type { PersonalNote } from '@/types/notes'
 import { createPersonalNoteAction } from '@/lib/actions/notes'
+import { getNoteShareMembersAction, type AssignableEmployee } from '@/lib/actions/team'
 import { RichNoteEditor } from './RichNoteEditor'
+import { NoteShareToggle } from './NoteShareToggle'
 import { isNoteContentEmpty, sanitizeNoteHtml } from '@/lib/notes/rich-text'
 import { toast } from 'sonner'
 
@@ -27,23 +29,55 @@ interface CreatePersonalNoteModalProps {
   isOpen: boolean
   onClose: () => void
   onNoteCreated: (note: PersonalNote) => void
+  shareableMembers?: AssignableEmployee[]
 }
 
 export function CreatePersonalNoteModal({
   isOpen,
   onClose,
   onNoteCreated,
+  shareableMembers: propMembers,
 }: CreatePersonalNoteModalProps) {
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [isPinned, setIsPinned] = useState(false)
+  const [isShared, setIsShared] = useState(false)
+  const [sharedWith, setSharedWith] = useState<string[]>([])
+  const [members, setMembers] = useState<AssignableEmployee[]>(propMembers || [])
+  const [isLoadingMembers, setIsLoadingMembers] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (propMembers && propMembers.length > 0) {
+      setMembers(propMembers)
+    }
+  }, [propMembers])
+
+  useEffect(() => {
+    if (!isOpen || (propMembers && propMembers.length > 0) || members.length > 0) return
+    let active = true
+    setIsLoadingMembers(true)
+    getNoteShareMembersAction()
+      .then((res) => {
+        if (active && res.success && res.data) {
+          setMembers(res.data)
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoadingMembers(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [isOpen, propMembers, members.length])
 
   const handleClose = () => {
     if (isSubmitting) return
     setTitle('')
     setContent('')
     setIsPinned(false)
+    setIsShared(false)
+    setSharedWith([])
     onClose()
   }
 
@@ -59,20 +93,33 @@ export function CreatePersonalNoteModal({
       return
     }
 
+    const nextSharedWith = isShared ? sharedWith : []
+
     setIsSubmitting(true)
     try {
       const res = await createPersonalNoteAction({
         title: trimmedTitle,
         content: sanitizedContent,
         is_pinned: isPinned,
+        shared_with: nextSharedWith,
       })
 
       if (res.success && res.data) {
-        toast.success('Note created successfully')
+        toast.success(
+          nextSharedWith.length > 0
+            ? `Note saved & shared with ${nextSharedWith.length} member${nextSharedWith.length > 1 ? 's' : ''}`
+            : 'Note created successfully'
+        )
+        window.dispatchEvent(new CustomEvent('erp-notes-update'))
+        if (nextSharedWith.length > 0) {
+          window.dispatchEvent(new CustomEvent('erp-notification-update'))
+        }
         onNoteCreated(res.data)
         setTitle('')
         setContent('')
         setIsPinned(false)
+        setIsShared(false)
+        setSharedWith([])
         onClose()
       } else {
         toast.error(res.error || 'Failed to create note')
@@ -124,7 +171,7 @@ export function CreatePersonalNoteModal({
             </div>
           </DialogTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Capture formatted thoughts, checklists, and clickable links completely private to you.
+            Capture formatted thoughts, checklists, and clickable links — private by default, or share with teammates.
           </p>
         </DialogHeader>
 
@@ -154,11 +201,21 @@ export function CreatePersonalNoteModal({
               value={content}
               onChange={setContent}
               placeholder="Take a note... Paste or type a URL to auto-link."
-              minHeight={140}
-              maxHeight={260}
+              minHeight={130}
+              maxHeight={240}
               onSubmitShortcut={() => handleSubmit()}
             />
           </div>
+
+          {/* Share Notes Checkbox + Conditional Member Selector */}
+          <NoteShareToggle
+            isShared={isShared}
+            onToggleShare={setIsShared}
+            selectedUserIds={sharedWith}
+            onChangeUsers={setSharedWith}
+            members={members}
+            isLoadingMembers={isLoadingMembers}
+          />
 
           <div className="pt-3 border-t border-border/50 flex items-center justify-between gap-2">
             <span className="text-[10px] text-muted-foreground hidden sm:inline">

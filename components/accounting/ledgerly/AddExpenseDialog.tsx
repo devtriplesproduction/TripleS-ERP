@@ -18,16 +18,28 @@ interface AddExpenseDialogProps {
   onSuccess: () => void
 }
 
+const PAYMENT_VIA_DEFAULT_KEY = 'tsp_expense_default_payment_method'
+const VALID_PAYMENT_METHODS: PaymentMethod[] = ['Bank Transfer', 'Credit Card', 'UPI', 'Cash']
+
+function getDefaultPaymentMethod(): PaymentMethod {
+  if (typeof window === 'undefined') return 'Bank Transfer'
+  const stored = localStorage.getItem(PAYMENT_VIA_DEFAULT_KEY) as PaymentMethod | null
+  if (stored && VALID_PAYMENT_METHODS.includes(stored)) {
+    return stored
+  }
+  return 'Bank Transfer'
+}
+
 export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
   const [open, setOpen] = useState(false)
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     vendor: '',
     category: 'Variable Cost',
     amount: '',
     date: format(new Date(), 'yyyy-MM-dd'),
-    paymentMethod: 'Bank Transfer' as PaymentMethod,
+    paymentMethod: getDefaultPaymentMethod(),
     status: 'PAID',
-  })
+  }))
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSave = async () => {
@@ -68,7 +80,7 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
         category: 'Variable Cost',
         amount: '',
         date: format(new Date(), 'yyyy-MM-dd'),
-        paymentMethod: 'Bank Transfer',
+        paymentMethod: getDefaultPaymentMethod(),
         status: 'PAID',
       })
       onSuccess()
@@ -139,7 +151,14 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
                 <Label className="text-xs text-muted-foreground">Payment Via</Label>
                 <Select
                   value={formData.paymentMethod}
-                  onValueChange={(val) => val && setFormData({ ...formData, paymentMethod: val as PaymentMethod })}
+                  onValueChange={(val) => {
+                    if (!val) return
+                    const nextMethod = val as PaymentMethod
+                    setFormData({ ...formData, paymentMethod: nextMethod })
+                    if (typeof window !== 'undefined') {
+                      localStorage.setItem(PAYMENT_VIA_DEFAULT_KEY, nextMethod)
+                    }
+                  }}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />

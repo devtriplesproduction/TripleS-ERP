@@ -346,15 +346,15 @@ export function JournalEntryList({
       {/* Journal Entries Table */}
       <div className="rounded-lg border border-border bg-card overflow-hidden">
         <Table>
-          <TableHeader>
+ <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-[110px] font-semibold">Date</TableHead>
-              <TableHead className="w-[130px] font-semibold">Entry #</TableHead>
-              <TableHead className="w-[130px] font-semibold">Reference</TableHead>
-              <TableHead className="font-semibold">Narration & Accounts</TableHead>
-              <TableHead className="w-[140px] text-right font-semibold">Amount (₹)</TableHead>
-              <TableHead className="w-[120px] text-center font-semibold">Status</TableHead>
-              <TableHead className="w-[140px] text-right font-semibold">Actions</TableHead>
+ <TableHead className="w-[110px] font-semibold">Date</TableHead>
+ <TableHead className="w-[130px] font-semibold">Entry #</TableHead>
+ <TableHead className="w-[130px] font-semibold">Reference</TableHead>
+ <TableHead className="font-semibold">Narration & Accounts</TableHead>
+ <TableHead className="w-[140px] text-right font-semibold">Amount (₹)</TableHead>
+ <TableHead className="w-[120px] text-center font-semibold">Status</TableHead>
+ <TableHead className="w-[140px] text-right font-semibold">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -555,12 +555,12 @@ export function JournalEntryList({
               {/* Lines Breakdown */}
               <div className="border border-border rounded-lg overflow-hidden">
                 <Table>
-                  <TableHeader>
+ <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="font-semibold text-xs">Account</TableHead>
-                      <TableHead className="font-semibold text-xs">Description</TableHead>
-                      <TableHead className="font-semibold text-xs text-right">Debit (₹)</TableHead>
-                      <TableHead className="font-semibold text-xs text-right">Credit (₹)</TableHead>
+ <TableHead className="font-semibold text-xs">Account</TableHead>
+ <TableHead className="font-semibold text-xs">Description</TableHead>
+ <TableHead className="font-semibold text-xs text-right">Debit (₹)</TableHead>
+ <TableHead className="font-semibold text-xs text-right">Credit (₹)</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

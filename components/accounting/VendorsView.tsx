@@ -278,30 +278,30 @@ export function VendorsView({ initialVendors, initialAging }: VendorsViewProps) 
           <Card className="border-border shadow-xs bg-card overflow-hidden rounded-xl">
             <CardContent className="p-0">
               <Table>
-                <TableHeader>
+ <TableHeader>
                   <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                       Vendor / Payee
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                       Current
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                       1-30 Days
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                       31-60 Days
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                       61-90 Days
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                       90+ Days
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
                       Total Due
                     </TableHead>
-                    <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-center w-24">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-center w-24">
                       Invoices
                     </TableHead>
                   </TableRow>
@@ -359,27 +359,27 @@ export function VendorsView({ initialVendors, initialAging }: VendorsViewProps) 
         <Card className="border-border shadow-xs bg-card overflow-hidden rounded-xl">
           <CardContent className="p-0">
             <Table>
-              <TableHeader>
+ <TableHeader>
                 <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Vendor Name
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     GSTIN
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     PAN
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Contact Email
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Contact Phone
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
                     Payment Terms
                   </TableHead>
-                  <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-center">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-center">
                     Status
                   </TableHead>
                 </TableRow>
