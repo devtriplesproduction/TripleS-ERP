@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Video,
   MapPin,
+  Clapperboard,
   Plus,
   Clock,
   ExternalLink,
@@ -507,6 +508,7 @@ export function MeetingsBigCalendar({
                     <div className="space-y-1 min-w-0">
                       {visible.map((m) => {
                         const isOnline = m.meeting_mode === 'ONLINE'
+                        const isShooting = m.meeting_mode === 'SHOOTING'
                         const effective = getEffectiveMeetingStatus(m)
                         const isLive = effective === 'LIVE'
                         const isCompleted = effective === 'COMPLETED'
@@ -519,15 +521,20 @@ export function MeetingsBigCalendar({
                               'w-full text-left px-1.5 py-1 rounded-md text-[11px] leading-tight border truncate flex items-center gap-1 transition-all hover:brightness-110 cursor-pointer',
                               isCompleted
                                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                : isOnline
-                                  ? 'bg-accent/80 border-border/80 text-foreground'
-                                  : 'bg-amber-500/12 border-amber-500/30 text-amber-300',
+                                : isShooting
+                                  ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+                                  : isOnline
+                                    ? 'bg-accent/80 border-border/80 text-foreground'
+                                    : 'bg-amber-500/12 border-amber-500/30 text-amber-300',
                               isLive && 'ring-1 ring-foreground/40'
                             )}
                             title={`${m.title} (${formatISTRange(m.start_time, m.end_time)})`}
                           >
                             {isLive && (
                               <span className="h-1.5 w-1.5 rounded-full bg-foreground animate-pulse shrink-0" />
+                            )}
+                            {isShooting && !isLive && (
+                              <Clapperboard className="h-2.5 w-2.5 shrink-0 opacity-90" />
                             )}
                             <span className="font-semibold shrink-0">
                               {formatISTTime(m.start_time, false)}
@@ -650,6 +657,7 @@ export function MeetingsBigCalendar({
 
                     {positioned.map(({ meeting, top, height, col, totalCols }) => {
                       const isOnline = meeting.meeting_mode === 'ONLINE'
+                      const isShooting = meeting.meeting_mode === 'SHOOTING'
                       const effective = getEffectiveMeetingStatus(meeting)
                       const isLive = effective === 'LIVE'
                       const isCompleted = effective === 'COMPLETED'
@@ -671,9 +679,11 @@ export function MeetingsBigCalendar({
                             'absolute z-10 rounded-md px-1.5 py-1 border text-left overflow-hidden flex flex-col gap-0.5 transition-all hover:z-30 hover:brightness-110 cursor-pointer',
                             isCompleted
                               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : isOnline
-                                ? 'bg-accent/80 border-border/80 text-foreground'
-                                : 'bg-amber-500/15 border-amber-500/40 text-amber-200',
+                              : isShooting
+                                ? 'bg-violet-500/15 border-violet-500/40 text-violet-200'
+                                : isOnline
+                                  ? 'bg-accent/80 border-border/80 text-foreground'
+                                  : 'bg-amber-500/15 border-amber-500/40 text-amber-200',
                             isLive && 'ring-1 ring-foreground/45'
                           )}
                           title={`${meeting.title} • ${formatISTRange(meeting.start_time, meeting.end_time)}`}
@@ -681,6 +691,9 @@ export function MeetingsBigCalendar({
                           <span className="text-[11px] font-semibold leading-tight truncate flex items-center gap-1">
                             {isLive && (
                               <span className="h-1.5 w-1.5 rounded-full bg-foreground animate-pulse shrink-0" />
+                            )}
+                            {isShooting && !isLive && (
+                              <Clapperboard className="h-2.5 w-2.5 shrink-0" />
                             )}
                             <span className="truncate">{meeting.title}</span>
                           </span>
@@ -745,6 +758,7 @@ export function MeetingsBigCalendar({
             {layoutDayEvents(meetingsByDay.get(anchorKey) || [], DAY_HOUR_HEIGHT).map(
               ({ meeting, top, height, col, totalCols }) => {
                 const isOnline = meeting.meeting_mode === 'ONLINE'
+                const isShooting = meeting.meeting_mode === 'SHOOTING'
                 const effective = getEffectiveMeetingStatus(meeting)
                 const isLive = effective === 'LIVE'
                 const isCompleted = effective === 'COMPLETED'
@@ -766,9 +780,11 @@ export function MeetingsBigCalendar({
                       'absolute z-10 rounded-xl px-3 py-2 border overflow-hidden flex flex-col justify-between gap-1 cursor-pointer transition-all hover:z-30 hover:brightness-110',
                       isCompleted
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : isOnline
-                          ? 'bg-accent/80 border-border/80 text-foreground'
-                          : 'bg-amber-500/12 border-amber-500/35 text-amber-200',
+                        : isShooting
+                          ? 'bg-violet-500/15 border-violet-500/40 text-violet-200'
+                          : isOnline
+                            ? 'bg-accent/80 border-border/80 text-foreground'
+                            : 'bg-amber-500/12 border-amber-500/35 text-amber-200',
                       isLive && 'ring-1 ring-foreground/45'
                     )}
                   >
@@ -782,7 +798,12 @@ export function MeetingsBigCalendar({
                             <Clock className="h-3 w-3 shrink-0" />
                             {formatISTRange(meeting.start_time, meeting.end_time)}
                           </span>
-                          {isOnline ? (
+                          {isShooting ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Clapperboard className="h-3 w-3 shrink-0" />
+                              Shoot{meeting.location ? ` • ${meeting.location}` : ''}
+                            </span>
+                          ) : isOnline ? (
                             <span className="inline-flex items-center gap-1">
                               <Video className="h-3 w-3 shrink-0" />
                               Google Meet

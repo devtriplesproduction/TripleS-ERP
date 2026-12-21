@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Video,
   MapPin,
+  Clapperboard,
   ExternalLink,
   Plus,
   ArrowRight,
@@ -154,6 +155,7 @@ export function MeetingsNavbarWidget() {
     const effective = getEffectiveMeetingStatus(meeting, now)
     const isLive = effective === 'LIVE'
     const isOnline = meeting.meeting_mode === 'ONLINE'
+    const isShooting = meeting.meeting_mode === 'SHOOTING'
     const countdown = getMeetingCountdownLabel(meeting, now)
     const isToday = getISTDateKey(meeting.start_time) === todayKey
 
@@ -197,6 +199,11 @@ export function MeetingsNavbarWidget() {
             <span className="inline-flex items-center gap-1 text-[11px] text-foreground font-medium">
               <Video className="h-3 w-3 shrink-0" />
               Online • Meet
+            </span>
+          ) : isShooting ? (
+            <span className="inline-flex items-center gap-1 text-[11px] text-violet-300 font-medium truncate">
+              <Clapperboard className="h-3 w-3 shrink-0" />
+              <span className="truncate">Shoot{meeting.location ? ` • ${meeting.location}` : ''}</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-medium truncate">
@@ -325,6 +332,7 @@ export function MeetingsNavbarWidget() {
                     const dayNum = Number(key.split('-')[2])
                     const hasOnline = dayList.some((m) => m.meeting_mode === 'ONLINE')
                     const hasOffline = dayList.some((m) => m.meeting_mode === 'OFFLINE')
+                    const hasShooting = dayList.some((m) => m.meeting_mode === 'SHOOTING')
 
                     return (
                       <button
@@ -342,7 +350,7 @@ export function MeetingsNavbarWidget() {
                         )}
                       >
                         <span className="leading-none">{dayNum}</span>
-                        {(hasOnline || hasOffline) && (
+                        {(hasOnline || hasOffline || hasShooting) && (
                           <span className="flex items-center gap-0.5 mt-0.5">
                             {hasOnline && (
                               <span
@@ -357,6 +365,14 @@ export function MeetingsNavbarWidget() {
                                 className={cn(
                                   'h-1 w-1 rounded-full',
                                   isSelected ? 'bg-primary-foreground/80' : 'bg-amber-400'
+                                )}
+                              />
+                            )}
+                            {hasShooting && (
+                              <span
+                                className={cn(
+                                  'h-1 w-1 rounded-full',
+                                  isSelected ? 'bg-primary-foreground/80' : 'bg-violet-400'
                                 )}
                               />
                             )}

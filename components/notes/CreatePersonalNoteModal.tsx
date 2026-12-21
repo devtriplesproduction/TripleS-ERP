@@ -6,7 +6,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -16,6 +15,7 @@ import {
   Pin,
   Loader2,
   StickyNote,
+  X,
 } from 'lucide-react'
 import type { PersonalNote } from '@/types/notes'
 import { createPersonalNoteAction } from '@/lib/actions/notes'
@@ -88,8 +88,11 @@ export function CreatePersonalNoteModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-[540px] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none">
-        <DialogHeader className="p-0 border-b border-border/50 pb-3">
+      <DialogContent
+        showCloseButton={false}
+        className="sm:max-w-[540px] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none"
+      >
+        <DialogHeader className="p-0 pr-0 bg-transparent border-b border-border/50 pb-3">
           <DialogTitle className="text-base font-bold text-foreground flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="p-1 rounded-md bg-muted text-foreground">
@@ -97,18 +100,28 @@ export function CreatePersonalNoteModal({
               </span>
               <span>Add Personal Note</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsPinned(!isPinned)}
-              title={isPinned ? 'Unpin note' : 'Pin note to top'}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                isPinned
-                  ? 'text-foreground bg-muted'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-              }`}
-            >
-              <Pin className={`w-4 h-4 ${isPinned ? 'fill-current' : ''}`} />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setIsPinned(!isPinned)}
+                title={isPinned ? 'Unpin note' : 'Pin note to top'}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  isPinned
+                    ? 'text-foreground bg-muted'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                }`}
+              >
+                <Pin className={`w-4 h-4 ${isPinned ? 'fill-current' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                title="Close"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </DialogTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
             Capture formatted thoughts, checklists, and clickable links completely private to you.
@@ -147,7 +160,7 @@ export function CreatePersonalNoteModal({
             />
           </div>
 
-          <DialogFooter className="p-0 pt-3 border-t border-border/40 flex items-center justify-between gap-2">
+          <div className="pt-3 border-t border-border/50 flex items-center justify-between gap-2">
             <span className="text-[10px] text-muted-foreground hidden sm:inline">
               Ctrl+Enter to save
             </span>
@@ -181,7 +194,7 @@ export function CreatePersonalNoteModal({
                 )}
               </Button>
             </div>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

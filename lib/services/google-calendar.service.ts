@@ -183,7 +183,7 @@ export function buildGoogleCalendarEventPayload(
 
   let conferenceDataVersion: 0 | 1 = 0
 
-  if (input.meeting_mode === 'OFFLINE') {
+  if (input.meeting_mode === 'OFFLINE' || input.meeting_mode === 'SHOOTING') {
     if (input.location?.trim()) {
       body.location = input.location.trim()
     }

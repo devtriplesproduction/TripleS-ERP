@@ -363,7 +363,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   // ==========================================
   if (editingNote) {
     return (
-      <div className="flex flex-col h-[540px] max-h-[85vh] w-full select-none bg-card text-card-foreground">
+      <div className="flex flex-col max-h-[85vh] w-full select-none bg-card text-card-foreground">
         {/* Mini Editor Header */}
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-border/40 shrink-0">
           <button
@@ -436,8 +436,8 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
             onChange={setEditContent}
             variant="compact"
             placeholder="Take a note..."
-            minHeight={220}
-            maxHeight={310}
+            minHeight={56}
+            maxHeight={260}
             autoFocus
             onSubmitShortcut={handleSaveEditedNote}
             onEscape={() => setEditingNote(null)}
@@ -613,7 +613,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                 onChange={setNewContent}
                 variant="compact"
                 placeholder="Take a note..."
-                minHeight={88}
+                minHeight={56}
                 maxHeight={180}
                 onSubmitShortcut={handleSaveNewNote}
                 onEscape={() => {

@@ -124,6 +124,22 @@ describe('Google Calendar Payload Builder', () => {
     expect(body.conferenceData).toBeUndefined()
   })
 
+  it('sets location and omits conferenceData for SHOOTING mode', () => {
+    const { body, conferenceDataVersion } = buildGoogleCalendarEventPayload({
+      title: 'Brand Reel Shoot',
+      meeting_mode: 'SHOOTING',
+      start_time: '2026-12-21T09:00:00.000Z',
+      end_time: '2026-12-21T11:00:00.000Z',
+      location: 'Koregaon Park Studio',
+      attendee_emails: ['creator@tsp.com'],
+    })
+
+    expect(conferenceDataVersion).toBe(0)
+    expect(body.location).toBe('Koregaon Park Studio')
+    expect(body.conferenceData).toBeUndefined()
+    expect(body.attendees).toEqual([{ email: 'creator@tsp.com' }])
+  })
+
   it('extracts hangoutLink or fallback video entryPoint URI', () => {
     expect(
       extractMeetLinkFromEvent({
@@ -236,10 +252,20 @@ describe('Next-Meeting Selector & Countdown Logic', () => {
     expect(selected.upcoming.map((m) => m.id)).toEqual(['live', 'soon', 'later'])
     expect(selected.totalToday).toBe(4)
 
-    const stats = computeMeetingStats([later, past, soon, cancelled, live], now)
+    const shoot = makeMeeting({
+      id: 'shoot-1',
+      meeting_mode: 'SHOOTING',
+      location: 'Studio A',
+      start_time: '2026-12-12T12:00:00.000Z',
+      end_time: '2026-12-12T13:00:00.000Z',
+      department: 'Content',
+    })
+
+    const stats = computeMeetingStats([later, past, soon, cancelled, live, shoot], now)
     expect(stats.liveNow).toBe(1)
     expect(stats.upcomingOnline).toBe(2)
     expect(stats.upcomingOffline).toBe(1)
-    expect(stats.todayTotal).toBe(4)
+    expect(stats.upcomingShooting).toBe(1)
+    expect(stats.todayTotal).toBe(5)
   })
 })

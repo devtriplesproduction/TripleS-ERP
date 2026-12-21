@@ -1,4 +1,4 @@
-export type MeetingMode = 'ONLINE' | 'OFFLINE'
+export type MeetingMode = 'ONLINE' | 'OFFLINE' | 'SHOOTING'
 export type MeetingStatus = 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED'
 export type MeetingVisibility = 'PARTICIPANTS_ONLY' | 'ORGANIZATION'
 
@@ -55,6 +55,7 @@ export interface MeetingStats {
   todayTotal: number
   upcomingOnline: number
   upcomingOffline: number
+  upcomingShooting: number
   liveNow: number
 }
 

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   Video,
   MapPin,
+  Clapperboard,
   Clock,
   Calendar,
   Copy,
@@ -67,6 +68,7 @@ export function MeetingDetailDrawer({
   const countdownLabel = getMeetingCountdownLabel(meeting)
   const canManage = canManageMeeting({ id: currentUserId, role: currentUserRole }, meeting)
   const isOnline = meeting.meeting_mode === 'ONLINE'
+  const isShooting = meeting.meeting_mode === 'SHOOTING'
 
   const resolvedParticipants = (meeting.participant_ids || [])
     .map((id) => participants.find((p) => p.id === id))
@@ -128,13 +130,21 @@ export function MeetingDetailDrawer({
                 variant="outline"
                 className={cn(
                   'gap-1 text-[11px]',
-                  isOnline
-                    ? 'border-border bg-accent/80 text-foreground'
-                    : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                  isShooting
+                    ? 'border-violet-500/35 bg-violet-500/15 text-violet-300'
+                    : isOnline
+                      ? 'border-border bg-accent/80 text-foreground'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
                 )}
               >
-                {isOnline ? <Video className="h-3 w-3" /> : <MapPin className="h-3 w-3" />}
-                {isOnline ? 'Online • Google Meet' : 'Offline • In-Person'}
+                {isShooting ? (
+                  <Clapperboard className="h-3 w-3" />
+                ) : isOnline ? (
+                  <Video className="h-3 w-3" />
+                ) : (
+                  <MapPin className="h-3 w-3" />
+                )}
+                {isShooting ? 'Shooting • Content' : isOnline ? 'Online • Google Meet' : 'Offline • In-Person'}
               </Badge>
 
               <Badge
@@ -216,8 +226,17 @@ export function MeetingDetailDrawer({
             )}
 
             {!isOnline && meeting.location && (
-              <div className="pt-2 border-t border-border/50 flex items-center gap-2 text-amber-400">
-                <MapPin className="h-4 w-4 shrink-0" />
+              <div
+                className={cn(
+                  'pt-2 border-t border-border/50 flex items-center gap-2',
+                  isShooting ? 'text-violet-300' : 'text-amber-400'
+                )}
+              >
+                {isShooting ? (
+                  <Clapperboard className="h-4 w-4 shrink-0" />
+                ) : (
+                  <MapPin className="h-4 w-4 shrink-0" />
+                )}
                 <span className="font-medium">{meeting.location}</span>
               </div>
             )}

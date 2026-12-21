@@ -23,6 +23,7 @@ export default async function MeetingsPage() {
       todayTotal: 0,
       upcomingOnline: 0,
       upcomingOffline: 0,
+      upcomingShooting: 0,
       liveNow: 0,
     },
     googleStatus: {

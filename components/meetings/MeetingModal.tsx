@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import {
   Video,
   MapPin,
+  Clapperboard,
   Loader2,
   Users,
   X,
@@ -122,6 +123,8 @@ export function MeetingModal({
   const [mode, setMode] = useState<MeetingMode>('ONLINE')
   const [date, setDate] = useState('')
   const [startTime, setStartTime] = useState('10:00')
+  const [endTime, setEndTime] = useState('11:00')
+  const [location, setLocation] = useState('')
   const [autoCreateMeet, setAutoCreateMeet] = useState(true)
   const [meetLink, setMeetLink] = useState('')
   const [participantType, setParticipantType] = useState<'TEAM' | 'CLIENT'>('CLIENT')
@@ -136,16 +139,19 @@ export function MeetingModal({
     if (!open) return
     if (meeting) {
       const startParts = toISTDateTimeParts(meeting.start_time)
+      const endParts = toISTDateTimeParts(meeting.end_time)
       setTitle(meeting.title)
       setDescription(meeting.description || '')
       setMode(meeting.meeting_mode)
       setDate(startParts.date)
       setStartTime(startParts.time)
+      setEndTime(endParts.time)
+      setLocation(meeting.location || '')
       setAutoCreateMeet(canAutoMeet && !meeting.meet_link && meeting.meeting_mode === 'ONLINE')
       setMeetLink(meeting.meet_link || '')
       const ids = meeting.participant_ids || []
       const exts = meeting.external_attendee_emails || []
-      setParticipantType(ids.length > 0 ? 'TEAM' : 'CLIENT')
+      setParticipantType(meeting.meeting_mode === 'SHOOTING' || ids.length > 0 ? 'TEAM' : 'CLIENT')
       setSelectedParticipantIds(ids)
       setExternalEmails(exts)
       setAgendaNotes(meeting.agenda_notes || '')
@@ -156,6 +162,8 @@ export function MeetingModal({
       setMode('ONLINE')
       setDate(initialDate || defaults.date)
       setStartTime(defaults.start)
+      setEndTime(defaults.end)
+      setLocation('')
       setAutoCreateMeet(canAutoMeet)
       setMeetLink('')
       setParticipantType('CLIENT')
@@ -167,10 +175,19 @@ export function MeetingModal({
     setParticipantSearch('')
   }, [open, meeting, initialDate, canAutoMeet])
 
+  const isShooting = mode === 'SHOOTING'
+
   const filteredParticipants = useMemo(() => {
     const q = participantSearch.trim().toLowerCase()
     return participants
-      .filter((p) => p.id !== currentUserId)
+      .filter((p) => {
+        if (isShooting) {
+          const isContent = p.department?.trim().toLowerCase() === 'content'
+          const alreadySelected = selectedParticipantIds.includes(p.id)
+          return isContent || alreadySelected
+        }
+        return p.id !== currentUserId
+      })
       .filter(
         (p) =>
           !q ||
@@ -179,7 +196,32 @@ export function MeetingModal({
           (p.personal_email && p.personal_email.toLowerCase().includes(q)) ||
           (p.department && p.department.toLowerCase().includes(q))
       )
-  }, [participants, currentUserId, participantSearch])
+  }, [participants, currentUserId, participantSearch, isShooting, selectedParticipantIds])
+
+  const selectedParticipantObjects = useMemo(
+    () =>
+      selectedParticipantIds
+        .map((id) => participants.find((p) => p.id === id))
+        .filter((p): p is MeetingParticipantOption => Boolean(p)),
+    [selectedParticipantIds, participants]
+  )
+
+  const handleModeChange = (nextMode: MeetingMode) => {
+    setMode(nextMode)
+    if (nextMode === 'SHOOTING') {
+      setParticipantType('TEAM')
+      setEndTime((prev) => (prev > startTime ? prev : addOneHourSameDay(startTime)))
+      // Drop any non-Content members when switching into Shooting mode for a new shoot
+      if (!isEditing) {
+        setSelectedParticipantIds((prev) =>
+          prev.filter((id) => {
+            const p = participants.find((item) => item.id === id)
+            return p?.department?.trim().toLowerCase() === 'content'
+          })
+        )
+      }
+    }
+  }
 
   const toggleParticipant = (id: string) => {
     setSelectedParticipantIds((prev) =>
@@ -210,11 +252,19 @@ export function MeetingModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim()) {
-      toast.error('Please enter a meeting title')
+      toast.error(isShooting ? 'Please enter a shoot name' : 'Please enter a meeting title')
       return
     }
     if (!date || !startTime) {
       toast.error('Please select date and time')
+      return
+    }
+    if (isShooting && !location.trim()) {
+      toast.error('Please enter a shoot location')
+      return
+    }
+    if (isShooting && (!endTime || endTime <= startTime)) {
+      toast.error('To time must be after From time')
       return
     }
 
@@ -237,7 +287,7 @@ export function MeetingModal({
 
     setSubmitting(true)
     try {
-      const computedEndTime = addOneHourSameDay(startTime)
+      const computedEndTime = isShooting ? endTime : addOneHourSameDay(startTime)
       const payload = {
         title: title.trim(),
         description: description.trim() || null,
@@ -247,8 +297,9 @@ export function MeetingModal({
         end_time: computedEndTime,
         auto_create_meet: mode === 'ONLINE' && canAutoMeet ? autoCreateMeet : false,
         meet_link: mode === 'ONLINE' && !(canAutoMeet && autoCreateMeet) ? meetLink.trim() || null : null,
-        location: null,
-        participant_ids: participantType === 'TEAM' ? selectedParticipantIds : [],
+        location: isShooting ? location.trim() : null,
+        department: isShooting ? 'Content' : undefined,
+        participant_ids: isShooting || participantType === 'TEAM' ? selectedParticipantIds : [],
         external_attendee_emails: mode === 'ONLINE' ? mergedExternalEmails : [],
         agenda_notes: agendaNotes.trim() || null,
       }
@@ -258,14 +309,22 @@ export function MeetingModal({
         : await createMeetingAction(payload)
 
       if (!res.success || !res.data) {
-        toast.error(res.error || 'Failed to save meeting')
+        toast.error(res.error || (isShooting ? 'Failed to save shoot' : 'Failed to save meeting'))
         return
       }
 
       if (res.warning) {
         toast.warning(res.warning)
       } else {
-        toast.success(isEditing ? 'Meeting updated' : 'Meeting scheduled')
+        toast.success(
+          isShooting
+            ? isEditing
+              ? 'Shoot updated'
+              : 'Shoot scheduled'
+            : isEditing
+              ? 'Meeting updated'
+              : 'Meeting scheduled'
+        )
       }
 
       window.dispatchEvent(new CustomEvent('erp-meetings-updated'))
@@ -284,23 +343,31 @@ export function MeetingModal({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Fixed Header */}
           <div className="shrink-0 px-5 pt-4 pb-3 border-b border-border/60">
-            <div className="flex items-start justify-between gap-3 pr-9">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 pr-9">
               <DialogHeader className="gap-0.5 text-left">
                 <DialogTitle className="text-base sm:text-lg font-bold leading-tight">
-                  {isEditing ? 'Edit Meeting' : 'Schedule Meeting'}
+                  {isShooting
+                    ? isEditing
+                      ? 'Edit Shoot'
+                      : 'Schedule Shoot'
+                    : isEditing
+                      ? 'Edit Meeting'
+                      : 'Schedule Meeting'}
                 </DialogTitle>
                 <DialogDescription className="text-xs">
-                  Online Google Meet or in-person meeting (IST).
+                  {isShooting
+                    ? 'Plan a content shoot with location, schedule, and crew (IST).'
+                    : 'Online Google Meet or in-person meeting (IST).'}
                 </DialogDescription>
               </DialogHeader>
 
-              {/* Compact Mode Toggle near X button */}
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/60 shrink-0">
+              {/* Compact 3-Way Mode Toggle near X button */}
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/60 shrink-0 self-start">
                 <button
                   type="button"
-                  onClick={() => setMode('ONLINE')}
+                  onClick={() => handleModeChange('ONLINE')}
                   className={cn(
-                    'flex items-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'ONLINE'
                       ? 'bg-background text-foreground border border-border/80 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -311,9 +378,9 @@ export function MeetingModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setMode('OFFLINE')}
+                  onClick={() => handleModeChange('OFFLINE')}
                   className={cn(
-                    'flex items-center gap-1.5 py-1 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'OFFLINE'
                       ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -322,6 +389,19 @@ export function MeetingModal({
                   <MapPin className="h-3.5 w-3.5 shrink-0" />
                   <span>Offline</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleModeChange('SHOOTING')}
+                  className={cn(
+                    'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    mode === 'SHOOTING'
+                      ? 'bg-violet-500/15 text-violet-300 border border-violet-500/35 shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground border border-transparent'
+                  )}
+                >
+                  <Clapperboard className="h-3.5 w-3.5 shrink-0" />
+                  <span>Shooting</span>
+                </button>
               </div>
             </div>
           </div>
@@ -329,20 +409,45 @@ export function MeetingModal({
           {/* Scrollable Form Body */}
           <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
 
-            {/* Title */}
+            {/* Title / Shoot Name */}
             <div className="space-y-1.5">
-              <Label htmlFor="meeting-title">Meeting Title *</Label>
+              <Label htmlFor="meeting-title">
+                {isShooting ? 'Shoot Name *' : 'Meeting Title *'}
+              </Label>
               <Input
                 id="meeting-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Weekly Sprint Sync or Client Review"
+                placeholder={
+                  isShooting
+                    ? 'e.g., Brand Reel Shoot or Property Walkthrough'
+                    : 'e.g., Weekly Sprint Sync or Client Review'
+                }
                 required
               />
             </div>
 
+            {/* Shoot Location (Shooting mode) */}
+            {isShooting && (
+              <div className="space-y-1.5">
+                <Label htmlFor="shoot-location">Shoot Location *</Label>
+                <Input
+                  id="shoot-location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="e.g., Studio, Client Site, Koregaon Park"
+                  required
+                />
+              </div>
+            )}
+
             {/* Date & Time (IST) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div
+              className={cn(
+                'grid grid-cols-1 gap-3',
+                isShooting ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+              )}
+            >
               <div className="space-y-1.5">
                 <Label htmlFor="meeting-date">Date (IST) *</Label>
                 <DatePicker
@@ -355,8 +460,17 @@ export function MeetingModal({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Time *</Label>
-                <Select value={startTime} onValueChange={(v) => v && setStartTime(v)}>
+                <Label>{isShooting ? 'From Time *' : 'Time *'}</Label>
+                <Select
+                  value={startTime}
+                  onValueChange={(v) => {
+                    if (!v) return
+                    setStartTime(v)
+                    if (isShooting) {
+                      setEndTime(addOneHourSameDay(v))
+                    }
+                  }}
+                >
                   <SelectTrigger className="!h-10 py-0 text-xs w-full rounded-lg">
                     <SelectValue placeholder="Select time">
                       {formatTimeOptionLabel(startTime)}
@@ -371,6 +485,25 @@ export function MeetingModal({
                   </SelectContent>
                 </Select>
               </div>
+              {isShooting && (
+                <div className="space-y-1.5">
+                  <Label>To Time *</Label>
+                  <Select value={endTime} onValueChange={(v) => v && setEndTime(v)}>
+                    <SelectTrigger className="!h-10 py-0 text-xs w-full rounded-lg">
+                      <SelectValue placeholder="Select end time">
+                        {formatTimeOptionLabel(endTime)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60">
+                      {TIME_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
 
             {/* Dynamic Online field */}
@@ -420,44 +553,72 @@ export function MeetingModal({
                 <Label className="flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>
-                    Participants
-                    {participantType === 'TEAM' ? ` (${selectedParticipantIds.length})` : ''}
+                    {isShooting
+                      ? `Add Shoot Members (Content Department) (${selectedParticipantIds.length})`
+                      : `Participants${participantType === 'TEAM' ? ` (${selectedParticipantIds.length})` : ''}`}
                   </span>
                 </Label>
 
-                <div className="flex items-center gap-4">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
-                    <input
-                      type="radio"
-                      name="participant-type"
-                      checked={participantType === 'TEAM'}
-                      onChange={() => setParticipantType('TEAM')}
-                      className="accent-foreground h-3.5 w-3.5 cursor-pointer"
-                    />
-                    <span>Team Members</span>
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
-                    <input
-                      type="radio"
-                      name="participant-type"
-                      checked={participantType === 'CLIENT'}
-                      onChange={() => setParticipantType('CLIENT')}
-                      className="accent-foreground h-3.5 w-3.5 cursor-pointer"
-                    />
-                    <span>Client</span>
-                  </label>
-                </div>
+                {!isShooting && (
+                  <div className="flex items-center gap-4">
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
+                      <input
+                        type="radio"
+                        name="participant-type"
+                        checked={participantType === 'TEAM'}
+                        onChange={() => setParticipantType('TEAM')}
+                        className="accent-foreground h-3.5 w-3.5 cursor-pointer"
+                      />
+                      <span>Team Members</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
+                      <input
+                        type="radio"
+                        name="participant-type"
+                        checked={participantType === 'CLIENT'}
+                        onChange={() => setParticipantType('CLIENT')}
+                        className="accent-foreground h-3.5 w-3.5 cursor-pointer"
+                      />
+                      <span>Client</span>
+                    </label>
+                  </div>
+                )}
               </div>
 
-              {participantType === 'TEAM' && (
+              {(isShooting || participantType === 'TEAM') && (
                 <>
+                  {isShooting && selectedParticipantObjects.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedParticipantObjects.map((p) => (
+                        <span
+                          key={p.id}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-violet-500/15 border border-violet-500/30 text-violet-200"
+                        >
+                          <span>{p.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleParticipant(p.id)}
+                            className="hover:text-white cursor-pointer"
+                            aria-label={`Remove ${p.name}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         value={participantSearch}
                         onChange={(e) => setParticipantSearch(e.target.value)}
-                        placeholder="Search team members by name, email, or department..."
+                        placeholder={
+                          isShooting
+                            ? 'Search Content department members...'
+                            : 'Search team members by name, email, or department...'
+                        }
                         className="pl-8 h-8 text-xs"
                       />
                     </div>
@@ -474,7 +635,9 @@ export function MeetingModal({
 
                   <div className="max-h-36 overflow-y-auto rounded-lg border border-border/60 bg-background/40 divide-y divide-border/40">
                     {filteredParticipants.length === 0 ? (
-                      <p className="text-xs text-muted-foreground p-3 text-center">No matching employees</p>
+                      <p className="text-xs text-muted-foreground p-3 text-center">
+                        {isShooting ? 'No matching Content department members' : 'No matching employees'}
+                      </p>
                     ) : (
                       filteredParticipants.slice(0, 40).map((p) => {
                         const checked = selectedParticipantIds.includes(p.id)
@@ -603,7 +766,13 @@ export function MeetingModal({
             </Button>
             <Button type="submit" disabled={submitting} className="gap-2 min-w-[160px]">
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isEditing ? 'Save Changes' : 'Schedule Meeting'}
+              {isShooting
+                ? isEditing
+                  ? 'Save Shoot'
+                  : 'Schedule Shoot'
+                : isEditing
+                  ? 'Save Changes'
+                  : 'Schedule Meeting'}
             </Button>
           </div>
         </form>

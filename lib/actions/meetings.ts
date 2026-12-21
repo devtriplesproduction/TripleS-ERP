@@ -39,7 +39,7 @@ const emailSchema = z.string().trim().email()
 const createMeetingSchema = z.object({
   title: z.string().trim().min(2, 'Title must be at least 2 characters').max(200),
   description: z.string().trim().max(2000).optional().nullable(),
-  meeting_mode: z.enum(['ONLINE', 'OFFLINE']),
+  meeting_mode: z.enum(['ONLINE', 'OFFLINE', 'SHOOTING']),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Select a valid date'),
   start_time: z.string().regex(/^\d{2}:\d{2}$/, 'Select a valid start time'),
   end_time: z.string().regex(/^\d{2}:\d{2}$/, 'Select a valid end time'),
@@ -58,7 +58,7 @@ const createMeetingSchema = z.object({
 const updateMeetingSchema = z.object({
   title: z.string().trim().min(2).max(200).optional(),
   description: z.string().trim().max(2000).optional().nullable(),
-  meeting_mode: z.enum(['ONLINE', 'OFFLINE']).optional(),
+  meeting_mode: z.enum(['ONLINE', 'OFFLINE', 'SHOOTING']).optional(),
   status: z.enum(['SCHEDULED', 'LIVE', 'COMPLETED', 'CANCELLED']).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   start_time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
@@ -297,7 +297,7 @@ export async function getMeetingsAction(): Promise<MeetingActionResponse<Meeting
           warning: 'Database migration for meetings has not been applied yet.',
           data: {
             meetings: [],
-            stats: { todayTotal: 0, upcomingOnline: 0, upcomingOffline: 0, liveNow: 0 },
+            stats: { todayTotal: 0, upcomingOnline: 0, upcomingOffline: 0, upcomingShooting: 0, liveNow: 0 },
             googleStatus,
             participants,
             viewer,
@@ -418,11 +418,15 @@ export async function createMeetingAction(
     return { success: false, error: 'End time must be after start time' }
   }
 
+  if (input.meeting_mode === 'SHOOTING' && !input.location?.trim()) {
+    return { success: false, error: 'Shoot location is required' }
+  }
+
   let meetLink: string | null = input.meet_link?.trim() || null
   if (input.meeting_mode === 'ONLINE' && meetLink && !isValidMeetingUrl(meetLink)) {
     return { success: false, error: 'Please enter a valid http/https meeting URL' }
   }
-  if (input.meeting_mode === 'OFFLINE') {
+  if (input.meeting_mode === 'OFFLINE' || input.meeting_mode === 'SHOOTING') {
     meetLink = null
   }
 
@@ -449,7 +453,7 @@ export async function createMeetingAction(
         start_time: startIso,
         end_time: endIso,
         timezone: input.timezone || DEFAULT_MEETING_TIMEZONE,
-        location: input.meeting_mode === 'OFFLINE' ? input.location : null,
+        location: input.meeting_mode === 'OFFLINE' || input.meeting_mode === 'SHOOTING' ? input.location : null,
         meet_link: meetLink,
         auto_create_meet: input.meeting_mode === 'ONLINE' && Boolean(input.auto_create_meet),
         attendee_emails: attendeeEmails,
@@ -485,13 +489,19 @@ export async function createMeetingAction(
         end_time: endIso,
         timezone: input.timezone || DEFAULT_MEETING_TIMEZONE,
         meet_link: meetLink,
-        location: input.meeting_mode === 'OFFLINE' ? input.location?.trim() || null : null,
+        location:
+          input.meeting_mode === 'OFFLINE' || input.meeting_mode === 'SHOOTING'
+            ? input.location?.trim() || null
+            : null,
         organizer_id: user.id,
         organizer_name: getDisplayName(user),
         organizer_email: user.email,
         participant_ids: participantIds,
         external_attendee_emails: externalEmails,
-        department: input.department || user.department || null,
+        department:
+          input.meeting_mode === 'SHOOTING'
+            ? 'Content'
+            : input.department || user.department || null,
         project_id: input.project_id || null,
         visibility: input.visibility || 'PARTICIPANTS_ONLY',
         google_event_id: googleEventId,
@@ -578,7 +588,7 @@ export async function updateMeetingAction(
   if (nextMode === 'ONLINE' && nextMeetLink && !isValidMeetingUrl(nextMeetLink)) {
     return { success: false, error: 'Please enter a valid http/https meeting URL' }
   }
-  if (nextMode === 'OFFLINE') {
+  if (nextMode === 'OFFLINE' || nextMode === 'SHOOTING') {
     nextMeetLink = null
   }
 
@@ -592,9 +602,13 @@ export async function updateMeetingAction(
       : existing.external_attendee_emails
 
   const nextLocation =
-    nextMode === 'OFFLINE'
+    nextMode === 'OFFLINE' || nextMode === 'SHOOTING'
       ? (input.location !== undefined ? input.location?.trim() || null : existing.location)
       : null
+
+  if (nextMode === 'SHOOTING' && !nextLocation) {
+    return { success: false, error: 'Shoot location is required' }
+  }
 
   let warning: string | undefined
   let lastSyncedAt = existing.last_synced_at

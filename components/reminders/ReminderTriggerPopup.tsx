@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { AlarmClock, Calendar, CheckCheck, Clock, Loader2, Repeat } from 'lucide-react'
+import { AlarmClock, Calendar, Check, CheckCheck, ChevronDown, Clock, Loader2, Repeat } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -9,6 +9,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import type { Reminder } from '@/types/reminders'
 import { formatDateReadable } from '@/lib/utils/date'
@@ -23,6 +29,14 @@ interface ReminderTriggerPopupProps {
   onCompleteAll: (reminder: Reminder) => Promise<void>
 }
 
+const SNOOZE_OPTIONS = [
+  { minutes: 5, label: '5 min', short: '5m' },
+  { minutes: 10, label: '10 min', short: '10m' },
+  { minutes: 15, label: '15 min', short: '15m' },
+  { minutes: 30, label: '30 min', short: '30m' },
+  { minutes: 60, label: '1 hour', short: '1h' },
+] as const
+
 export function ReminderTriggerPopup({
   dueReminders,
   isOpen,
@@ -32,9 +46,13 @@ export function ReminderTriggerPopup({
   onCompleteAll,
 }: ReminderTriggerPopupProps) {
   const [isBusy, setIsBusy] = useState(false)
+  const [snoozeMinutes, setSnoozeMinutes] = useState<number>(5)
 
   const current = dueReminders[0]
   if (!current) return null
+
+  const selectedSnooze =
+    SNOOZE_OPTIONS.find((opt) => opt.minutes === snoozeMinutes) ?? SNOOZE_OPTIONS[0]
 
   const occurrenceNumber = Math.min(current.triggered_count + 1, current.total_count)
   const isFinalOccurrence = occurrenceNumber >= current.total_count
@@ -116,16 +134,40 @@ export function ReminderTriggerPopup({
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-border/50">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isBusy}
-              onClick={() => handleAction(() => onSnooze(current, 5))}
-              className="h-9 px-3 text-xs rounded-lg cursor-pointer"
-            >
-              Snooze 5m
-            </Button>
+            <div className="inline-flex items-center h-9 rounded-lg border border-border bg-background overflow-hidden">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => handleAction(() => onSnooze(current, snoozeMinutes))}
+                className="h-full px-3 text-xs font-medium text-foreground hover:bg-muted/70 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Snooze {selectedSnooze.short}
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  type="button"
+                  disabled={isBusy}
+                  aria-label="Select snooze duration"
+                  className="h-full px-2 border-l border-border text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center outline-none"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-[130px] rounded-xl p-1">
+                  {SNOOZE_OPTIONS.map((option) => (
+                    <DropdownMenuItem
+                      key={option.minutes}
+                      onClick={() => setSnoozeMinutes(option.minutes)}
+                      className="flex items-center justify-between text-xs rounded-lg cursor-pointer"
+                    >
+                      <span>{option.label}</span>
+                      {snoozeMinutes === option.minutes && (
+                        <Check className="w-3.5 h-3.5 text-foreground" />
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
 
             {!isFinalOccurrence && (
               <Button

@@ -6,13 +6,15 @@ import { revalidatePath } from 'next/cache'
 import dayjs from 'dayjs'
 import { readTicketNotificationsStore } from '@/lib/utils/tickets-store'
 
-export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY'
+import { formatISTDate, formatISTRange } from '@/lib/utils/meetings'
+
+export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY' | 'meeting'
 
 export interface ERPNotificationItem {
   id: string
   rawId: string
   type: NotificationType
-  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready'
+  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready' | 'Meeting' | 'Shoot'
   title: string
   description: string
   creatorName: string
@@ -667,6 +669,53 @@ async function fetchNotificationCandidates(
     })
   } catch {
     // Non-fatal if local ticket notifications store is unavailable
+  }
+
+  // Query Meetings & Shoots where the user is an invited participant (excluding self-created)
+  try {
+    const { data: meetingRows, error: meetingErr } = await supabase
+      .from('erp_meetings')
+      .select('id, title, meeting_mode, status, start_time, end_time, location, organizer_id, organizer_name, created_at, updated_at')
+      .contains('participant_ids', [user.id])
+      .neq('organizer_id', user.id)
+      .neq('status', 'CANCELLED')
+      .order('created_at', { ascending: false })
+      .limit(Math.min(maxPerSource, 50))
+
+    if (!meetingErr && Array.isArray(meetingRows)) {
+      for (const m of meetingRows) {
+        const isShoot = m.meeting_mode === 'SHOOTING'
+        const dateStr = formatISTDate(m.start_time)
+        const timeRange = formatISTRange(m.start_time, m.end_time)
+        const wherePart = m.location
+          ? ` at ${m.location}`
+          : m.meeting_mode === 'ONLINE'
+            ? ' (Online • Google Meet)'
+            : ''
+        const createdAtIso = m.created_at || nowIso
+
+        candidates.push({
+          item: {
+            id: `meeting_${m.id}`,
+            rawId: m.id,
+            type: 'meeting',
+            typeLabel: isShoot ? 'Shoot' : 'Meeting',
+            title: isShoot ? `Shoot Scheduled: ${m.title}` : `Meeting Scheduled: ${m.title}`,
+            description: `${dateStr} • ${timeRange} IST${wherePart}`,
+            creatorName: m.organizer_name || 'Team Member',
+            date: m.start_time,
+            createdAt: createdAtIso,
+            link: '/meetings',
+            priority: 'high',
+            meta: { meeting_id: m.id, meeting_mode: m.meeting_mode, location: m.location },
+          },
+          initialReadAt: null,
+          updatedAt: m.updated_at || createdAtIso,
+        })
+      }
+    }
+  } catch {
+    // Non-fatal if erp_meetings table is unavailable
   }
 
   return candidates

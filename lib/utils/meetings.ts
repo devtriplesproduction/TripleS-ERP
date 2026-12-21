@@ -265,6 +265,7 @@ export function computeMeetingStats(
   let todayTotal = 0
   let upcomingOnline = 0
   let upcomingOffline = 0
+  let upcomingShooting = 0
   let liveNow = 0
 
   for (const m of meetings) {
@@ -279,9 +280,10 @@ export function computeMeetingStats(
     }
     if (m.status !== 'COMPLETED' && new Date(m.end_time).getTime() > nowMs) {
       if (m.meeting_mode === 'ONLINE') upcomingOnline += 1
+      else if (m.meeting_mode === 'SHOOTING') upcomingShooting += 1
       else upcomingOffline += 1
     }
   }
 
-  return { todayTotal, upcomingOnline, upcomingOffline, liveNow }
+  return { todayTotal, upcomingOnline, upcomingOffline, upcomingShooting, liveNow }
 }

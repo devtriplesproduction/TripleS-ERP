@@ -15,6 +15,7 @@ import {
   Trash2,
   Ticket,
   Wallet,
+  CalendarClock,
   X,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -45,7 +46,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
   const [unreadCount, setUnreadCount] = useState<number>(0)
   const [isMounted, setIsMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'all' | 'PAYSLIP_READY' | 'rulebook' | 'holiday' | 'announcement' | 'ticket'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'PAYSLIP_READY' | 'meeting' | 'rulebook' | 'holiday' | 'announcement' | 'ticket'>('all')
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<ERPNotificationItem | null>(null)
   const [isMarkingAll, setIsMarkingAll] = useState(false)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -156,6 +157,13 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'project_ticket_comments' },
+        () => {
+          loadNotifications()
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'erp_meetings' },
         () => {
           loadNotifications()
         }
@@ -435,6 +443,12 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
           badgeColor: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
           iconBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
         }
+      case 'meeting':
+        return {
+          icon: CalendarClock,
+          badgeColor: 'bg-violet-500/10 text-violet-600 dark:text-violet-300 border-violet-500/25',
+          iconBg: 'bg-violet-500/10 text-violet-600 dark:text-violet-300',
+        }
       case 'announcement':
       default:
         return {
@@ -494,6 +508,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
             {(
               [
                 { key: 'all', label: 'All' },
+                { key: 'meeting', label: 'Meetings' },
                 { key: 'PAYSLIP_READY', label: 'Payslips' },
                 { key: 'ticket', label: 'Tickets' },
                 { key: 'rulebook', label: 'Policies' },
