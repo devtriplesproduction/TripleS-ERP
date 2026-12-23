@@ -210,7 +210,7 @@ export function LedgerlyRecurringExpenseDetailView({
                 className={cn(
                   'text-[11px] font-medium px-2.5 py-0.5',
                   rule.payment_mode === 'autopay'
-                    ? 'border-sky-500/20 bg-sky-500/10 text-sky-400'
+                    ? 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-400'
                     : 'border-border bg-muted/60 text-muted-foreground'
                 )}
               >

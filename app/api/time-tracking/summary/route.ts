@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
+import { evaluateLateClockInIST } from '@/lib/utils/office-network'
 import { withApiTiming } from '@/lib/utils/api-timing'
 
 let _summaryAdminSupa: ReturnType<typeof createSupabaseAdmin<any>> | null = null
@@ -115,11 +116,26 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
     // time_sessions.employee_id is strictly a UUID column referencing profiles.id
     // Filter in SQL by target date or active (un-clocked-out) sessions to avoid full-history scans
     const tLookup = performance.now()
-    const { data: rawSessions, error } = await adminSupa
+    let { data: rawSessions, error } = await adminSupa
       .from('time_sessions')
-      .select('id, employee_id, session_date, clock_in, clock_out, status, worked_minutes, active_minutes, suspended_seconds')
+      .select('id, employee_id, session_date, clock_in, clock_out, status, worked_minutes, active_minutes, suspended_seconds, ip_address, is_office_wifi, is_late_entry, late_by_minutes')
       .eq('employee_id', canonicalUuid)
       .or(`session_date.eq.${date},clock_out.is.null`)
+
+    if (
+      error &&
+      (error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        error.message?.includes('does not exist'))
+    ) {
+      const fallback = await adminSupa
+        .from('time_sessions')
+        .select('id, employee_id, session_date, clock_in, clock_out, status, worked_minutes, active_minutes, suspended_seconds')
+        .eq('employee_id', canonicalUuid)
+        .or(`session_date.eq.${date},clock_out.is.null`)
+      rawSessions = fallback.data as any
+      error = fallback.error
+    }
     const tSessions = performance.now()
 
     if (error) {
@@ -216,6 +232,24 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
     const activeH = Math.floor(totalActive / 60)
     const activeM = totalActive % 60
 
+    // Evaluate earliest clock_in for this date
+    const sortedByClockIn = [...sessions]
+      .filter((s) => Boolean(s.clock_in))
+      .sort((a, b) => new Date(a.clock_in).getTime() - new Date(b.clock_in).getTime())
+    const earliestSession = sortedByClockIn[0]
+    const clockInEval = earliestSession?.clock_in
+      ? evaluateLateClockInIST(earliestSession.clock_in, (earliestSession as any).ip_address)
+      : null
+    const isOfficeWifi =
+      Boolean((earliestSession as any)?.is_office_wifi) || Boolean(clockInEval?.isOfficeWifi)
+    const isLateEntry =
+      Boolean((earliestSession as any)?.is_late_entry) || Boolean(clockInEval?.isLateEntry)
+    const lateByMinutes =
+      typeof (earliestSession as any)?.late_by_minutes === 'number' &&
+      (earliestSession as any).late_by_minutes > 0
+        ? (earliestSession as any).late_by_minutes
+        : clockInEval?.lateByMinutes || 0
+
     const tEnd = performance.now()
     console.info(
       `[PERF][GET /api/time-tracking/summary] date=${date} sessions=${formattedSessionsList.length} | auth=${(tAuth - tStart).toFixed(1)}ms lookup=${(tLookup - tAuth).toFixed(1)}ms sessions=${(tSessions - tLookup).toFixed(1)}ms breaks=${(tBreaks - tSessions).toFixed(1)}ms total=${(tEnd - tStart).toFixed(1)}ms`
@@ -231,6 +265,11 @@ export const GET = withApiTiming('/api/time-tracking/summary', async (req: NextR
       formattedWorked: `${workedH}h ${workedM.toString().padStart(2, '0')}m`,
       formattedActive: `${activeH}h ${activeM.toString().padStart(2, '0')}m`,
       formattedHHMM: `${activeH}.${activeM.toString().padStart(2, '0')}`,
+      clockInIso: clockInEval?.clockInIso || null,
+      clockInTimeIST: clockInEval?.clockInTimeIST || null,
+      isOfficeWifi,
+      isLateEntry,
+      lateByMinutes,
       sessions: formattedSessionsList,
       isEmpty: totalActive === 0
     })

@@ -360,11 +360,11 @@ export function ContentManagementView({
       case 'URGENT':
         return 'border-red-500/60 bg-red-500/10 text-red-500 font-bold'
       case 'HIGH':
-        return 'border-red-500/50 bg-red-500/10 text-red-400 font-bold'
+        return 'border-red-500/50 bg-red-500/10 text-red-700 dark:text-red-400 font-bold'
       case 'MEDIUM':
         return 'border-amber-500/60 bg-amber-500/10 text-amber-500 font-bold'
       case 'LOW':
-        return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400 font-bold'
+        return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold'
       default:
         return 'border-border/60 bg-secondary/30 text-muted-foreground font-semibold'
     }
@@ -475,22 +475,22 @@ export function ContentManagementView({
   const getContentTypeStyle = (type?: string | null) => {
     const t = (type || '').toLowerCase()
     if (t.includes('video') || t.includes('script') || t.includes('reel') || t.includes('tiktok') || t.includes('youtube')) {
-      return 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+      return 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
     }
     if (t.includes('blog') || t.includes('post') || t.includes('article') || t.includes('guide')) {
-      return 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+      return 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30'
     }
     if (t.includes('social') || t.includes('instagram') || t.includes('linkedin') || t.includes('twitter')) {
-      return 'bg-pink-500/15 text-pink-400 border-pink-500/30'
+      return 'bg-pink-500/15 text-pink-700 dark:text-pink-400 border-pink-500/30'
     }
     if (t.includes('newsletter') || t.includes('email')) {
-      return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
     }
     if (t.includes('copy') || t.includes('ad') || t.includes('banner') || t.includes('campaign')) {
-      return 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
     }
     if (t.includes('graphic') || t.includes('infographic') || t.includes('design') || t.includes('image')) {
-      return 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
+      return 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
     }
     return 'bg-secondary/70 text-foreground border-border/80'
   }
@@ -1748,7 +1748,7 @@ export function ContentManagementView({
                 </span>
               )}
               {activeTab === 'deadlines' && overdueCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30">
                   {overdueCount}
                 </span>
               )}
@@ -1778,7 +1778,7 @@ export function ContentManagementView({
                 <Clock className="w-4 h-4 shrink-0" />
                 <span className="flex-1">Deadlines</span>
                 {overdueCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30">
                     {overdueCount}
                   </span>
                 )}
@@ -1801,12 +1801,12 @@ export function ContentManagementView({
             <div className="p-3 rounded-xl bg-card border border-border shadow-xs flex items-center justify-between">
               <div className="space-y-0.5">
                 <span className="text-[11px] font-semibold text-muted-foreground">Overdue Tasks</span>
-                <p className={cn("text-xl font-bold font-mono", overdueCount > 0 ? "text-rose-400" : "text-foreground")}>
+                <p className={cn("text-xl font-bold font-mono", overdueCount > 0 ? "text-rose-700 dark:text-rose-400" : "text-foreground")}>
                   {overdueCount}
                 </p>
               </div>
               <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-4 h-4 text-rose-400" />
+                <AlertTriangle className="w-4 h-4 text-rose-700 dark:text-rose-400" />
               </div>
             </div>
 
@@ -1826,7 +1826,7 @@ export function ContentManagementView({
                 <p className="text-xl font-bold font-mono text-foreground">{unassignedCount}</p>
               </div>
               <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                <Users className="w-4 h-4 text-indigo-400" />
+                <Users className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
               </div>
             </div>
 
@@ -1895,7 +1895,7 @@ export function ContentManagementView({
                     <Clock className="w-4 h-4 shrink-0" />
                     <span className="flex-1">Deadlines</span>
                     {overdueCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30">
                         {overdueCount}
                       </span>
                     )}
@@ -2174,11 +2174,11 @@ export function ContentManagementView({
                                     className={cn(
                                       "text-[10px] font-medium px-1.5 py-0.5 rounded border",
                                       task.status === 'Completed'
-                                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
                                         : task.status === 'In Progress'
-                                          ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30"
                                           : task.status === 'In Review'
-                                            ? "bg-purple-500/15 text-purple-400 border-purple-500/30"
+                                            ? "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30"
                                             : "bg-muted text-muted-foreground border-border/60"
                                     )}
                                   >
@@ -2283,7 +2283,7 @@ export function ContentManagementView({
                   <div className="flex flex-col min-w-[295px] w-[310px] max-w-[330px] shrink-0 rounded-2xl bg-card/60 border border-dashed border-amber-500/40 p-3.5 transition-all duration-200 shadow-xs">
                     <div className="flex items-center justify-between pb-3 mb-2 border-b border-border/40 select-none">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="h-8 w-8 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                        <div className="h-8 w-8 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-400">
                           <User className="w-4 h-4" />
                         </div>
                         <div>
@@ -2291,7 +2291,7 @@ export function ContentManagementView({
                           <span className="text-[10px] text-muted-foreground">Needs team allocation</span>
                         </div>
                       </div>
-                      <span className="text-xs px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-400 font-semibold font-mono">
+                      <span className="text-xs px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-semibold font-mono">
                         {unassignedTasks.length}
                       </span>
                     </div>
@@ -2319,7 +2319,7 @@ export function ContentManagementView({
                               <FileText className="w-2.5 h-2.5" />
                               <span>{task.content_type || 'Deliverable'}</span>
                             </span>
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20">
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20">
                               Unassigned
                             </span>
                           </div>
@@ -2978,7 +2978,7 @@ export function ContentManagementView({
                   {ongoingProjectsData.reduce((acc, p) => acc + p.totalTasks, 0)}
                 </p>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-400">
+              <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-700 dark:text-blue-400">
                 <Layers className="w-4 h-4" />
               </div>
             </div>
@@ -2986,11 +2986,11 @@ export function ContentManagementView({
             <div className="p-3 rounded-xl bg-card border border-border shadow-xs flex items-center justify-between">
               <div className="space-y-0.5">
                 <span className="text-[11px] font-semibold text-muted-foreground">Completed Tasks</span>
-                <p className="text-xl font-bold font-mono text-emerald-400">
+                <p className="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
                   {ongoingProjectsData.reduce((acc, p) => acc + p.completedTasks, 0)}
                 </p>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-400">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="w-4 h-4" />
               </div>
             </div>
@@ -2998,11 +2998,11 @@ export function ContentManagementView({
             <div className="p-3 rounded-xl bg-card border border-border shadow-xs flex items-center justify-between">
               <div className="space-y-0.5">
                 <span className="text-[11px] font-semibold text-muted-foreground">Overdue Alert</span>
-                <p className={cn("text-xl font-bold font-mono", overdueCount > 0 ? "text-rose-400" : "text-foreground")}>
+                <p className={cn("text-xl font-bold font-mono", overdueCount > 0 ? "text-rose-700 dark:text-rose-400" : "text-foreground")}>
                   {overdueCount}
                 </p>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0 text-rose-400">
+              <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0 text-rose-700 dark:text-rose-400">
                 <AlertTriangle className="w-4 h-4" />
               </div>
             </div>
@@ -3144,23 +3144,23 @@ export function ContentManagementView({
                           <span className="text-xs font-bold font-mono text-foreground">{proj.totalTasks}</span>
                         </div>
                         <div className="p-1.5 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                          <span className="text-[10px] text-blue-400 block font-medium">Active</span>
-                          <span className="text-xs font-bold font-mono text-blue-400">{proj.inProgressTasks}</span>
+                          <span className="text-[10px] text-blue-700 dark:text-blue-400 block font-medium">Active</span>
+                          <span className="text-xs font-bold font-mono text-blue-700 dark:text-blue-400">{proj.inProgressTasks}</span>
                         </div>
                         <div className="p-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                          <span className="text-[10px] text-emerald-400 block font-medium">Done</span>
-                          <span className="text-xs font-bold font-mono text-emerald-400">{proj.completedTasks}</span>
+                          <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block font-medium">Done</span>
+                          <span className="text-xs font-bold font-mono text-emerald-700 dark:text-emerald-400">{proj.completedTasks}</span>
                         </div>
                         <div
                           className={cn(
                             "p-1.5 rounded-lg border",
                             proj.overdueTasks > 0
-                              ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                              ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400"
                               : "bg-muted/30 border-border/40 text-muted-foreground"
                           )}
                         >
                           <span className="text-[10px] block font-medium">Overdue</span>
-                          <span className={cn("text-xs font-bold font-mono", proj.overdueTasks > 0 ? "text-rose-400" : "text-muted-foreground")}>
+                          <span className={cn("text-xs font-bold font-mono", proj.overdueTasks > 0 ? "text-rose-700 dark:text-rose-400" : "text-muted-foreground")}>
                             {proj.overdueTasks}
                           </span>
                         </div>
@@ -3275,7 +3275,7 @@ export function ContentManagementView({
                 <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Deadlines</span>
                 {overdueCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30">
                     {overdueCount}
                   </span>
                 )}
@@ -3319,9 +3319,9 @@ export function ContentManagementView({
           {/* Top KPI Summary Strip for Assignments */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-4 rounded-xl bg-card border border-border shadow-xs">
-              <span className="text-xs text-indigo-400 font-semibold flex items-center justify-between">
+              <span className="text-xs text-indigo-700 dark:text-indigo-400 font-semibold flex items-center justify-between">
                 <span>Content Staff</span>
-                <Users className="w-4 h-4 text-indigo-400" />
+                <Users className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
               </span>
               <p className="text-2xl font-bold text-foreground mt-1">{contentEmployees.length}</p>
               <span className="text-[10px] text-muted-foreground">Active department members</span>
@@ -3339,20 +3339,20 @@ export function ContentManagementView({
             </div>
 
             <div className="p-4 rounded-xl bg-card border border-border shadow-xs">
-              <span className="text-xs text-amber-400 font-semibold flex items-center justify-between">
+              <span className="text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center justify-between">
                 <span>Unassigned Backlog</span>
-                <Clock className="w-4 h-4 text-amber-400" />
+                <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400" />
               </span>
-              <p className="text-2xl font-bold text-amber-400 mt-1">{unassignedCount}</p>
+              <p className="text-2xl font-bold text-amber-700 dark:text-amber-400 mt-1">{unassignedCount}</p>
               <span className="text-[10px] text-muted-foreground">Awaiting team allocation</span>
             </div>
 
             <div className="p-4 rounded-xl bg-card border border-border shadow-xs">
-              <span className="text-xs text-emerald-400 font-semibold flex items-center justify-between">
+              <span className="text-xs text-emerald-700 dark:text-emerald-400 font-semibold flex items-center justify-between">
                 <span>Completed Tasks</span>
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               </span>
-              <p className="text-2xl font-bold text-emerald-400 mt-1">
+              <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">
                 {contentTasks.filter((t) => getTaskColumn(t.status) === 'Completed').length}
               </p>
               <span className="text-[10px] text-muted-foreground">Finished deliverables</span>
@@ -3729,13 +3729,13 @@ export function ContentManagementView({
                                 {task.due_date ? dayjs(task.due_date.slice(0, 10)).format('DD MMM YYYY') : 'No Deadline'}
                               </span>
                               {deadlineCat === 'Overdue' && (
-                                <Badge className="bg-rose-500/15 text-rose-400 border-rose-500/30 text-[10px] px-1.5 py-0 font-sans flex items-center gap-1">
+                                <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 text-[10px] px-1.5 py-0 font-sans flex items-center gap-1">
                                   <AlertTriangle className="w-2.5 h-2.5" />
                                   <span>Overdue</span>
                                 </Badge>
                               )}
                               {deadlineCat === 'Due Today' && (
-                                <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-[10px] px-1.5 py-0 font-sans flex items-center gap-1">
+                                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[10px] px-1.5 py-0 font-sans flex items-center gap-1">
                                   <Clock className="w-2.5 h-2.5" />
                                   <span>Due Today</span>
                                 </Badge>
@@ -3752,7 +3752,7 @@ export function ContentManagementView({
                                 </Badge>
                               )}
                               {deadlineCat === 'Completed' && (
-                                <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0 font-sans flex items-center gap-1">
+                                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0 font-sans flex items-center gap-1">
                                   <CheckCircle2 className="w-2.5 h-2.5" />
                                   <span>Completed</span>
                                 </Badge>

@@ -255,8 +255,8 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
                 title: 'P&L Statement',
                 description: 'Income vs Expenses breakdown with net profit',
                 icon: TrendingUp,
-                iconWrap: 'bg-orange-500/15 text-orange-400',
-                badge: 'border-orange-500/30 bg-orange-500/10 text-orange-400',
+                iconWrap: 'bg-orange-500/15 text-orange-700 dark:text-orange-400',
+                badge: 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-400',
                 btn: 'bg-orange-500 hover:bg-orange-600 text-white',
               },
               {
@@ -264,8 +264,8 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
                 title: 'Income Report',
                 description: 'Detailed income transactions and receivables',
                 icon: TrendingUp,
-                iconWrap: 'bg-emerald-500/15 text-emerald-400',
-                badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400',
+                iconWrap: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+                badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
                 btn: 'bg-emerald-500 hover:bg-emerald-600 text-white',
               },
               {
@@ -273,8 +273,8 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
                 title: 'Expense Report',
                 description: 'Complete expense audit with categories',
                 icon: PieChart,
-                iconWrap: 'bg-rose-500/15 text-rose-400',
-                badge: 'border-rose-500/30 bg-rose-500/10 text-rose-400',
+                iconWrap: 'bg-rose-500/15 text-rose-700 dark:text-rose-400',
+                badge: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400',
                 btn: 'bg-rose-500 hover:bg-rose-600 text-white',
               },
             ].map((item) => {

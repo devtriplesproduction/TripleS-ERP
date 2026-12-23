@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { formatWorkedTime, formatCanonicalDuration } from '@/lib/utils/time';
 import { formatDate } from '@/lib/utils/date';
 import { EodCard } from './EodCard';
+import { LateEntryBadge, ClockInMeta } from './LateEntryBadge';
 
 type EODLog = {
   id: string;
@@ -22,6 +23,11 @@ type EODLog = {
   tomorrows_plan?: string;
   role_context?: string;
   rejection_reason?: string;
+  clock_in_time?: string | null;
+  clock_in_iso?: string | null;
+  is_office_wifi?: boolean;
+  is_late_entry?: boolean;
+  late_by_minutes?: number;
 };
 
 type UserInfo = {
@@ -54,11 +60,12 @@ export function RecentEODLogs({ history, user }: { history: EODLog[]; user: User
           ) : (
             <>
               <div className="overflow-x-auto pb-1">
-                <div className="min-w-[700px] flex flex-col gap-2">
+                <div className="min-w-[820px] flex flex-col gap-2">
                   {/* Column Header */}
-                  <div className="grid grid-cols-[125px_115px_minmax(160px,1.2fr)_minmax(140px,1fr)_110px_50px] items-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground bg-muted/20 border border-border/50 rounded-xl">
+                  <div className="grid grid-cols-[115px_100px_minmax(135px,1fr)_minmax(150px,1.1fr)_minmax(125px,0.9fr)_105px_46px] items-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground bg-muted/20 border border-border/50 rounded-xl">
                     <div>Date</div>
                     <div>Day</div>
+                    <div>Clock In</div>
                     <div>Tasks Completed</div>
                     <div>Hours Logged</div>
                     <div>Status</div>
@@ -127,7 +134,7 @@ function HistoryRow({ eod }: { eod: EODLog }) {
     <div className={`bg-card border rounded-xl overflow-hidden transition-all duration-200 ${expanded ? 'border-border shadow-sm' : 'border-border hover:border-border/80'}`}>
       {/* Compact Row */}
       <div 
-        className="grid grid-cols-[125px_115px_minmax(160px,1.2fr)_minmax(140px,1fr)_110px_50px] items-center px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-colors select-none"
+        className="grid grid-cols-[115px_100px_minmax(135px,1fr)_minmax(150px,1.1fr)_minmax(125px,0.9fr)_105px_46px] items-center px-4 py-3.5 cursor-pointer hover:bg-muted/30 transition-colors select-none"
         onClick={() => setExpanded(!expanded)}
         role="button"
         tabIndex={0}
@@ -149,7 +156,19 @@ function HistoryRow({ eod }: { eod: EODLog }) {
           {dayStr}
         </div>
 
-        {/* Column 3: Tasks Completed */}
+        {/* Column 3: Clock In */}
+        <div className="flex items-center gap-1.5 flex-wrap pr-2">
+          {eod.clock_in_time ? (
+            <>
+              <span className="text-sm font-medium text-foreground whitespace-nowrap">{eod.clock_in_time}</span>
+              <LateEntryBadge isLateEntry={eod.is_late_entry} lateByMinutes={eod.late_by_minutes} />
+            </>
+          ) : (
+            <span className="text-sm text-muted-foreground">—</span>
+          )}
+        </div>
+
+        {/* Column 4: Tasks Completed */}
         <div className="text-sm text-muted-foreground">
           {taskCount} {taskCount === 1 ? 'task' : 'tasks'} completed
         </div>
@@ -197,6 +216,16 @@ function HistoryRow({ eod }: { eod: EODLog }) {
             </div>
             
             <div className="space-y-6">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Clock In</div>
+                <ClockInMeta
+                  clockInTime={eod.clock_in_time}
+                  isOfficeWifi={eod.is_office_wifi}
+                  isLateEntry={eod.is_late_entry}
+                  lateByMinutes={eod.late_by_minutes}
+                />
+              </div>
+
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">Blockers</div>
                 <div className="text-sm text-foreground whitespace-pre-wrap">

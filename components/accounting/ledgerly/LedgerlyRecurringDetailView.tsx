@@ -158,8 +158,8 @@ export function LedgerlyRecurringDetailView({ initialContract }: LedgerlyRecurri
         totalAmount,
         badgeLabel: allPaid ? 'Received' : list[0].status,
         badgeClass: allPaid
-          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-          : 'bg-sky-500/10 text-sky-400 border-sky-500/25',
+          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+          : 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25',
         records: list, // already sorted newest first
       })
     })
@@ -319,19 +319,19 @@ export function LedgerlyRecurringDetailView({ initialContract }: LedgerlyRecurri
     if (rec.status === 'Paid' || (milestones.length > 0 && paidCount === milestones.length)) {
       return {
         label: 'Paid',
-        className: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
+        className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
       }
     }
     if (paidCount > 0 && paidCount < milestones.length) {
       return {
         label: 'Partial',
-        className: 'bg-amber-500/10 text-amber-400 border-amber-500/25',
+        className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25',
       }
     }
     if (rec.status === 'Upcoming' || isFuture) {
       return {
         label: 'Scheduled',
-        className: 'bg-sky-500/10 text-sky-400 border-sky-500/25',
+        className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25',
       }
     }
     return {
@@ -365,8 +365,8 @@ export function LedgerlyRecurringDetailView({ initialContract }: LedgerlyRecurri
               className={cn(
                 'text-[11px] font-medium px-2.5 py-0.5',
                 contract.status === 'Active'
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
+                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
               )}
             >
               {contract.status}
@@ -641,8 +641,8 @@ export function LedgerlyRecurringDetailView({ initialContract }: LedgerlyRecurri
                                               className={cn(
                                                 'h-6 px-2 text-[10px] font-semibold',
                                                 isPaid
-                                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                                                  : 'bg-amber-500/10 text-amber-400 border-amber-500/25'
+                                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                                                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25'
                                               )}
                                             >
                                               {isPaid ? 'Paid' : 'Pending'}
@@ -759,8 +759,8 @@ export function LedgerlyRecurringDetailView({ initialContract }: LedgerlyRecurri
                                       className={cn(
                                         'h-6 px-2 text-[10px] font-semibold',
                                         isPaid
-                                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                                          : 'bg-amber-500/10 text-amber-400 border-amber-500/25'
+                                          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25'
+                                          : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25'
                                       )}
                                     >
                                       {isPaid ? 'Paid' : 'Pending'}

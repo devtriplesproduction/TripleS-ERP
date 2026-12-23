@@ -329,7 +329,7 @@ export function AssigneeSelector({
                         {initials}
                       </AvatarFallback>
                     </Avatar>
-                    <span className={cn('truncate font-medium', isInactive ? 'text-amber-300' : 'text-foreground')}>
+                    <span className={cn('truncate font-medium', isInactive ? 'text-amber-700 dark:text-amber-300' : 'text-foreground')}>
                       {name}
                     </span>
                     {subtitle && (
@@ -338,7 +338,7 @@ export function AssigneeSelector({
                       </span>
                     )}
                     {isInactive && (
-                      <span className="text-[9px] font-semibold text-amber-400 bg-amber-500/20 px-1 py-0.2 rounded shrink-0">
+                      <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/20 px-1 py-0.2 rounded shrink-0">
                         Reassign
                       </span>
                     )}
@@ -421,7 +421,7 @@ export function AssigneeSelector({
                           avail?.exceedsLimit
                             ? 'text-destructive'
                             : isInactive
-                            ? 'text-amber-300'
+                            ? 'text-amber-700 dark:text-amber-300'
                             : 'text-foreground',
                           compact ? 'max-w-[100px]' : 'max-w-[140px]'
                         )}
@@ -448,7 +448,7 @@ export function AssigneeSelector({
                         </span>
                       )}
                       {isInactive && (
-                        <span className="text-[9px] font-semibold text-amber-400 bg-amber-500/20 px-1 py-0.2 rounded shrink-0">
+                        <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/20 px-1 py-0.2 rounded shrink-0">
                           Reassign
                         </span>
                       )}

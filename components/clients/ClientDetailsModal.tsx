@@ -238,7 +238,7 @@ export function ClientDetailsModal({
         return (
           <Badge
             variant="outline"
-            className="border-blue-500/30 bg-blue-500/10 text-blue-400 font-medium text-[11px]"
+            className="border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400 font-medium text-[11px]"
           >
             Active
           </Badge>
@@ -247,7 +247,7 @@ export function ClientDetailsModal({
         return (
           <Badge
             variant="outline"
-            className="border-purple-500/30 bg-purple-500/10 text-purple-400 font-medium text-[11px]"
+            className="border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-400 font-medium text-[11px]"
           >
             Planning
           </Badge>
@@ -256,7 +256,7 @@ export function ClientDetailsModal({
         return (
           <Badge
             variant="outline"
-            className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-medium text-[11px]"
+            className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-medium text-[11px]"
           >
             Completed
           </Badge>
@@ -265,7 +265,7 @@ export function ClientDetailsModal({
         return (
           <Badge
             variant="outline"
-            className="border-amber-500/30 bg-amber-500/10 text-amber-400 font-medium text-[11px]"
+            className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-medium text-[11px]"
           >
             On Hold
           </Badge>
@@ -295,19 +295,19 @@ export function ClientDetailsModal({
     switch (priority) {
       case 'URGENT':
         return (
-          <span className="text-[11px] font-semibold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+          <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
             Urgent
           </span>
         )
       case 'HIGH':
         return (
-          <span className="text-[11px] font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+          <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
             High
           </span>
         )
       case 'MEDIUM':
         return (
-          <span className="text-[11px] font-medium text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
+          <span className="text-[11px] font-medium text-blue-700 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/20">
             Medium
           </span>
         )
@@ -378,7 +378,7 @@ export function ClientDetailsModal({
                           variant="outline"
                           className={
                             currentClient.status === 'Active'
-                              ? 'border-emerald-500/30 text-emerald-400 bg-emerald-500/10 text-[10px] py-0'
+                              ? 'border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 text-[10px] py-0'
                               : 'border-muted-foreground/30 text-muted-foreground text-[10px] py-0'
                           }
                         >
@@ -742,7 +742,7 @@ export function ClientDetailsModal({
                               </span>
                             )}
                             {isOverdue && (
-                              <span className="text-[11px] font-semibold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+                              <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
                                 Overdue
                               </span>
                             )}
@@ -786,7 +786,7 @@ export function ClientDetailsModal({
                         <div className="flex items-center gap-3 flex-wrap">
                           {/* Dates */}
                           {(p.deadline || p.start_date) && (
-                            <span className={cn('flex items-center gap-1', isOverdue && 'text-rose-400 font-medium')}>
+                            <span className={cn('flex items-center gap-1', isOverdue && 'text-rose-700 dark:text-rose-400 font-medium')}>
                               <Calendar className="h-3.5 w-3.5 shrink-0" />
                               <span>
                                 {p.start_date ? dayjs(p.start_date).format('DD MMM YYYY') : 'Start'}

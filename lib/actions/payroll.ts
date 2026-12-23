@@ -193,14 +193,25 @@ export async function getMonthlyPayrollAction(
       }
 
       const { getFinalizedPayroll, isPayrollFinalized } = await import('@/lib/services/payroll-records.service')
+      const { getCompOffSettlementsForEmployees } = await import('@/lib/actions/compoff')
       const finalized = await isPayrollFinalized(year, month)
+
+      const attachOffboardedCompOffSettlement = async (rows: any[]) => {
+        const offboardedIds = rows.filter((r) => r.isOffboarded).map((r) => r.employeeId)
+        if (offboardedIds.length === 0) return rows
+        const map = await getCompOffSettlementsForEmployees(offboardedIds)
+        return rows.map((r) =>
+          r.isOffboarded ? { ...r, compOffSettlement: map.get(r.employeeId) ?? null } : r
+        )
+      }
 
       if (finalized) {
         const finalizedData = await getFinalizedPayroll(year, month, employeeIds)
         if (finalizedData && finalizedData.length > 0) {
+          const enriched = await attachOffboardedCompOffSettlement(finalizedData)
           return {
             success: true,
-            data: finalizedData,
+            data: enriched,
             isFinalized: true
           }
         }
@@ -212,7 +223,8 @@ export async function getMonthlyPayrollAction(
         employeeIds,
         divisorMode ? { divisorMode } : undefined
       )
-      return { success: true, data: results, isFinalized: false }
+      const enrichedResults = await attachOffboardedCompOffSettlement(results)
+      return { success: true, data: enrichedResults, isFinalized: false }
     } catch (error: any) {
       return { success: false, error: error.message }
     }

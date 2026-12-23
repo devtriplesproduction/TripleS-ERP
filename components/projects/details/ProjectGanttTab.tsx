@@ -446,25 +446,25 @@ export function ProjectGanttTab({
   return (
     <div className="space-y-6">
       {/* 1. Header Toolbar */}
-      <div className="w-full bg-[#0c0c0e] border border-white/10 p-2 sm:p-2.5 rounded-2xl shadow-xs overflow-x-auto no-scrollbar">
+      <div className="w-full bg-card dark:bg-[#0c0c0e] border border-border dark:border-white/10 p-2 sm:p-2.5 rounded-2xl shadow-xs overflow-x-auto no-scrollbar">
         <div className="flex items-center justify-between gap-3 min-w-max">
           {/* Left Controls: Filter Tasks & Date Information */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {/* Filter Tasks */}
             <div className="relative flex items-center shrink-0">
-              <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400 pointer-events-none" />
+              <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground dark:text-zinc-400 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter Tasks"
-                className="h-9 pl-9 pr-7 text-xs bg-[#161618] hover:bg-[#1c1c1f] focus:bg-[#1c1c1f] text-white placeholder:text-zinc-400 border border-white/10 hover:border-white/20 focus:border-white/40 focus:outline-none rounded-full transition-all w-36 sm:w-44 font-medium"
+                className="h-9 pl-9 pr-7 text-xs bg-input-bg hover:bg-input-hover focus:bg-card dark:bg-[#161618] dark:hover:bg-[#1c1c1f] dark:focus:bg-[#1c1c1f] text-foreground dark:text-white placeholder:text-muted-foreground dark:placeholder:text-zinc-400 border border-input hover:border-border-strong focus:border-ring dark:border-white/10 dark:hover:border-white/20 dark:focus:border-white/40 focus:outline-none rounded-full transition-all w-36 sm:w-44 font-medium"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-0.5 rounded-full cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground dark:text-zinc-400 dark:hover:text-white p-0.5 rounded-full cursor-pointer"
                   title="Clear filter"
                 >
                   <X className="w-3 h-3" />
@@ -473,21 +473,21 @@ export function ProjectGanttTab({
             </div>
 
             {/* Start Date & Deadline */}
-            <div className="flex items-center gap-3 bg-[#141416] border border-white/10 px-4 h-9 rounded-full text-xs shrink-0 shadow-xs">
+            <div className="flex items-center gap-3 bg-muted dark:bg-[#141416] border border-border dark:border-white/10 px-4 h-9 rounded-full text-xs shrink-0 shadow-xs">
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">START:</span>
-                <span className="font-semibold text-white">
+                <span className="text-[10px] font-bold text-muted-foreground dark:text-zinc-400 uppercase tracking-wider">START:</span>
+                <span className="font-semibold text-foreground dark:text-white">
                   {project.start_date ? dayjs(project.start_date).format('DD MMM YYYY') : 'Unset'}
                 </span>
               </div>
-              <div className="w-px h-3.5 bg-white/15" />
+              <div className="w-px h-3.5 bg-border dark:bg-white/15" />
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">DEADLINE:</span>
-                <span className="font-semibold text-white">
+                <span className="text-[10px] font-bold text-muted-foreground dark:text-zinc-400 uppercase tracking-wider">DEADLINE:</span>
+                <span className="font-semibold text-foreground dark:text-white">
                   {project.deadline ? dayjs(project.deadline).format('DD MMM YYYY') : 'Unset'}
                 </span>
                 {project.is_overdue && (
-                  <span className="bg-[#3b1219] text-[#f87171] border border-red-500/25 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">
+                  <span className="bg-rose-500/10 text-rose-700 dark:bg-[#3b1219] dark:text-[#f87171] border border-rose-500/25 dark:border-red-500/25 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide">
                     OVERDUE
                   </span>
                 )}
@@ -497,20 +497,20 @@ export function ProjectGanttTab({
 
           {/* Right Controls: Today & Segmented View Switcher */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <div className="hidden sm:block w-px h-5 bg-white/10 shrink-0" />
+            <div className="hidden sm:block w-px h-5 bg-border dark:bg-white/10 shrink-0" />
 
             {/* Today Button */}
             <button
               type="button"
               onClick={scrollToToday}
-              className="h-9 px-4 rounded-full bg-[#161618] hover:bg-[#202024] border border-white/10 text-white text-xs font-semibold transition-colors shrink-0 shadow-xs cursor-pointer flex items-center justify-center"
+              className="h-9 px-4 rounded-full bg-muted hover:bg-accent dark:bg-[#161618] dark:hover:bg-[#202024] border border-border dark:border-white/10 text-foreground dark:text-white text-xs font-semibold transition-colors shrink-0 shadow-xs cursor-pointer flex items-center justify-center"
               title="Scroll timeline to current date"
             >
               Today
             </button>
 
             {/* Zoom Level Switcher */}
-            <div className="flex items-center bg-[#141416] border border-white/10 p-0.5 rounded-full h-9 shrink-0 shadow-xs">
+            <div className="flex items-center bg-muted dark:bg-[#141416] border border-border dark:border-white/10 p-0.5 rounded-full h-9 shrink-0 shadow-xs">
               {(['day', 'week', 'month'] as ZoomLevel[]).map((level) => {
                 const isActive = zoomLevel === level
                 return (
@@ -521,8 +521,8 @@ export function ProjectGanttTab({
                     className={cn(
                       'px-3.5 py-1 text-xs font-semibold rounded-full capitalize transition-all cursor-pointer',
                       isActive
-                        ? 'bg-white text-black shadow-xs font-bold'
-                        : 'text-zinc-400 hover:text-white'
+                        ? 'bg-primary text-primary-foreground dark:bg-white dark:text-black shadow-xs font-bold'
+                        : 'text-muted-foreground hover:text-foreground dark:text-zinc-400 dark:hover:text-white'
                     )}
                   >
                     {level}
@@ -875,7 +875,7 @@ export function ProjectGanttTab({
                             {/* Title & ID */}
                             <div className="flex items-center gap-1.5 truncate min-w-0">
                               {isCompleted ? (
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                               ) : isOverdue ? (
                                 <AlertCircle className="w-3.5 h-3.5 text-destructive-foreground shrink-0" />
                               ) : null}

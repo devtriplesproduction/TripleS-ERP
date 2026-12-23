@@ -7,6 +7,13 @@ import { processEODCompOff, batchProcessEODCompOff } from "./compoff";
 import { queueEodActivity } from "@/lib/services/audit-queue.service";
 import { createConcurrencyLimiter, withRetry } from "@/lib/services/job-queue.service";
 import { markSyncedQuickTasksConsumedForEOD } from "./quick-tasks";
+import {
+  evaluateLateClockInIST,
+  formatClockInIST,
+  getClockInISTMinutes,
+  isOfficeWifiIp,
+  OFFICE_LATE_THRESHOLD_MINUTES,
+} from "@/lib/utils/office-network";
 
 export type EODReport = any;
 
@@ -105,7 +112,53 @@ export async function submitEOD(payload: Omit<EODReport, 'id' | 'status' | 'subm
         }
       }
 
-      const { data: insertedData, error: insertError } = await supabase.from('eod_reports').insert({
+      // Snapshot earliest clock-in & office Wi-Fi late-entry status for this date
+      let clockInSnapshot: {
+        clock_in_time: string | null;
+        is_office_wifi: boolean;
+        is_late_entry: boolean;
+        late_by_minutes: number;
+      } = {
+        clock_in_time: null,
+        is_office_wifi: false,
+        is_late_entry: false,
+        late_by_minutes: 0,
+      };
+
+      try {
+        const { data: earliestSession } = await adminSupa
+          .from('time_sessions')
+          .select('clock_in, ip_address, is_office_wifi')
+          .eq('employee_id', payload.employee_id)
+          .eq('session_date', payload.report_date)
+          .order('clock_in', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        if (earliestSession?.clock_in) {
+          const evalRes = evaluateLateClockInIST(earliestSession.clock_in, earliestSession.ip_address);
+          const isOfficeWifi = Boolean(earliestSession.is_office_wifi) || evalRes.isOfficeWifi;
+          let isLateEntry = evalRes.isLateEntry;
+          let lateByMinutes = evalRes.lateByMinutes;
+          if (isOfficeWifi && !evalRes.isOfficeWifi) {
+            const istMins = getClockInISTMinutes(earliestSession.clock_in);
+            if (istMins !== null && istMins > OFFICE_LATE_THRESHOLD_MINUTES) {
+              isLateEntry = true;
+              lateByMinutes = istMins - OFFICE_LATE_THRESHOLD_MINUTES;
+            }
+          }
+          clockInSnapshot = {
+            clock_in_time: earliestSession.clock_in,
+            is_office_wifi: isOfficeWifi,
+            is_late_entry: isLateEntry,
+            late_by_minutes: lateByMinutes,
+          };
+        }
+      } catch {
+        // Non-blocking: proceed even if time_sessions snapshot lookup fails
+      }
+
+      const baseInsertPayload = {
         employee_id: payload.employee_id,
         report_date: payload.report_date,
         tasks_accomplished: payload.tasks_accomplished,
@@ -118,7 +171,31 @@ export async function submitEOD(payload: Omit<EODReport, 'id' | 'status' | 'subm
         job_card_numbers: payload.job_card_numbers || '',
         tomorrows_plan: payload.tomorrows_plan || '',
         role_context: payload.role_context || 'Employee'
-      }).select('id').single();
+      };
+
+      let { data: insertedData, error: insertError } = await supabase
+        .from('eod_reports')
+        .insert({
+          ...baseInsertPayload,
+          ...clockInSnapshot,
+        })
+        .select('id')
+        .single();
+
+      if (
+        insertError &&
+        (insertError.code === 'PGRST204' ||
+          insertError.code === '42703' ||
+          insertError.message?.includes('does not exist'))
+      ) {
+        const fallbackRes = await supabase
+          .from('eod_reports')
+          .insert(baseInsertPayload)
+          .select('id')
+          .single();
+        insertedData = fallbackRes.data;
+        insertError = fallbackRes.error;
+      }
 
       if (insertError) {
         if (insertError.message.includes('unique constraint') || insertError.code === '23505') {
@@ -456,7 +533,7 @@ export async function getEODHistory(employeeId: string, roleContext: 'Employee' 
       console.error("Failed to fetch EOD history:", error);
       return { success: false, error: "Failed to retrieve EOD history" };
     }
-    const enrichedData = await enrichEODsWithTimeTracking(data, supabase);
+    const enrichedData = await enrichEODsWithTimeTracking(data);
     return { success: true, data: enrichedData };
   } catch (error: unknown) {
     console.error("Failed to fetch EOD history:", error);
@@ -476,49 +553,85 @@ function formatTrackedMinutes(minutes: number): string {
 /**
  * Enrich EOD reports with verified time tracking data from time_sessions table
  */
-async function enrichEODsWithTimeTracking(eodList: any[], client?: any) {
+async function enrichEODsWithTimeTracking(eodList: any[], _client?: any) {
   if (!eodList || eodList.length === 0) return eodList;
 
   const employeeIds = Array.from(new Set(eodList.map(e => e.employee_id).filter(Boolean)));
   const dates = Array.from(new Set(eodList.map(e => e.report_date).filter(Boolean)));
 
-  if (employeeIds.length === 0 || dates.length === 0) {
-    return eodList.map(e => ({
+  const buildFallbackItem = (e: any) => {
+    const snapshotIso = e.clock_in_time || null;
+    const snapshotTime = snapshotIso ? formatClockInIST(snapshotIso) : null;
+    return {
       ...e,
       tracked_worked_minutes: 0,
       tracked_active_minutes: 0,
       tracked_worked_formatted: null,
       tracked_active_formatted: null,
       active_efficiency_percent: 0,
-    }));
+      clock_in_time: snapshotTime || null,
+      clock_in_iso: snapshotIso,
+      is_office_wifi: Boolean(e.is_office_wifi),
+      is_late_entry: Boolean(e.is_late_entry),
+      late_by_minutes: Number(e.late_by_minutes || 0),
+    };
+  };
+
+  if (employeeIds.length === 0 || dates.length === 0) {
+    return eodList.map(buildFallbackItem);
   }
 
   try {
-    const supabase = client || (await createAdminClient());
-    const { data: sessions, error } = await supabase
+    const supabase = await createAdminClient();
+    let { data: sessions, error } = await supabase
       .from('time_sessions')
-      .select('employee_id, session_date, worked_minutes, active_minutes')
+      .select('employee_id, session_date, worked_minutes, active_minutes, clock_in, ip_address, is_office_wifi, is_late_entry, late_by_minutes')
       .in('employee_id', employeeIds)
       .in('session_date', dates);
 
-    if (error || !sessions) {
-      return eodList.map(e => ({
-        ...e,
-        tracked_worked_minutes: 0,
-        tracked_active_minutes: 0,
-        tracked_worked_formatted: null,
-        tracked_active_formatted: null,
-        active_efficiency_percent: 0,
-      }));
+    if (
+      error &&
+      (error.code === 'PGRST204' ||
+        error.code === '42703' ||
+        error.message?.includes('does not exist'))
+    ) {
+      const fallback = await supabase
+        .from('time_sessions')
+        .select('employee_id, session_date, worked_minutes, active_minutes, clock_in')
+        .in('employee_id', employeeIds)
+        .in('session_date', dates);
+      sessions = fallback.data as any;
+      error = fallback.error;
     }
 
-    // Group and aggregate worked_minutes and active_minutes by key `${employee_id}_${session_date}`
-    const sessionMap = new Map<string, { workedMinutes: number; activeMinutes: number }>();
+    if (error || !sessions) {
+      return eodList.map(buildFallbackItem);
+    }
+
+    // Group worked/active minutes and pick the earliest clock_in per (employee_id, session_date)
+    const sessionMap = new Map<string, {
+      workedMinutes: number;
+      activeMinutes: number;
+      earliestSession: any | null;
+    }>();
+
     for (const s of sessions) {
       const key = `${s.employee_id}_${s.session_date}`;
-      const existing = sessionMap.get(key) || { workedMinutes: 0, activeMinutes: 0 };
+      const existing = sessionMap.get(key) || { workedMinutes: 0, activeMinutes: 0, earliestSession: null };
       existing.workedMinutes += (s.worked_minutes || 0);
       existing.activeMinutes += (s.active_minutes || 0);
+
+      if (s.clock_in) {
+        if (!existing.earliestSession?.clock_in) {
+          existing.earliestSession = s;
+        } else {
+          const sTime = new Date(s.clock_in).getTime();
+          const curTime = new Date(existing.earliestSession.clock_in).getTime();
+          if (!Number.isNaN(sTime) && (Number.isNaN(curTime) || sTime < curTime)) {
+            existing.earliestSession = s;
+          }
+        }
+      }
       sessionMap.set(key, existing);
     }
 
@@ -529,8 +642,39 @@ async function enrichEODsWithTimeTracking(eodList: any[], client?: any) {
       const activeMinutes = tracked?.activeMinutes || 0;
       const efficiency = workedMinutes > 0 ? Math.round((activeMinutes / workedMinutes) * 100) : 0;
 
+      const earliest = tracked?.earliestSession;
+      if (earliest?.clock_in) {
+        const evalRes = evaluateLateClockInIST(earliest.clock_in, earliest.ip_address);
+        const isOfficeWifi = Boolean(earliest.is_office_wifi) || evalRes.isOfficeWifi;
+        let isLateEntry = evalRes.isLateEntry;
+        let lateByMinutes = evalRes.lateByMinutes;
+
+        if (isOfficeWifi && !evalRes.isOfficeWifi) {
+          const istMins = getClockInISTMinutes(earliest.clock_in);
+          if (istMins !== null && istMins > OFFICE_LATE_THRESHOLD_MINUTES) {
+            isLateEntry = true;
+            lateByMinutes = istMins - OFFICE_LATE_THRESHOLD_MINUTES;
+          }
+        }
+
+        return {
+          ...eod,
+          tracked_worked_minutes: workedMinutes,
+          tracked_active_minutes: activeMinutes,
+          tracked_worked_formatted: workedMinutes > 0 ? formatTrackedMinutes(workedMinutes) : null,
+          tracked_active_formatted: activeMinutes > 0 ? formatTrackedMinutes(activeMinutes) : null,
+          active_efficiency_percent: efficiency,
+          clock_in_time: evalRes.clockInTimeIST || null,
+          clock_in_iso: earliest.clock_in,
+          is_office_wifi: isOfficeWifi,
+          is_late_entry: isLateEntry,
+          late_by_minutes: lateByMinutes,
+        };
+      }
+
+      const fallback = buildFallbackItem(eod);
       return {
-        ...eod,
+        ...fallback,
         tracked_worked_minutes: workedMinutes,
         tracked_active_minutes: activeMinutes,
         tracked_worked_formatted: workedMinutes > 0 ? formatTrackedMinutes(workedMinutes) : null,
@@ -540,7 +684,7 @@ async function enrichEODsWithTimeTracking(eodList: any[], client?: any) {
     });
   } catch (err) {
     console.warn("Failed to enrich EOD reports with time tracking data:", err);
-    return eodList;
+    return eodList.map(buildFallbackItem);
   }
 }
 

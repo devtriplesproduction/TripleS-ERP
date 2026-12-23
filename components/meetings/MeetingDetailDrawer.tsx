@@ -131,10 +131,10 @@ export function MeetingDetailDrawer({
                 className={cn(
                   'gap-1 text-[11px]',
                   isShooting
-                    ? 'border-violet-500/35 bg-violet-500/15 text-violet-300'
+                    ? 'border-violet-500/35 bg-violet-500/15 text-violet-700 dark:text-violet-300'
                     : isOnline
                       ? 'border-border bg-accent/80 text-foreground'
-                      : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                      : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
                 )}
               >
                 {isShooting ? (
@@ -154,7 +154,7 @@ export function MeetingDetailDrawer({
                   effectiveStatus === 'LIVE' && 'border-foreground/40 bg-foreground/10 text-foreground animate-pulse',
                   effectiveStatus === 'SCHEDULED' && 'border-border bg-muted/60 text-muted-foreground',
                   effectiveStatus === 'COMPLETED' && 'border-border bg-muted/50 text-muted-foreground',
-                  effectiveStatus === 'CANCELLED' && 'border-red-500/30 bg-red-500/10 text-red-400'
+                  effectiveStatus === 'CANCELLED' && 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400'
                 )}
               >
                 {countdownLabel}
@@ -229,7 +229,7 @@ export function MeetingDetailDrawer({
               <div
                 className={cn(
                   'pt-2 border-t border-border/50 flex items-center gap-2',
-                  isShooting ? 'text-violet-300' : 'text-amber-400'
+                  isShooting ? 'text-violet-700 dark:text-violet-300' : 'text-amber-700 dark:text-amber-400'
                 )}
               >
                 {isShooting ? (
@@ -359,7 +359,7 @@ export function MeetingDetailDrawer({
               type="button"
               variant="outline"
               size="sm"
-              className="gap-1.5 border-red-500/30 text-red-400 hover:bg-red-500/10"
+              className="gap-1.5 border-red-500/30 text-red-700 dark:text-red-400 hover:bg-red-500/10"
               disabled={busyAction !== null}
               onClick={handleCancel}
             >

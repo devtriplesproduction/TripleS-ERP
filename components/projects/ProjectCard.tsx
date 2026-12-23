@@ -124,7 +124,7 @@ export function ProjectCard({
           {/* MIDDLE: Meta (Deadline, Tasks, Members) */}
           <div className="flex-1 flex flex-col gap-3 md:px-6 md:border-l md:border-border/50 h-full justify-center">
             <div className="flex items-center gap-5 text-[12px] text-muted-foreground font-medium">
-               <span className={cn('flex items-center gap-1.5', isOverdue ? 'text-rose-400 font-medium' : '')}>
+               <span className={cn('flex items-center gap-1.5', isOverdue ? 'text-rose-700 dark:text-rose-400 font-medium' : '')}>
                  <Calendar className="h-3.5 w-3.5 shrink-0" />
                  <span>{project.deadline ? dayjs(project.deadline).format('DD MMM YYYY') : 'Unset'}</span>
                </span>

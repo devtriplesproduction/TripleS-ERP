@@ -53,7 +53,7 @@ export function HodStatusBadge({ employee, isHod: propIsHod }: { employee: Emplo
   }
 
   return (
-    <Badge className="bg-indigo-500/15 text-indigo-400 border-indigo-500/25 hover:bg-indigo-500/20 text-[10px] px-2 py-0 h-5 font-semibold">
+    <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/25 hover:bg-indigo-500/20 text-[10px] px-2 py-0 h-5 font-semibold">
       HOD Active <span className="inline-block w-1.5 h-1.5 rounded-full bg-indigo-400 ml-1" />
     </Badge>
   )

@@ -325,3 +325,128 @@ export function resolveSalaryForPeriod(
   };
 }
 
+// ─── Comp-Off Hours Final Settlement Encashment (Pure Additive Helper) ────
+
+export interface CompOffSettlementLedgerEntry {
+  id: string;
+  hours: number;
+  created_at: string;
+  reason?: string | null;
+  reference_id?: string | null;
+}
+
+export interface CompOffSettlementSummary {
+  eligibleForEncashment: boolean;
+  employmentStatus: string;
+  deactivatedAt: string | null;
+  remainingCompHours: number;
+  currentMonthlySalary: number;
+  standardMonthlyHours: number;
+  currentHourlySalary: number;
+  compHoursSalary: number;
+  isAlreadySettled: boolean;
+  settlementLedgerEntry: CompOffSettlementLedgerEntry | null;
+}
+
+const OFFBOARDED_STATUSES = new Set(['terminated', 'resigned', 'inactive']);
+
+/**
+ * Determines whether an employee is eligible for Comp-Off Final Settlement encashment.
+ * Only Terminated, Resigned, or Inactive/deactivated employees are eligible.
+ */
+export function isEmployeeOffboardedForCompOff(
+  employee: {
+    employment_status?: string | null;
+    deactivated_at?: string | null;
+    is_active?: boolean | null;
+  } | null | undefined
+): boolean {
+  if (!employee) return false;
+  const statusLower = (employee.employment_status || '').trim().toLowerCase();
+  if (OFFBOARDED_STATUSES.has(statusLower)) return true;
+  if (employee.deactivated_at != null) return true;
+  if (employee.is_active === false) return true;
+  return false;
+}
+
+/**
+ * Pure calculation helper for Comp-Off Hours Final Settlement Encashment.
+ * Never alters active employee payroll or comp-off accrual rules.
+ */
+export function calculateCompOffSettlement(params: {
+  employee: {
+    employment_status?: string | null;
+    deactivated_at?: string | null;
+    is_active?: boolean | null;
+    employment_type?: string | null;
+    salary?: number | null;
+    basic_salary?: number | null;
+    stipend?: number | null;
+  } | null | undefined;
+  salaryHistory?: Array<{ new_salary: number | string | null }> | null | undefined;
+  remainingCompHours: number;
+  divisorDays: number;
+  dailyStandardHours: number;
+  settlementLedgerEntry?: CompOffSettlementLedgerEntry | null;
+  /** Optional preview flag (e.g., inside the Deactivation Impact modal before deactivation is confirmed). */
+  forceEligiblePreview?: boolean;
+}): CompOffSettlementSummary {
+  const {
+    employee,
+    salaryHistory,
+    remainingCompHours,
+    divisorDays,
+    dailyStandardHours,
+    settlementLedgerEntry = null,
+    forceEligiblePreview = false,
+  } = params;
+
+  const isOffboarded = isEmployeeOffboardedForCompOff(employee);
+  const eligibleForEncashment = forceEligiblePreview ? true : isOffboarded;
+  const employmentStatus =
+    employee?.employment_status || (employee?.is_active === false ? 'Inactive' : 'Active');
+  const deactivatedAt = employee?.deactivated_at ?? null;
+
+  const resolvedMonthly = resolveCurrentSalary(employee, salaryHistory);
+  const currentMonthlySalary =
+    resolvedMonthly !== null && Number.isFinite(resolvedMonthly) && resolvedMonthly > 0
+      ? Math.round(resolvedMonthly * 100) / 100
+      : 0;
+
+  const safeDivisorDays = Number.isFinite(divisorDays) && divisorDays > 0 ? divisorDays : 0;
+  const safeDailyHours =
+    Number.isFinite(dailyStandardHours) && dailyStandardHours > 0 ? dailyStandardHours : 0;
+  const standardMonthlyHours = Math.round(safeDivisorDays * safeDailyHours * 100) / 100;
+
+  const currentHourlySalary =
+    standardMonthlyHours > 0
+      ? Math.round((currentMonthlySalary / standardMonthlyHours) * 100) / 100
+      : 0;
+
+  const safeRemainingHours = Math.max(
+    0,
+    Math.round((Number.isFinite(Number(remainingCompHours)) ? Number(remainingCompHours) : 0) * 100) / 100
+  );
+
+  const compHoursSalary = eligibleForEncashment
+    ? Math.round(safeRemainingHours * currentHourlySalary * 100) / 100
+    : 0;
+
+  const isAlreadySettled = Boolean(
+    isOffboarded && safeRemainingHours === 0 && settlementLedgerEntry
+  );
+
+  return {
+    eligibleForEncashment,
+    employmentStatus,
+    deactivatedAt,
+    remainingCompHours: safeRemainingHours,
+    currentMonthlySalary,
+    standardMonthlyHours,
+    currentHourlySalary,
+    compHoursSalary,
+    isAlreadySettled,
+    settlementLedgerEntry,
+  };
+}
+

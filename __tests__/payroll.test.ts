@@ -113,3 +113,143 @@ describe('Edge Cases', () => {
     expect(calculateShortMinutes(0, ctx)).toBe(480) // 0 worked mins -> 8h short
   })
 })
+
+describe('Half-Day Compensatory Off + Half-Day Worked Shift', () => {
+  it('marks Half-Day Comp-Off + >=4h Approved EOD as FULL_DAY with 0 deduction and excludes it from Deductions/Issues while keeping actual half-day deductions', async () => {
+    vi.resetModules()
+
+    const empId = '11111111-1111-4111-8111-111111111111'
+    const authId = '22222222-2222-4222-8222-222222222222'
+
+    const mockSupabase = {
+      from: (table: string) => {
+        const makeResult = (data: any) => ({ data, error: null })
+        const chain: any = {
+          select: () => chain,
+          eq: () => chain,
+          in: () => chain,
+          gte: () => chain,
+          lte: () => chain,
+          order: () => chain,
+          then: (resolve: any) => {
+            if (table === 'employee_onboarding') {
+              return resolve(
+                makeResult([
+                  {
+                    id: empId,
+                    employee_id_number: 'TSP-001',
+                    first_name: 'Test',
+                    last_name: 'Employee',
+                    department: 'Engineering',
+                    designation: 'Developer',
+                    employment_type: 'Full Time',
+                    employment_status: 'Active',
+                    is_active: true,
+                    basic_salary: 8000,
+                    salary: 96000,
+                    stipend: null,
+                    joining_date: '2026-01-01',
+                    deactivated_at: null,
+                    auth_user_id: authId,
+                  },
+                ])
+              )
+            }
+            if (table === 'profiles') {
+              return resolve(makeResult([{ id: authId, employee_id: 'TSP-001' }]))
+            }
+            if (table === 'eod_reports') {
+              return resolve(
+                makeResult([
+                  // 2026-12-07: Half-Day Comp-Off + 4h worked -> FULL_DAY, 0 deduction
+                  {
+                    id: 'eod-1',
+                    employee_id: authId,
+                    report_date: '2026-12-07',
+                    office_hours: 4,
+                    status: 'Approved',
+                  },
+                  // 2026-12-08: Regular 4h shift without leave -> actual HALF_DAY deduction
+                  {
+                    id: 'eod-2',
+                    employee_id: authId,
+                    report_date: '2026-12-08',
+                    office_hours: 4,
+                    status: 'Approved',
+                  },
+                ])
+              )
+            }
+            if (table === 'leave_requests') {
+              return resolve(
+                makeResult([
+                  {
+                    id: 'leave-1',
+                    employee_id: empId,
+                    start_date: '2026-12-07',
+                    end_date: '2026-12-07',
+                    is_half_day: true,
+                    leave_type: 'Compensatory Off',
+                    request_type: 'Leave',
+                    status: 'Approved',
+                    is_paid: true,
+                  },
+                ])
+              )
+            }
+            return resolve(makeResult([]))
+          },
+        }
+        return chain
+      },
+    }
+
+    vi.doMock('@/lib/supabase/server', () => ({
+      createAdminClient: async () => mockSupabase,
+    }))
+    vi.doMock('@/lib/services/payroll-config.service', () => ({
+      getAuthoritativeDivisorPolicy: async () => 'actual_mon_sat',
+      getDivisorForMonth: () => 27,
+    }))
+    vi.doMock('@/lib/services/payroll-deductions.service', () => ({
+      getDeductionsForMonth: async () => [],
+    }))
+
+    const { calculateMonthlyPayroll } = await import('@/lib/services/payroll.service')
+    const results = await calculateMonthlyPayroll(2026, 12, [empId])
+    expect(results).toHaveLength(1)
+
+    const breakdown = results[0].dailyBreakdown || []
+    const compOffComboDay = breakdown.find((d) => d.date === '2026-12-07')
+    const actualHalfDay = breakdown.find((d) => d.date === '2026-12-08')
+
+    expect(compOffComboDay).toBeDefined()
+    expect(compOffComboDay!.payableFraction).toBe(1.0)
+    expect(compOffComboDay!.deductionDays).toBe(0)
+    expect(compOffComboDay!.deductionAmount).toBe(0)
+    expect(compOffComboDay!.status).toBe('FULL_DAY')
+    expect(compOffComboDay!.activity).toContain('Half-Day Compensatory Off')
+
+    expect(actualHalfDay).toBeDefined()
+    expect(actualHalfDay!.status).toBe('HALF_DAY')
+    expect(actualHalfDay!.deductionDays).toBe(0.5)
+    expect(actualHalfDay!.deductionAmount).toBeGreaterThan(0)
+
+    // Verify PayrollDetailModal tab filter predicates
+    const isIssueDay = (d: (typeof breakdown)[number]) =>
+      d.deductionDays > 0 ||
+      d.deductionAmount > 0 ||
+      d.status === 'UNPAID' ||
+      d.status === 'ABSENT' ||
+      (d.status === 'HALF_DAY' && d.deductionDays > 0)
+    const isLeaveOrHolidayDay = (d: (typeof breakdown)[number]) =>
+      d.status === 'LEAVE' ||
+      d.status === 'HOLIDAY' ||
+      (d.activity || '').includes('Leave') ||
+      (d.activity || '').includes('Compensatory Off')
+
+    expect(isIssueDay(compOffComboDay!)).toBe(false)
+    expect(isLeaveOrHolidayDay(compOffComboDay!)).toBe(true)
+    expect(isIssueDay(actualHalfDay!)).toBe(true)
+  })
+})

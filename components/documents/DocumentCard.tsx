@@ -458,7 +458,7 @@ export function DocumentCard({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+            className="h-8 w-8 text-red-700 dark:text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
             title="Delete Document"
             onClick={(e) => {
               e.preventDefault()

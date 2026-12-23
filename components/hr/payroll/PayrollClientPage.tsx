@@ -21,10 +21,18 @@ import {
   AlertTriangle,
   Calculator,
   TrendingUp,
-  X
+  X,
+  Mail
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { toast as sonnerToast } from 'sonner'
+import { cn } from '@/lib/utils'
 import { getMonthlyPayrollAction, finalizeMonthlyPayrollAction } from '@/lib/actions/payroll'
+import {
+  getPayslipDispatchOverviewAction,
+  type PayslipDispatchOverviewResponse,
+} from '@/lib/actions/payslip-communications'
+import { PayrollCommunicationsPanel } from '@/components/accounting/PayrollCommunicationsPanel'
 import { PayrollDetailModal } from './PayrollDetailModal'
 import { AddDeductionModal } from './AddDeductionModal'
 import { PayrollResult } from '@/lib/services/payroll.service'
@@ -134,6 +142,9 @@ export function PayrollClientPage({
   const [returnToDetailEmpId, setReturnToDetailEmpId] = useState<string | null>(null)
   const [isAddDeductionOpen, setIsAddDeductionOpen] = useState(false)
   const [preselectedEmpId, setPreselectedEmpId] = useState<string | undefined>(undefined)
+  const [activeTab, setActiveTab] = useState<'sheet' | 'communications'>('sheet')
+  const [dispatchRefreshKey, setDispatchRefreshKey] = useState(0)
+  const [dispatchOverview, setDispatchOverview] = useState<PayslipDispatchOverviewResponse | null>(null)
 
   const { toast } = useToast()
 
@@ -204,14 +215,34 @@ export function PayrollClientPage({
     loadPayroll(false);
   }, [year, month]);
 
+  useEffect(() => {
+    let cancelled = false
+    getPayslipDispatchOverviewAction(year, month)
+      .then((res) => {
+        if (!cancelled && res.status !== 403) {
+          setDispatchOverview(res)
+        }
+      })
+      .catch(() => {
+        // Non-blocking status pill fetch
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [year, month, dispatchRefreshKey])
+
   const handleFinalizePayroll = async () => {
     setFinalizing(true);
     try {
       const res = await finalizeMonthlyPayrollAction(year, month);
       if (res.success) {
-        toast({
-          title: 'Payroll Finalized',
-          description: `Successfully locked historical snapshot for ${months[month - 1]} ${year}.`
+        setDispatchRefreshKey((k) => k + 1);
+        sonnerToast.success('Payroll Finalized', {
+          description: `Successfully locked historical snapshot for ${months[month - 1]} ${year}.`,
+          action: {
+            label: 'View Email & Slip Status',
+            onClick: () => setActiveTab('communications'),
+          },
         });
         setIsFinalizeModalOpen(false);
         await loadPayroll(false);
@@ -363,9 +394,12 @@ export function PayrollClientPage({
   );
 
   const perDayCosting = calculatePerDayCosting(totalPayout, activeDivisor);
+  const dispatchSummary = dispatchOverview?.summary
+  const failedOrPendingDispatch =
+    (dispatchSummary?.emailsFailed || 0) + (dispatchSummary?.emailsPending || 0)
 
   return (
-    <div className="space-y-6 w-full min-w-0">
+    <div className="space-y-6 w-full min-w-0 pb-12">
       <PageHeader
         title={title}
         subtitle="Calculate and finalize monthly payroll"
@@ -420,6 +454,67 @@ export function PayrollClientPage({
         }
       />
 
+      {/* Sleek Glass Pill Switcher: Payroll Sheet vs Salary Slips & Emails */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="inline-flex p-1 glass rounded-xl h-10 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('sheet')}
+            className={cn(
+              'px-3 py-1.5 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+              activeTab === 'sheet'
+                ? 'glass-active font-semibold text-foreground'
+                : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+            )}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>Payroll Sheet</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('communications')}
+            className={cn(
+              'px-3 py-1.5 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+              activeTab === 'communications'
+                ? 'glass-active font-semibold text-foreground'
+                : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+            )}
+          >
+            <Mail className="h-3.5 w-3.5" />
+            <span>Salary Slips &amp; Emails</span>
+            {dispatchOverview?.isFinalized && (
+              failedOrPendingDispatch > 0 ? (
+                <span className="ml-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                  <AlertTriangle className="h-2.5 w-2.5" />
+                  {failedOrPendingDispatch}
+                </span>
+              ) : (dispatchSummary?.emailsSent || 0) > 0 ? (
+                <span className="ml-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30">
+                  <CheckCircle2 className="h-2.5 w-2.5" />
+                  {dispatchSummary?.emailsSent}
+                </span>
+              ) : null
+            )}
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'communications' ? (
+        <PayrollCommunicationsPanel
+          month={month}
+          year={year}
+          onMonthYearChange={(m, y) => {
+            updateMonthYear(m, y)
+            setPayrollResults([])
+          }}
+          hideHeaderMonthPicker
+          refreshTrigger={dispatchRefreshKey}
+          onOverviewLoaded={setDispatchOverview}
+        />
+      ) : (
+        <>
+
       {unresolvedWarnings.length > 0 && !isFinalized && (
         <div className="rounded-lg border border-amber-500/30 bg-amber-50/50 dark:bg-amber-950/20 p-4 text-amber-800 dark:text-amber-300 space-y-2 text-xs sm:text-sm shadow-xs">
           <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-400">
@@ -440,7 +535,7 @@ export function PayrollClientPage({
       )}
 
       {isFinalized && (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 text-emerald-800 dark:text-emerald-300 flex items-center justify-between text-xs sm:text-sm shadow-xs">
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 text-emerald-800 dark:text-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm shadow-xs">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <div>
@@ -448,6 +543,16 @@ export function PayrollClientPage({
               <p className="text-xs opacity-90">Historical snapshot is immutable. All figures and payslips are locked to preserved records.</p>
             </div>
           </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => setActiveTab('communications')}
+            className="h-8 text-xs font-semibold border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer shrink-0 gap-1.5"
+          >
+            <Mail className="h-3.5 w-3.5" />
+            View Email &amp; Slip Status
+          </Button>
         </div>
       )}
 
@@ -587,11 +692,16 @@ export function PayrollClientPage({
                               </Badge>
                             )}
                           </div>
-                          <div className="text-xs text-muted-foreground flex items-center gap-2">
+                          <div className="text-xs text-muted-foreground flex items-center gap-2 flex-wrap">
                             <span>{res.department}</span>
                             {res.prorationDetail?.isProrated && (
                               <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 rounded-sm text-amber-600 border-amber-400">
                                 Prorated
+                              </Badge>
+                            )}
+                            {res.isOffboarded && (res.compOffSettlement?.remainingCompHours ?? 0) > 0 && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 rounded-sm text-amber-500 border-amber-500/40 bg-amber-500/10 font-mono">
+                                Comp Settlement: {res.compOffSettlement.remainingCompHours}h (₹{Number(res.compOffSettlement.compHoursSalary || 0).toFixed(2)})
                               </Badge>
                             )}
                           </div>
@@ -671,6 +781,11 @@ export function PayrollClientPage({
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5">{res.department || 'Employee'}</p>
+                        {res.isOffboarded && (res.compOffSettlement?.remainingCompHours ?? 0) > 0 && (
+                          <Badge variant="outline" className="mt-1 text-[10px] px-1.5 py-0 h-4 rounded-sm text-amber-500 border-amber-500/40 bg-amber-500/10 font-mono">
+                            Comp Settlement: {res.compOffSettlement.remainingCompHours}h (₹{Number(res.compOffSettlement.compHoursSalary || 0).toFixed(2)})
+                          </Badge>
+                        )}
                       </div>
                       <span className="text-xs font-bold text-foreground bg-muted px-2.5 py-1 rounded-md shrink-0">
                         {res.hasMissingSalary ? (
@@ -743,6 +858,8 @@ export function PayrollClientPage({
           )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       <PayrollDetailModal
         isOpen={!!selectedPayroll}

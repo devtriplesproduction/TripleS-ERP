@@ -201,12 +201,12 @@ export function MeetingsNavbarWidget() {
               Online • Meet
             </span>
           ) : isShooting ? (
-            <span className="inline-flex items-center gap-1 text-[11px] text-violet-300 font-medium truncate">
+            <span className="inline-flex items-center gap-1 text-[11px] text-violet-700 dark:text-violet-300 font-medium truncate">
               <Clapperboard className="h-3 w-3 shrink-0" />
               <span className="truncate">Shoot{meeting.location ? ` • ${meeting.location}` : ''}</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-medium truncate">
+            <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400 font-medium truncate">
               <MapPin className="h-3 w-3 shrink-0" />
               <span className="truncate">{meeting.location || 'In-person'}</span>
             </span>
@@ -262,160 +262,160 @@ export function MeetingsNavbarWidget() {
         )}
       </PopoverTrigger>
 
-        <PopoverContent
-          align="end"
-          sideOffset={8}
-          className="w-[calc(100vw-1rem)] sm:w-[400px] max-w-[400px] max-h-[75dvh] sm:max-h-none overflow-y-auto p-0 shadow-2xl glass-popover rounded-2xl overflow-x-hidden border-border/70"
-        >
-          {/* Popover Header */}
-          <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-foreground leading-tight">Upcoming Meetings</h3>
-              <p className="text-[11px] text-muted-foreground truncate">
-                Today & next 48 hours (IST)
-              </p>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        className="w-[calc(100vw-1rem)] sm:w-[400px] max-w-[400px] max-h-[75dvh] sm:max-h-none overflow-y-auto p-0 shadow-2xl glass-popover rounded-2xl overflow-x-hidden border-border/70"
+      >
+        {/* Popover Header */}
+        <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-foreground leading-tight">Upcoming Meetings</h3>
+            <p className="text-[11px] text-muted-foreground truncate">
+              Today & next 48 hours (IST)
+            </p>
+          </div>
+          <Badge variant="outline" className="text-[10px] border-border/60 shrink-0">
+            {data.totalToday} today
+          </Badge>
+        </div>
+
+        {/* Calendar Body (fixed max-h so popover never grows taller) */}
+        <div className="max-h-[340px] overflow-y-auto">
+          {/* Mini Month Navigation */}
+          <div className="px-3.5 py-2 border-b border-border/40 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setMonthAnchor((k) => shiftMonthKey(k, -1))}
+              className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
+              aria-label="Previous month"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMonthAnchor(todayKey)
+                setSelectedDayKey(todayKey)
+              }}
+              className="text-xs font-semibold text-foreground hover:text-primary cursor-pointer"
+            >
+              {formatMiniMonthLabel(monthAnchor)}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMonthAnchor((k) => shiftMonthKey(k, 1))}
+              className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
+              aria-label="Next month"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Compact 7-col Grid */}
+          <div className="px-3 py-2 border-b border-border/40">
+            <div className="grid grid-cols-7 mb-1">
+              {MINI_WEEKDAYS.map((d, idx) => (
+                <span
+                  key={idx}
+                  className="text-[10px] font-medium text-muted-foreground text-center"
+                >
+                  {d}
+                </span>
+              ))}
             </div>
-            <Badge variant="outline" className="text-[10px] border-border/60 shrink-0">
-              {data.totalToday} today
-            </Badge>
-          </div>
+            <div className="grid grid-cols-7 gap-y-0.5">
+              {miniCells.map(({ key, inMonth }) => {
+                const dayList = meetingsByDay.get(key) || []
+                const isToday = key === todayKey
+                const isSelected = key === selectedDayKey
+                const dayNum = Number(key.split('-')[2])
+                const hasOnline = dayList.some((m) => m.meeting_mode === 'ONLINE')
+                const hasOffline = dayList.some((m) => m.meeting_mode === 'OFFLINE')
+                const hasShooting = dayList.some((m) => m.meeting_mode === 'SHOOTING')
 
-          {/* Calendar Body (fixed max-h so popover never grows taller) */}
-          <div className="max-h-[340px] overflow-y-auto">
-              {/* Mini Month Navigation */}
-              <div className="px-3.5 py-2 border-b border-border/40 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setMonthAnchor((k) => shiftMonthKey(k, -1))}
-                  className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
-                  aria-label="Previous month"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMonthAnchor(todayKey)
-                    setSelectedDayKey(todayKey)
-                  }}
-                  className="text-xs font-semibold text-foreground hover:text-primary cursor-pointer"
-                >
-                  {formatMiniMonthLabel(monthAnchor)}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMonthAnchor((k) => shiftMonthKey(k, 1))}
-                  className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
-                  aria-label="Next month"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              {/* Compact 7-col Grid */}
-              <div className="px-3 py-2 border-b border-border/40">
-                <div className="grid grid-cols-7 mb-1">
-                  {MINI_WEEKDAYS.map((d, idx) => (
-                    <span
-                      key={idx}
-                      className="text-[10px] font-medium text-muted-foreground text-center"
-                    >
-                      {d}
-                    </span>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7 gap-y-0.5">
-                  {miniCells.map(({ key, inMonth }) => {
-                    const dayList = meetingsByDay.get(key) || []
-                    const isToday = key === todayKey
-                    const isSelected = key === selectedDayKey
-                    const dayNum = Number(key.split('-')[2])
-                    const hasOnline = dayList.some((m) => m.meeting_mode === 'ONLINE')
-                    const hasOffline = dayList.some((m) => m.meeting_mode === 'OFFLINE')
-                    const hasShooting = dayList.some((m) => m.meeting_mode === 'SHOOTING')
-
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setSelectedDayKey(key)}
-                        className={cn(
-                          'h-7 rounded-md flex flex-col items-center justify-center text-[11px] transition-colors cursor-pointer relative',
-                          !inMonth && 'opacity-35',
-                          isSelected
-                            ? 'bg-primary text-primary-foreground font-semibold'
-                            : isToday
-                              ? 'bg-accent text-foreground font-semibold ring-1 ring-primary/50'
-                              : 'text-foreground hover:bg-accent/60'
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSelectedDayKey(key)}
+                    className={cn(
+                      'h-7 rounded-md flex flex-col items-center justify-center text-[11px] transition-colors cursor-pointer relative',
+                      !inMonth && 'opacity-35',
+                      isSelected
+                        ? 'bg-primary text-primary-foreground font-semibold'
+                        : isToday
+                          ? 'bg-accent text-foreground font-semibold ring-1 ring-primary/50'
+                          : 'text-foreground hover:bg-accent/60'
+                    )}
+                  >
+                    <span className="leading-none">{dayNum}</span>
+                    {(hasOnline || hasOffline || hasShooting) && (
+                      <span className="flex items-center gap-0.5 mt-0.5">
+                        {hasOnline && (
+                          <span
+                            className={cn(
+                              'h-1 w-1 rounded-full',
+                              isSelected ? 'bg-primary-foreground' : 'bg-foreground'
+                            )}
+                          />
                         )}
-                      >
-                        <span className="leading-none">{dayNum}</span>
-                        {(hasOnline || hasOffline || hasShooting) && (
-                          <span className="flex items-center gap-0.5 mt-0.5">
-                            {hasOnline && (
-                              <span
-                                className={cn(
-                                  'h-1 w-1 rounded-full',
-                                  isSelected ? 'bg-primary-foreground' : 'bg-foreground'
-                                )}
-                              />
+                        {hasOffline && (
+                          <span
+                            className={cn(
+                              'h-1 w-1 rounded-full',
+                              isSelected ? 'bg-primary-foreground/80' : 'bg-amber-400'
                             )}
-                            {hasOffline && (
-                              <span
-                                className={cn(
-                                  'h-1 w-1 rounded-full',
-                                  isSelected ? 'bg-primary-foreground/80' : 'bg-amber-400'
-                                )}
-                              />
-                            )}
-                            {hasShooting && (
-                              <span
-                                className={cn(
-                                  'h-1 w-1 rounded-full',
-                                  isSelected ? 'bg-primary-foreground/80' : 'bg-violet-400'
-                                )}
-                              />
-                            )}
-                          </span>
+                          />
                         )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Selected Day Meetings */}
-              <div className="divide-y divide-border/40">
-                {selectedDayMeetings.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground text-center py-4">
-                    No meetings on {selectedDayKey === todayKey ? 'today' : selectedDayKey}
-                  </p>
-                ) : (
-                  selectedDayMeetings.map(renderMeetingRow)
-                )}
-              </div>
+                        {hasShooting && (
+                          <span
+                            className={cn(
+                              'h-1 w-1 rounded-full',
+                              isSelected ? 'bg-primary-foreground/80' : 'bg-violet-400'
+                            )}
+                          />
+                        )}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
-          {/* Footer Quick Links */}
-          <div className="px-3 py-2.5 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-2">
-            <Link
-              href="/meetings?new=1"
-              onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-primary transition-colors px-2 py-1 rounded-md hover:bg-accent"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Meeting
-            </Link>
-            <Link
-              href="/meetings"
-              onClick={() => setIsOpen(false)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-accent"
-            >
-              Open Meetings
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+          {/* Selected Day Meetings */}
+          <div className="divide-y divide-border/40">
+            {selectedDayMeetings.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground text-center py-4">
+                No meetings on {selectedDayKey === todayKey ? 'today' : selectedDayKey}
+              </p>
+            ) : (
+              selectedDayMeetings.map(renderMeetingRow)
+            )}
           </div>
-        </PopoverContent>
-      </Popover>
+        </div>
+
+        {/* Footer Quick Links */}
+        <div className="px-3 py-2.5 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-2">
+          <Link
+            href="/meetings?new=1"
+            onClick={() => setIsOpen(false)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-primary transition-colors px-2 py-1 rounded-md hover:bg-accent"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Meeting
+          </Link>
+          <Link
+            href="/meetings"
+            onClick={() => setIsOpen(false)}
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-md hover:bg-accent"
+          >
+            Open Meetings
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -62,9 +62,9 @@ export function AttendanceDetail({
     switch (status) {
       case 'Present': return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
       case 'WFH': return 'bg-blue-500/10 text-blue-500 border-blue-500/20'
-      case 'Comp-Off': return 'bg-purple-500/10 text-purple-400 border-purple-500/20'
-      case 'Casual Leave': return 'bg-sky-500/10 text-sky-400 border-sky-500/20'
-      case 'Sick Leave': return 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+      case 'Comp-Off': return 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20'
+      case 'Casual Leave': return 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
+      case 'Sick Leave': return 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
       case 'Leave': return 'bg-orange-500/10 text-orange-500 border-orange-500/20'
       case 'Unpaid Leave': return 'bg-amber-500/10 text-amber-500 border-amber-500/20'
       case 'Half Day + Present': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20'
@@ -551,11 +551,11 @@ export function AttendanceDetail({
                     ) : selectedAtt.leave ? (
                       <span className={
                         (selectedAtt.leave.leave_type || '').toLowerCase().includes('comp')
-                          ? 'text-purple-400 font-semibold'
+                          ? 'text-purple-700 dark:text-purple-400 font-semibold'
                           : selectedAtt.leave.leave_type === 'Sick Leave'
-                            ? 'text-rose-400 font-semibold'
+                            ? 'text-rose-700 dark:text-rose-400 font-semibold'
                             : selectedAtt.leave.leave_type === 'Casual Leave'
-                              ? 'text-sky-400 font-semibold'
+                              ? 'text-sky-700 dark:text-sky-400 font-semibold'
                               : 'text-orange-500'
                       }>
                         {(selectedAtt.leave.leave_type || '').toLowerCase().includes('comp')

@@ -10,7 +10,7 @@ import {
   getWorkPolicy,
   isEmploymentLeavePaid,
 } from '@/lib/utils/time';
-import { calculateMonthlyBasicSalary, resolveSalaryForPeriod, PeriodSalaryResolution } from '@/lib/utils/salary';
+import { calculateMonthlyBasicSalary, resolveSalaryForPeriod, PeriodSalaryResolution, CompOffSettlementSummary } from '@/lib/utils/salary';
 import { SalaryProrationDetail, DayPayrollBreakdown, PayrollReconciliation } from '@/types/payroll';
 import { getAuthoritativeDivisorPolicy, getDivisorForMonth, PayrollDivisorPolicy } from '@/lib/services/payroll-config.service';
 
@@ -74,6 +74,8 @@ export interface PayrollResult {
   isOffboarded?: boolean;
   /** Effective IST exit date (YYYY-MM-DD) if offboarded */
   deactivatedAt?: string | null;
+  /** Additive Comp-Off Final Settlement summary for offboarded employees (never alters netPayable) */
+  compOffSettlement?: CompOffSettlementSummary | null;
   /** Detailed breakdown if salary was prorated due to mid-month join/exit/hike */
   prorationDetail?: SalaryProrationDetail;
   /** Whether this employee has missing/unconfigured salary or stipend structure */
@@ -546,6 +548,9 @@ export async function calculateMonthlyPayroll(
             totalWorkedMinutes += wMins;
             if (wMins >= HALF_DAY_THRESHOLD) {
               // Worked other half: 0.5 leave + 0.5 work = 1.0 day pay!
+              status = 'FULL_DAY';
+              daysFullDay++;
+              activity = `Half-Day ${paidLeave.leave_type || paidLeave.request_type} + Worked Half-Day`;
               payableFraction = 1.0;
               payableDayWorkedHours = 4.0;
               payableWorkedMinutes += HALF_DAY_THRESHOLD;

@@ -63,11 +63,11 @@ export function ViewContentModal({
   const getPriorityBadge = (p?: ContentPriority) => {
     switch (p) {
       case 'Urgent':
-        return <Badge className="bg-rose-500/15 text-rose-400 border-rose-500/30">Urgent</Badge>
+        return <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30">Urgent</Badge>
       case 'High':
-        return <Badge className="bg-orange-500/15 text-orange-400 border-orange-500/30">High</Badge>
+        return <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30">High</Badge>
       case 'Medium':
-        return <Badge className="bg-blue-500/15 text-blue-400 border-blue-500/30">Medium</Badge>
+        return <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30">Medium</Badge>
       case 'Low':
         return <Badge className="bg-zinc-700/50 text-zinc-400 border-zinc-600">Low</Badge>
       default:
@@ -80,16 +80,16 @@ export function ViewContentModal({
       case 'Completed':
       case 'Approved':
       case 'Published':
-        return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30">Completed</Badge>
+        return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">Completed</Badge>
       case 'In Review':
-        return <Badge className="bg-indigo-500/15 text-indigo-400 border-indigo-500/30">In Review</Badge>
+        return <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30">In Review</Badge>
       case 'In Progress':
       case 'Changes Requested':
-        return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30">In Progress</Badge>
+        return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">In Progress</Badge>
       case 'To Do':
       case 'Draft':
       default:
-        return <Badge className="bg-zinc-500/15 text-zinc-300 border-zinc-600">To Do</Badge>
+        return <Badge className="bg-muted text-foreground border-border dark:bg-zinc-500/15 dark:text-zinc-300 dark:border-zinc-600">To Do</Badge>
     }
   }
 
@@ -142,7 +142,7 @@ export function ViewContentModal({
               {getPriorityBadge(item.priority)}
               {getStatusBadge(item.status)}
               {isOverdue && (
-                <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40 text-[11px] font-semibold flex items-center gap-1">
+                <Badge className="bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-500/40 text-[11px] font-semibold flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" />
                   <span>Overdue</span>
                 </Badge>
@@ -254,7 +254,7 @@ export function ViewContentModal({
               </div>
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Due Date:</span>
-                <span className={cn("font-medium", isOverdue ? "text-rose-400 font-bold" : "text-foreground")}>
+                <span className={cn("font-medium", isOverdue ? "text-rose-700 dark:text-rose-400 font-bold" : "text-foreground")}>
                   {item.due_date ? dayjs(item.due_date).format('DD MMM YYYY') : 'None'}
                 </span>
               </div>

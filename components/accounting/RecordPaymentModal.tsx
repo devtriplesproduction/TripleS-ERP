@@ -234,7 +234,7 @@ export function RecordPaymentModal({
         <div className="flex items-center justify-between pb-4 border-b border-border/60">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-700/80 flex items-center justify-center text-white shrink-0 shadow-xs">
-              <CreditCard className="w-5 h-5 text-emerald-400" />
+              <CreditCard className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
             </div>
             <div>
               <h2 className="text-lg font-bold tracking-tight text-foreground">

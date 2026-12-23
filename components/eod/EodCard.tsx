@@ -5,6 +5,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { formatOfficeHoursAsHHMM, parseHHMM, validateHHMM, formatHoursMinutes, formatCanonicalDuration } from '@/lib/utils/time';
+import { LateEntryBadge, ClockInMeta } from './LateEntryBadge';
 
 export function EodCard({
   eod,
@@ -111,20 +112,26 @@ export function EodCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-4 sm:gap-6 shrink-0 mt-3 sm:mt-0 ml-14 sm:ml-0">
-          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground w-[120px] sm:w-[125px] shrink-0" title={`${taskCount} completed`}>
+        <div className="flex items-center flex-wrap gap-3 sm:gap-5 shrink-0 mt-3 sm:mt-0 ml-14 sm:ml-0">
+          <div className="flex items-center flex-wrap gap-3 sm:gap-4 shrink-0">
+            <div className="flex items-center justify-start gap-1.5 text-xs sm:text-sm text-muted-foreground shrink-0" title={eod.clock_in_time ? `Clocked in at ${eod.clock_in_time}` : 'No clock-in recorded'}>
+              <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <span className="whitespace-nowrap tabular-nums">{eod.clock_in_time ? `In: ${eod.clock_in_time}` : 'In: —'}</span>
+              <LateEntryBadge isLateEntry={eod.is_late_entry} lateByMinutes={eod.late_by_minutes} />
+            </div>
+            <div className="w-px h-4 bg-border shrink-0 hidden sm:block" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-sm text-muted-foreground w-[115px] sm:w-[120px] shrink-0" title={`${taskCount} completed`}>
               <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <span className="truncate">{taskCount} completed</span>
             </div>
             <div className="w-px h-4 bg-border shrink-0" aria-hidden="true" />
-            <div className="flex items-center gap-2 text-sm text-muted-foreground w-[125px] sm:w-[135px] shrink-0" title={`${formatCanonicalDuration(Number(eod.office_hours))} logged`}>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground w-[120px] sm:w-[130px] shrink-0" title={`${formatCanonicalDuration(Number(eod.office_hours))} logged`}>
               <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
               <span className="truncate">{formatCanonicalDuration(Number(eod.office_hours))} logged</span>
             </div>
           </div>
 
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider rounded-md border ${eod.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' :
+          <div className={`flex items-center justify-center gap-1.5 px-2.5 py-1 sm:min-w-[74px] text-[10px] font-semibold uppercase tracking-wider rounded-md border ${eod.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' :
             eod.status === 'Rejected' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20' :
               'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
             }`}>
@@ -278,15 +285,26 @@ export function EodCard({
                   </div>
                 </div>
 
-                {/* Office Hours, Tracker Worked, Tracker Active, and Note Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
+                {/* Office Hours, Clock In, Tracker Worked, Tracker Active, and Note Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-6">
                   {/* 1. Office Hours (Entered in EOD) */}
                   <div>
                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Office Hours</div>
                     <div className="text-sm font-medium text-foreground">{hoursFormatted}</div>
                   </div>
 
-                  {/* 2. Tracker Worked Hours */}
+                  {/* 2. Clock In & Late Entry */}
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Clock In</div>
+                    <ClockInMeta
+                      clockInTime={eod.clock_in_time}
+                      isOfficeWifi={eod.is_office_wifi}
+                      isLateEntry={eod.is_late_entry}
+                      lateByMinutes={eod.late_by_minutes}
+                    />
+                  </div>
+
+                  {/* 3. Tracker Worked Hours */}
                   <div>
                     <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Worked Hours</div>
                     <div className="text-sm font-semibold text-foreground flex items-center gap-1.5">

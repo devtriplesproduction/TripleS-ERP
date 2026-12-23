@@ -14,6 +14,7 @@ import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { formatCanonicalDuration } from "@/lib/utils/time";
 import { formatDate } from "@/lib/utils/date";
 import { toast } from "sonner";
+import { LateEntryBadge } from "./LateEntryBadge";
 
 export function EODReviewTable({ eods }: { eods: (EODReport & { profiles: { first_name: string, last_name: string, employee_id: string } | null })[] }) {
   const [loading, setLoading] = useState<string | null>(null);
@@ -172,6 +173,7 @@ export function EODReviewTable({ eods }: { eods: (EODReport & { profiles: { firs
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Employee</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Clock In</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Hours</th>
               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
@@ -194,6 +196,16 @@ export function EODReviewTable({ eods }: { eods: (EODReport & { profiles: { firs
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                   {formatDate(eod.report_date)}
+                </td>
+                <td className="px-6 py-4 whitespace-nowrap text-sm">
+                  {eod.clock_in_time ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium text-foreground">{eod.clock_in_time}</span>
+                      <LateEntryBadge isLateEntry={eod.is_late_entry} lateByMinutes={eod.late_by_minutes} />
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                   {eod.location}

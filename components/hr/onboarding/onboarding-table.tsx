@@ -304,11 +304,11 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
                             {isEmployeeHod(emp) && (
                               <Badge 
                                 variant="outline"
-                                className="bg-amber-500/15 text-amber-400 border-amber-500/25 hover:bg-amber-500/20 text-[10px] px-1.5 py-0 h-4.5 sm:h-5 font-semibold inline-flex items-center gap-1 shrink-0 select-none cursor-default"
+                                className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25 hover:bg-amber-500/20 text-[10px] px-1.5 py-0 h-4.5 sm:h-5 font-semibold inline-flex items-center gap-1 shrink-0 select-none cursor-default"
                                 title="Head of Department (HOD)"
                                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                               >
-                                <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-400 shrink-0" />
+                                <Star className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-amber-400 text-amber-700 dark:text-amber-400 shrink-0" />
                                 <span>HOD</span>
                               </Badge>
                             )}
@@ -326,10 +326,10 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
                       <Badge className={cn(
                         "text-[10px] px-2 py-0.5 h-5 font-semibold",
                         (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated')
-                          ? "bg-rose-500/15 text-rose-400 border-rose-500/25"
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25"
                           : emp.employment_status === 'Probation'
-                          ? "bg-amber-500/15 text-amber-400 border-amber-500/25"
-                          : "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25"
+                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
                       )}>
                         {emp.employment_status || 'Active'}
                       </Badge>
@@ -386,11 +386,11 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
                         {isEmployeeHod(emp) && (
                           <Badge 
                             variant="outline"
-                            className="bg-amber-500/15 text-amber-400 border-amber-500/25 hover:bg-amber-500/20 text-[10px] px-1.5 py-0 h-4 font-semibold inline-flex items-center gap-1 shrink-0 select-none cursor-default"
+                            className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25 hover:bg-amber-500/20 text-[10px] px-1.5 py-0 h-4 font-semibold inline-flex items-center gap-1 shrink-0 select-none cursor-default"
                             title="Head of Department (HOD)"
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
                           >
-                            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400 shrink-0" />
+                            <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-700 dark:text-amber-400 shrink-0" />
                             <span>HOD</span>
                           </Badge>
                         )}
@@ -400,10 +400,10 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
                         <Badge className={cn(
                           "text-[9px] px-1.5 py-0 h-4 font-semibold",
                           (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated')
-                            ? "bg-rose-500/15 text-rose-400 border-rose-500/25"
+                            ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25"
                             : emp.employment_status === 'Probation'
-                            ? "bg-amber-500/15 text-amber-400 border-amber-500/25"
-                            : "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25"
+                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
                         )}>
                           {emp.employment_status || 'Active'}
                         </Badge>

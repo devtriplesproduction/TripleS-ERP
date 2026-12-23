@@ -7,6 +7,8 @@ import { headers } from 'next/headers'
 import { getClientIpDetails, resolveClientMetadata } from '@/lib/utils/device-parser'
 import { logSecurityEvent } from '@/lib/utils/audit-logger'
 import { invalidateAuthUserCache } from '@/lib/services/auth-cache.service'
+import type { CompOffSettlementSummary } from '@/lib/utils/salary'
+import { getCompOffSettlementSummaryAction } from '@/lib/actions/compoff'
 
 export interface DeactivationImpact {
   success: boolean
@@ -32,6 +34,7 @@ export interface DeactivationImpact {
   pendingLeaveCount: number
   pendingEodCount: number
   pendingApprovalsCount: number
+  compOffSettlement?: CompOffSettlementSummary | null
   canDeactivate: boolean
   blockReason?: string
   errorMessage?: string
@@ -317,6 +320,18 @@ export async function getEmployeeDeactivationImpact(employeeId: string): Promise
 
     const fullName = `${employee.first_name || ''} ${employee.last_name || ''}`.trim() || 'Employee'
 
+    let compOffSettlement: CompOffSettlementSummary | null = null
+    try {
+      const settlementRes = await getCompOffSettlementSummaryAction(employee.id, {
+        previewForDeactivation: true,
+      })
+      if (settlementRes.success && settlementRes.data) {
+        compOffSettlement = settlementRes.data
+      }
+    } catch {
+      // Non-blocking: never fail deactivation impact if comp-off preview fails
+    }
+
     return {
       success: true,
       employee: {
@@ -341,6 +356,7 @@ export async function getEmployeeDeactivationImpact(employeeId: string): Promise
       pendingLeaveCount,
       pendingEodCount,
       pendingApprovalsCount,
+      compOffSettlement,
       canDeactivate,
       blockReason,
     }

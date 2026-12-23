@@ -22,7 +22,6 @@ import { RevenueAreaChart } from './RevenueAreaChart'
 import { IncomeExpenseBarChart } from './IncomeExpenseBarChart'
 import { FinancialSchedule } from './FinancialSchedule'
 import { UpcomingSection } from './UpcomingSection'
-import { PayrollCommunicationsPanel } from '@/components/accounting/PayrollCommunicationsPanel'
 import { createIncomeAction, createExpenseAction } from '@/lib/actions/accounting'
 import {
   getLedgerlyDashboardPayloadAction,
@@ -524,9 +523,6 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           </div>
         </div>
       </div>
-
-      {/* Payroll & Salary Slip Communication Center (Admin / HR only) */}
-      <PayrollCommunicationsPanel />
     </div>
   )
 }

@@ -47,11 +47,11 @@ export function TaskCard({ task, onClick, onDragStart }: TaskCardProps) {
       case 'URGENT':
         return 'border-red-500/60 bg-red-500/10 text-red-500 font-bold'
       case 'HIGH':
-        return 'border-red-500/50 bg-red-500/10 text-red-400 font-bold'
+        return 'border-red-500/50 bg-red-500/10 text-red-700 dark:text-red-400 font-bold'
       case 'MEDIUM':
         return 'border-amber-500/60 bg-amber-500/10 text-amber-500 font-bold'
       case 'LOW':
-        return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400 font-bold'
+        return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold'
       default:
         return 'border-border/60 bg-secondary/30 text-muted-foreground font-semibold'
     }
@@ -61,13 +61,13 @@ export function TaskCard({ task, onClick, onDragStart }: TaskCardProps) {
   const getStatusBadgeStyle = (status: TaskStatus) => {
     switch (status) {
       case 'DONE':
-        return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
       case 'IN_PROGRESS':
-        return 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+        return 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
       case 'IN_REVIEW':
-        return 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+        return 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
       case 'ON_HOLD':
-        return 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+        return 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30'
       case 'TODO':
       default:
         return 'bg-muted text-muted-foreground border-border/60'
@@ -78,22 +78,22 @@ export function TaskCard({ task, onClick, onDragStart }: TaskCardProps) {
   const getContentTypeStyle = (type?: string | null) => {
     const t = (type || '').toLowerCase()
     if (t.includes('video') || t.includes('script') || t.includes('reel') || t.includes('tiktok') || t.includes('youtube')) {
-      return 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+      return 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
     }
     if (t.includes('blog') || t.includes('post') || t.includes('article') || t.includes('guide') || t.includes('doc')) {
-      return 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+      return 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30'
     }
     if (t.includes('social') || t.includes('instagram') || t.includes('linkedin') || t.includes('twitter')) {
-      return 'bg-pink-500/15 text-pink-400 border-pink-500/30'
+      return 'bg-pink-500/15 text-pink-700 dark:text-pink-400 border-pink-500/30'
     }
     if (t.includes('newsletter') || t.includes('email') || t.includes('feature')) {
-      return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
     }
     if (t.includes('copy') || t.includes('ad') || t.includes('banner') || t.includes('campaign') || t.includes('bug')) {
-      return 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
     }
     if (t.includes('graphic') || t.includes('design') || t.includes('ui') || t.includes('ux') || t.includes('image')) {
-      return 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
+      return 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
     }
     return 'bg-secondary/70 text-foreground border-border/80'
   }
@@ -139,7 +139,7 @@ export function TaskCard({ task, onClick, onDragStart }: TaskCardProps) {
       {/* Second Row: Circle Indicator + Task Title */}
       <div className="flex items-start gap-1.5 pt-0.5">
         {isDone ? (
-          <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-400 shrink-0" />
+          <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
         ) : (
           <Circle className="w-3.5 h-3.5 mt-0.5 text-muted-foreground/60 shrink-0" />
         )}

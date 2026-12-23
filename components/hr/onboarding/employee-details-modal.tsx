@@ -51,6 +51,8 @@ import { EmployeeSecurityAuditTab } from '@/components/hr/onboarding/employee-se
 import { DeactivateEmployeeAction } from '@/components/hr/onboarding/deactivate-employee-action'
 import { EmployeeIdCardModal } from '@/components/id-card/EmployeeIdCardModal'
 import type { EmployeeIdCardData } from '@/components/id-card/EmployeeIdCard'
+import { getCompOffSettlementSummaryAction } from '@/lib/actions/compoff'
+import type { CompOffSettlementSummary } from '@/lib/utils/salary'
 
 export function EmployeeDetailsClient({
   employee,
@@ -126,6 +128,36 @@ export function EmployeeDetailsClient({
   }, [currentUserRole])
 
   const isAdminOrHr = role === 'Admin' || role === 'HR'
+  const isOffboardedEmployee =
+    employmentStatus === 'Inactive' ||
+    employmentStatus === 'Terminated' ||
+    employmentStatus === 'Resigned' ||
+    employee.deactivated_at != null ||
+    (employee as any).is_active === false
+
+  const [compOffSettlement, setCompOffSettlement] = useState<CompOffSettlementSummary | null>(null)
+  const [compOffLoading, setCompOffLoading] = useState(false)
+
+  useEffect(() => {
+    if (!isAdminOrHr || !isOffboardedEmployee) {
+      setCompOffSettlement(null)
+      return
+    }
+    let cancelled = false
+    setCompOffLoading(true)
+    getCompOffSettlementSummaryAction(employee.id)
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setCompOffSettlement(res.data)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCompOffLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [employee.id, isAdminOrHr, isOffboardedEmployee])
 
   useEffect(() => {
     setIsHod(Boolean(employee.is_hod))
@@ -941,8 +973,8 @@ export function EmployeeDetailsClient({
               <Badge className={cn(
                 "text-[10px] px-2 py-0 h-5 font-semibold",
                 employmentStatus === 'Inactive' || employmentStatus === 'Terminated'
-                  ? "bg-rose-500/15 text-rose-400 border-rose-500/25 hover:bg-rose-500/20"
-                  : "bg-emerald-500/15 text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20"
+                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25 hover:bg-rose-500/20"
+                  : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20"
               )}>
                 {employmentStatus} <span className={cn(
                   "inline-block w-1.5 h-1.5 rounded-full ml-1",
@@ -961,7 +993,7 @@ export function EmployeeDetailsClient({
           {/* Department */}
           <div className="flex items-center gap-2.5 w-full">
             <div className="w-8 h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
-              <Code2 className="w-3.5 h-3.5 text-indigo-400" />
+              <Code2 className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400" />
             </div>
             <div className="min-w-0">
               <div className="text-[10px] text-muted-foreground font-medium mb-0.5">Department</div>
@@ -983,7 +1015,7 @@ export function EmployeeDetailsClient({
           {/* Joining Date */}
           <div className="flex items-center gap-2.5 w-full">
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-              <CalendarDays className="w-3.5 h-3.5 text-emerald-400" />
+              <CalendarDays className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             </div>
             <div className="min-w-0">
               <div className="text-[10px] text-muted-foreground font-medium mb-0.5">Joining Date</div>
@@ -1043,6 +1075,50 @@ export function EmployeeDetailsClient({
           />
         </div>
       </div>
+
+      {/* Comp-Off Final Settlement Summary (HR / Admin only, Offboarded Employees) */}
+      {isAdminOrHr && isOffboardedEmployee && (
+        <div className="bg-card border border-amber-500/25 rounded-2xl p-4 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+              <h4 className="font-bold text-xs text-foreground">Comp-Off Final Settlement</h4>
+            </div>
+            {compOffLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />
+            ) : compOffSettlement?.isAlreadySettled ? (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                Settled
+              </Badge>
+            ) : (compOffSettlement?.remainingCompHours ?? 0) > 0 ? (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                Pending
+              </Badge>
+            ) : (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-border text-muted-foreground">
+                0h Balance
+              </Badge>
+            )}
+          </div>
+
+          {compOffSettlement && (
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>Remaining Hours</span>
+                <span className="font-mono font-semibold text-foreground">{compOffSettlement.remainingCompHours}h</span>
+              </div>
+              <div className="flex items-center justify-between text-muted-foreground">
+                <span>Hourly Rate</span>
+                <span className="font-mono font-semibold text-foreground">₹{compOffSettlement.currentHourlySalary.toFixed(2)}/hr</span>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-border/50">
+                <span className="font-semibold text-foreground">Payable Amount</span>
+                <span className="font-mono font-bold text-amber-700 dark:text-amber-400">₹{compOffSettlement.compHoursSalary.toFixed(2)}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 
@@ -1111,7 +1187,7 @@ export function EmployeeDetailsClient({
                 {/* Header */}
                 <div className="flex items-center justify-between mb-4 gap-4">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-blue-950/40 border border-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-blue-950/40 border border-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
                       <Contact className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -1152,7 +1228,7 @@ export function EmployeeDetailsClient({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {/* First Name */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
                       <User className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1176,7 +1252,7 @@ export function EmployeeDetailsClient({
 
                   {/* Last Name */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
                       <User className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1200,7 +1276,7 @@ export function EmployeeDetailsClient({
 
                   {/* Date of Birth */}
                   <div className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
                       <CalendarIcon className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1226,7 +1302,7 @@ export function EmployeeDetailsClient({
 
                   {/* Gender */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
                       <Users className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1263,7 +1339,7 @@ export function EmployeeDetailsClient({
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   {/* Full Address */}
                   <div className="md:col-span-6 flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
                       <MapPin className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1287,7 +1363,7 @@ export function EmployeeDetailsClient({
 
                   {/* City */}
                   <div className="md:col-span-3 flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
                       <Building2 className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1311,7 +1387,7 @@ export function EmployeeDetailsClient({
 
                   {/* PIN Code */}
                   <div className="md:col-span-3 flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center shrink-0">
                       <Hash className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1340,7 +1416,7 @@ export function EmployeeDetailsClient({
                 {/* Header */}
                 <div className="flex items-center justify-between mb-4 gap-4">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-950/40 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/10 dark:bg-emerald-950/40 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                       <Phone className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -1381,7 +1457,7 @@ export function EmployeeDetailsClient({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {/* Personal Email */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
                       <Mail className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1406,7 +1482,7 @@ export function EmployeeDetailsClient({
 
                   {/* Phone Number */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
                       <Phone className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1453,7 +1529,7 @@ export function EmployeeDetailsClient({
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                   {/* Emergency Contact Name */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
                       <User className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1477,7 +1553,7 @@ export function EmployeeDetailsClient({
 
                   {/* Relationship */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
                       <Users className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1501,7 +1577,7 @@ export function EmployeeDetailsClient({
 
                   {/* Emergency Phone Number */}
                   <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 hover:bg-card/80 transition-colors min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 flex items-center justify-center shrink-0">
                       <Phone className="w-4 h-4" />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1 justify-center">
@@ -1550,7 +1626,7 @@ export function EmployeeDetailsClient({
             {/* Header with Title and Edit/Save buttons */}
             <div className="flex items-center justify-between mb-5 pb-4 border-b border-border/40 gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-purple-500/10 dark:bg-purple-950/40 border border-purple-500/20 text-purple-400 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-purple-500/10 dark:bg-purple-950/40 border border-purple-500/20 text-purple-700 dark:text-purple-400 flex items-center justify-center shrink-0">
                   <Briefcase className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -1852,7 +1928,7 @@ export function EmployeeDetailsClient({
             <div className="bg-card/30 border border-border/30 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-6 gap-2">
                 <div className="font-semibold flex items-center gap-2 text-foreground">
-                  <CalendarDays className="w-5 h-5 text-indigo-400" />
+                  <CalendarDays className="w-5 h-5 text-indigo-700 dark:text-indigo-400" />
                   Important Dates
                 </div>
                 {isAdminOrHr && !isEditingProbation && employee.employment_type === 'Full Time' && (
@@ -1902,11 +1978,11 @@ export function EmployeeDetailsClient({
               )}
 
               {isEditingProbation && !employee.joining_date && (
-                <div className="mb-4 flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs">
+                <div className="mb-4 flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-semibold">Date of Joining is missing</span>
-                    <p className="text-[11px] text-amber-400/80 mt-0.5">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400/80 mt-0.5">
                       To auto-calculate the probation end date, please specify a joining date in the Professional tab. You can also manually select an end date below.
                     </p>
                   </div>
@@ -1964,7 +2040,7 @@ export function EmployeeDetailsClient({
                   ) : (
                     <div>
                       {employee.probation_period ? (
-                        <Badge variant="outline" className="text-xs font-semibold bg-indigo-500/10 text-indigo-400 border-indigo-500/20">
+                        <Badge variant="outline" className="text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20">
                           {employee.probation_period}
                         </Badge>
                       ) : (
@@ -2007,8 +2083,8 @@ export function EmployeeDetailsClient({
                                 className={cn(
                                   "text-[10px] px-2 py-0.5 h-5 font-semibold",
                                   status.status === 'active'
-                                    ? "bg-amber-500/15 text-amber-400 border-amber-500/25"
-                                    : "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"
+                                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25"
+                                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
                                 )}
                               >
                                 {status.label}
@@ -2026,7 +2102,7 @@ export function EmployeeDetailsClient({
                 {/* Helper hint when auto-calculated */}
                 {isEditingProbation && employee.joining_date && probationForm.probation_period && probationForm.probation_period !== 'Custom' && probationForm.probation_end_date && (
                   <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground px-1">
-                    <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                    <Sparkles className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400 shrink-0" />
                     <span>Auto-calculated: {formattedJoined} + {probationForm.probation_period}. You can also adjust manually.</span>
                   </div>
                 )}

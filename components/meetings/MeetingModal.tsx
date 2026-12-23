@@ -382,7 +382,7 @@ export function MeetingModal({
                   className={cn(
                     'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'OFFLINE'
-                      ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-xs'
+                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
                   )}
                 >
@@ -395,7 +395,7 @@ export function MeetingModal({
                   className={cn(
                     'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'SHOOTING'
-                      ? 'bg-violet-500/15 text-violet-300 border border-violet-500/35 shadow-xs'
+                      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/35 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
                   )}
                 >

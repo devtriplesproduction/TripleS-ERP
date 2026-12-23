@@ -111,16 +111,16 @@ function formatDateRange(startDate: string, endDate: string): string {
 function getStatusBadge(status: string) {
   if (status === 'Approved') {
     return (
-      <div className="h-9 px-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex items-center gap-1.5 text-emerald-400 text-xs sm:text-sm font-medium shrink-0">
-        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+      <div className="h-9 px-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 text-xs sm:text-sm font-medium shrink-0">
+        <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
         <span>Approved</span>
       </div>
     )
   }
   if (status === 'Rejected') {
     return (
-      <div className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 flex items-center gap-1.5 text-rose-400 text-xs sm:text-sm font-medium shrink-0">
-        <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
+      <div className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 flex items-center gap-1.5 text-rose-700 dark:text-rose-400 text-xs sm:text-sm font-medium shrink-0">
+        <XCircle className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0" />
         <span>Rejected</span>
       </div>
     )
@@ -135,8 +135,8 @@ function getStatusBadge(status: string) {
   }
   // Pending HR, Pending Admin, Pending Level, Pending
   return (
-    <div className="h-9 px-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-center gap-1.5 text-amber-400 text-xs sm:text-sm font-medium shrink-0">
-      <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+    <div className="h-9 px-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-center gap-1.5 text-amber-700 dark:text-amber-400 text-xs sm:text-sm font-medium shrink-0">
+      <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
       <span>Pending</span>
     </div>
   )
@@ -482,7 +482,7 @@ export function LeaveClientPage({
               {selectedLeave.rejection_reason && (
                 <div>
                   <span className="text-xs font-semibold text-rose-500 block mb-1.5">Rejection Reason</span>
-                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs sm:text-sm text-rose-300 whitespace-pre-wrap leading-relaxed">
+                  <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs sm:text-sm text-rose-700 dark:text-rose-300 whitespace-pre-wrap leading-relaxed">
                     {selectedLeave.rejection_reason}
                   </div>
                 </div>
@@ -534,7 +534,7 @@ export function LeaveClientPage({
                           setSelectedLeave((prev: any) => prev && prev.id === id ? { ...prev, status: 'Cancelled' } : null)
                         }}
                         disabled={submittingId === selectedLeave.id}
-                        className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                        className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                       >
                         {submittingId === selectedLeave.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -554,7 +554,7 @@ export function LeaveClientPage({
                             setSelectedLeave((prev: any) => prev && prev.id === id ? { ...prev, status: 'Rejected' } : null)
                           }}
                           disabled={submittingId === selectedLeave.id}
-                          className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                         >
                           {submittingId === selectedLeave.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -571,7 +571,7 @@ export function LeaveClientPage({
                             setSelectedLeave((prev: any) => prev && prev.id === id ? { ...prev, status: 'Approved' } : null)
                           }}
                           disabled={submittingId === selectedLeave.id}
-                          className="h-9 px-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                          className="h-9 px-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors disabled:opacity-50"
                         >
                           {submittingId === selectedLeave.id ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -917,7 +917,7 @@ export function LeaveClientPage({
                           <button
                             onClick={() => handleCancelMyLeave(leave.id)}
                             disabled={submittingId === leave.id}
-                            className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-50"
+                            className="h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-50"
                           >
                             {submittingId === leave.id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -1107,7 +1107,7 @@ export function LeaveClientPage({
                                 <button
                                   onClick={() => handleUpdateStatus(leave.id, 'Approved')}
                                   disabled={submittingId === leave.id}
-                                  className="h-9 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+                                  className="h-9 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
                                 >
                                   {submittingId === leave.id ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
@@ -1119,7 +1119,7 @@ export function LeaveClientPage({
                                 <button
                                   onClick={() => handleUpdateStatus(leave.id, 'Rejected')}
                                   disabled={submittingId === leave.id}
-                                  className="h-9 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+                                  className="h-9 px-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
                                 >
                                   {submittingId === leave.id ? (
                                     <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />

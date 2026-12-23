@@ -62,6 +62,7 @@ export function ReviewDashboard({
   const [selectedEmployee, setSelectedEmployee] = useState('all');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [lateEntriesOnly, setLateEntriesOnly] = useState(false);
   const [daysLimit, setDaysLimit] = useState(7);
 
   const [submittingIds, setSubmittingIds] = useState<Set<string>>(new Set());
@@ -200,6 +201,9 @@ export function ReviewDashboard({
       if (fromDate && eod.report_date < fromDate) return false;
       if (toDate && eod.report_date > toDate) return false;
 
+      // Late entry filter
+      if (lateEntriesOnly && !eod.is_late_entry) return false;
+
       // Search filter
       if (search) {
         const s = search.toLowerCase();
@@ -231,7 +235,7 @@ export function ReviewDashboard({
       filteredEods: finalFiltered, 
       hasMore: uniqueDates.length > daysLimit 
     };
-  }, [eods, search, selectedEmployee, fromDate, toDate, daysLimit]);
+  }, [eods, search, selectedEmployee, fromDate, toDate, lateEntriesOnly, daysLimit]);
 
   // Statistics
   const totalReports = filteredEods.length;
@@ -389,6 +393,22 @@ export function ReviewDashboard({
             className="!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-sm !text-foreground !px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
           />
         </div>
+
+        {/* Late Entries Only toggle */}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setLateEntriesOnly((prev) => !prev)}
+          className={cn(
+            '!h-11 rounded-xl px-3.5 text-sm font-medium shrink-0 whitespace-nowrap shadow-none transition-colors',
+            lateEntriesOnly
+              ? 'bg-foreground text-background hover:bg-foreground/90 border-foreground'
+              : 'bg-card dark:bg-[#141416] hover:bg-card/90 dark:hover:bg-[#1a1a1d] border-border/80 hover:border-border text-muted-foreground hover:text-foreground'
+          )}
+        >
+          <Clock className="w-3.5 h-3.5 mr-1.5" />
+          Late Entries Only
+        </Button>
       </div>
 
       {/* Batch approve action if pending > 0 */}
@@ -436,6 +456,7 @@ export function ReviewDashboard({
                 setSelectedEmployee('all');
                 setFromDate('');
                 setToDate('');
+                setLateEntriesOnly(false);
               }}
             >
               Clear Filters

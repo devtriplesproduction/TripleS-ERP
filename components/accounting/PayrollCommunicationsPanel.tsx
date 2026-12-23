@@ -58,10 +58,28 @@ function formatTimestamp(iso?: string | null): string {
   }
 }
 
-export function PayrollCommunicationsPanel() {
+export interface PayrollCommunicationsPanelProps {
+  month?: number
+  year?: number
+  onMonthYearChange?: (month: number, year: number) => void
+  hideHeaderMonthPicker?: boolean
+  refreshTrigger?: number
+  onOverviewLoaded?: (overview: PayslipDispatchOverviewResponse | null) => void
+}
+
+export function PayrollCommunicationsPanel({
+  month: controlledMonth,
+  year: controlledYear,
+  onMonthYearChange,
+  hideHeaderMonthPicker = false,
+  refreshTrigger = 0,
+  onOverviewLoaded,
+}: PayrollCommunicationsPanelProps = {}) {
   const now = new Date()
-  const [year, setYear] = useState<number>(now.getFullYear())
-  const [month, setMonth] = useState<number>(now.getMonth() + 1)
+  const [internalYear, setInternalYear] = useState<number>(now.getFullYear())
+  const [internalMonth, setInternalMonth] = useState<number>(now.getMonth() + 1)
+  const year = controlledYear ?? internalYear
+  const month = controlledMonth ?? internalMonth
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'SENT' | 'FAILED' | 'SKIPPED' | 'PENDING'>('ALL')
 
@@ -76,16 +94,17 @@ export function PayrollCommunicationsPanel() {
     try {
       const res = await getPayslipDispatchOverviewAction(targetYear, targetMonth)
       setOverview(res)
+      onOverviewLoaded?.(res)
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to load payslip dispatch status')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [onOverviewLoaded])
 
   useEffect(() => {
     loadOverview(year, month)
-  }, [year, month, loadOverview])
+  }, [year, month, refreshTrigger, loadOverview])
 
   // Hide panel cleanly if caller is not Admin / HR (RBAC 403)
   if (overview && overview.status === 403) {
@@ -245,20 +264,26 @@ export function PayrollCommunicationsPanel() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
-          <MonthYearPicker
-            value={{ month, year }}
-            onChange={({ month: m, year: y }) => {
-              setMonth(m)
-              setYear(y)
-            }}
-          />
+          {!hideHeaderMonthPicker && (
+            <MonthYearPicker
+              value={{ month, year }}
+              onChange={({ month: m, year: y }) => {
+                if (onMonthYearChange) {
+                  onMonthYearChange(m, y)
+                } else {
+                  setInternalMonth(m)
+                  setInternalYear(y)
+                }
+              }}
+            />
+          )}
 
           <Button
             type="button"
             size="sm"
             onClick={handleBulkRetry}
             disabled={!isFinalized || isBulkRetrying || loading}
-            className="h-10 px-3.5 rounded-xl inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap"
+            className="h-9 px-3.5 rounded-lg inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
           >
             {isBulkRetrying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             Send / Resend All Failed
@@ -367,70 +392,69 @@ export function PayrollCommunicationsPanel() {
         </div>
 
         {/* Per-Employee Dispatch Table */}
-        <div className="rounded-lg border border-border overflow-x-auto">
+        <div className="rounded-lg border border-border overflow-hidden">
           <table className="w-full text-xs">
  <thead className="bg-muted/40 border-b border-border text-muted-foreground">
               <tr>
- <th className="text-left font-semibold px-3.5 py-2.5">Employee</th>
- <th className="text-left font-semibold px-3.5 py-2.5">Registered Email</th>
- <th className="text-right font-semibold px-3.5 py-2.5">Net Pay</th>
- <th className="text-left font-semibold px-3.5 py-2.5">Email Status</th>
- <th className="text-left font-semibold px-3.5 py-2.5">Notification</th>
- <th className="text-left font-semibold px-3.5 py-2.5">Timestamp</th>
- <th className="text-right font-semibold px-3.5 py-2.5">Actions</th>
+ <th className="text-left font-semibold px-3 py-2.5">Employee</th>
+ <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Net Pay</th>
+ <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Email Status</th>
+ <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Notification</th>
+ <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">Timestamp</th>
+ <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border [&>tr>td]:align-middle">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
                     Loading dispatch records...
                   </td>
                 </tr>
               ) : !isFinalized ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                     Payroll for {MONTHS[month - 1]} {year} is not finalized yet. Salary slips are only generated and dispatched after finalization.
                   </td>
                 </tr>
               ) : filteredDispatches.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                     No dispatch records match your current filter.
                   </td>
                 </tr>
               ) : (
                 filteredDispatches.map((row) => (
                   <tr key={row.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="font-semibold text-foreground">{row.employee_name || 'Employee'}</div>
-                    </td>
-                    <td className="px-3.5 py-2.5 text-muted-foreground">
-                      {row.recipient_email || <span className="italic text-amber-600 dark:text-amber-400">No email registered</span>}
+                    <td className="px-3 py-2.5 min-w-0">
+                      <div className="font-semibold text-foreground truncate max-w-[200px]">{row.employee_name || 'Employee'}</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate max-w-[200px]">
+                        {row.recipient_email || <span className="italic text-amber-600 dark:text-amber-400">No email registered</span>}
+                      </div>
                       {row.error_message && (
-                        <div className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5 max-w-[220px] truncate" title={row.error_message}>
+                        <div className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5 max-w-[200px] truncate" title={row.error_message}>
                           {row.error_message}
                         </div>
                       )}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-semibold font-mono whitespace-nowrap">
+                    <td className="px-3 py-2.5 text-right font-semibold font-mono whitespace-nowrap">
                       {formatINR(row.net_salary)}
                     </td>
-                    <td className="px-3.5 py-2.5">{renderEmailBadge(row.email_status)}</td>
-                    <td className="px-3.5 py-2.5">{renderNotifBadge(row.notification_status)}</td>
-                    <td className="px-3.5 py-2.5 text-muted-foreground whitespace-nowrap">
+                    <td className="px-3 py-2.5 whitespace-nowrap">{renderEmailBadge(row.email_status)}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">{renderNotifBadge(row.notification_status)}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground whitespace-nowrap">
                       {formatTimestamp(row.sent_at || row.updated_at)}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         <Button
                           type="button"
                           variant="outline"
                           size="xs"
                           onClick={() => handlePreviewPdf(row.employee_id)}
                           disabled={previewingId === row.employee_id}
-                          className="gap-1"
+                          className="gap-1 min-w-[98px] justify-center cursor-pointer"
                         >
                           {previewingId === row.employee_id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -445,7 +469,7 @@ export function PayrollCommunicationsPanel() {
                           size="xs"
                           onClick={() => handleSingleRetry(row.employee_id, row.employee_name)}
                           disabled={retryingId === row.employee_id}
-                          className="gap-1"
+                          className="gap-1 min-w-[100px] justify-center cursor-pointer"
                         >
                           {retryingId === row.employee_id ? (
                             <Loader2 className="h-3 w-3 animate-spin" />

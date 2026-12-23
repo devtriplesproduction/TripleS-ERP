@@ -57,7 +57,7 @@ export function DeactivateEmployeeAction({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer select-none"
+          className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer select-none"
         >
           <UserCheck className="w-3.5 h-3.5" />
           <span>Reactivate Employee</span>
@@ -66,7 +66,7 @@ export function DeactivateEmployeeAction({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer select-none"
+          className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-red-500/10 text-red-700 dark:text-red-400 hover:bg-red-500/20 transition-colors cursor-pointer select-none"
         >
           <UserX className="w-3.5 h-3.5" />
           <span>Deactivate Employee</span>

@@ -248,7 +248,7 @@ export function LedgerlyRecurringExpensesView({
                   className={cn(
                     'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium',
                     rule.payment_mode === 'autopay'
-                      ? 'border-sky-500/20 bg-sky-500/10 text-sky-400'
+                      ? 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-400'
                       : 'border-border bg-muted/60 text-muted-foreground'
                   )}
                 >

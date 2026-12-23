@@ -1186,11 +1186,11 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                       }}
                     >
                       <p className="font-bold text-foreground mb-0.5">{marginPoints[hoveredProfitabilityIdx].month}</p>
-                      <p className="text-slate-300">Revenue: {formatCurrency(marginPoints[hoveredProfitabilityIdx].revenue)}</p>
-                      <p className={marginPoints[hoveredProfitabilityIdx].netProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                      <p className="text-muted-foreground dark:text-slate-300">Revenue: {formatCurrency(marginPoints[hoveredProfitabilityIdx].revenue)}</p>
+                      <p className={marginPoints[hoveredProfitabilityIdx].netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>
                         Net Profit: {formatCurrency(marginPoints[hoveredProfitabilityIdx].netProfit)}
                       </p>
-                      <p className="text-white font-semibold">Margin: {marginPoints[hoveredProfitabilityIdx].marginPct}%</p>
+                      <p className="text-foreground dark:text-white font-semibold">Margin: {marginPoints[hoveredProfitabilityIdx].marginPct}%</p>
                     </div>
                   )}
                 </div>
@@ -1687,10 +1687,10 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                               className={cn(
                                 'text-[9px] px-1.5 py-0 font-medium',
                                 isOverBudget
-                                  ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                                  ? 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30'
                                   : isNearBudget
-                                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                               )}
                             >
                               {isOverBudget ? 'Over Budget' : isNearBudget ? 'Near Limit' : 'Within Budget'}
@@ -1770,11 +1770,11 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
                     <TableCell className="py-3 px-4">
                       <div className="flex items-center gap-2.5">
                         {statement.format === 'PDF' ? (
-                          <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center shrink-0 border border-red-500/20">
+                          <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-700 dark:text-red-400 flex items-center justify-center shrink-0 border border-red-500/20">
                             <FileText className="w-4 h-4" />
                           </div>
                         ) : (
-                          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
                             <FileSpreadsheet className="w-4 h-4" />
                           </div>
                         )}

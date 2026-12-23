@@ -183,7 +183,7 @@ export function HodAssignmentAction({
           onConfirm={handleRemoveHod}
           confirmText="Remove HOD"
         >
-          <button className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-orange-500/10 text-orange-400 hover:bg-orange-500/20 transition-colors" disabled={isProcessing}>
+          <button className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-orange-500/10 text-orange-700 dark:text-orange-400 hover:bg-orange-500/20 transition-colors" disabled={isProcessing}>
             {isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserX className="w-3.5 h-3.5" />}
             Remove from HOD
           </button>
@@ -195,7 +195,7 @@ export function HodAssignmentAction({
           onConfirm={handleMakeHod}
           confirmText="Assign HOD"
         >
-          <button className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 transition-colors" disabled={isProcessing}>
+          <button className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl text-sm bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors" disabled={isProcessing}>
             {isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserCheck className="w-3.5 h-3.5" />}
             Make HOD
           </button>

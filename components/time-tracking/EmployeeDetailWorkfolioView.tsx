@@ -959,9 +959,9 @@ export function EmployeeDetailWorkfolioView({
                     <span>No clock in / clock out records for this date.</span>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-border">
+                  <div className="overflow-x-auto overflow-y-auto max-h-[360px] rounded-xl border border-border custom-scrollbar">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/40 text-muted-foreground font-semibold border-b border-border">
+                      <thead className="sticky top-0 z-10 bg-muted text-muted-foreground font-semibold border-b border-border">
                         <tr>
                           <th className="py-3 px-4">Date</th>
                           <th className="py-3 px-4">Start Time</th>

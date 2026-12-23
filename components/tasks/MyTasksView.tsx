@@ -182,11 +182,11 @@ export function MyTasksView({
       case 'URGENT':
         return 'border-red-600/50 text-red-500 bg-red-500/10 font-bold'
       case 'HIGH':
-        return 'border-red-500/40 text-red-400 bg-red-500/10 font-semibold'
+        return 'border-red-500/40 text-red-700 dark:text-red-400 bg-red-500/10 font-semibold'
       case 'MEDIUM':
-        return 'border-amber-500/40 text-amber-400 bg-amber-500/10 font-semibold'
+        return 'border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 font-semibold'
       case 'LOW':
-        return 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10 font-semibold'
+        return 'border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 font-semibold'
       default:
         return 'border-border text-muted-foreground bg-secondary/30'
     }
@@ -199,16 +199,16 @@ export function MyTasksView({
     }
     switch (status) {
       case 'IN_PROGRESS':
-        return cn(base, "border-indigo-500/40 text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20")
+        return cn(base, "border-indigo-500/40 text-indigo-700 dark:text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20")
       case 'IN_REVIEW':
-        return cn(base, "border-amber-500/40 text-amber-400 bg-amber-500/10 hover:bg-amber-500/20")
+        return cn(base, "border-amber-500/40 text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20")
       case 'DONE':
-        return cn(base, "border-emerald-500/40 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20")
+        return cn(base, "border-emerald-500/40 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20")
       case 'ON_HOLD':
         return cn(base, "border-zinc-500/40 text-zinc-400 bg-zinc-500/10 hover:bg-zinc-500/20")
       case 'TODO':
       default:
-        return cn(base, "border-teal-500/40 text-teal-400 bg-teal-500/10 hover:bg-teal-500/20")
+        return cn(base, "border-teal-500/40 text-teal-700 dark:text-teal-400 bg-teal-500/10 hover:bg-teal-500/20")
     }
   }
 

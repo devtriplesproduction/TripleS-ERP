@@ -221,13 +221,13 @@ export function ContentGanttChart({
   const getPriorityBadge = (p?: ContentPriority) => {
     switch (p) {
       case 'Urgent':
-        return <Badge className="bg-rose-500/15 text-rose-400 border-rose-500/30 text-[9px] px-1.5 py-0">Urgent</Badge>
+        return <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 text-[9px] px-1.5 py-0">Urgent</Badge>
       case 'High':
-        return <Badge className="bg-orange-500/15 text-orange-400 border-orange-500/30 text-[9px] px-1.5 py-0">High</Badge>
+        return <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[9px] px-1.5 py-0">High</Badge>
       case 'Medium':
-        return <Badge className="bg-amber-500/15 text-amber-400 border-amber-500/30 text-[9px] px-1.5 py-0">Med</Badge>
+        return <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] px-1.5 py-0">Med</Badge>
       case 'Low':
-        return <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[9px] px-1.5 py-0">Low</Badge>
+        return <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[9px] px-1.5 py-0">Low</Badge>
       default:
         return null
     }
@@ -472,11 +472,11 @@ export function ContentGanttChart({
                                 className={cn(
                                   "h-6 text-[10px] font-semibold px-2 py-0.5 rounded-md border outline-none cursor-pointer transition-colors shadow-xs w-auto gap-1",
                                   item.status === 'Completed' || item.status === 'Published' || item.status === 'Approved'
-                                    ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
                                     : item.status === 'In Review'
-                                    ? "bg-indigo-500/15 text-indigo-400 border-indigo-500/30"
+                                    ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30"
                                     : item.status === 'In Progress' || item.status === 'Changes Requested'
-                                    ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+                                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30"
                                     : "bg-card text-muted-foreground border-border/80"
                                 )}
                                 title="Change task status"
@@ -493,13 +493,13 @@ export function ContentGanttChart({
                           </div>
 
                           {isOverdue && (
-                            <span className="text-[9px] font-bold text-rose-400 flex items-center gap-0.5">
+                            <span className="text-[9px] font-bold text-rose-700 dark:text-rose-400 flex items-center gap-0.5">
                               <AlertTriangle className="w-2.5 h-2.5" />
                               <span>Overdue</span>
                             </span>
                           )}
                           {isOverlapping && (
-                            <span className="text-[9px] font-bold text-amber-400 flex items-center gap-0.5 bg-amber-500/10 px-1 py-0.2 rounded">
+                            <span className="text-[9px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-0.5 bg-amber-500/10 px-1 py-0.2 rounded">
                               <Timer className="w-2.5 h-2.5" />
                               <span>Overlap</span>
                             </span>

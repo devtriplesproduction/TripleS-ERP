@@ -691,9 +691,9 @@ export function UpscalingClientPage({
                                     className={cn(
                                       'hidden sm:inline-flex text-[10px] shrink-0 whitespace-nowrap',
                                       group.employee_role === 'HR'
-                                        ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                                        ? 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
                                         : group.employee_role === 'Manager'
-                                          ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+                                          ? 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30'
                                           : ''
                                     )}
                                   >

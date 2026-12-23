@@ -63,6 +63,11 @@ import {
   getEmployeeSalaryChartAction,
   type EmployeeSalaryChartResult,
 } from '@/lib/actions/payroll'
+import {
+  getCompOffSettlementSummaryAction,
+  settleCompOffEncashmentAction,
+} from '@/lib/actions/compoff'
+import type { CompOffSettlementSummary } from '@/lib/utils/salary'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
@@ -148,6 +153,12 @@ export function PayrollDetailModal({
   const [chartError, setChartError] = useState<string | null>(null)
   const [cancellingId, setCancellingId] = useState<string | null>(null)
   const [cancelTarget, setCancelTarget] = useState<{ id: string; type: string; amt: number } | null>(null)
+  const [compOffSettlement, setCompOffSettlement] = useState<CompOffSettlementSummary | null>(
+    payroll?.compOffSettlement ?? null
+  )
+  const [compOffLoading, setCompOffLoading] = useState(false)
+  const [isSettlingCompOff, setIsSettlingCompOff] = useState(false)
+  const [showSettleConfirm, setShowSettleConfirm] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
@@ -157,8 +168,65 @@ export function PayrollDetailModal({
       setChartYear(year ?? new Date().getFullYear())
       setChartData(null)
       setChartError(null)
+      setCompOffSettlement(payroll?.compOffSettlement ?? null)
+      setShowSettleConfirm(false)
     }
-  }, [isOpen, initialTab, payroll?.employeeId, year])
+  }, [isOpen, initialTab, payroll?.employeeId, payroll?.compOffSettlement, year])
+
+  useEffect(() => {
+    if (!isOpen || !payroll?.isOffboarded || !payroll?.employeeId) return
+    if (payroll.compOffSettlement) {
+      setCompOffSettlement(payroll.compOffSettlement)
+      return
+    }
+    let cancelled = false
+    setCompOffLoading(true)
+    getCompOffSettlementSummaryAction(payroll.employeeId)
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setCompOffSettlement(res.data)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCompOffLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, payroll?.isOffboarded, payroll?.employeeId, payroll?.compOffSettlement])
+
+  const handleConfirmSettleCompOff = async () => {
+    if (!payroll?.employeeId) return
+    setIsSettlingCompOff(true)
+    try {
+      const res = await settleCompOffEncashmentAction(payroll.employeeId)
+      if (!res.success) {
+        toast({
+          title: 'Settlement Failed',
+          description: res.error || 'Could not mark comp-off hours as paid.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (res.data) {
+        setCompOffSettlement(res.data)
+      }
+      toast({
+        title: 'Comp-Off Settlement Paid',
+        description: `Comp-off encashment for ${payroll.name} has been recorded in the ledger.`,
+      })
+      setShowSettleConfirm(false)
+      onDeductionsUpdated?.()
+    } catch (err: any) {
+      toast({
+        title: 'Error',
+        description: err?.message || 'Failed to settle comp-off encashment.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsSettlingCompOff(false)
+    }
+  }
 
   useEffect(() => {
     if (!isOpen || activeTab !== 'salary_chart' || !payroll?.employeeId) return
@@ -561,6 +629,92 @@ export function PayrollDetailModal({
             </CardContent>
           </Card>
         </div>
+
+        {/* Comp-Off Encashment (Final Settlement) Card for Offboarded Employees */}
+        {payroll.isOffboarded && (
+          <Card className="bg-card/50 border-amber-500/30">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+              <CardTitle className="text-xs sm:text-sm flex items-center gap-2 text-foreground">
+                <Clock className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                Comp-Off Encashment (Final Settlement)
+              </CardTitle>
+              <div className="flex items-center gap-2">
+                {compOffLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                ) : compOffSettlement?.isAlreadySettled ? (
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                    Settled
+                  </Badge>
+                ) : (compOffSettlement?.remainingCompHours ?? 0) > 0 ? (
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                    Pending Encashment
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-border text-muted-foreground">
+                    No Comp Balance
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {compOffSettlement ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-2.5 rounded-lg border border-border bg-background/50">
+                      <div className="text-[10px] text-muted-foreground">Remaining Comp Hours</div>
+                      <div className="font-bold font-mono text-foreground mt-0.5 text-sm">
+                        {compOffSettlement.remainingCompHours}h
+                      </div>
+                    </div>
+                    <div
+                      className="p-2.5 rounded-lg border border-border bg-background/50"
+                      title={`₹${compOffSettlement.currentMonthlySalary.toLocaleString('en-IN')} ÷ ${compOffSettlement.standardMonthlyHours}h`}
+                    >
+                      <div className="text-[10px] text-muted-foreground">Current Hourly Salary</div>
+                      <div className="font-bold font-mono text-foreground mt-0.5 text-sm">
+                        ₹{compOffSettlement.currentHourlySalary.toFixed(2)}/hr
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-lg border border-border bg-background/50">
+                      <div className="text-[10px] text-muted-foreground">Comp Hours Payout</div>
+                      <div className="font-bold font-mono text-amber-700 dark:text-amber-400 mt-0.5 text-sm">
+                        ₹{compOffSettlement.compHoursSalary.toFixed(2)}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-lg border border-border bg-background/50">
+                      <div className="text-[10px] text-muted-foreground">Total Full &amp; Final Payable</div>
+                      <div className="font-bold font-mono text-foreground mt-0.5 text-sm">
+                        ₹{(Number(payroll.netPayable || 0) + compOffSettlement.compHoursSalary).toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {!compOffSettlement.isAlreadySettled && compOffSettlement.remainingCompHours > 0 && (
+                    <div className="flex items-center justify-between gap-3 pt-1">
+                      <span className="text-[11px] text-muted-foreground">
+                        Marking paid debits {compOffSettlement.remainingCompHours}h from the comp-off ledger as final settlement.
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setShowSettleConfirm(true)}
+                        disabled={isSettlingCompOff}
+                        className="h-8 text-xs gap-1.5 border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 hover:text-amber-300 cursor-pointer shrink-0"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Mark Comp Hours Paid
+                      </Button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="text-xs text-muted-foreground py-2">
+                  {compOffLoading ? 'Loading comp-off settlement details...' : 'No comp-off settlement data available.'}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
           </>
         )}
 
@@ -655,12 +809,16 @@ export function PayrollDetailModal({
             const allDays = payroll.dailyBreakdown
             const isIssueDay = (d: (typeof allDays)[number]) =>
               d.deductionDays > 0 ||
-              d.status === 'HALF_DAY' ||
+              d.deductionAmount > 0 ||
               d.status === 'UNPAID' ||
-              d.status === 'ABSENT'
+              d.status === 'ABSENT' ||
+              (d.status === 'HALF_DAY' && d.deductionDays > 0)
             const isCompOffDay = (d: (typeof allDays)[number]) => d.compOffMinutesEarned > 0
             const isLeaveOrHolidayDay = (d: (typeof allDays)[number]) =>
-              d.status === 'LEAVE' || d.status === 'HOLIDAY'
+              d.status === 'LEAVE' ||
+              d.status === 'HOLIDAY' ||
+              (d.activity || '').includes('Leave') ||
+              (d.activity || '').includes('Compensatory Off')
 
             const filterOptions: Array<{
               id: DailyBreakdownFilter
@@ -1192,6 +1350,19 @@ export function PayrollDetailModal({
         variant="destructive"
         onConfirm={confirmCancelDeduction}
         onOpenChange={(open) => !open && setCancelTarget(null)}
+      />
+      <ConfirmModal
+        open={showSettleConfirm}
+        title="Mark Comp-Off Hours Paid"
+        description={
+          compOffSettlement
+            ? `Confirm final settlement payout of ₹${compOffSettlement.compHoursSalary.toFixed(2)} (${compOffSettlement.remainingCompHours}h @ ₹${compOffSettlement.currentHourlySalary.toFixed(2)}/hr) for ${payroll.name}? This will debit the comp-off ledger to 0h.`
+            : 'Confirm comp-off final settlement payout?'
+        }
+        confirmText={isSettlingCompOff ? 'Settling...' : 'Mark Paid'}
+        cancelText="Cancel"
+        onConfirm={handleConfirmSettleCompOff}
+        onOpenChange={(open) => !isSettlingCompOff && setShowSettleConfirm(open)}
       />
     </Dialog>
   )

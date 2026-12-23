@@ -4,6 +4,24 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { calculateCompOffMinutes, isSunday, canonicalOfficeHoursToMinutes, getWorkPolicy } from "@/lib/utils/time";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfilePhotoUrl } from "@/lib/utils/profile-photos";
+import { revalidatePath } from "next/cache";
+import {
+  calculateCompOffSettlement,
+  CompOffSettlementSummary,
+  CompOffSettlementLedgerEntry,
+} from "@/lib/utils/salary";
+import {
+  getAuthoritativeDivisorPolicy,
+  getDivisorForMonth,
+} from "@/lib/services/payroll-config.service";
+
+function safeRevalidatePath(pathUrl: string) {
+  try {
+    revalidatePath(pathUrl);
+  } catch {
+    // Ignore in test runner or non-request contexts
+  }
+}
 
 const onboardingIdCache = new Map<string, string>();
 
@@ -862,6 +880,295 @@ export async function getEmployeeCompOffDetails(employeeId: string) {
     },
     entries: enrichedEntries,
   };
+}
+
+// ─── Comp-Off Hours Final Settlement Encashment ─────────────────────────────
+
+const SETTLEMENT_REASON_PREFIX = 'Final Settlement Payout (Comp Hours Encashment)';
+
+function resolveExitOrCurrentYearMonth(deactivatedAt?: string | null): { year: number; month: number } {
+  if (deactivatedAt) {
+    const match = String(deactivatedAt).match(/^(\d{4})-(\d{2})/);
+    if (match) {
+      const y = Number(match[1]);
+      const m = Number(match[2]);
+      if (Number.isFinite(y) && Number.isFinite(m) && m >= 1 && m <= 12) {
+        return { year: y, month: m };
+      }
+    }
+  }
+  // Default to current IST year/month
+  const nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  return {
+    year: nowIst.getFullYear(),
+    month: nowIst.getMonth() + 1,
+  };
+}
+
+async function fetchLatestSettlementLedgerEntry(
+  supabase: any,
+  onboardingId: string
+): Promise<CompOffSettlementLedgerEntry | null> {
+  try {
+    const { data, error } = await supabase
+      .from('comp_off_ledger')
+      .select('id, hours, created_at, reason, reference_id')
+      .eq('employee_id', onboardingId)
+      .eq('transaction_type', 'DEBIT')
+      .ilike('reason', `${SETTLEMENT_REASON_PREFIX}%`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (!error) {
+      if (!data) return null;
+      return {
+        id: data.id,
+        hours: Number(data.hours),
+        created_at: data.created_at,
+        reason: data.reason ?? null,
+        reference_id: data.reference_id ?? null,
+      };
+    }
+
+    // Fallback when `reason` column is not present in schema: match settlement DEBIT by reference_id = onboardingId
+    const { data: fallbackData, error: fallbackError } = await supabase
+      .from('comp_off_ledger')
+      .select('id, hours, created_at, reference_id')
+      .eq('employee_id', onboardingId)
+      .eq('transaction_type', 'DEBIT')
+      .eq('reference_id', onboardingId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (fallbackError || !fallbackData) return null;
+    return {
+      id: fallbackData.id,
+      hours: Number(fallbackData.hours),
+      created_at: fallbackData.created_at,
+      reason: null,
+      reference_id: fallbackData.reference_id ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function computeCompOffSettlementForOnboardingId(
+  supabase: any,
+  resolvedId: string,
+  options?: { previewForDeactivation?: boolean }
+): Promise<CompOffSettlementSummary | null> {
+  const [empRes, historyRes, balance, settlementEntry, divisorPolicy] = await Promise.all([
+    supabase
+      .from('employee_onboarding')
+      .select('id, employee_id_number, auth_user_id, employment_status, deactivated_at, is_active, employment_type, salary, basic_salary, stipend')
+      .eq('id', resolvedId)
+      .maybeSingle(),
+    supabase
+      .from('salary_history')
+      .select('new_salary, effective_date, created_at')
+      .eq('employee_id', resolvedId)
+      .order('effective_date', { ascending: false })
+      .order('created_at', { ascending: false }),
+    getCompOffBalance(resolvedId),
+    fetchLatestSettlementLedgerEntry(supabase, resolvedId),
+    getAuthoritativeDivisorPolicy(),
+  ]);
+
+  const employee = empRes.data;
+  if (!employee) return null;
+
+  const { year, month } = resolveExitOrCurrentYearMonth(employee.deactivated_at);
+  const divisorDays = getDivisorForMonth(year, month, divisorPolicy);
+  const dailyStandardHours = getWorkPolicy(employee.employment_type).standardHours;
+
+  return calculateCompOffSettlement({
+    employee,
+    salaryHistory: historyRes.data || [],
+    remainingCompHours: balance,
+    divisorDays,
+    dailyStandardHours,
+    settlementLedgerEntry: settlementEntry,
+    forceEligiblePreview: Boolean(options?.previewForDeactivation),
+  });
+}
+
+/**
+ * Computes the Comp-Off Final Settlement summary for an employee.
+ * Restricted to HR and Admin, or the employee viewing their own payroll.
+ */
+export async function getCompOffSettlementSummaryAction(
+  employeeId: string,
+  options?: { previewForDeactivation?: boolean }
+): Promise<{ success: boolean; data?: CompOffSettlementSummary; error?: string }> {
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return { success: false, error: 'Unauthorized: Authentication required.' };
+    }
+
+    const admin = await createAdminClient();
+    const resolvedId = await resolveOnboardingId(employeeId, admin);
+    if (!resolvedId) {
+      return { success: false, error: 'Employee record not found.' };
+    }
+
+    const roleLower = (user.role || '').toLowerCase();
+    const isHrOrAdmin = roleLower === 'hr' || roleLower === 'admin' || roleLower === 'super admin';
+
+    if (!isHrOrAdmin) {
+      // Allow employee viewing their own payroll/settlement only
+      const { data: emp } = await admin
+        .from('employee_onboarding')
+        .select('id, auth_user_id, employee_id_number')
+        .eq('id', resolvedId)
+        .maybeSingle();
+
+      const isSelf = Boolean(
+        emp &&
+          ((emp.auth_user_id && emp.auth_user_id === user.id) ||
+            (emp.employee_id_number && user.employee_id && emp.employee_id_number === user.employee_id))
+      );
+
+      if (!isSelf) {
+        return {
+          success: false,
+          error: 'Unauthorized: Comp-off settlement details are restricted to HR, Admin, or the employee.',
+        };
+      }
+    }
+
+    const summary = await computeCompOffSettlementForOnboardingId(admin, resolvedId, options);
+    if (!summary) {
+      return { success: false, error: 'Employee record not found.' };
+    }
+
+    return { success: true, data: summary };
+  } catch (error: any) {
+    return { success: false, error: error?.message || 'Failed to calculate comp-off settlement.' };
+  }
+}
+
+/**
+ * Admin/HR-only Server Action to mark an offboarded employee's remaining comp-off hours as paid/settled.
+ * Inserts an idempotent DEBIT entry into comp_off_ledger and blocks duplicate double-payouts.
+ */
+export async function settleCompOffEncashmentAction(
+  employeeId: string,
+  notes?: string
+): Promise<{ success: boolean; data?: CompOffSettlementSummary; error?: string }> {
+  try {
+    const user = await getCurrentUser();
+    const roleLower = (user?.role || '').toLowerCase();
+    if (!user || (roleLower !== 'hr' && roleLower !== 'admin' && roleLower !== 'super admin')) {
+      return {
+        success: false,
+        error: 'Unauthorized: Only HR and Admin can settle comp-off encashments.',
+      };
+    }
+
+    const admin = await createAdminClient();
+    const resolvedId = await resolveOnboardingId(employeeId, admin);
+    if (!resolvedId) {
+      return { success: false, error: 'Employee record not found.' };
+    }
+
+    const summary = await computeCompOffSettlementForOnboardingId(admin, resolvedId);
+    if (!summary) {
+      return { success: false, error: 'Employee record not found.' };
+    }
+
+    if (!summary.eligibleForEncashment) {
+      return {
+        success: false,
+        error: 'Employee is active. Comp-off encashment is only available for Terminated, Resigned, or Inactive employees.',
+      };
+    }
+
+    if (summary.remainingCompHours <= 0) {
+      return {
+        success: false,
+        error: summary.isAlreadySettled
+          ? 'Comp-off hours have already been settled (remaining balance is 0).'
+          : 'No remaining comp-off hours to settle (balance is 0).',
+      };
+    }
+
+    const baseReason = `${SETTLEMENT_REASON_PREFIX}: ${summary.remainingCompHours}h @ ₹${summary.currentHourlySalary}/hr = ₹${summary.compHoursSalary}`;
+    const trimmedNotes = notes?.trim();
+    const fullReason = trimmedNotes ? `${baseReason} (${trimmedNotes})` : baseReason;
+
+    const referenceId = crypto.randomUUID();
+    const { error: insertError } = await admin.from('comp_off_ledger').insert({
+      employee_id: resolvedId,
+      transaction_type: 'DEBIT',
+      hours: summary.remainingCompHours,
+      reference_id: referenceId,
+      reason: fullReason,
+    });
+
+    if (insertError) {
+      // Fallback if reason column is absent in schema: use resolvedId as reference_id so settlement is still identifiable
+      if (insertError.message?.toLowerCase().includes('reason')) {
+        const { error: fallbackErr } = await admin.from('comp_off_ledger').insert({
+          employee_id: resolvedId,
+          transaction_type: 'DEBIT',
+          hours: summary.remainingCompHours,
+          reference_id: resolvedId,
+        });
+        if (fallbackErr) throw fallbackErr;
+      } else {
+        throw insertError;
+      }
+    }
+
+    safeRevalidatePath('/payroll');
+    safeRevalidatePath('/employees');
+    safeRevalidatePath(`/employees/${resolvedId}`);
+
+    const updated = await computeCompOffSettlementForOnboardingId(admin, resolvedId);
+    return {
+      success: true,
+      data: updated ?? {
+        ...summary,
+        remainingCompHours: 0,
+        compHoursSalary: 0,
+        isAlreadySettled: true,
+      },
+    };
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error?.message || 'Failed to settle comp-off encashment.',
+    };
+  }
+}
+
+/**
+ * Internal batch helper for payroll listing: computes comp-off settlement summaries
+ * strictly for offboarded employees without touching regular payroll calculations.
+ */
+export async function getCompOffSettlementsForEmployees(
+  employeeIds: string[]
+): Promise<Map<string, CompOffSettlementSummary>> {
+  const result = new Map<string, CompOffSettlementSummary>();
+  const uniqueIds = Array.from(new Set(employeeIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return result;
+
+  const admin = await createAdminClient();
+  const entries = await Promise.all(
+    uniqueIds.map(async (id) => {
+      const summary = await computeCompOffSettlementForOnboardingId(admin, id);
+      return [id, summary] as const;
+    })
+  );
+
+  for (const [id, summary] of entries) {
+    if (summary) result.set(id, summary);
+  }
+  return result;
 }
 
 

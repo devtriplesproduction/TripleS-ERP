@@ -282,11 +282,11 @@ export function HeadOfContentDashboard({
   const renderPriorityBadge = (p?: ContentPriority) => {
     switch (p) {
       case 'Urgent':
-        return <Badge className="bg-rose-500/15 text-rose-400 border-rose-500/30 text-[10px] px-2 py-0.5">Urgent</Badge>
+        return <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 text-[10px] px-2 py-0.5">Urgent</Badge>
       case 'High':
-        return <Badge className="bg-orange-500/15 text-orange-400 border-orange-500/30 text-[10px] px-2 py-0.5">High</Badge>
+        return <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[10px] px-2 py-0.5">High</Badge>
       case 'Medium':
-        return <Badge className="bg-blue-500/15 text-blue-400 border-blue-500/30 text-[10px] px-2 py-0.5">Medium</Badge>
+        return <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30 text-[10px] px-2 py-0.5">Medium</Badge>
       case 'Low':
         return <Badge className="bg-zinc-700/50 text-zinc-400 border-zinc-600 text-[10px] px-2 py-0.5">Low</Badge>
       default:
@@ -301,7 +301,7 @@ export function HeadOfContentDashboard({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Content Department</span>
               </span>
@@ -347,7 +347,7 @@ export function HeadOfContentDashboard({
                 size="sm"
                 className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-9 px-4 text-xs gap-1.5 shadow-md shadow-primary/20"
               >
-                <PlusCircle className="w-4 h-4 text-emerald-400" />
+                <PlusCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                 <span>Create Task</span>
               </Button>
             </Link>
@@ -376,44 +376,44 @@ export function HeadOfContentDashboard({
 
         <Card className="bg-card border-border shadow-xs">
           <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-amber-400 font-medium flex items-center justify-between">
+            <span className="text-xs text-amber-700 dark:text-amber-400 font-medium flex items-center justify-between">
               <span>In Progress</span>
-              <Clock className="w-3.5 h-3.5 text-amber-400" />
+              <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
             </span>
-            <div className="text-2xl font-bold text-amber-400">{inProgressTasks.length}</div>
+            <div className="text-2xl font-bold text-amber-700 dark:text-amber-400">{inProgressTasks.length}</div>
             <span className="text-[10px] text-muted-foreground">Actively in production</span>
           </CardContent>
         </Card>
 
         <Card className="bg-card border-border shadow-xs">
           <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-indigo-400 font-medium flex items-center justify-between">
+            <span className="text-xs text-indigo-700 dark:text-indigo-400 font-medium flex items-center justify-between">
               <span>Review Queue</span>
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+              <ShieldCheck className="w-3.5 h-3.5 text-indigo-700 dark:text-indigo-400" />
             </span>
-            <div className="text-2xl font-bold text-indigo-400">{inReviewTasks.length}</div>
+            <div className="text-2xl font-bold text-indigo-700 dark:text-indigo-400">{inReviewTasks.length}</div>
             <span className="text-[10px] text-muted-foreground">Awaiting editorial sign-off</span>
           </CardContent>
         </Card>
 
         <Card className="bg-card border-border shadow-xs">
           <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-emerald-400 font-medium flex items-center justify-between">
+            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-medium flex items-center justify-between">
               <span>Completed</span>
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
             </span>
-            <div className="text-2xl font-bold text-emerald-400">{completedTasks.length}</div>
+            <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{completedTasks.length}</div>
             <span className="text-[10px] text-muted-foreground">Published & live</span>
           </CardContent>
         </Card>
 
         <Card className="bg-card border-border shadow-xs">
           <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-rose-400 font-medium flex items-center justify-between">
+            <span className="text-xs text-rose-700 dark:text-rose-400 font-medium flex items-center justify-between">
               <span>Overdue Risk</span>
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400" />
             </span>
-            <div className={cn("text-2xl font-bold", overdueTasks.length > 0 ? "text-rose-400" : "text-muted-foreground")}>
+            <div className={cn("text-2xl font-bold", overdueTasks.length > 0 ? "text-rose-700 dark:text-rose-400" : "text-muted-foreground")}>
               {overdueTasks.length}
             </div>
             <span className="text-[10px] text-muted-foreground">Immediate attention</span>
@@ -422,11 +422,11 @@ export function HeadOfContentDashboard({
 
         <Card className="bg-card border-border shadow-xs">
           <CardContent className="p-4 space-y-1">
-            <span className="text-xs text-blue-400 font-medium flex items-center justify-between">
+            <span className="text-xs text-blue-700 dark:text-blue-400 font-medium flex items-center justify-between">
               <span>Team Capacity</span>
-              <Users className="w-3.5 h-3.5 text-blue-400" />
+              <Users className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
             </span>
-            <div className="text-2xl font-bold text-blue-400">{teamWorkloads.length}</div>
+            <div className="text-2xl font-bold text-blue-700 dark:text-blue-400">{teamWorkloads.length}</div>
             <span className="text-[10px] text-muted-foreground">Assigned creators</span>
           </CardContent>
         </Card>
@@ -469,10 +469,10 @@ export function HeadOfContentDashboard({
               : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
           )}
         >
-          <Clock className="w-3.5 h-3.5 text-amber-400" />
+          <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
           <span>Deadlines Schedule</span>
           {overdueTasks.length > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500/20 text-rose-300">
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500/20 text-rose-700 dark:text-rose-300">
               {overdueTasks.length}
             </span>
           )}
@@ -512,7 +512,7 @@ export function HeadOfContentDashboard({
           <Card className="bg-card border-border shadow-xs">
             <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-400" />
+                <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                 <CardTitle className="text-sm font-semibold text-foreground">
                   Content Production Deadlines & Milestones
                 </CardTitle>
@@ -526,7 +526,7 @@ export function HeadOfContentDashboard({
               {/* Overdue Section */}
               {overdueTasks.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-wider flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>Overdue Action Items ({overdueTasks.length})</span>
                   </span>
@@ -540,10 +540,10 @@ export function HeadOfContentDashboard({
                           <h5 className="font-bold text-foreground truncate">{t.title}</h5>
                           <p className="text-[11px] text-muted-foreground">
                             Assignee: <strong className="text-foreground">{t.assigned_to_name || 'Unassigned'}</strong> &bull;{' '}
-                            <span className="text-rose-400 font-semibold">Due: {dayjs(t.due_date).format('DD MMM YYYY')}</span>
+                            <span className="text-rose-700 dark:text-rose-400 font-semibold">Due: {dayjs(t.due_date).format('DD MMM YYYY')}</span>
                           </p>
                         </div>
-                        <Badge className="bg-rose-500/20 text-rose-300 border-rose-500/40 text-[10px]">
+                        <Badge className="bg-rose-500/20 text-rose-700 dark:text-rose-300 border-rose-500/40 text-[10px]">
                           Overdue
                         </Badge>
                       </div>
@@ -589,7 +589,7 @@ export function HeadOfContentDashboard({
           <Card className="bg-card border-border shadow-xs">
             <CardHeader className="p-4 border-b border-border flex flex-row items-center justify-between">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-indigo-400" />
+                <Users className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
                 <CardTitle className="text-sm font-semibold text-foreground">
                   Team Workload & Assignments
                 </CardTitle>
@@ -629,10 +629,10 @@ export function HeadOfContentDashboard({
                           </div>
                         </TableCell>
                         <TableCell className="py-3 text-center text-foreground font-bold">{member.assigned}</TableCell>
-                        <TableCell className="py-3 text-center text-amber-400 font-semibold">{member.inProgress}</TableCell>
-                        <TableCell className="py-3 text-center text-emerald-400 font-semibold">{member.completed}</TableCell>
+                        <TableCell className="py-3 text-center text-amber-700 dark:text-amber-400 font-semibold">{member.inProgress}</TableCell>
+                        <TableCell className="py-3 text-center text-emerald-700 dark:text-emerald-400 font-semibold">{member.completed}</TableCell>
                         <TableCell className="py-3 text-center font-semibold">
-                          <span className={member.overdue > 0 ? 'text-rose-400 font-bold' : 'text-muted-foreground'}>
+                          <span className={member.overdue > 0 ? 'text-rose-700 dark:text-rose-400 font-bold' : 'text-muted-foreground'}>
                             {member.overdue}
                           </span>
                         </TableCell>
@@ -674,7 +674,7 @@ export function HeadOfContentDashboard({
             <Card className="bg-card border-border shadow-xs flex flex-col">
               <CardHeader className="p-4 pb-3 border-b border-border flex flex-row items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-indigo-400" />
+                  <ShieldCheck className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
                   <CardTitle className="text-sm font-semibold text-foreground">
                     Editorial Sign-Off Queue ({inReviewTasks.length})
                   </CardTitle>
@@ -714,7 +714,7 @@ export function HeadOfContentDashboard({
               <CardContent className="p-4 space-y-3 flex-1 overflow-y-auto max-h-[460px]">
                 {filteredReviewQueue.length === 0 ? (
                   <div className="py-12 text-center space-y-2">
-                    <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                    <CheckCircle2 className="w-8 h-8 text-emerald-700 dark:text-emerald-400 mx-auto" />
                     <p className="text-xs font-semibold text-foreground">Editorial Pipeline Clear!</p>
                     <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
                       All submitted content deliverables have been reviewed and signed off.
@@ -746,7 +746,7 @@ export function HeadOfContentDashboard({
                               </Badge>
                               {renderPriorityBadge(item.priority)}
                               {isOverdue && (
-                                <span className="text-[10px] font-bold text-rose-400 flex items-center gap-0.5">
+                                <span className="text-[10px] font-bold text-rose-700 dark:text-rose-400 flex items-center gap-0.5">
                                   <AlertTriangle className="w-2.5 h-2.5" />
                                   <span>Overdue</span>
                                 </span>
@@ -758,8 +758,8 @@ export function HeadOfContentDashboard({
                           <Badge
                             className={
                               item.status === 'In Review'
-                                ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
-                                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
                             }
                           >
                             {item.status}
@@ -768,7 +768,7 @@ export function HeadOfContentDashboard({
 
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                           <span>Author: <strong className="text-foreground">{item.assigned_to_name || item.owner_name}</strong></span>
-                          <span>Due: <strong className={isOverdue ? "text-rose-400 font-bold" : "text-foreground"}>
+                          <span>Due: <strong className={isOverdue ? "text-rose-700 dark:text-rose-400 font-bold" : "text-foreground"}>
                             {item.due_date ? dayjs(item.due_date).format('DD MMM YYYY') : 'Not set'}
                           </strong></span>
                         </div>
@@ -786,7 +786,7 @@ export function HeadOfContentDashboard({
                             <button
                               disabled={processingId === item.id}
                               onClick={() => handleEditorialDecision(item.id, 'Completed', 'Approved')}
-                              className="px-2.5 py-1 bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-lg transition-colors text-[11px] font-semibold flex items-center gap-1 shadow-xs"
+                              className="px-2.5 py-1 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-lg transition-colors text-[11px] font-semibold flex items-center gap-1 shadow-xs"
                             >
                               <Check className="w-3 h-3" />
                               <span>Approve</span>
@@ -794,14 +794,14 @@ export function HeadOfContentDashboard({
                             <button
                               disabled={processingId === item.id}
                               onClick={() => handleEditorialDecision(item.id, 'Changes Requested', 'Changes Requested')}
-                              className="px-2.5 py-1 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 border border-amber-500/30 rounded-lg transition-colors text-[11px] font-semibold shadow-xs"
+                              className="px-2.5 py-1 bg-amber-500/15 text-amber-700 dark:text-amber-400 hover:bg-amber-500/25 border border-amber-500/30 rounded-lg transition-colors text-[11px] font-semibold shadow-xs"
                             >
                               <span>Changes</span>
                             </button>
                             <button
                               disabled={processingId === item.id}
                               onClick={() => handleEditorialDecision(item.id, 'Rejected', 'Rejected')}
-                              className="px-2.5 py-1 bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 rounded-lg transition-colors text-[11px] font-semibold shadow-xs"
+                              className="px-2.5 py-1 bg-rose-500/15 text-rose-700 dark:text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 rounded-lg transition-colors text-[11px] font-semibold shadow-xs"
                             >
                               <span>Reject</span>
                             </button>
@@ -818,7 +818,7 @@ export function HeadOfContentDashboard({
             <Card className="bg-card border-border shadow-xs flex flex-col justify-between">
               <CardHeader className="p-4 pb-3 border-b border-border flex flex-row items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-indigo-400" />
+                  <Layers className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
                   <CardTitle className="text-sm font-semibold text-foreground">
                     Content Deliverables by Format
                   </CardTitle>

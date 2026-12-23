@@ -1,0 +1,70 @@
+ONKI AI (TripleS-ERP Chatbot) — HOW IT WORKS
+==============================================
+
+1. WHAT IS THE MECHANISM BEHIND IT?
+------------------------------------
+Onki AI uses "Tool Calling" (Function Calling) + Streaming via Vercel AI SDK and Google Gemini (`gemini-3.5-flash-lite`).
+- Gemini does NOT have direct access to your Supabase database.
+- Instead, we give Gemini a menu of safe, read-only TypeScript functions ("tools") in `lib/ai/tools.ts`.
+- When you ask a question, Gemini decides which tool to call, our Next.js server runs that tool against live Supabase/ERP data, and Gemini turns the returned JSON into a clean answer.
+
+
+2. STEP-BY-STEP WORKING FLOW
+----------------------------
+Step 1 — User Types a Message (`ErpAssistantDrawer.tsx`)
+  You type a question and press Send. The browser sends `{ messages, sessionId, currentPath }` to `POST /api/chat`.
+
+Step 2 — Auth, Rate Limit & Role Check (`app/api/chat/route.ts`)
+  - Server verifies who you are via `getCurrentUser()` (401 if not logged in).
+  - Applies rate limit (20 requests/min per user).
+  - Ignores any fake role/userId from the client.
+
+Step 3 — Build Live Context & Role-Scoped Tools
+  - `buildErpAssistantSystemPrompt(user, { currentPath })` (`lib/ai/erp-context.ts`):
+    Loads today's IST date, live Rulebook policies, upcoming holidays, your allowed routes, and current page path.
+  - `createErpTools(user)` (`lib/ai/tools.ts`):
+    Registers ONLY the tools your role is allowed to use:
+    * Employee -> Self-service tools only (my tasks, my attendance, my EOD, my payroll, my meetings, deadlines, birthdays).
+    * HR / Admin -> Self-service + HR/Org tools (pending EODs/leaves, directory, org payroll, upscaling audit).
+    * Admin only -> Sales CRM (`get_sales_crm_summary`), Accounting (`get_accounting_summary`, `get_retainer_contracts`, `get_accounting_quotations_and_invoices`), Time Tracking (`get_time_tracking_today_overview`).
+
+Step 4 — Real-Time Data Loop (`streamText` with `stepCountIs(8)`)
+  1. Server sends your question + System Prompt + Tool list to Gemini.
+  2. If it's a policy question (e.g., "Part-Time hours?"), Gemini answers directly from the System Prompt.
+  3. If it needs live data, Gemini pauses and asks our server: "Run tool X with parameters Y."
+  4. Our server executes tool X -> queries live Supabase / Server Actions -> returns compact JSON to Gemini.
+  5. Gemini reads the real JSON and streams the final answer token-by-token back to your chat drawer.
+
+Step 5 — Save History & Feedback
+  - On completion, `onFinish` saves the turn to `erp_chat_sessions` / `erp_chat_messages` (owner-only RLS).
+  - Thumbs Up / Down buttons save feedback to `ai_chat_feedback`.
+
+
+3. REAL-LIFE EXAMPLE (HOW REAL-TIME DATA WORKS)
+-----------------------------------------------
+Imagine you are an Admin and ask:
+  "Who applied for leave on 4 Dec?"
+
+What happens behind the scenes:
+  1. Browser -> POST /api/chat with your question.
+  2. Server confirms `user.role === 'Admin'` and loads Admin tools.
+  3. Gemini sees today's year is 2026 (`todayIST`) and converts "4 Dec" -> `"2026-12-04"`.
+  4. Gemini calls `query_leave_and_wfh_requests({ date: "2026-12-04" })`.
+  5. `lib/ai/tools.ts` queries Supabase `leave_requests` overlapping `2026-12-04` and resolves employee names:
+     Returns: `{ totalMatched: 2, requests: [{ employeeName: "Asha Rao", status: "Rejected", ... }, { employeeName: "Omkar Sawant", status: "Approved", ... }] }`.
+  6. Gemini reads that JSON and streams:
+     "On 4 Dec 2026, 2 employees applied for leave/WFH: Omkar Sawant (Approved) and Asha Rao (Rejected)."
+
+What if a regular Employee asks the exact same question?
+  - `query_leave_and_wfh_requests` is NOT even registered in their tool list.
+  - Gemini refuses politely because Employees cannot view colleagues' leave data.
+
+
+4. KEY FILES MAP
+----------------
+- `components/ai/ErpAssistantFloatingLauncher.tsx` : Bottom-right "Onki AI" pill (lazy-loads drawer).
+- `components/ai/ErpAssistantDrawer.tsx`           : Chat UI, Markdown links, history, 👍/👎 feedback.
+- `app/api/chat/route.ts`                          : Auth, rate limit, Zod validation, `streamText`.
+- `lib/ai/erp-context.ts`                          : System prompt, live Rulebook/Holidays, RBAC routes.
+- `lib/ai/tools.ts`                                : All RBAC-scoped read-only ERP tools.
+- `lib/ai/history.ts` & `lib/actions/ai-feedback.ts`: Chat history & feedback persistence.

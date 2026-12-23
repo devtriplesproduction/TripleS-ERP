@@ -520,12 +520,12 @@ export function MeetingsBigCalendar({
                             className={cn(
                               'w-full text-left px-1.5 py-1 rounded-md text-[11px] leading-tight border truncate flex items-center gap-1 transition-all hover:brightness-110 cursor-pointer',
                               isCompleted
-                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                                 : isShooting
-                                  ? 'bg-violet-500/15 border-violet-500/40 text-violet-300'
+                                  ? 'bg-violet-500/15 border-violet-500/40 text-violet-700 dark:text-violet-300'
                                   : isOnline
                                     ? 'bg-accent/80 border-border/80 text-foreground'
-                                    : 'bg-amber-500/12 border-amber-500/30 text-amber-300',
+                                    : 'bg-amber-500/12 border-amber-500/30 text-amber-700 dark:text-amber-300',
                               isLive && 'ring-1 ring-foreground/40'
                             )}
                             title={`${m.title} (${formatISTRange(m.start_time, m.end_time)})`}
@@ -678,7 +678,7 @@ export function MeetingsBigCalendar({
                           className={cn(
                             'absolute z-10 rounded-md px-1.5 py-1 border text-left overflow-hidden flex flex-col gap-0.5 transition-all hover:z-30 hover:brightness-110 cursor-pointer',
                             isCompleted
-                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                               : isShooting
                                 ? 'bg-violet-500/15 border-violet-500/40 text-violet-200'
                                 : isOnline
@@ -779,7 +779,7 @@ export function MeetingsBigCalendar({
                     className={cn(
                       'absolute z-10 rounded-xl px-3 py-2 border overflow-hidden flex flex-col justify-between gap-1 cursor-pointer transition-all hover:z-30 hover:brightness-110',
                       isCompleted
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                         : isShooting
                           ? 'bg-violet-500/15 border-violet-500/40 text-violet-200'
                           : isOnline

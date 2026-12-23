@@ -378,7 +378,7 @@ export function JournalEntryList({
                       {entry.entry_number}
                     </span>
                     {entry.reversal_of_entry_id && (
-                      <div className="text-[10px] text-purple-400 font-mono">Reversal Entry</div>
+                      <div className="text-[10px] text-purple-700 dark:text-purple-400 font-mono">Reversal Entry</div>
                     )}
                   </TableCell>
                   <TableCell className="font-mono text-xs">
@@ -413,7 +413,7 @@ export function JournalEntryList({
                   </TableCell>
                   <TableCell className="text-center">
                     {entry.reversed_by_entry_id ? (
-                      <Badge variant="outline" className="text-[11px] bg-purple-500/10 text-purple-400 border-purple-500/30">
+                      <Badge variant="outline" className="text-[11px] bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30">
                         Reversed
                       </Badge>
                     ) : (
@@ -614,7 +614,7 @@ export function JournalEntryList({
           <DialogContent className="max-w-md bg-card text-card-foreground border-border">
             <DialogHeader>
               <DialogTitle className="text-lg font-bold flex items-center gap-2">
-                <RotateCcw className="w-5 h-5 text-purple-400" />
+                <RotateCcw className="w-5 h-5 text-purple-700 dark:text-purple-400" />
                 Reverse Journal Entry {entryToReverse.entry_number}
               </DialogTitle>
             </DialogHeader>

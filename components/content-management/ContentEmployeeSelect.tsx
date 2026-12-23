@@ -205,7 +205,7 @@ export function ContentEmployeeSelect({
         {/* Section Label */}
         <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground border-t border-border/40 flex items-center justify-between">
           <span>Active Content Staff ({filteredEmployees.length})</span>
-          <span className="text-[9px] font-normal text-emerald-400">Content Department</span>
+          <span className="text-[9px] font-normal text-emerald-700 dark:text-emerald-400">Content Department</span>
         </div>
 
         {/* Employee List */}
@@ -261,7 +261,7 @@ export function ContentEmployeeSelect({
                       <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
                         <span className="truncate">{emp.designation || 'Staff Member'}</span>
                         <span className="text-[10px] text-muted-foreground/60">•</span>
-                        <span className="text-emerald-400 font-medium text-[10px]">{status}</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium text-[10px]">{status}</span>
                       </div>
                     </div>
                   </div>

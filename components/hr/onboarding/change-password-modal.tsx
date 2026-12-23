@@ -265,11 +265,11 @@ export function ChangePasswordModal({
             </div>
           </div>
         ) : !canChangePassword && accountError ? (
-          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-700 dark:text-red-400 text-xs">
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <div className="font-semibold">Action Restricted</div>
-              <div className="text-[11px] text-red-400/90 mt-0.5">{accountError}</div>
+              <div className="text-[11px] text-red-700 dark:text-red-400/90 mt-0.5">{accountError}</div>
             </div>
           </div>
         ) : null}
@@ -289,10 +289,10 @@ export function ChangePasswordModal({
                   <span
                     className={cn(
                       'font-semibold',
-                      validation.strengthScore <= 1 && 'text-red-400',
-                      validation.strengthScore === 2 && 'text-amber-400',
-                      validation.strengthScore === 3 && 'text-blue-400',
-                      validation.strengthScore === 4 && 'text-emerald-400'
+                      validation.strengthScore <= 1 && 'text-red-700 dark:text-red-400',
+                      validation.strengthScore === 2 && 'text-amber-700 dark:text-amber-400',
+                      validation.strengthScore === 3 && 'text-blue-700 dark:text-blue-400',
+                      validation.strengthScore === 4 && 'text-emerald-700 dark:text-emerald-400'
                     )}
                   >
                     {validation.strengthLabel}
@@ -355,11 +355,11 @@ export function ChangePasswordModal({
               {confirmPassword.length > 0 && (
                 <span className="text-[11px] font-medium">
                   {newPassword === confirmPassword ? (
-                    <span className="text-emerald-400 flex items-center gap-1">
+                    <span className="text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                       <Check className="w-3 h-3" /> Matches
                     </span>
                   ) : (
-                    <span className="text-red-400 flex items-center gap-1">
+                    <span className="text-red-700 dark:text-red-400 flex items-center gap-1">
                       <X className="w-3 h-3" /> Does not match
                     </span>
                   )}
@@ -412,12 +412,12 @@ export function ChangePasswordModal({
                       newPassword.length === 0
                         ? 'text-muted-foreground'
                         : isPassed
-                        ? 'text-emerald-400 font-medium'
+                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
                         : 'text-muted-foreground'
                     )}
                   >
                     {isPassed ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
                     ) : (
                       <div className="w-3.5 h-3.5 rounded-full border border-border/80 shrink-0" />
                     )}
@@ -429,7 +429,7 @@ export function ChangePasswordModal({
 
             {/* Special warnings (trivial / name tokens) */}
             {newPassword.length > 0 && validation.errors.some(e => e.includes('common') || e.includes('name') || e.includes('username')) && (
-              <div className="mt-2 pt-2 border-t border-border/40 text-[11px] text-amber-400 font-medium flex items-center gap-1.5">
+              <div className="mt-2 pt-2 border-t border-border/40 text-[11px] text-amber-700 dark:text-amber-400 font-medium flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                 <span>{validation.errors.find(e => e.includes('common') || e.includes('name') || e.includes('username'))}</span>
               </div>

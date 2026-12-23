@@ -55,51 +55,51 @@ export const getAttendanceStatusConfig = (status: string, holidayName?: string) 
       return {
         label: 'Present',
         shortLabel: 'Present',
-        bg: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
+        bg: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25',
         dot: 'bg-emerald-400',
-        color: 'text-emerald-400'
+        color: 'text-emerald-700 dark:text-emerald-400'
       }
     case 'WFH':
       return {
         label: 'Work From Home',
         shortLabel: 'WFH',
-        bg: 'bg-blue-500/10 text-blue-400 border-blue-500/25',
+        bg: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/25',
         dot: 'bg-blue-400',
-        color: 'text-blue-400'
+        color: 'text-blue-700 dark:text-blue-400'
       }
     case 'Comp-Off':
     case 'Compensatory Off':
       return {
         label: 'Comp-Off',
         shortLabel: 'Comp-Off',
-        bg: 'bg-purple-500/10 text-purple-400 border-purple-500/25',
+        bg: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/25',
         dot: 'bg-purple-400',
-        color: 'text-purple-400'
+        color: 'text-purple-700 dark:text-purple-400'
       }
     case 'Casual Leave':
       return {
         label: 'Casual Leave',
         shortLabel: 'Casual Leave',
-        bg: 'bg-sky-500/10 text-sky-400 border-sky-500/25',
+        bg: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25',
         dot: 'bg-sky-400',
-        color: 'text-sky-400'
+        color: 'text-sky-700 dark:text-sky-400'
       }
     case 'Sick Leave':
       return {
         label: 'Sick Leave',
         shortLabel: 'Sick Leave',
-        bg: 'bg-rose-500/10 text-rose-400 border-rose-500/25',
+        bg: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25',
         dot: 'bg-rose-400',
-        color: 'text-rose-400'
+        color: 'text-rose-700 dark:text-rose-400'
       }
     case 'Leave':
     case 'Unpaid Leave':
       return {
         label: 'Leave',
         shortLabel: 'Leave',
-        bg: 'bg-orange-500/10 text-orange-400 border-orange-500/25',
+        bg: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/25',
         dot: 'bg-orange-400',
-        color: 'text-orange-400'
+        color: 'text-orange-700 dark:text-orange-400'
       }
     case 'Half Day':
     case 'Half Day + Present':
@@ -107,25 +107,25 @@ export const getAttendanceStatusConfig = (status: string, holidayName?: string) 
       return {
         label: 'Half Day',
         shortLabel: 'Half Day',
-        bg: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/25',
+        bg: 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/25',
         dot: 'bg-yellow-400',
-        color: 'text-yellow-400'
+        color: 'text-yellow-700 dark:text-yellow-400'
       }
     case 'Absent':
       return {
         label: 'Absent',
         shortLabel: 'Absent',
-        bg: 'bg-rose-500/10 text-rose-400 border-rose-500/25',
+        bg: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/25',
         dot: 'bg-rose-400',
-        color: 'text-rose-400'
+        color: 'text-rose-700 dark:text-rose-400'
       }
     case 'Pending':
       return {
         label: 'Pending EOD',
         shortLabel: 'Pending',
-        bg: 'bg-amber-500/10 text-amber-400 border-amber-500/25',
+        bg: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/25',
         dot: 'bg-amber-400',
-        color: 'text-amber-400'
+        color: 'text-amber-700 dark:text-amber-400'
       }
     case 'Holiday':
       if (holidayName === 'Sunday') {
@@ -140,17 +140,17 @@ export const getAttendanceStatusConfig = (status: string, holidayName?: string) 
       return {
         label: holidayName ? `Holiday (${holidayName})` : 'Holiday',
         shortLabel: 'Holiday',
-        bg: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
-        dot: 'bg-slate-300',
-        color: 'text-slate-300'
+        bg: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+        dot: 'bg-slate-500 dark:bg-slate-300',
+        color: 'text-slate-700 dark:text-slate-300'
       }
     case 'Holiday Work':
       return {
         label: 'Holiday Work',
         shortLabel: 'Holiday Work',
-        bg: 'bg-purple-500/10 text-purple-400 border-purple-500/25',
+        bg: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/25',
         dot: 'bg-purple-400',
-        color: 'text-purple-400'
+        color: 'text-purple-700 dark:text-purple-400'
       }
     default:
       return {
@@ -366,7 +366,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Employee Meta */}
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0">
               <Calendar className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -375,12 +375,12 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                   {employee.first_name} {employee.last_name}
                 </h3>
                 {bounds.joiningDate && (
-                  <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10.5px] font-medium tracking-tight">
+                  <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 text-[10.5px] font-medium tracking-tight">
                     Joined: {bounds.joiningDate}
                   </span>
                 )}
                 {bounds.isOffboarded && (
-                  <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10.5px] font-medium tracking-tight">
+                  <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20 text-[10.5px] font-medium tracking-tight">
                     Offboarded: {bounds.offboardingDate}
                   </span>
                 )}
@@ -591,7 +591,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
           <div className="bg-card/40 dark:bg-zinc-950/40 border border-border/40 dark:border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div className="flex items-center justify-between mb-3.5">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center shrink-0">
                   <CalendarDays className="w-4 h-4" />
                 </div>
                 <h4 className="font-bold text-sm text-foreground">Day Details</h4>
@@ -660,7 +660,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                   {selectedAtt.compOffMinutes > 0 && (
                     <div className="flex items-center justify-between py-1 border-b border-border/30 dark:border-zinc-800/60">
                       <span className="text-muted-foreground">Comp-Off Credit</span>
-                      <span className="font-semibold text-purple-400">
+                      <span className="font-semibold text-purple-700 dark:text-purple-400">
                         +{formatMinutesAsHHMM(selectedAtt.compOffMinutes)} hrs
                       </span>
                     </div>
@@ -678,11 +678,11 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                           className={cn(
                             "font-semibold",
                             selectedAtt.eod.status === 'Approved'
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : selectedAtt.eod.status === 'Pending'
-                              ? 'text-amber-400'
+                              ? 'text-amber-700 dark:text-amber-400'
                               : selectedAtt.eod.status === 'Rejected'
-                              ? 'text-rose-400'
+                              ? 'text-rose-700 dark:text-rose-400'
                               : 'text-foreground'
                           )}
                         >
@@ -707,19 +707,19 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                           Post effective offboarding date ({bounds.offboardingDate})
                         </span>
                       ) : selectedAtt.holiday ? (
-                        <span className="text-purple-400">
+                        <span className="text-purple-700 dark:text-purple-400">
                           {selectedAtt.holiday.name}{' '}
                           {selectedAtt.holiday.name === 'Sunday' ? '(Weekly Off)' : '(Holiday)'}
                         </span>
                       ) : selectedAtt.leave ? (
                         <span className={
                           (selectedAtt.leave.leave_type || '').toLowerCase().includes('comp')
-                            ? 'text-purple-400'
+                            ? 'text-purple-700 dark:text-purple-400'
                             : selectedAtt.leave.leave_type === 'Sick Leave'
-                            ? 'text-rose-400'
+                            ? 'text-rose-700 dark:text-rose-400'
                             : selectedAtt.leave.leave_type === 'Casual Leave'
-                            ? 'text-sky-400'
-                            : 'text-orange-400'
+                            ? 'text-sky-700 dark:text-sky-400'
+                            : 'text-orange-700 dark:text-orange-400'
                         }>
                           {(selectedAtt.leave.leave_type || '').toLowerCase().includes('comp')
                             ? 'Comp-Off'
@@ -728,7 +728,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                           {selectedAtt.leave.reason ? ` - ${selectedAtt.leave.reason}` : ''}
                         </span>
                       ) : selectedAtt.wfh ? (
-                        <span className="text-blue-400">
+                        <span className="text-blue-700 dark:text-blue-400">
                           Work From Home{selectedAtt.wfh.is_half_day ? ' (Half Day)' : ''}
                           {selectedAtt.wfh.reason ? ` - ${selectedAtt.wfh.reason}` : ''}
                         </span>
@@ -753,8 +753,8 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                   {/* Rejection Reason if present */}
                   {selectedAtt.eod?.rejection_reason && (
                     <div className="pt-2">
-                      <span className="text-rose-400 font-medium block mb-1">Rejection Note:</span>
-                      <div className="p-2 rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-300 text-[11px]">
+                      <span className="text-rose-700 dark:text-rose-400 font-medium block mb-1">Rejection Note:</span>
+                      <div className="p-2 rounded-lg border border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[11px]">
                         {selectedAtt.eod.rejection_reason}
                       </div>
                     </div>
@@ -771,7 +771,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
           {/* Monthly Insights Card */}
           <div className="bg-card/40 dark:bg-zinc-950/40 border border-border/40 dark:border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
                 <Clock className="w-4 h-4" />
               </div>
               <h4 className="font-bold text-sm text-foreground">Monthly Insights</h4>
@@ -781,37 +781,37 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
               {/* Present */}
               <div className="p-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 flex flex-col justify-between">
                 <span className="text-[11px] text-muted-foreground">Present</span>
-                <span className="text-lg font-bold text-emerald-400 mt-1">{summary.present}</span>
+                <span className="text-lg font-bold text-emerald-700 dark:text-emerald-400 mt-1">{summary.present}</span>
               </div>
 
               {/* Holiday Work */}
               <div className="p-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 flex flex-col justify-between">
                 <span className="text-[11px] text-muted-foreground">Holiday Work</span>
-                <span className="text-lg font-bold text-purple-400 mt-1">{summary.holidayWork}</span>
+                <span className="text-lg font-bold text-purple-700 dark:text-purple-400 mt-1">{summary.holidayWork}</span>
               </div>
 
               {/* WFH */}
               <div className="p-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 flex flex-col justify-between">
                 <span className="text-[11px] text-muted-foreground">WFH</span>
-                <span className="text-lg font-bold text-blue-400 mt-1">{summary.wfh}</span>
+                <span className="text-lg font-bold text-blue-700 dark:text-blue-400 mt-1">{summary.wfh}</span>
               </div>
 
               {/* Leave */}
               <div className="p-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 flex flex-col justify-between">
                 <span className="text-[11px] text-muted-foreground">Leave</span>
-                <span className="text-lg font-bold text-orange-400 mt-1">{summary.leave}</span>
+                <span className="text-lg font-bold text-orange-700 dark:text-orange-400 mt-1">{summary.leave}</span>
               </div>
 
               {/* Half Days */}
               <div className="p-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 flex flex-col justify-between">
                 <span className="text-[11px] text-muted-foreground">Half Day</span>
-                <span className="text-lg font-bold text-yellow-400 mt-1">{summary.halfDay}</span>
+                <span className="text-lg font-bold text-yellow-700 dark:text-yellow-400 mt-1">{summary.halfDay}</span>
               </div>
 
               {/* Absent */}
               <div className="p-2.5 rounded-xl border border-border/40 bg-card/60 dark:bg-zinc-900/40 flex flex-col justify-between">
                 <span className="text-[11px] text-muted-foreground">Absent</span>
-                <span className="text-lg font-bold text-rose-400 mt-1">{summary.absent}</span>
+                <span className="text-lg font-bold text-rose-700 dark:text-rose-400 mt-1">{summary.absent}</span>
               </div>
 
               {/* Pending EOD */}
@@ -820,7 +820,7 @@ export function EmployeeAttendanceCalendar({ employee }: EmployeeAttendanceCalen
                   <span className="text-[11px] text-muted-foreground block">Pending Review</span>
                   <span className="text-xs text-muted-foreground/70">Awaiting HR/Admin</span>
                 </div>
-                <span className="text-lg font-bold text-amber-400">{summary.pending}</span>
+                <span className="text-lg font-bold text-amber-700 dark:text-amber-400">{summary.pending}</span>
               </div>
 
               {/* Total Worked Hours */}

@@ -18,6 +18,7 @@ import { parseHHMM, validateHHMM, formatOfficeHoursAsHHMM, normalizeTrackerToHHM
 import { getTodaySyncedQuickTasksForEODAction } from '@/lib/actions/quick-tasks';
 import { getTodayISTDateString, mergeSyncedQuickTasksIntoEODText } from '@/lib/utils/eod-quick-tasks';
 import { toast } from 'sonner';
+import { LateEntryBadge } from './LateEntryBadge';
 
 type EmployeeOption = { id: string; first_name: string; last_name: string; employee_id: string; employment_type?: string | null };
 
@@ -84,11 +85,19 @@ export function EODSubmissionForm({
     totalActiveMinutes: number;
     formattedActive: string;
     formattedHHMM: string;
+    clockInTimeIST?: string | null;
+    isOfficeWifi?: boolean;
+    isLateEntry?: boolean;
+    lateByMinutes?: number;
   } | null>(null);
   const trackerDataRef = useRef<{
     totalActiveMinutes: number;
     formattedActive: string;
     formattedHHMM: string;
+    clockInTimeIST?: string | null;
+    isOfficeWifi?: boolean;
+    isLateEntry?: boolean;
+    lateByMinutes?: number;
   } | null>(null);
 
   const loadTimeTrackerHours = async (force: boolean = false) => {
@@ -108,6 +117,10 @@ export function EODSubmissionForm({
             totalActiveMinutes: data.totalActiveMinutes || 0,
             formattedActive: data.formattedActive || '0h 00m',
             formattedHHMM: data.formattedHHMM || '0.00',
+            clockInTimeIST: data.clockInTimeIST || null,
+            isOfficeWifi: Boolean(data.isOfficeWifi),
+            isLateEntry: Boolean(data.isLateEntry),
+            lateByMinutes: Number(data.lateByMinutes || 0),
           };
           setTrackerData(info);
           trackerDataRef.current = info;
@@ -598,6 +611,15 @@ export function EODSubmissionForm({
                   <p className="text-[11px] text-muted-foreground">
                     Tracker Active: <span className="font-semibold text-foreground">{trackerData.formattedActive}</span> ({trackerData.formattedHHMM} in H.MM)
                   </p>
+                )}
+                {trackerData?.clockInTimeIST && (
+                  <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-muted-foreground pt-0.5">
+                    <span>Clock In: <span className="font-semibold text-foreground">{trackerData.clockInTimeIST}</span></span>
+                    {trackerData.isOfficeWifi && (
+                      <span className="px-1.5 py-0.5 rounded border border-border/70 bg-muted/40 text-[10px]">Office Wi-Fi</span>
+                    )}
+                    <LateEntryBadge isLateEntry={trackerData.isLateEntry} lateByMinutes={trackerData.lateByMinutes} />
+                  </div>
                 )}
                 {trackerError && (
                   <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">{trackerError}</p>

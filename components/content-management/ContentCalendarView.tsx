@@ -162,11 +162,11 @@ export function ContentCalendarView({
   const getPriorityBadge = (p?: ContentPriority) => {
     switch (p) {
       case 'Urgent':
-        return <Badge className="bg-rose-500/15 text-rose-400 border-rose-500/30 text-[9px] px-1.5 py-0">Urgent</Badge>
+        return <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 text-[9px] px-1.5 py-0">Urgent</Badge>
       case 'High':
-        return <Badge className="bg-orange-500/15 text-orange-400 border-orange-500/30 text-[9px] px-1.5 py-0">High</Badge>
+        return <Badge className="bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30 text-[9px] px-1.5 py-0">High</Badge>
       case 'Medium':
-        return <Badge className="bg-blue-500/15 text-blue-400 border-blue-500/30 text-[9px] px-1.5 py-0">Med</Badge>
+        return <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30 text-[9px] px-1.5 py-0">Med</Badge>
       case 'Low':
         return <Badge className="bg-zinc-700/50 text-zinc-400 border-zinc-600 text-[9px] px-1.5 py-0">Low</Badge>
       default:
@@ -180,16 +180,16 @@ export function ContentCalendarView({
       case 'Completed':
       case 'Published':
       case 'Approved':
-        return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+        return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
       case 'In Review':
-        return 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/25'
+        return 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30 hover:bg-indigo-500/25'
       case 'In Progress':
       case 'Changes Requested':
-        return 'bg-amber-500/15 text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
+        return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/25'
       case 'To Do':
       case 'Draft':
       default:
-        return 'bg-zinc-700/40 text-zinc-300 border-zinc-600/50 hover:bg-zinc-700/60'
+        return 'bg-muted text-foreground border-border hover:bg-accent dark:bg-zinc-700/40 dark:text-zinc-300 dark:border-zinc-600/50 dark:hover:bg-zinc-700/60'
     }
   }
 
@@ -403,7 +403,7 @@ export function ContentCalendarView({
                           title={`Drag to reschedule deadline. ${task.title} (${task.status}) - ${task.assigned_to_name || 'Unassigned'}`}
                         >
                           <span className="truncate">{task.title}</span>
-                          {isOverdue && <AlertTriangle className="w-2.5 h-2.5 text-rose-400 shrink-0" />}
+                          {isOverdue && <AlertTriangle className="w-2.5 h-2.5 text-rose-700 dark:text-rose-400 shrink-0" />}
                         </div>
                       )
                     })}
@@ -546,7 +546,7 @@ export function ContentCalendarView({
                             </div>
 
                             {isOverdue && (
-                              <div className="text-[9px] font-bold text-rose-400 flex items-center gap-1 pt-0.5">
+                              <div className="text-[9px] font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1 pt-0.5">
                                 <AlertTriangle className="w-2.5 h-2.5" />
                                 <span>Deadline Passed</span>
                               </div>
@@ -621,7 +621,7 @@ export function ContentCalendarView({
             <CardContent className="p-6">
               {getTasksForDate(currentDate).length === 0 ? (
                 <div className="py-16 text-center space-y-3">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+                  <CheckCircle2 className="w-8 h-8 text-emerald-700 dark:text-emerald-400 mx-auto" />
                   <p className="text-sm font-semibold text-foreground">No tasks scheduled for this day.</p>
                   <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                     Use the calendar controls or view switcher to navigate across dates.
@@ -686,7 +686,7 @@ export function ContentCalendarView({
                         </div>
 
                         {isOverdue && (
-                          <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-[10px] font-semibold flex items-center gap-1.5">
+                          <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-700 dark:text-rose-400 text-[10px] font-semibold flex items-center gap-1.5">
                             <AlertTriangle className="w-3 h-3 shrink-0" />
                             <span>Deadline overdue &mdash; needs immediate attention</span>
                           </div>

@@ -140,7 +140,7 @@ export function FinancialSchedule({ receivables, payables, onUpdated }: Financia
                     item.status === 'OVERDUE'
                       ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
                       : item.status === 'AUTOPAY'
-                        ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
+                        ? 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
                         : item.status === 'PENDING' || item.status === 'DELAYED'
                           ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
                           : 'text-muted-foreground border-border'

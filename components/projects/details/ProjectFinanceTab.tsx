@@ -466,7 +466,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <ArrowUpRight className="w-3.5 h-3.5 text-red-400" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-red-700 dark:text-red-400" />
               Expenses ({expenses.length})
             </button>
             <button
@@ -479,7 +479,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-400" />
+              <ArrowDownLeft className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
               Income ({income.length})
             </button>
             <button
@@ -492,7 +492,7 @@ export function ProjectFinanceTab({ project }: ProjectFinanceTabProps) {
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <Milestone className="w-3.5 h-3.5 text-blue-400" />
+              <Milestone className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
               Milestones ({milestonesWithBilling.length})
             </button>
           </div>

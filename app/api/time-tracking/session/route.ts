@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { checkRateLimit } from '@/lib/utils/rate-limiter'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { resolveClientMetadata, parseDetailedUserAgent } from '@/lib/utils/device-parser'
+import { evaluateLateClockInIST, isOfficeWifiIp } from '@/lib/utils/office-network'
 import { withApiTiming } from '@/lib/utils/api-timing'
 
 export const POST = withApiTiming('/api/time-tracking/session', async (req: NextRequest) => {
@@ -49,6 +50,28 @@ export const POST = withApiTiming('/api/time-tracking/session', async (req: Next
       const newSessionId = sessionId || crypto.randomUUID()
       const nowIso = clockInTime || new Date().toISOString()
 
+      // Check if an earlier session already exists for (employee_id, session_date)
+      const { data: existingEarlier } = await adminSupa
+        .from('time_sessions')
+        .select('id, clock_in')
+        .eq('employee_id', targetEmployeeId)
+        .eq('session_date', today)
+        .neq('id', newSessionId)
+        .order('clock_in', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+
+      const isFirstSessionOfDay = !existingEarlier || (existingEarlier.clock_in && nowIso < existingEarlier.clock_in)
+      const officeEval = isFirstSessionOfDay
+        ? evaluateLateClockInIST(nowIso, geoMeta.ip)
+        : {
+            isOfficeWifi: isOfficeWifiIp(geoMeta.ip),
+            clockInIso: nowIso,
+            clockInTimeIST: '',
+            isLateEntry: false,
+            lateByMinutes: 0,
+          }
+
       const fullPayload: Record<string, any> = {
         id: newSessionId,
         employee_id: targetEmployeeId,
@@ -69,6 +92,9 @@ export const POST = withApiTiming('/api/time-tracking/session', async (req: Next
         device: clientInfo.deviceType,
         client_type: clientInfo.clientType,
         app_version: clientInfo.appVersion,
+        is_office_wifi: officeEval.isOfficeWifi,
+        is_late_entry: officeEval.isLateEntry,
+        late_by_minutes: officeEval.lateByMinutes,
       }
 
       let { data, error } = await adminSupa
@@ -77,7 +103,12 @@ export const POST = withApiTiming('/api/time-tracking/session', async (req: Next
         .select()
         .single()
 
-      if (error && error.code === 'PGRST204') {
+      if (
+        error &&
+        (error.code === 'PGRST204' ||
+          error.code === '42703' ||
+          error.message?.includes('does not exist'))
+      ) {
         // Fallback for core columns before database migration
         const corePayload = {
           id: newSessionId,

@@ -213,22 +213,22 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
 
   const getDeviceIcon = (deviceType?: string | null, clientType?: string | null) => {
     if (clientType === 'desktop_app') {
-      return <Laptop className="w-3.5 h-3.5 text-purple-400" />
+      return <Laptop className="w-3.5 h-3.5 text-purple-700 dark:text-purple-400" />
     }
     switch (deviceType?.toLowerCase()) {
       case 'mobile':
-        return <Smartphone className="w-3.5 h-3.5 text-blue-400" />
+        return <Smartphone className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
       case 'tablet':
-        return <Tablet className="w-3.5 h-3.5 text-purple-400" />
+        return <Tablet className="w-3.5 h-3.5 text-purple-700 dark:text-purple-400" />
       default:
-        return <Laptop className="w-3.5 h-3.5 text-zinc-300" />
+        return <Laptop className="w-3.5 h-3.5 text-zinc-700 dark:text-zinc-300" />
     }
   }
 
   const getEventBadge = (record: SecurityAuditRecord) => {
     if (record.is_suspicious || record.event_type === 'suspicious_attempt') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
           <AlertTriangle className="w-3 h-3" />
           {record.flag_reason || 'Unusual Activity'}
         </span>
@@ -237,7 +237,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
 
     if (record.status === 'Failed' || record.event_type === 'login_failed') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/25">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25">
           <XCircle className="w-3 h-3" />
           Failed Login
         </span>
@@ -247,7 +247,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
     switch (record.event_type) {
       case 'login_success':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             <CheckCircle2 className="w-3 h-3" />
             Login Success
           </span>
@@ -261,14 +261,14 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
         )
       case 'password_change':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/25">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/25">
             <Key className="w-3 h-3" />
             Password Change
           </span>
         )
       case 'session_revoked':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/25">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/25">
             <Ban className="w-3 h-3" />
             Session Revoked
           </span>
@@ -286,7 +286,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
     switch (status) {
       case 'Active':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
             <span className="relative flex h-1.5 w-1.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
@@ -296,7 +296,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
         )
       case 'Revoked':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
             <Ban className="w-2.5 h-2.5" /> Revoked
           </span>
         )
@@ -327,25 +327,25 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
     switch (cls) {
       case 'Localhost':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-500/15 text-zinc-300 border border-zinc-500/25">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border border-zinc-500/25">
             Localhost
           </span>
         )
       case 'Private Network':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/25">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/25">
             Private Network
           </span>
         )
       case 'Public IP':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
             Public IP
           </span>
         )
       case 'VPN / Proxy':
         return (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/25">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25">
             VPN / Proxy
           </span>
         )
@@ -415,7 +415,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
       <div className="bg-card/40 dark:bg-zinc-950/40 border border-border/40 dark:border-zinc-800/80 rounded-2xl p-4 sm:p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
@@ -467,11 +467,11 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
         <div className="bg-card/40 dark:bg-zinc-950/40 border border-border/40 dark:border-zinc-800/80 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-medium">Successful Logins</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
               <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-emerald-400">
+          <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
             {data?.summary.successfulLogins ?? '—'}
           </div>
           <span className="text-[11px] text-muted-foreground/80 mt-1">
@@ -483,11 +483,11 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
         <div className="bg-card/40 dark:bg-zinc-950/40 border border-border/40 dark:border-zinc-800/80 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-medium">Failed Attempts</span>
-            <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 flex items-center justify-center">
               <AlertTriangle className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-rose-400">
+          <div className="text-2xl font-bold text-rose-700 dark:text-rose-400">
             {data?.summary.failedLogins ?? '—'}
           </div>
           <span className="text-[11px] text-muted-foreground/80 mt-1">
@@ -499,11 +499,11 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
         <div className="bg-card/40 dark:bg-zinc-950/40 border border-border/40 dark:border-zinc-800/80 rounded-2xl p-4 flex flex-col justify-between shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-medium">Active Sessions</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center">
               <Radio className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-blue-400 flex items-center gap-2">
+          <div className="text-2xl font-bold text-blue-700 dark:text-blue-400 flex items-center gap-2">
             <span>{data?.summary.activeSessions ?? '—'}</span>
             {(data?.summary.activeSessions || 0) > 0 && (
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -601,7 +601,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
         {/* Content Area */}
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
+            <Loader2 className="w-6 h-6 animate-spin text-purple-700 dark:text-purple-400" />
             <span className="text-xs">Retrieving security audit records...</span>
           </div>
         ) : error ? (
@@ -668,7 +668,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                         <div className="flex flex-col gap-1 items-start">
                           {getEventBadge(record)}
                           {record.flag_reason && record.status === 'Success' && (
-                            <span className="text-[9.5px] font-medium text-amber-400 bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/20">
+                            <span className="text-[9.5px] font-medium text-amber-700 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.2 rounded border border-amber-500/20">
                               {record.flag_reason}
                             </span>
                           )}
@@ -701,7 +701,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                                 title="Copy IP Address"
                               >
                                 {copiedIpId === record.id ? (
-                                  <Check className="w-3 h-3 text-emerald-400" />
+                                  <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                                 ) : (
                                   <Copy className="w-3 h-3" />
                                 )}
@@ -784,7 +784,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                               size="sm"
                               variant="outline"
                               onClick={() => setRevokingSessionId(record.session_id!)}
-                              className="h-7 px-2 text-[11px] text-rose-400 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-300"
+                              className="h-7 px-2 text-[11px] text-rose-700 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-300"
                               title="Revoke active user session"
                             >
                               <Ban className="w-3 h-3 mr-1" /> Revoke
@@ -837,7 +837,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
           <DialogHeader className="p-5 pb-3 border-b border-border/40 dark:border-zinc-800/80 bg-transparent shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-400 flex items-center justify-center shrink-0">
                   <Shield className="w-4 h-4" />
                 </div>
                 <DialogTitle className="text-base font-bold text-foreground truncate">
@@ -880,12 +880,12 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
               {/* Localhost Development Callout Banner */}
               {selectedRecord.ip_classification === 'Localhost' && !hasRealGeoLocation(selectedRecord) && (
                 <div className="p-3 rounded-xl border border-blue-500/30 bg-blue-500/10 dark:bg-blue-950/30 text-blue-300 dark:text-blue-300 flex items-start gap-2.5">
-                  <Info className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                  <Info className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
                     <span className="font-semibold text-xs block text-blue-200">
                       Local Development Environment
                     </span>
-                    <p className="text-[11px] text-blue-300/90 leading-relaxed">
+                    <p className="text-[11px] text-blue-700 dark:text-blue-300/90 leading-relaxed">
                       Client connected via local loopback (<code className="font-mono bg-blue-900/40 px-1 py-0.2 rounded text-blue-200">{selectedRecord.ip_address || '::1'}</code>). In this local development configuration, the employee's genuine public client IP, carrier ISP, and geographic coordinates are not routed through a public reverse-proxy and are not available.
                     </p>
                   </div>
@@ -895,7 +895,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
               {/* SECTION 1: AUTHENTICATION & SESSION LIFECYCLE */}
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground uppercase tracking-wider text-[10.5px]">
-                  <Lock className="w-3.5 h-3.5 text-purple-400" />
+                  <Lock className="w-3.5 h-3.5 text-purple-700 dark:text-purple-400" />
                   <span>Authentication & Session Lifecycle</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -936,7 +936,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                           title="Copy Session ID"
                         >
                           {copiedSessionId === selectedRecord.id ? (
-                            <Check className="w-3 h-3 text-emerald-400" />
+                            <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
@@ -950,7 +950,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
               {/* SECTION 3: NETWORK DETAILS */}
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground uppercase tracking-wider text-[10.5px]">
-                  <Globe className="w-3.5 h-3.5 text-blue-400" />
+                  <Globe className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
                   <span>Network & Connectivity Details</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -970,7 +970,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                               title="Copy IP Address"
                             >
                               {copiedIpId === selectedRecord.id ? (
-                                <Check className="w-3 h-3 text-emerald-400" />
+                                <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                               ) : (
                                 <Copy className="w-3 h-3" />
                               )}
@@ -1033,7 +1033,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
               {/* SECTION 4: DEVICE & APPLICATION DETAILS */}
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground uppercase tracking-wider text-[10.5px]">
-                  <Laptop className="w-3.5 h-3.5 text-emerald-400" />
+                  <Laptop className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
                   <span>Device & Application Details</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1140,8 +1140,8 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                   >
                     {copiedEventId === selectedRecord.id ? (
                       <>
-                        <Check className="w-3 h-3 text-emerald-400" />
-                        <span className="text-emerald-400">Copied</span>
+                        <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
+                        <span className="text-emerald-700 dark:text-emerald-400">Copied</span>
                       </>
                     ) : (
                       <>
@@ -1184,7 +1184,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
       <Dialog open={Boolean(revokingSessionId)} onOpenChange={open => !open && setRevokingSessionId(null)}>
         <DialogContent className="sm:max-w-[400px] bg-card dark:bg-zinc-950 border border-border/60 dark:border-zinc-800 p-5 gap-4 rounded-2xl shadow-xl">
           <DialogHeader className="space-y-2 text-center sm:text-center">
-            <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto text-rose-400">
+            <div className="w-10 h-10 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mx-auto text-rose-700 dark:text-rose-400">
               <AlertTriangle className="w-5 h-5" />
             </div>
             <DialogTitle className="text-base font-bold text-foreground">
