@@ -108,16 +108,58 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return
+    const target = deleteTarget
     setIsDeleting(true)
     try {
-      const res = await deletePettyCashEntryAction(deleteTarget.id)
+      const res = await deletePettyCashEntryAction(target.id)
       if (!res.success) {
         toast.error(res.error || 'Failed to delete entry')
         return
       }
-      toast.success('Entry deleted')
       setDeleteTarget(null)
-      await refresh()
+      setData((prev) => {
+        const nextEntries = prev.entries.filter((e) => e.id !== target.id)
+        const nextFunds = prev.funds.map((f) => {
+          if (f.id !== target.fund_id) return f
+          const delta =
+            target.entry_type === 'EXPENSE' ? target.amount : -target.amount
+          return {
+            ...f,
+            current_balance: Math.round((f.current_balance + delta) * 100) / 100,
+            total_topups:
+              target.entry_type === 'TOPUP'
+                ? Math.max(0, Math.round((f.total_topups - target.amount) * 100) / 100)
+                : f.total_topups,
+            total_expenses:
+              target.entry_type === 'EXPENSE'
+                ? Math.max(0, Math.round((f.total_expenses - target.amount) * 100) / 100)
+                : f.total_expenses,
+            entry_count: Math.max(0, f.entry_count - 1),
+          }
+        })
+        const currentMonth = new Date().toISOString().slice(0, 7)
+        const isCurrentMonth = target.entry_date.startsWith(currentMonth)
+        return {
+          ...prev,
+          funds: nextFunds,
+          entries: nextEntries,
+          kpis: {
+            ...prev.kpis,
+            totalCashBalance: Math.round(
+              nextFunds.reduce((s, f) => s + f.current_balance, 0) * 100
+            ) / 100,
+            monthlyTopUps:
+              isCurrentMonth && target.entry_type === 'TOPUP'
+                ? Math.max(0, Math.round((prev.kpis.monthlyTopUps - target.amount) * 100) / 100)
+                : prev.kpis.monthlyTopUps,
+            monthlyExpenses:
+              isCurrentMonth && target.entry_type === 'EXPENSE'
+                ? Math.max(0, Math.round((prev.kpis.monthlyExpenses - target.amount) * 100) / 100)
+                : prev.kpis.monthlyExpenses,
+          },
+        }
+      })
+      toast.success('Entry deleted')
     } finally {
       setIsDeleting(false)
     }
@@ -128,9 +170,9 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Total Cash Balance</span>
-            <Wallet className="h-4 w-4 text-primary" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Total Cash Balance</span>
+            <Wallet className="h-4 w-4 text-primary shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
             ₹{data.kpis.totalCashBalance.toLocaleString('en-IN')}
@@ -138,9 +180,9 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Monthly Top-Ups</span>
-            <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Monthly Top-Ups</span>
+            <ArrowDownLeft className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
             ₹{data.kpis.monthlyTopUps.toLocaleString('en-IN')}
@@ -148,9 +190,9 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Monthly Petty Expenses</span>
-            <ArrowUpRight className="h-4 w-4 text-rose-500" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Monthly Expenses</span>
+            <ArrowUpRight className="h-4 w-4 text-rose-500 shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums">
             ₹{data.kpis.monthlyExpenses.toLocaleString('en-IN')}
@@ -158,9 +200,9 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Active Cash Boxes</span>
-            <Users className="h-4 w-4 text-muted-foreground" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Active Cash Boxes</span>
+            <Users className="h-4 w-4 text-muted-foreground shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
             {data.kpis.activeFundsCount}
@@ -178,7 +220,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
               setPage(1)
             }}
             className={cn(
-              'px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
+              'inline-flex items-center h-8 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
               selectedFundId === 'ALL'
                 ? 'bg-primary text-primary-foreground border-primary'
                 : 'bg-card text-muted-foreground border-border hover:text-foreground'
@@ -187,42 +229,53 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
             All Boxes ({data.funds.length})
           </button>
 
-          {data.funds.map((fund) => (
-            <div key={fund.id} className="inline-flex items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFundId(fund.id)
-                  setPage(1)
-                }}
+          {data.funds.map((fund) => {
+            const isSelected = selectedFundId === fund.id
+            return (
+              <div
+                key={fund.id}
                 className={cn(
-                  'px-3 py-1.5 rounded-l-lg text-xs font-semibold border transition-colors cursor-pointer',
-                  selectedFundId === fund.id
-                    ? 'bg-primary text-primary-foreground border-primary'
-                    : 'bg-card text-foreground border-border hover:bg-muted/40'
+                  'inline-flex items-stretch h-8 rounded-lg border overflow-hidden transition-colors',
+                  isSelected ? 'border-primary' : 'border-border'
                 )}
               >
-                {fund.name} • ₹{fund.current_balance.toLocaleString('en-IN')}
-              </button>
-              <button
-                type="button"
-                title="Edit cash box"
-                onClick={() => {
-                  setEditingFund(fund)
-                  setIsFundModalOpen(true)
-                }}
-                className="px-2 py-1.5 rounded-r-lg border border-l-0 border-border bg-card text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedFundId(fund.id)
+                    setPage(1)
+                  }}
+                  className={cn(
+                    'inline-flex items-center px-3 text-xs font-semibold transition-colors cursor-pointer',
+                    isSelected
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-card text-foreground hover:bg-muted/40'
+                  )}
+                >
+                  {fund.name} • ₹{fund.current_balance.toLocaleString('en-IN')}
+                </button>
+                <button
+                  type="button"
+                  title="Edit cash box"
+                  onClick={() => {
+                    setEditingFund(fund)
+                    setIsFundModalOpen(true)
+                  }}
+                  className={cn(
+                    'inline-flex items-center justify-center px-2 border-l bg-card text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors cursor-pointer',
+                    isSelected ? 'border-primary/40' : 'border-border'
+                  )}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )
+          })}
 
           <Button
             type="button"
             variant="outline"
-            size="sm"
-            className="h-8 text-xs"
+            className="h-8 text-xs px-3"
             onClick={() => {
               setEditingFund(null)
               setIsFundModalOpen(true)
@@ -237,7 +290,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
           <Button
             type="button"
             variant="outline"
-            className="h-9"
+            className="h-8 text-xs px-3"
             disabled={data.funds.length === 0}
             onClick={() => {
               setEditingEntry(null)
@@ -250,7 +303,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
           </Button>
           <Button
             type="button"
-            className="h-9 btn-primary-glow"
+            className="h-8 text-xs px-3 btn-primary-glow"
             disabled={data.funds.length === 0}
             onClick={() => {
               setEditingEntry(null)
@@ -265,10 +318,10 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
       </div>
 
       {/* Filters Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-2.5 rounded-xl border border-border shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => {
@@ -276,11 +329,11 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
                 setPage(1)
               }}
               placeholder="Search description, voucher, recipient..."
-              className="pl-9 h-9"
+              className="pl-9 h-8 text-xs"
             />
           </div>
 
-          <div className="inline-flex items-center p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
+          <div className="inline-flex items-center h-8 p-0.5 rounded-lg bg-muted/40 border border-border/60 gap-1">
             {(['ALL', 'TOPUP', 'EXPENSE'] as const).map((t) => (
               <button
                 key={t}
@@ -290,7 +343,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
                   setPage(1)
                 }}
                 className={cn(
-                  'px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer',
+                  'inline-flex items-center h-full px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer',
                   typeFilter === t
                     ? 'bg-background text-foreground shadow-xs'
                     : 'text-muted-foreground hover:text-foreground'
@@ -308,6 +361,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
               value={fromDate}
               displayFormat="DD MMM YYYY"
               placeholder="From date"
+              className="!h-8 text-xs"
               onChange={(d) => {
                 setFromDate(d || '')
                 setPage(1)
@@ -319,6 +373,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
               value={toDate}
               displayFormat="DD MMM YYYY"
               placeholder="To date"
+              className="!h-8 text-xs"
               onChange={(d) => {
                 setToDate(d || '')
                 setPage(1)

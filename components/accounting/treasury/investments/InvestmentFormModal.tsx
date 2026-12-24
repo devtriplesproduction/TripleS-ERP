@@ -119,10 +119,13 @@ export function InvestmentFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg sm:max-w-xl bg-card border-border text-foreground rounded-2xl !p-0 flex flex-col max-h-[88dvh] overflow-hidden shadow-2xl">
+      <DialogContent
+        overlayClassName="!backdrop-blur-none data-closed:!animate-none"
+        className="max-w-lg sm:max-w-xl bg-card border-border text-foreground rounded-2xl !p-0 flex flex-col max-h-[88dvh] overflow-hidden shadow-2xl data-closed:!animate-none"
+      >
         <DialogHeader className="!static shrink-0 px-5 sm:px-6 py-4 border-b border-border/60">
           <div className="flex items-center gap-3 pr-8">
-            <div className="w-9 h-9 rounded-xl glass-card flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-muted/60 border border-border flex items-center justify-center shrink-0">
               <TrendingUp className="h-4 w-4 text-primary" />
             </div>
               <DialogTitle className="text-lg font-bold">

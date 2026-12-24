@@ -1,7 +1,6 @@
 'use server'
 
 import { addMonths, format, parseISO } from 'date-fns'
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting'
@@ -210,7 +209,6 @@ export async function upsertLoanAction(
       if (error) return { success: false, error: error.message }
     }
 
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -234,7 +232,6 @@ export async function deleteLoanAction(
     const admin = await createAdminClient()
     const { error } = await admin.from('accounting_loans').delete().eq('id', id)
     if (error) return { success: false, error: error.message }
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -308,7 +305,6 @@ export async function recordLoanRepaymentAction(
       })
       .eq('id', parsed.data.loan_id)
 
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -349,7 +345,6 @@ export async function deleteLoanRepaymentAction(
         .eq('id', rep.loan_id)
     }
 
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {

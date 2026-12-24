@@ -78,17 +78,18 @@ export function QuickTaskEditModal({
 
       const res = await updateQuickTaskAction(task.id, input)
 
-      if (res.success && res.data) {
+      if (res?.success && res.data) {
         toast.success('Task updated successfully')
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
         window.dispatchEvent(new CustomEvent('erp-notification-update'))
         onTaskUpdated(res.data)
         onClose()
       } else {
-        toast.error(res.error || 'Failed to update task')
+        toast.error(res?.error || 'Failed to update task')
       }
-    } catch {
-      toast.error('Error updating task')
+    } catch (err) {
+      console.error('[QuickTaskEditModal] Failed to update task:', err)
+      toast.error(err instanceof Error && err.message ? err.message : 'Error updating task')
     } finally {
       setIsSubmitting(false)
     }

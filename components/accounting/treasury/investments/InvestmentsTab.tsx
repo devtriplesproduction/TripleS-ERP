@@ -76,16 +76,37 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return
+    const target = deleteTarget
     setIsDeleting(true)
     try {
-      const res = await deleteInvestmentAction(deleteTarget.id)
+      const res = await deleteInvestmentAction(target.id)
       if (!res.success) {
         toast.error(res.error || 'Failed to delete investment')
         return
       }
-      toast.success('Investment deleted')
       setDeleteTarget(null)
-      await refresh()
+      setData((prev) => {
+        const nextInvestments = prev.investments.filter((i) => i.id !== target.id)
+        const nextTransactions = prev.transactions.filter((t) => t.investment_id !== target.id)
+        const totalInvested = nextInvestments.reduce((s, i) => s + i.invested_amount, 0)
+        const currentValue = nextInvestments.reduce((s, i) => s + i.current_value, 0)
+        const gainLoss = Math.round((currentValue - totalInvested) * 100) / 100
+        return {
+          investments: nextInvestments,
+          transactions: nextTransactions,
+          kpis: {
+            totalInvestedCapital: Math.round(totalInvested * 100) / 100,
+            currentPortfolioValue: Math.round(currentValue * 100) / 100,
+            totalGainLoss: gainLoss,
+            totalGainLossPercent:
+              totalInvested > 0 ? Math.round((gainLoss / totalInvested) * 1000) / 10 : 0,
+            totalDividendsInterest: Math.round(
+              nextInvestments.reduce((s, i) => s + i.dividend_interest_earned, 0) * 100
+            ) / 100,
+          },
+        }
+      })
+      toast.success('Investment deleted')
     } finally {
       setIsDeleting(false)
     }
@@ -98,9 +119,9 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Total Invested Capital</span>
-            <Briefcase className="h-4 w-4 text-primary" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Invested Capital</span>
+            <Briefcase className="h-4 w-4 text-primary shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
             ₹{data.kpis.totalInvestedCapital.toLocaleString('en-IN')}
@@ -108,9 +129,9 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Current Portfolio Value</span>
-            <TrendingUp className="h-4 w-4 text-primary" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Portfolio Value</span>
+            <TrendingUp className="h-4 w-4 text-primary shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
             ₹{data.kpis.currentPortfolioValue.toLocaleString('en-IN')}
@@ -118,10 +139,13 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Total Gain / Loss</span>
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Total Gain / Loss</span>
             <TrendingUp
-              className={cn('h-4 w-4', isPortfolioPositive ? 'text-emerald-500' : 'text-rose-500')}
+              className={cn(
+                'h-4 w-4 shrink-0',
+                isPortfolioPositive ? 'text-emerald-500' : 'text-rose-500'
+              )}
             />
           </div>
           <p
@@ -142,9 +166,9 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Dividends & Interest</span>
-            <Coins className="h-4 w-4 text-emerald-500" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Dividends & Interest</span>
+            <Coins className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
             ₹{data.kpis.totalDividendsInterest.toLocaleString('en-IN')}
@@ -154,14 +178,14 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
 
       {/* Filter & Add Investment */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+        <div className="inline-flex flex-wrap items-center min-h-8 p-0.5 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {(['ALL', 'ACTIVE', 'MATURED', 'REDEEMED'] as const).map((st) => (
             <button
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                'inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer',
                 statusFilter === st
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -180,13 +204,13 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
 
         <Button
           type="button"
-          className="h-9 btn-primary-glow"
+          className="h-8 text-xs px-3 btn-primary-glow"
           onClick={() => {
             setEditingInv(null)
             setIsFormOpen(true)
           }}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           Add Investment
         </Button>
       </div>

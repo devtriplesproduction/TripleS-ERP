@@ -336,7 +336,7 @@ export function TicketExpandedDetails({
                     value={approvalNote}
                     onChange={(e) => setApprovalNote(e.target.value)}
                     placeholder="Optional review note..."
-                    className="flex-1 h-9 bg-input-bg border-input focus-visible:ring-ring"
+                    className="flex-1 h-8 bg-input-bg border-input focus-visible:ring-ring text-xs"
                   />
                   <div className="flex gap-2 shrink-0">
                     <Button
@@ -344,7 +344,7 @@ export function TicketExpandedDetails({
                       size="sm"
                       onClick={() => handleReviewFeature('APPROVED')}
                       disabled={isReviewing}
-                      className="flex-1 sm:flex-none bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 h-9"
+                      className="flex-1 sm:flex-none bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 h-8 text-xs"
                     >
                       {isReviewing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                       Approve
@@ -355,7 +355,7 @@ export function TicketExpandedDetails({
                       variant="outline"
                       onClick={() => handleReviewFeature('REJECTED')}
                       disabled={isReviewing}
-                      className="flex-1 sm:flex-none border-red-500/40 text-red-700 dark:text-red-300 hover:bg-red-500/10 gap-1.5 h-9"
+                      className="flex-1 sm:flex-none border-red-500/40 text-red-700 dark:text-red-300 hover:bg-red-500/10 gap-1.5 h-8 text-xs"
                     >
                       <X className="h-3.5 w-3.5" />
                       Reject
@@ -405,7 +405,7 @@ export function TicketExpandedDetails({
                       onValueChange={(v) => v && handleAssignDeveloper(v)}
                       disabled={isAssigning}
                     >
-                      <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
+                      <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 bg-input-bg border-input text-xs">
                         <SelectValue>
                           {selectedDev === 'UNASSIGNED'
                             ? 'Unassigned'
@@ -433,7 +433,7 @@ export function TicketExpandedDetails({
                     onValueChange={(v) => v && setSelectedStatus(v as ErpTicketStatus)}
                     disabled={isUpdatingStatus}
                   >
-                    <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
+                    <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 bg-input-bg border-input text-xs">
                       <SelectValue>{formatTicketStatusLabel(selectedStatus)}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -454,7 +454,7 @@ export function TicketExpandedDetails({
                       onValueChange={(v) => v && setSelectedPriority(v as ErpTicketPriority)}
                       disabled={isUpdatingStatus}
                     >
-                      <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
+                      <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 bg-input-bg border-input text-xs">
                         <SelectValue>
                           {selectedPriority.charAt(0) + selectedPriority.slice(1).toLowerCase()}
                         </SelectValue>
@@ -478,7 +478,7 @@ export function TicketExpandedDetails({
                       onValueChange={(v) => v && setSelectedSeverity(v as ErpTicketSeverity)}
                       disabled={isUpdatingStatus}
                     >
-                      <SelectTrigger className="w-full h-10 bg-input-bg border-input text-xs">
+                      <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 bg-input-bg border-input text-xs">
                         <SelectValue>
                           {selectedSeverity.charAt(0) + selectedSeverity.slice(1).toLowerCase()}
                         </SelectValue>
@@ -500,7 +500,7 @@ export function TicketExpandedDetails({
                     value={resolutionNote}
                     onChange={(e) => setResolutionNote(e.target.value)}
                     placeholder="Progress or resolution note (optional)..."
-                    className="w-full h-10 bg-input-bg border-input focus-visible:ring-ring text-xs"
+                    className="w-full h-8 bg-input-bg border-input focus-visible:ring-ring text-xs"
                   />
                 </div>
 
@@ -509,7 +509,7 @@ export function TicketExpandedDetails({
                   size="sm"
                   onClick={handleSaveTriage}
                   disabled={isUpdatingStatus}
-                  className="h-10 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 w-full lg:w-auto px-4"
+                  className="h-8 shrink-0 bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 w-full lg:w-auto px-3.5 text-xs"
                 >
                   {isUpdatingStatus && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Save Update

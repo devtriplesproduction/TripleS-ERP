@@ -1,6 +1,5 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting'
@@ -97,8 +96,8 @@ export async function getPettyCashDataAction(): Promise<{
         .order('created_at', { ascending: false }),
       admin
         .from('profiles')
-        .select('id, full_name, email')
-        .order('full_name', { ascending: true }),
+        .select('id, first_name, last_name, employee_id')
+        .order('first_name', { ascending: true }),
     ])
 
     if (fundsRes.error) return { success: false, error: fundsRes.error.message }
@@ -143,10 +142,13 @@ export async function getPettyCashDataAction(): Promise<{
     const totalCashBalance = funds.reduce((s, f) => s + f.current_balance, 0)
     const activeFundsCount = funds.filter((f) => f.status === 'ACTIVE').length
 
-    const custodians = (profilesRes.data || []).map((p: Record<string, unknown>) => ({
-      id: String(p.id),
-      name: String(p.full_name || p.email || 'Staff'),
-    }))
+    const custodians = (profilesRes.data || []).map((p: Record<string, unknown>) => {
+      const fullName = [p.first_name, p.last_name].filter(Boolean).join(' ').trim()
+      return {
+        id: String(p.id),
+        name: fullName || String(p.employee_id || 'Staff'),
+      }
+    })
 
     return {
       success: true,
@@ -195,7 +197,6 @@ export async function upsertPettyCashFundAction(
         .select('*')
         .single()
       if (error) return { success: false, error: error.message }
-      revalidatePath('/accounting/treasury')
       return { success: true, data: normalizeFund(data as Record<string, unknown>) }
     } else {
       const { data, error } = await admin
@@ -204,7 +205,6 @@ export async function upsertPettyCashFundAction(
         .select('*')
         .single()
       if (error) return { success: false, error: error.message }
-      revalidatePath('/accounting/treasury')
       return { success: true, data: normalizeFund(data as Record<string, unknown>) }
     }
   } catch (err: unknown) {
@@ -229,7 +229,6 @@ export async function deletePettyCashFundAction(
     const admin = await createAdminClient()
     const { error } = await admin.from('accounting_petty_cash_funds').delete().eq('id', id)
     if (error) return { success: false, error: error.message }
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -301,7 +300,6 @@ export async function upsertPettyCashEntryAction(
       if (error) return { success: false, error: error.message }
     }
 
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -325,7 +323,6 @@ export async function deletePettyCashEntryAction(
     const admin = await createAdminClient()
     const { error } = await admin.from('accounting_petty_cash_entries').delete().eq('id', id)
     if (error) return { success: false, error: error.message }
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {

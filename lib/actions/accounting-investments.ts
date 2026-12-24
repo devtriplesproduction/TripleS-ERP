@@ -1,6 +1,5 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting'
@@ -194,7 +193,6 @@ export async function upsertInvestmentAction(
       }
     }
 
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -218,7 +216,6 @@ export async function deleteInvestmentAction(
     const admin = await createAdminClient()
     const { error } = await admin.from('accounting_investments').delete().eq('id', id)
     if (error) return { success: false, error: error.message }
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {
@@ -288,7 +285,6 @@ export async function recordInvestmentActivityAction(
 
     if (updErr) return { success: false, error: updErr.message }
 
-    revalidatePath('/accounting/treasury')
     return { success: true }
   } catch (err: unknown) {
     return {

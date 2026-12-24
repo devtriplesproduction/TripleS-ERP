@@ -67,16 +67,42 @@ export function LoansTab({ initialData }: LoansTabProps) {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return
+    const target = deleteTarget
     setIsDeleting(true)
     try {
-      const res = await deleteLoanAction(deleteTarget.id)
+      const res = await deleteLoanAction(target.id)
       if (!res.success) {
         toast.error(res.error || 'Failed to delete loan')
         return
       }
-      toast.success('Loan deleted')
       setDeleteTarget(null)
-      await refresh()
+      setData((prev) => {
+        const nextLoans = prev.loans.filter((l) => l.id !== target.id)
+        const nextRepayments = prev.repayments.filter((r) => r.loan_id !== target.id)
+        return {
+          loans: nextLoans,
+          repayments: nextRepayments,
+          kpis: {
+            totalOutstandingPrincipal: Math.round(
+              nextLoans
+                .filter((l) => l.status === 'ACTIVE')
+                .reduce((s, l) => s + l.outstanding_principal, 0) * 100
+            ) / 100,
+            monthlyEmiCommitment: Math.round(
+              nextLoans
+                .filter((l) => l.status === 'ACTIVE' && l.loan_direction === 'BORROWED')
+                .reduce((s, l) => s + l.emi_amount, 0) * 100
+            ) / 100,
+            totalPrincipalRepaid: Math.round(
+              nextLoans.reduce((s, l) => s + l.principal_repaid, 0) * 100
+            ) / 100,
+            totalInterestPaid: Math.round(
+              nextLoans.reduce((s, l) => s + l.interest_paid, 0) * 100
+            ) / 100,
+          },
+        }
+      })
+      toast.success('Loan deleted')
     } finally {
       setIsDeleting(false)
     }
@@ -87,9 +113,9 @@ export function LoansTab({ initialData }: LoansTabProps) {
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Outstanding Principal</span>
-            <Landmark className="h-4 w-4 text-primary" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Principal Balance</span>
+            <Landmark className="h-4 w-4 text-primary shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
             ₹{data.kpis.totalOutstandingPrincipal.toLocaleString('en-IN')}
@@ -97,9 +123,9 @@ export function LoansTab({ initialData }: LoansTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Monthly EMI Commitment</span>
-            <Calendar className="h-4 w-4 text-amber-500" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Monthly EMI</span>
+            <Calendar className="h-4 w-4 text-amber-500 shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 tabular-nums">
             ₹{data.kpis.monthlyEmiCommitment.toLocaleString('en-IN')}
@@ -107,9 +133,9 @@ export function LoansTab({ initialData }: LoansTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Principal Repaid</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Principal Repaid</span>
+            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
             ₹{data.kpis.totalPrincipalRepaid.toLocaleString('en-IN')}
@@ -117,9 +143,9 @@ export function LoansTab({ initialData }: LoansTabProps) {
         </div>
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <span>Total Interest Paid</span>
-            <Percent className="h-4 w-4 text-rose-500" />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="whitespace-nowrap">Total Interest Paid</span>
+            <Percent className="h-4 w-4 text-rose-500 shrink-0" />
           </div>
           <p className="text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums">
             ₹{data.kpis.totalInterestPaid.toLocaleString('en-IN')}
@@ -129,7 +155,7 @@ export function LoansTab({ initialData }: LoansTabProps) {
 
       {/* Filter & Add Loan */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+        <div className="inline-flex flex-wrap items-center min-h-8 p-0.5 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {(
             [
               { key: 'ALL', label: `All Loans (${data.loans.length})` },
@@ -152,7 +178,7 @@ export function LoansTab({ initialData }: LoansTabProps) {
               type="button"
               onClick={() => setDirectionFilter(tab.key)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                'inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer',
                 directionFilter === tab.key
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -165,13 +191,13 @@ export function LoansTab({ initialData }: LoansTabProps) {
 
         <Button
           type="button"
-          className="h-9 btn-primary-glow"
+          className="h-8 text-xs px-3 btn-primary-glow"
           onClick={() => {
             setEditingLoan(null)
             setIsLoanModalOpen(true)
           }}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           Add Loan
         </Button>
       </div>

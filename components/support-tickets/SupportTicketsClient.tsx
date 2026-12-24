@@ -13,7 +13,6 @@ import {
   RotateCcw,
   Wrench,
   Lock,
-  ChevronDown,
   Flag,
 } from 'lucide-react'
 import {
@@ -266,36 +265,44 @@ export function SupportTicketsClient({
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card size="sm" className="glass-card border-border/60 shadow-sm px-4 py-3.5 gap-1">
+        <Card size="sm" className="bg-card border-border/60 rounded-[14px] shadow-xs hover:border-border transition-all px-4 py-3.5 gap-1">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Open Bugs</span>
-            <Bug className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+            <span className="p-1.5 rounded-lg bg-secondary/50 border border-border/40">
+              <Bug className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+            </span>
           </div>
           <p className="text-2xl font-bold tracking-tight text-foreground">{stats.openBugs}</p>
         </Card>
 
-        <Card size="sm" className="glass-card border-border/60 shadow-sm px-4 py-3.5 gap-1">
+        <Card size="sm" className="bg-card border-border/60 rounded-[14px] shadow-xs hover:border-border transition-all px-4 py-3.5 gap-1">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Pending Approvals</span>
-            <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            <span className="p-1.5 rounded-lg bg-secondary/50 border border-border/40">
+              <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+            </span>
           </div>
           <p className="text-2xl font-bold tracking-tight text-foreground">
             {stats.pendingFeatureApprovals}
           </p>
         </Card>
 
-        <Card size="sm" className="glass-card border-border/60 shadow-sm px-4 py-3.5 gap-1">
+        <Card size="sm" className="bg-card border-border/60 rounded-[14px] shadow-xs hover:border-border transition-all px-4 py-3.5 gap-1">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Active Dev Work</span>
-            <Wrench className="h-4 w-4 text-primary" />
+            <span className="p-1.5 rounded-lg bg-secondary/50 border border-border/40">
+              <Wrench className="h-3.5 w-3.5 text-blue-500" />
+            </span>
           </div>
           <p className="text-2xl font-bold tracking-tight text-foreground">{stats.activeDevWork}</p>
         </Card>
 
-        <Card size="sm" className="glass-card border-border/60 shadow-sm px-4 py-3.5 gap-1">
+        <Card size="sm" className="bg-card border-border/60 rounded-[14px] shadow-xs hover:border-border transition-all px-4 py-3.5 gap-1">
           <div className="flex items-center justify-between text-muted-foreground">
             <span className="text-xs font-medium">Resolved</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="p-1.5 rounded-lg bg-secondary/50 border border-border/40">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            </span>
           </div>
           <p className="text-2xl font-bold tracking-tight text-foreground">{stats.resolved}</p>
         </Card>
@@ -346,20 +353,19 @@ export function SupportTicketsClient({
         )}
 
         {/* Filter Bar */}
-        <Card size="sm" className="glass-card border-border/60 shadow-sm px-3 py-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            <div className="relative sm:col-span-2 lg:col-span-1 min-w-0">
-              <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search ERP-xxxx, title, reporter..."
-                className="pl-9 bg-input-bg border-input focus-visible:ring-ring"
-              />
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="relative sm:col-span-2 lg:col-span-1 min-w-0">
+            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search ERP-xxxx, title, reporter..."
+              className="h-8 pl-8 text-xs bg-input-bg border-input focus-visible:ring-ring"
+            />
+          </div>
 
             <Select value={typeFilter} onValueChange={(v) => v && setTypeFilter(v as 'ALL' | ErpTicketType)}>
-              <SelectTrigger className="w-full bg-input-bg border-input focus-visible:ring-ring">
+              <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
                 <SelectValue>
                   {typeFilter === 'ALL'
                     ? 'All Types'
@@ -379,7 +385,7 @@ export function SupportTicketsClient({
               value={approvalFilter}
               onValueChange={(v) => v && setApprovalFilter(v as 'ALL' | ErpTicketApprovalStatus)}
             >
-              <SelectTrigger className="w-full bg-input-bg border-input focus-visible:ring-ring">
+              <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
                 <SelectValue>
                   {approvalFilter === 'ALL'
                     ? 'All Approvals'
@@ -397,7 +403,7 @@ export function SupportTicketsClient({
             </Select>
 
             <Select value={statusFilter} onValueChange={(v) => v && setStatusFilter(v as 'ALL' | ErpTicketStatus)}>
-              <SelectTrigger className="w-full bg-input-bg border-input focus-visible:ring-ring">
+              <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
                 <SelectValue>
                   {statusFilter === 'ALL'
                     ? 'All Statuses'
@@ -419,7 +425,7 @@ export function SupportTicketsClient({
                 value={priorityFilter}
                 onValueChange={(v) => v && setPriorityFilter(v as 'ALL' | ErpTicketPriority)}
               >
-                <SelectTrigger className="w-full bg-input-bg border-input focus-visible:ring-ring">
+                <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
                   <SelectValue>
                     {priorityFilter === 'ALL'
                       ? 'All Priorities'
@@ -443,19 +449,18 @@ export function SupportTicketsClient({
                   size="icon"
                   onClick={resetFilters}
                   title="Reset filters"
-                  className="shrink-0"
+                  className="h-8 w-8 shrink-0"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
               )}
-            </div>
           </div>
-        </Card>
+        </div>
       </div>
 
       {/* Ticket Cards List */}
       {filteredTickets.length === 0 ? (
-        <Card className="glass-card border-border/60 shadow-sm px-6 py-10 sm:py-12 text-center items-center gap-3">
+        <Card className="bg-card border-border/60 rounded-[14px] shadow-xs px-6 py-10 sm:py-12 text-center items-center gap-3">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <Ticket className="h-6 w-6" />
           </div>
@@ -487,7 +492,7 @@ export function SupportTicketsClient({
       ) : (
         <div
           className={cn(
-            'rounded-xl border border-border/60 bg-card/80 dark:bg-card/70 overflow-hidden shadow-sm',
+            'rounded-[14px] border border-border/60 bg-card overflow-hidden shadow-xs',
             isRefreshing && 'opacity-70 transition-opacity'
           )}
         >
@@ -502,8 +507,7 @@ export function SupportTicketsClient({
                   <TableHead className="w-[105px] text-xs font-medium text-muted-foreground">Priority</TableHead>
                   <TableHead className="w-[180px] text-xs font-medium text-muted-foreground">Status</TableHead>
                   <TableHead className="w-[150px] text-xs font-medium text-muted-foreground">Assignee</TableHead>
-                  <TableHead className="w-[110px] text-xs font-medium text-muted-foreground">Created</TableHead>
-                  <TableHead className="w-[40px] pr-4" />
+                  <TableHead className="w-[110px] pr-4 text-xs font-medium text-muted-foreground">Created</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -564,22 +568,14 @@ export function SupportTicketsClient({
                         <TableCell className="text-xs text-muted-foreground truncate max-w-[150px]">
                           {ticket.assignee_name || '—'}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground tabular-nums">
+                        <TableCell className="pr-4 text-xs text-muted-foreground tabular-nums">
                           {dayjs(ticket.created_at).fromNow()}
-                        </TableCell>
-                        <TableCell className="pr-4 text-right">
-                          <ChevronDown
-                            className={cn(
-                              'h-4 w-4 text-muted-foreground transition-transform duration-200 inline-block',
-                              isExpanded && 'rotate-180 text-primary'
-                            )}
-                          />
                         </TableCell>
                       </TableRow>
 
                       {isExpanded && (
                         <TableRow className="hover:bg-transparent border-border/50">
-                          <TableCell colSpan={8} className="p-0">
+                          <TableCell colSpan={7} className="p-0">
                             <TicketExpandedDetails
                               ticketId={ticket.id}
                               viewer={viewer}
@@ -636,18 +632,12 @@ export function SupportTicketsClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="shrink-0">
                       {isLockedFeature ? (
                         <TicketApprovalBadge approvalStatus={ticket.approval_status} />
                       ) : (
                         <TicketWorkStatusBadge status={ticket.status} />
                       )}
-                      <ChevronDown
-                        className={cn(
-                          'h-4 w-4 text-muted-foreground transition-transform duration-200',
-                          isExpanded && 'rotate-180 text-primary'
-                        )}
-                      />
                     </div>
                   </button>
 
