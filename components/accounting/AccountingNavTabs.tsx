@@ -25,6 +25,8 @@ import {
   FileSpreadsheet,
   CheckCheck,
   Users,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react'
 
 const navItems = [
@@ -43,6 +45,18 @@ const navItems = [
     href: '/accounting/expenses',
     icon: ArrowUpRight,
     matchPaths: ['/accounting/expenses', '/accounting/recurring-expenses'],
+  },
+  {
+    label: 'Campaign Expenses',
+    href: '/accounting/campaigns',
+    icon: TrendingUp,
+    matchPaths: ['/accounting/campaigns'],
+  },
+  {
+    label: 'Treasury & Capital',
+    href: '/accounting/treasury',
+    icon: Wallet,
+    matchPaths: ['/accounting/treasury'],
   },
   { label: 'Vendors & AP', href: '/accounting/vendors', icon: Users },
   { label: 'Receivables', href: '/accounting/receivables', icon: Receipt },

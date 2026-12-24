@@ -1868,6 +1868,81 @@ export async function getExpenseRecords(filters?: {
       }
     }
 
+    // Include Campaign Expenses in Expenses submodule & aggregate views
+    if (
+      !filters?.projectId &&
+      !filters?.scope &&
+      !filters?.vendorId &&
+      !filters?.costCenterId &&
+      filters?.needsReview === undefined
+    ) {
+      try {
+        const admin = await createAdminClient()
+        let campQuery = admin
+          .from('accounting_campaign_expenses')
+          .select('id, campaign_id, expense_date, category, description, amount, payment_method, created_by, created_at, updated_at, accounting_campaigns(name)')
+          .order('expense_date', { ascending: false })
+
+        if (filters?.startDate) campQuery = campQuery.gte('expense_date', filters.startDate)
+        if (filters?.endDate) campQuery = campQuery.lte('expense_date', filters.endDate)
+
+        const { data: campData, error: campErr } = await campQuery
+        if (!campErr && campData && campData.length > 0) {
+          const catLabelMap: Record<string, string> = {
+            TRAVEL: 'Travel',
+            ACCOMMODATION: 'Accommodation',
+            FOOD: 'Food',
+            OTHER: 'Other Expense',
+          }
+          const methodMap: Record<string, PaymentMethod> = {
+            ONLINE: 'Bank Transfer',
+            BANK_TRANSFER: 'Bank Transfer',
+            UPI: 'UPI',
+            CARD: 'Credit Card',
+            CASH: 'Cash',
+          }
+
+          const mappedCampaignExpenses: ExpenseRecord[] = campData.map((row: any) => {
+            const campObj = Array.isArray(row.accounting_campaigns)
+              ? row.accounting_campaigns[0]
+              : row.accounting_campaigns
+            const campName = campObj?.name || 'Campaign'
+            const amt = Number(row.amount || 0)
+            const catLabel = catLabelMap[row.category] || row.category || 'Other'
+            return {
+              id: `camp-exp-${row.id}`,
+              expense_number: `CAMP-${String(row.id).slice(0, 6).toUpperCase()}`,
+              expense_date: row.expense_date,
+              vendor_payee: `${campName} — ${row.description}`,
+              campaign_project: campName,
+              description: row.description,
+              category: `Campaign - ${catLabel}`,
+              amount: amt,
+              tax_type: 'No Tax',
+              tax_rate: 0,
+              tax_amount: 0,
+              total_amount: amt,
+              payment_method: methodMap[row.payment_method] || 'Bank Transfer',
+              cheque_status: 'Cleared',
+              expense_scope: 'IN_HOUSE_OVERHEAD',
+              status: 'Paid',
+              paid_amount: amt,
+              pending_amount: 0,
+              created_by: row.created_by,
+              created_at: row.created_at,
+              updated_at: row.updated_at,
+            }
+          })
+
+          list = [...list, ...mappedCampaignExpenses].sort((a, b) =>
+            String(b.expense_date || '').localeCompare(String(a.expense_date || ''))
+          )
+        }
+      } catch {
+        // Ignore if campaign tables are not yet migrated in an environment
+      }
+    }
+
     return { success: true, data: list }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to fetch expense records' }

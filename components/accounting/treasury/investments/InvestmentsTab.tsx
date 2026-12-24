@@ -1,0 +1,368 @@
+'use client'
+
+import { useState, useMemo } from 'react'
+import { differenceInDays, format, parseISO } from 'date-fns'
+import {
+  TrendingUp,
+  Briefcase,
+  Coins,
+  Plus,
+  Pencil,
+  Trash2,
+  Eye,
+  Activity,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { InvestmentFormModal } from './InvestmentFormModal'
+import { InvestmentActivityModal } from './InvestmentActivityModal'
+import { InvestmentDetailModal } from './InvestmentDetailModal'
+import {
+  getInvestmentsDataAction,
+  deleteInvestmentAction,
+} from '@/lib/actions/accounting-investments'
+import {
+  INVESTMENT_TYPE_LABELS,
+  type InvestmentsPayload,
+  type InvestmentWithStats,
+} from '@/types/accounting-treasury'
+
+interface InvestmentsTabProps {
+  initialData: InvestmentsPayload
+}
+
+function getMaturityBadge(maturityDate?: string | null): string | null {
+  if (!maturityDate) return null
+  try {
+    const d = parseISO(maturityDate)
+    if (isNaN(d.getTime())) return null
+    const days = differenceInDays(d, new Date())
+    if (days < 0) return `Matured (${format(d, 'MMM dd, yyyy')})`
+    if (days <= 30) return `Matures in ${days}d`
+    return `Matures ${format(d, 'MMM dd, yyyy')}`
+  } catch {
+    return null
+  }
+}
+
+export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
+  const [data, setData] = useState<InvestmentsPayload>(initialData)
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'MATURED' | 'REDEEMED'>('ALL')
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [editingInv, setEditingInv] = useState<InvestmentWithStats | null>(null)
+  const [activityInv, setActivityInv] = useState<InvestmentWithStats | null>(null)
+  const [detailInv, setDetailInv] = useState<InvestmentWithStats | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<InvestmentWithStats | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const refresh = async () => {
+    const res = await getInvestmentsDataAction()
+    if (res.success && res.data) {
+      setData(res.data)
+      if (detailInv) {
+        const updated = res.data.investments.find((i) => i.id === detailInv.id) || null
+        setDetailInv(updated)
+      }
+    }
+  }
+
+  const filteredInvestments = useMemo(() => {
+    if (statusFilter === 'ALL') return data.investments
+    return data.investments.filter((i) => i.status === statusFilter)
+  }, [data.investments, statusFilter])
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setIsDeleting(true)
+    try {
+      const res = await deleteInvestmentAction(deleteTarget.id)
+      if (!res.success) {
+        toast.error(res.error || 'Failed to delete investment')
+        return
+      }
+      toast.success('Investment deleted')
+      setDeleteTarget(null)
+      await refresh()
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const isPortfolioPositive = data.kpis.totalGainLoss >= 0
+
+  return (
+    <div className="space-y-6">
+      {/* 4 KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span>Total Invested Capital</span>
+            <Briefcase className="h-4 w-4 text-primary" />
+          </div>
+          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+            ₹{data.kpis.totalInvestedCapital.toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span>Current Portfolio Value</span>
+            <TrendingUp className="h-4 w-4 text-primary" />
+          </div>
+          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+            ₹{data.kpis.currentPortfolioValue.toLocaleString('en-IN')}
+          </p>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span>Total Gain / Loss</span>
+            <TrendingUp
+              className={cn('h-4 w-4', isPortfolioPositive ? 'text-emerald-500' : 'text-rose-500')}
+            />
+          </div>
+          <p
+            className={cn(
+              'text-2xl font-extrabold font-mono tabular-nums',
+              isPortfolioPositive
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-rose-600 dark:text-rose-400'
+            )}
+          >
+            {isPortfolioPositive ? '+' : '-'}₹
+            {Math.abs(data.kpis.totalGainLoss).toLocaleString('en-IN')}
+            <span className="text-xs font-semibold ml-1.5">
+              ({isPortfolioPositive ? '+' : ''}
+              {data.kpis.totalGainLossPercent}%)
+            </span>
+          </p>
+        </div>
+
+        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span>Dividends & Interest</span>
+            <Coins className="h-4 w-4 text-emerald-500" />
+          </div>
+          <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+            ₹{data.kpis.totalDividendsInterest.toLocaleString('en-IN')}
+          </p>
+        </div>
+      </div>
+
+      {/* Filter & Add Investment */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+          {(['ALL', 'ACTIVE', 'MATURED', 'REDEEMED'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                statusFilter === st
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {st === 'ALL'
+                ? `All (${data.investments.length})`
+                : st === 'ACTIVE'
+                  ? `Active (${data.investments.filter((i) => i.status === 'ACTIVE').length})`
+                  : st === 'MATURED'
+                    ? `Matured (${data.investments.filter((i) => i.status === 'MATURED').length})`
+                    : `Redeemed (${data.investments.filter((i) => i.status === 'REDEEMED').length})`}
+            </button>
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          className="h-9 btn-primary-glow"
+          onClick={() => {
+            setEditingInv(null)
+            setIsFormOpen(true)
+          }}
+        >
+          <Plus className="h-4 w-4" />
+          Add Investment
+        </Button>
+      </div>
+
+      {/* Portfolio Grid */}
+      {filteredInvestments.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground bg-card rounded-xl border border-border border-dashed">
+          <p className="text-sm">No investments recorded yet.</p>
+          <Button
+            type="button"
+            variant="link"
+            onClick={() => {
+              setEditingInv(null)
+              setIsFormOpen(true)
+            }}
+          >
+            Add your first investment
+          </Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filteredInvestments.map((inv) => {
+            const isGain = inv.gain_loss >= 0
+            const maturityLabel = getMaturityBadge(inv.maturity_date)
+
+            return (
+              <div
+                key={inv.id}
+                className="bg-card border border-border rounded-xl p-5 shadow-xs flex flex-col justify-between gap-4"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-foreground truncate">{inv.name}</h3>
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">
+                      {inv.platform_or_institution}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Badge variant="outline" className="text-[10px] font-semibold">
+                      {INVESTMENT_TYPE_LABELS[inv.investment_type]}
+                    </Badge>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-bold uppercase',
+                        inv.status === 'ACTIVE'
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                          : 'bg-muted text-muted-foreground border-border'
+                      )}
+                    >
+                      {inv.status}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-border/50 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Invested</span>
+                    <span className="font-mono font-bold text-foreground">
+                      ₹{inv.invested_amount.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Current Value</span>
+                    <span className="font-mono font-bold text-primary">
+                      ₹{inv.current_value.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Gain / Loss</span>
+                    <span
+                      className={cn(
+                        'font-mono font-bold',
+                        isGain
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      )}
+                    >
+                      {isGain ? '+' : '-'}₹{Math.abs(inv.gain_loss).toLocaleString('en-IN')} (
+                      {isGain ? '+' : ''}
+                      {inv.gain_loss_percent}%)
+                    </span>
+                  </div>
+                  {maturityLabel && (
+                    <div className="pt-1">
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                        {maturityLabel}
+                      </Badge>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setDetailInv(inv)}
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      History
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => setActivityInv(inv)}
+                    >
+                      <Activity className="h-3.5 w-3.5" />
+                      Activity
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => {
+                        setEditingInv(inv)
+                        setIsFormOpen(true)
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="hover:text-destructive"
+                      onClick={() => setDeleteTarget(inv)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <InvestmentFormModal
+        open={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        investmentToEdit={editingInv}
+        onSuccess={refresh}
+      />
+
+      <InvestmentActivityModal
+        open={Boolean(activityInv)}
+        onOpenChange={(o) => !o && setActivityInv(null)}
+        investment={activityInv}
+        onSuccess={refresh}
+      />
+
+      <InvestmentDetailModal
+        open={Boolean(detailInv)}
+        onOpenChange={(o) => !o && setDetailInv(null)}
+        investment={detailInv}
+        transactions={data.transactions}
+        onLogActivity={(inv) => setActivityInv(inv)}
+      />
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Delete Investment"
+        description={`Delete "${deleteTarget?.name}" and its transaction history?`}
+        confirmText="Delete"
+        variant="destructive"
+        isLoading={isDeleting}
+        onConfirm={handleConfirmDelete}
+      />
+    </div>
+  )
+}
