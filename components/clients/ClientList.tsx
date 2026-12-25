@@ -290,7 +290,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
           {/* Desktop Table View (>= 768px) */}
           <div className="hidden md:block glass-card rounded-xl overflow-hidden">
             <table className="w-full text-left text-sm">
-              <thead className="bg-black/5 dark:bg-white/5 border-b border-border/60 text-muted-foreground uppercase text-xs tracking-wider">
+              <thead className="bg-black/5 dark:bg-white/5 border-b border-border/60 text-muted-foreground text-xs">
                 <tr>
                   <th className="py-3.5 px-3 font-medium whitespace-nowrap">Client ID</th>
                   <th className="py-3.5 px-3 font-medium whitespace-nowrap">Client Name</th>

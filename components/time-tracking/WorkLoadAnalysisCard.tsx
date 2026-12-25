@@ -246,12 +246,12 @@ export function WorkLoadAnalysisCard({
         </div>
 
         {/* Right Side Corner: Small Timeframe Toggle */}
-        <div className="inline-flex items-center p-1 rounded-lg bg-muted/60 border border-border/60 gap-0.5">
+        <div className="inline-flex items-center h-9 p-1 rounded-lg bg-muted/60 border border-border/60 gap-0.5">
           <button
             type="button"
             onClick={() => setTimeframe('daily')}
             className={cn(
-              "w-[58px] sm:w-[62px] h-6 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
+              "w-[58px] sm:w-[62px] h-7 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
               timeframe === 'daily'
                 ? "bg-background text-foreground shadow-2xs font-semibold border border-border/50"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent"
@@ -265,7 +265,7 @@ export function WorkLoadAnalysisCard({
             type="button"
             onClick={() => setTimeframe('weekly')}
             className={cn(
-              "w-[58px] sm:w-[62px] h-6 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
+              "w-[58px] sm:w-[62px] h-7 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
               timeframe === 'weekly'
                 ? "bg-background text-foreground shadow-2xs font-semibold border border-border/50"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent"

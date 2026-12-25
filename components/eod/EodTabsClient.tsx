@@ -37,7 +37,7 @@ export function EodTabsClient({ activeTab, isSuperAdmin, className }: EodTabsCli
   };
 
   return (
-    <div className={cn("flex glass text-card-foreground p-1 rounded-xl h-[46px] sm:h-[48px] items-center shrink-0", className)}>
+    <div className={cn("flex glass text-card-foreground p-1 rounded-lg h-9 items-center shrink-0", className)}>
       <button
         onClick={() => handleTabChange('review')}
         disabled={isPending}

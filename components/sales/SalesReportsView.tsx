@@ -28,7 +28,6 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
-  SALES_CURRENCIES,
   type SalesLead,
   type SalesLeadQuote,
   type SalesOwnerOption,
@@ -127,14 +126,14 @@ export function SalesReportsView({
       { Metric: 'Follow-ups Due Today', Value: report.followUpHealth.dueTodayCount },
       { Metric: 'Overdue Follow-ups', Value: report.followUpHealth.overdueCount },
       { Metric: '7-Day Inactive Leads', Value: report.followUpHealth.staleCount },
-      ...SALES_CURRENCIES.map((c) => ({
-        Metric: `${c} Won Value (${report.dealsByCurrency[c].wonCount} deals)`,
-        Value: report.dealsByCurrency[c].wonValue,
-      })),
-      ...SALES_CURRENCIES.map((c) => ({
-        Metric: `${c} Lost Value (${report.dealsByCurrency[c].lostCount} deals)`,
-        Value: report.dealsByCurrency[c].lostValue,
-      })),
+      {
+        Metric: `INR Won Value (${report.dealsByCurrency.INR.wonCount} deals)`,
+        Value: report.dealsByCurrency.INR.wonValue,
+      },
+      {
+        Metric: `INR Lost Value (${report.dealsByCurrency.INR.lostCount} deals)`,
+        Value: report.dealsByCurrency.INR.lostValue,
+      },
     ]
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary')
 
@@ -235,7 +234,7 @@ export function SalesReportsView({
       />
 
       {/* Filter Bar */}
-      <Card className="glass-card py-0">
+      <Card className="border-border/60 bg-card rounded-xl shadow-xs py-0">
         <CardContent className="p-3 sm:p-3.5">
           <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
             <div className="inline-flex flex-wrap items-center gap-0.5 p-1 rounded-lg bg-muted/40 border border-border/60 shrink-0">
@@ -306,7 +305,7 @@ export function SalesReportsView({
 
       {/* Block 4 (Win Rate) & Block 6 (Follow-ups Health) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="glass-card">
+        <Card className="border-border/60 bg-card rounded-xl shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <Trophy className="h-4 w-4 text-emerald-500" />
@@ -327,7 +326,7 @@ export function SalesReportsView({
           </CardContent>
         </Card>
 
-        <Card className="glass-card">
+        <Card className="border-border/60 bg-card rounded-xl shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold flex items-center gap-2">
               <CalendarClock className="h-4 w-4 text-primary" />
@@ -337,14 +336,14 @@ export function SalesReportsView({
           <CardContent className="grid grid-cols-3 gap-3 text-center">
             <Link
               href="/sales?filter=due_today"
-              className="rounded-lg border border-border/60 p-2.5 hover:bg-muted/40 transition-colors"
+              className="rounded-lg border border-border/60 bg-muted/20 p-2.5 hover:bg-muted/40 transition-colors"
             >
               <div className="text-xl font-semibold">{report.followUpHealth.dueTodayCount}</div>
               <div className="text-[11px] text-muted-foreground">Due Today</div>
             </Link>
             <Link
               href="/sales?filter=overdue"
-              className="rounded-lg border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 p-2.5 hover:opacity-90 transition-opacity"
+              className="rounded-lg border border-red-500/20 bg-red-500/[0.04] text-red-700/90 dark:text-red-300/85 p-2.5 hover:bg-red-500/10 transition-colors"
             >
               <div className="text-xl font-semibold flex items-center justify-center gap-1">
                 <AlertCircle className="h-4 w-4" />
@@ -354,7 +353,7 @@ export function SalesReportsView({
             </Link>
             <Link
               href="/sales?filter=stale"
-              className="rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 p-2.5 hover:opacity-90 transition-opacity"
+              className="rounded-lg border border-amber-500/20 bg-amber-500/[0.04] text-amber-700/90 dark:text-amber-300/85 p-2.5 hover:bg-amber-500/10 transition-colors"
             >
               <div className="text-xl font-semibold">{report.followUpHealth.staleCount}</div>
               <div className="text-[11px]">Inactive 7d+</div>
@@ -363,53 +362,46 @@ export function SalesReportsView({
         </Card>
       </div>
 
-      {/* Block 3: Deals Won & Lost — Separate Currency Totals (NEVER mixed) */}
-      <Card className="glass-card">
+      {/* Block 3: Deals Won & Lost (INR) */}
+      <Card className="border-border/60 bg-card rounded-xl shadow-xs">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">
-            Deals Won &amp; Lost — Separate Currency Totals
-          </CardTitle>
+          <CardTitle className="text-base">Deals Won &amp; Lost (INR)</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {SALES_CURRENCIES.map((curr) => {
-            const c = report.dealsByCurrency[curr]
-            return (
-              <div
-                key={curr}
-                className="rounded-xl border border-border/60 bg-background/50 p-4 space-y-2"
-              >
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {curr} Totals
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                    Won ({c.wonCount})
-                  </span>
-                  <span className="font-semibold">{formatCurrencyAmount(c.wonValue, curr)}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-rose-600 dark:text-rose-400 font-medium">
-                    Lost ({c.lostCount})
-                  </span>
-                  <span className="font-semibold">{formatCurrencyAmount(c.lostValue, curr)}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border/40">
-                  <span>Open Pipeline ({c.pipelineCount})</span>
-                  <span>{formatCurrencyAmount(c.pipelineValue, curr)}</span>
-                </div>
-              </div>
-            )
-          })}
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+            <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              Won ({report.dealsByCurrency.INR.wonCount})
+            </div>
+            <div className="text-2xl font-semibold text-emerald-700 dark:text-emerald-300 mt-1">
+              {formatCurrencyAmount(report.dealsByCurrency.INR.wonValue, 'INR')}
+            </div>
+          </div>
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4">
+            <div className="text-xs font-medium text-rose-700 dark:text-rose-300">
+              Lost ({report.dealsByCurrency.INR.lostCount})
+            </div>
+            <div className="text-2xl font-semibold text-rose-700 dark:text-rose-300 mt-1">
+              {formatCurrencyAmount(report.dealsByCurrency.INR.lostValue, 'INR')}
+            </div>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/50 p-4">
+            <div className="text-xs font-medium text-muted-foreground">
+              Open Pipeline ({report.dealsByCurrency.INR.pipelineCount})
+            </div>
+            <div className="text-2xl font-semibold mt-1">
+              {formatCurrencyAmount(report.dealsByCurrency.INR.pipelineValue, 'INR')}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
       {/* Block 1 (Leads by Source) & Block 2 (Leads by Status) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="glass-card">
-          <CardHeader className="pb-2">
+        <Card className="border-border/60 bg-card rounded-xl shadow-xs lg:h-[310px] flex flex-col">
+          <CardHeader className="pb-2 shrink-0">
             <CardTitle className="text-base">Leads by Source</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 min-h-0 overflow-y-auto pr-3">
             {report.leadsBySource.length === 0 ? (
               <p className="text-sm text-muted-foreground">No leads in this period.</p>
             ) : (
@@ -441,12 +433,12 @@ export function SalesReportsView({
           </CardContent>
         </Card>
 
-        <Card className="glass-card">
-          <CardHeader className="pb-2">
+        <Card className="border-border/60 bg-card rounded-xl shadow-xs lg:h-[310px] flex flex-col">
+          <CardHeader className="pb-2 shrink-0">
             <CardTitle className="text-base">Leads by Status</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-2.5">
+          <CardContent className="flex-1">
+            <div className="space-y-2">
               {report.leadsByStatus.map((item) => (
                 <div key={item.status} className="flex items-center justify-between text-sm">
                   <SalesStatusBadge status={item.status} />
@@ -459,7 +451,7 @@ export function SalesReportsView({
       </div>
 
       {/* Block 5: Lost Reasons Ranking */}
-      <Card className="glass-card">
+      <Card className="border-border/60 bg-card rounded-xl shadow-xs">
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Lost Reasons Ranking</CardTitle>
         </CardHeader>

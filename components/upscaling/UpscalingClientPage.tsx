@@ -82,7 +82,7 @@ function getAuditBadgeClass(status: string): string {
     case 'Unverified':
       return 'bg-rose-500/15 text-rose-500 border-rose-500/30'
     default:
-      return 'bg-muted text-muted-foreground border-border/60'
+      return 'bg-muted text-muted-foreground border-border'
   }
 }
 
@@ -297,7 +297,7 @@ export function UpscalingClientPage({
         actions={
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
             {isHR && (
-              <TabsList className="glass-card border border-border/60 p-1 max-w-full overflow-x-auto no-scrollbar">
+              <TabsList className="bg-card border border-border p-1 max-w-full overflow-x-auto no-scrollbar">
                 <TabsTrigger value="my-upscaling" className="gap-1.5">
                   <BookOpen className="h-4 w-4" />
                   My Upscaling
@@ -329,7 +329,7 @@ export function UpscalingClientPage({
         {!isAdmin && (
           <TabsContent value="my-upscaling" className="space-y-5">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+            <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Planned Topics</span>
                 <BookOpen className="h-4 w-4 text-primary" />
@@ -337,7 +337,7 @@ export function UpscalingClientPage({
               <p className="text-2xl font-bold mt-2">{myStats.total}</p>
             </div>
 
-            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+            <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Completed</span>
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -345,7 +345,7 @@ export function UpscalingClientPage({
               <p className="text-2xl font-bold mt-2">{myStats.completed}</p>
             </div>
 
-            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+            <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>In Progress</span>
                 <SlidersHorizontal className="h-4 w-4 text-blue-500" />
@@ -353,7 +353,7 @@ export function UpscalingClientPage({
               <p className="text-2xl font-bold mt-2">{myStats.inProgress}</p>
             </div>
 
-            <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+            <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>Avg Progress</span>
                 <TrendingUp className="h-4 w-4 text-amber-500" />
@@ -363,7 +363,7 @@ export function UpscalingClientPage({
           </div>
 
           {/* Action Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 glass-card rounded-xl p-4 border border-border/60">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card rounded-xl p-4 border border-border">
             <div className="space-y-0.5">
               <p className="text-sm font-semibold">Monthly Learning Goals</p>
               <p className="text-xs text-muted-foreground">
@@ -382,7 +382,7 @@ export function UpscalingClientPage({
 
           {/* Topics List */}
           {myItems.length === 0 ? (
-            <div className="glass-card rounded-xl p-10 text-center border border-border/60 space-y-2">
+            <div className="bg-card rounded-xl p-10 text-center border border-border space-y-2">
               <GraduationCap className="h-10 w-10 text-muted-foreground mx-auto opacity-60" />
               <p className="text-sm font-medium">No Upscaling topics planned for this month</p>
               <p className="text-xs text-muted-foreground">
@@ -400,7 +400,7 @@ export function UpscalingClientPage({
                 return (
                   <div
                     key={item.id}
-                    className="glass-card rounded-xl p-4 border border-border/60 flex flex-col justify-between gap-3"
+                    className="bg-card rounded-xl p-4 border border-border flex flex-col justify-between gap-3"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -449,7 +449,7 @@ export function UpscalingClientPage({
                       </div>
 
                       {item.learning_notes && (
-                        <p className="text-xs bg-muted/40 rounded-lg p-2.5 text-foreground/85 line-clamp-2">
+                        <p className="text-xs bg-card-nested rounded-lg p-2.5 text-foreground/85 line-clamp-2">
                           {item.learning_notes}
                         </p>
                       )}
@@ -513,7 +513,7 @@ export function UpscalingClientPage({
             {auditData && (
               <>
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
-                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+                  <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Plans Submitted</span>
                       <BookOpen className="h-4 w-4 text-primary" />
@@ -523,7 +523,7 @@ export function UpscalingClientPage({
                     </p>
                   </div>
 
-                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+                  <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Active Learners</span>
                       <UserCheck className="h-4 w-4 text-emerald-500" />
@@ -534,7 +534,7 @@ export function UpscalingClientPage({
                   </div>
 
                   <div
-                    className="glass-card rounded-xl p-3 sm:p-4 border border-border/60 cursor-pointer hover:border-amber-500/40 transition-colors"
+                    className="bg-card rounded-xl p-3 sm:p-4 border border-border cursor-pointer hover:border-amber-500/40 transition-colors"
                     onClick={() => setShowMissingOnly((v) => !v)}
                   >
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -546,7 +546,7 @@ export function UpscalingClientPage({
                     </p>
                   </div>
 
-                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60">
+                  <div className="bg-card rounded-xl p-3 sm:p-4 border border-border">
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <span>Avg Progress</span>
                       <TrendingUp className="h-4 w-4 text-blue-500" />
@@ -554,7 +554,7 @@ export function UpscalingClientPage({
                     <p className="text-2xl font-bold mt-2">{orgAvgProgress}%</p>
                   </div>
 
-                  <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60 col-span-2 lg:col-span-1 flex items-center justify-between lg:block">
+                  <div className="bg-card rounded-xl p-3 sm:p-4 border border-border col-span-2 lg:col-span-1 flex items-center justify-between lg:block">
                     <div className="flex items-center gap-2 lg:justify-between text-xs text-muted-foreground">
                       <Award className="h-4 w-4 text-rose-500 lg:order-2 shrink-0" />
                       <span className="lg:order-1">Pending Audit</span>
@@ -566,41 +566,45 @@ export function UpscalingClientPage({
                 </div>
 
                 {/* Filters */}
-                <div className="glass-card rounded-xl p-3 sm:p-4 border border-border/60 grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">
+                <div className="bg-card rounded-xl p-2 border border-border grid grid-cols-2 lg:grid-cols-5 gap-2 items-center">
                   <div className="relative col-span-2 lg:col-span-1">
                     <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                     <Input
                       placeholder="Search employee or topic..."
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      className="pl-9"
+                      className="pl-9 h-9"
                     />
                   </div>
                   <Dropdown
                     options={departmentOptions}
                     value={departmentFilter}
                     onChange={setDepartmentFilter}
+                    className="space-y-0"
                   />
                   <Dropdown
                     options={roleFilterOptions}
                     value={roleFilter}
                     onChange={setRoleFilter}
+                    className="space-y-0"
                   />
                   <Dropdown
                     options={statusOptions}
                     value={statusFilter}
                     onChange={setStatusFilter}
+                    className="space-y-0"
                   />
                   <Dropdown
                     options={auditFilterOptions}
                     value={auditStatusFilter}
                     onChange={setAuditStatusFilter}
+                    className="space-y-0"
                   />
                 </div>
 
                 {/* Missing Plans Compliance Panel */}
                 {showMissingOnly && (
-                  <div className="glass-card rounded-xl p-4 border border-amber-500/30 bg-amber-500/5 space-y-3">
+                  <div className="bg-card rounded-xl p-4 border border-amber-500/30 bg-amber-500/5 space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-semibold flex items-center gap-2 text-amber-500">
                         <AlertTriangle className="h-4 w-4" />
@@ -623,7 +627,7 @@ export function UpscalingClientPage({
                         {auditData.missingEmployees.map((emp) => (
                           <div
                             key={emp.user_id}
-                            className="flex items-center justify-between rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs"
+                            className="flex items-center justify-between rounded-lg border border-border bg-background/60 px-3 py-2 text-xs"
                           >
                             <div className="min-w-0">
                               <p className="font-medium truncate">{emp.employee_name}</p>
@@ -644,7 +648,7 @@ export function UpscalingClientPage({
 
                 {/* Grouped Employee Audit List */}
                 {groupedByEmployee.length === 0 ? (
-                  <div className="glass-card rounded-xl p-10 text-center border border-border/60 space-y-2">
+                  <div className="bg-card rounded-xl p-10 text-center border border-border space-y-2">
                     <Users className="h-10 w-10 text-muted-foreground mx-auto opacity-60" />
                     <p className="text-sm font-medium">No matching Upscaling records found</p>
                     <p className="text-xs text-muted-foreground">
@@ -665,7 +669,7 @@ export function UpscalingClientPage({
                       return (
                         <div
                           key={group.user_id}
-                          className="glass-card rounded-xl border border-border/60 overflow-hidden"
+                          className="bg-card rounded-xl border border-border overflow-hidden"
                         >
                           <button
                             type="button"

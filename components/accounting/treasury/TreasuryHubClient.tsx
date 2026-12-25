@@ -51,7 +51,7 @@ export function TreasuryHubClient({
         subtitle="Manage petty cash boxes, loan EMIs & schedules, and company investments."
         icon={Wallet}
         actions={
-          <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+          <div className="inline-flex flex-wrap items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
             {TABS.map((tab) => {
               const Icon = tab.icon
               const isActive = activeTab === tab.key
@@ -61,7 +61,7 @@ export function TreasuryHubClient({
                   type="button"
                   onClick={() => handleTabChange(tab.key)}
                   className={cn(
-                    'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                    'inline-flex items-center gap-2 px-3.5 h-7 rounded-md text-xs font-semibold transition-all cursor-pointer',
                     isActive
                       ? 'bg-background text-foreground shadow-xs border border-border/60'
                       : 'text-muted-foreground hover:text-foreground'

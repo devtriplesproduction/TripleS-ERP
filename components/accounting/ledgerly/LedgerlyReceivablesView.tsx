@@ -147,46 +147,46 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
   }
 
   return (
-    <div className="space-y-6">
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
       <PageHeader
         title="Receivables"
         subtitle="Track overdue payments, manage grace periods, and resolve holds."
         icon={Receipt}
+        actions={
+          <TabsList className="w-fit">
+            <TabsTrigger value="overdue">
+              <AlertCircle size={14} className="mr-1.5" />
+              Overdue ({overdueItems.length})
+            </TabsTrigger>
+            <TabsTrigger value="hold">
+              <PauseCircle size={14} className="mr-1.5" />
+              On Hold ({onHoldItems.length})
+            </TabsTrigger>
+          </TabsList>
+        }
       />
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="w-fit">
-          <TabsTrigger value="overdue">
-            <AlertCircle size={14} className="mr-1.5" />
-            Overdue ({overdueItems.length})
-          </TabsTrigger>
-          <TabsTrigger value="hold">
-            <PauseCircle size={14} className="mr-1.5" />
-            On Hold ({onHoldItems.length})
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="overdue">
+      <TabsContent value="overdue">
           <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
             <Table>
  <TableHeader>
                 <TableRow className="border-border">
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground pl-6">
+ <TableHead className="text-xs font-semibold text-muted-foreground pl-6">
                     Client
                   </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                     Project / Plan
                   </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                     Expected Date
                   </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                     Overdue
                   </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground">
                     Amount
                   </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground pr-6">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground pr-6">
                     Actions
                   </TableHead>
                 </TableRow>
@@ -262,19 +262,19 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
             <Table>
  <TableHeader>
                 <TableRow className="border-border">
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground pl-6">
+ <TableHead className="text-xs font-semibold text-muted-foreground pl-6">
                     Client
                   </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                     Project / Plan
                   </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                     Hold Notes
                   </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground">
                     Amount
                   </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground pr-6">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground pr-6">
                     Actions
                   </TableHead>
                 </TableRow>
@@ -317,7 +317,6 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
             </Table>
           </div>
         </TabsContent>
-      </Tabs>
 
       <ConfirmModal
         open={!!confirmReceivedItem}
@@ -457,6 +456,6 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </Tabs>
   )
 }

@@ -44,7 +44,7 @@ export function AccountingWizardShell({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs">
-      <div className="w-[95vw] max-w-5xl max-h-[90dvh] flex flex-col overflow-hidden bg-popover/95 backdrop-blur-xl border border-border text-popover-foreground rounded-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+      <div className="w-[95vw] max-w-5xl h-[90dvh] sm:h-[min(90dvh,680px)] flex flex-col overflow-hidden bg-popover/95 backdrop-blur-xl border border-border text-popover-foreground rounded-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-150">
         {/* Fixed Header + Interactive 2-Step Stepper */}
         <div className="px-5 sm:px-6 pt-4 pb-3.5 border-b border-border/60 shrink-0 space-y-3">
           <div className="flex items-start justify-between gap-3">

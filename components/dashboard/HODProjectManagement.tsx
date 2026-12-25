@@ -274,7 +274,7 @@ export function HODProjectManagement({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-border/60 bg-muted/30 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border/60 bg-muted/30 text-[11px] font-semibold text-muted-foreground">
                   <th className="py-3 px-4 sm:px-6">Project Name</th>
                   <th className="py-3 px-4">Client</th>
                   <th className="py-3 px-4">Team Lead</th>

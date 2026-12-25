@@ -380,7 +380,7 @@ export function UnifiedDashboardView({
     }
 
     return (
-      <div className="flex items-center gap-0.5 glass rounded-xl p-1 w-full max-w-full overflow-x-auto no-scrollbar lg:w-auto shrink-0">
+      <div className="flex items-center gap-0.5 glass rounded-lg h-9 p-1 w-full max-w-full overflow-x-auto no-scrollbar lg:w-auto shrink-0">
         {effectiveAllowedViews.map((viewId) => {
           const meta = DASHBOARD_VIEW_META[viewId]
           const Icon = VIEW_ICONS[viewId]
@@ -394,7 +394,7 @@ export function UnifiedDashboardView({
               onFocus={() => prefetchTabChunk(viewId)}
               onClick={() => setActiveDashboardTab(viewId)}
               className={cn(
-                "flex-none lg:flex-initial shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap",
+                "flex-none lg:flex-initial shrink-0 flex items-center justify-center gap-1.5 px-3 h-7 text-xs font-semibold rounded-md transition-all cursor-pointer whitespace-nowrap",
                 isActive
                   ? "glass-active font-semibold"
                   : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"

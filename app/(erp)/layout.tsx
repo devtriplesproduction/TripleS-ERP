@@ -67,7 +67,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
     <SidebarProvider>
       <AccentColorSync initialAccent={accentColor} />
       <div className="fixed inset-0 flex h-dvh overflow-hidden overscroll-none erp-ambient-bg">
-        <Sidebar userRole={user.role} isHod={user.is_hod} hasProjectAccess={hasProjectAccess} hasTasks={hasTasks} department={user.department} />
+        <Sidebar userRole={user.role} isHod={user.is_hod} hasProjectAccess={hasProjectAccess} hasTasks={hasTasks} department={user.department} designation={user.designation} />
         <div className="relative flex-1 flex flex-col min-w-0 overflow-hidden w-full">
           <Header user={user} />
           <main className="erp-main-scroll flex-1 overflow-y-auto overflow-x-hidden erp-ambient-bg px-4 py-3 sm:p-6 lg:p-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-8 min-w-0 w-full">
@@ -86,6 +86,7 @@ export default async function ERPLayout({ children }: { children: ReactNode }) {
         hasProjectAccess={hasProjectAccess}
         hasTasks={hasTasks}
         department={user.department}
+        designation={user.designation}
       />
       <ErpAssistantFloatingLauncher user={user} />
     </SidebarProvider>

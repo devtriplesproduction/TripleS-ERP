@@ -48,7 +48,7 @@ export function ProjectTeamTab({ teamStats, projectManagerId, canEdit = false, o
       {/* Desktop Table View (>= 768px) */}
       <div className="hidden md:block bg-card border border-border/60 rounded-xl overflow-hidden shadow-sm">
         <table className="w-full text-left text-sm whitespace-nowrap">
-          <thead className="bg-secondary/40 border-b border-border/60 text-muted-foreground uppercase text-[11px] font-bold tracking-wider">
+          <thead className="bg-secondary/40 border-b border-border/60 text-muted-foreground text-[11px] font-bold">
             <tr>
               <th className="px-5 py-3 w-[40%]">Team Member</th>
               <th className="px-5 py-3">Role / Designation</th>

@@ -28,6 +28,7 @@ interface MobileBottomNavProps {
   hasProjectAccess?: boolean
   hasTasks?: boolean
   department?: string | null
+  designation?: string | null
 }
 
 export function getMobileBottomTabs(
@@ -35,9 +36,10 @@ export function getMobileBottomTabs(
   isHod?: boolean,
   hasProjectAccess?: boolean,
   hasTasks?: boolean,
-  department?: string | null
+  department?: string | null,
+  designation?: string | null
 ): MobileBottomTab[] {
-  const allowed = getMobileNavItems(userRole, isHod, hasProjectAccess, hasTasks, department)
+  const allowed = getMobileNavItems(userRole, isHod, hasProjectAccess, hasTasks, department, designation)
   const allowedByHref = new Map(allowed.map((item) => [item.href, item]))
 
   const tabs: MobileBottomTab[] = [
@@ -91,10 +93,11 @@ export function MobileBottomNav({
   hasProjectAccess,
   hasTasks,
   department,
+  designation,
 }: MobileBottomNavProps) {
   const pathname = usePathname()
   const { isOpen, toggleSidebar } = useSidebar()
-  const tabs = getMobileBottomTabs(userRole, isHod, hasProjectAccess, hasTasks, department)
+  const tabs = getMobileBottomTabs(userRole, isHod, hasProjectAccess, hasTasks, department, designation)
 
   const isTabActive = (href: string) => {
     if (href === '/dashboard') return pathname === '/dashboard'

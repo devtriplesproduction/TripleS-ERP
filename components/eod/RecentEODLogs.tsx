@@ -62,7 +62,7 @@ export function RecentEODLogs({ history, user }: { history: EODLog[]; user: User
               <div className="overflow-x-auto pb-1">
                 <div className="min-w-[820px] flex flex-col gap-2">
                   {/* Column Header */}
-                  <div className="grid grid-cols-[115px_100px_minmax(135px,1fr)_minmax(150px,1.1fr)_minmax(125px,0.9fr)_105px_46px] items-center px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground bg-muted/20 border border-border/50 rounded-xl">
+                  <div className="grid grid-cols-[115px_100px_minmax(135px,1fr)_minmax(150px,1.1fr)_minmax(125px,0.9fr)_105px_46px] items-center px-4 py-3 text-[11px] font-semibold text-muted-foreground bg-muted/20 border border-border/50 rounded-xl">
                     <div>Date</div>
                     <div>Day</div>
                     <div>Clock In</div>

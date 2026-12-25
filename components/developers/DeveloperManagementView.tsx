@@ -400,7 +400,7 @@ export function DeveloperManagementView({
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="developers-management-table">
-              <thead className="bg-muted/40 text-xs font-semibold uppercase text-muted-foreground border-b border-border">
+              <thead className="bg-muted/40 text-xs font-semibold text-muted-foreground border-b border-border">
                 <tr>
                   <th className="py-3 px-4">Developer</th>
                   <th className="py-3 px-4 text-center">Assigned Projects</th>

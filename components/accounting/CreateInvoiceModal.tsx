@@ -430,7 +430,8 @@ export function CreateInvoiceModal({
                   value={invoiceType}
                   onChange={(val) => setInvoiceType(val as InvoiceType)}
                   options={INVOICE_TYPE_OPTIONS}
-                  buttonClassName="w-full h-10 text-xs sm:text-sm bg-background border-border justify-between rounded-lg font-medium"
+                  className="space-y-0"
+                  buttonClassName="w-full !h-10 !py-0 text-xs sm:text-sm bg-background border-border justify-between rounded-lg font-medium"
                 />
               </div>
 
@@ -475,15 +476,18 @@ export function CreateInvoiceModal({
                     }}
                     options={clientDropdownOptions}
                     placeholder="Select client..."
-                    buttonClassName="w-full h-10 text-sm bg-background border-border justify-between rounded-lg font-medium"
+                    className="space-y-0"
+                    buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg font-medium"
                   />
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Associated Project (Optional)
-                </Label>
+                <div className="min-h-[22px] flex items-center">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    Associated Project (Optional)
+                  </Label>
+                </div>
                 <Dropdown
                   value={projectId}
                   onChange={(val) => setProjectId(val)}
@@ -492,14 +496,17 @@ export function CreateInvoiceModal({
                     ...filteredProjects.map((p) => ({ value: p.id, label: p.name })),
                   ]}
                   placeholder="Select project..."
-                  buttonClassName="w-full h-10 text-sm bg-background border-border justify-between rounded-lg"
+                  className="space-y-0"
+                  buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Remit Bank Account
-                </Label>
+                <div className="min-h-[22px] flex items-center">
+                  <Label className="text-xs font-medium text-muted-foreground">
+                    Remit Bank Account
+                  </Label>
+                </div>
                 <Dropdown
                   value={selectedBankId}
                   onChange={(val) => setSelectedBankId(val)}
@@ -508,7 +515,8 @@ export function CreateInvoiceModal({
                     label: `${b.bank_name} - ${b.account_number.slice(-4)}`,
                   }))}
                   placeholder="Select bank..."
-                  buttonClassName="w-full h-10 text-sm bg-background border-border justify-between rounded-lg"
+                  className="space-y-0"
+                  buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg"
                 />
               </div>
             </div>
@@ -558,7 +566,8 @@ export function CreateInvoiceModal({
                   onChange={(val) => setPlaceOfSupply(val)}
                   options={stateOptions}
                   placeholder="Select state..."
-                  buttonClassName="w-full h-10 text-sm bg-background border-border justify-between rounded-lg"
+                  className="space-y-0"
+                  buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg"
                 />
               </div>
             </div>

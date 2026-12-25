@@ -58,7 +58,8 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
       : totals.igst_amount
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col justify-between gap-4 min-h-full">
+      <div className="space-y-4">
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -84,7 +85,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
       {/* Desktop Table (md+) */}
       <div className="hidden md:block border border-border/80 rounded-xl overflow-auto max-h-[40dvh] bg-muted/10">
         <table className="w-full text-left text-xs">
- <thead className="bg-muted/50 border-b border-border text-[11px] font-semibold tracking-wider text-muted-foreground sticky top-0 z-10">
+ <thead className="bg-muted/50 border-b border-border text-[11px] font-semibold text-muted-foreground sticky top-0 z-10">
             <tr>
  <th className="py-2.5 px-3 min-w-[230px]">Description</th>
  <th className="py-2.5 px-2 w-20 text-right">Qty</th>
@@ -101,7 +102,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
               const lineTax = calculateLineItemTaxes(item, supplyType, reverseCharge)
               return (
                 <tr key={item.id} className="hover:bg-muted/20 transition-colors">
-                  <td className="p-2 min-w-[230px]">
+                  <td className="p-2 align-middle min-w-[230px]">
                     <Input
                       type="text"
                       placeholder="Description..."
@@ -111,7 +112,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                       required
                     />
                   </td>
-                  <td className="p-2 w-20">
+                  <td className="p-2 align-middle w-20">
                     <Input
                       type="number"
                       min="0.01"
@@ -124,15 +125,16 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                       required
                     />
                   </td>
-                  <td className="p-2 w-28">
+                  <td className="p-2 align-middle w-28">
                     <Dropdown
                       value={item.unit}
                       onChange={(val) => onUpdate(idx, { unit: val } as Partial<T>)}
                       options={unitOptions}
-                      buttonClassName="h-8 px-2 text-xs rounded-md w-full justify-between"
+                      className="space-y-0 flex items-center"
+                      buttonClassName="!h-8 !py-0 px-2 text-xs rounded-md w-full justify-between"
                     />
                   </td>
-                  <td className="p-2 w-28">
+                  <td className="p-2 align-middle w-28">
                     <Input
                       type="number"
                       min="0"
@@ -145,7 +147,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                       required
                     />
                   </td>
-                  <td className="p-2 w-20">
+                  <td className="p-2 align-middle w-20">
                     <Input
                       type="number"
                       min="0"
@@ -160,25 +162,26 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                       className={NUMBER_INPUT_CLASS}
                     />
                   </td>
-                  <td className="p-2 w-28">
+                  <td className="p-2 align-middle w-28">
                     <Dropdown
                       value={String(item.gst_rate)}
                       onChange={(val) =>
                         onUpdate(idx, { gst_rate: parseFloat(val) || 0 } as Partial<T>)
                       }
                       options={gstOptions}
-                      buttonClassName="h-8 px-2 text-xs rounded-md w-full justify-between"
+                      className="space-y-0 flex items-center"
+                      buttonClassName="!h-8 !py-0 px-2 text-xs rounded-md w-full justify-between"
                     />
                   </td>
-                  <td className="p-2 w-28 text-right font-semibold text-foreground tabular-nums whitespace-nowrap">
+                  <td className="p-2 align-middle w-28 text-right font-semibold text-foreground tabular-nums whitespace-nowrap">
                     ₹{lineTax.line_total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                   </td>
-                  <td className="p-2 w-10 text-center">
+                  <td className="p-2 align-middle w-10 text-center">
                     <button
                       type="button"
                       onClick={() => onRemove(idx)}
                       aria-label={`Remove line item ${idx + 1}`}
-                      className="text-muted-foreground hover:text-destructive p-1 rounded transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center text-muted-foreground hover:text-destructive p-1 rounded transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -246,7 +249,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                     value={item.unit}
                     onChange={(val) => onUpdate(idx, { unit: val } as Partial<T>)}
                     options={unitOptions}
-                    buttonClassName="h-8 px-2 text-xs rounded-md w-full justify-between"
+                    buttonClassName="!h-8 !py-0 px-2 text-xs rounded-md w-full justify-between"
                   />
                 </div>
                 <div className="space-y-1">
@@ -287,7 +290,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
                       onUpdate(idx, { gst_rate: parseFloat(val) || 0 } as Partial<T>)
                     }
                     options={gstOptions}
-                    buttonClassName="h-8 px-2 text-xs rounded-md w-full justify-between"
+                    buttonClassName="!h-8 !py-0 px-2 text-xs rounded-md w-full justify-between"
                   />
                 </div>
               </div>
@@ -301,6 +304,7 @@ export function LineItemsEditor<T extends EditableLineItemBase>({
             </div>
           )
         })}
+      </div>
       </div>
 
       {/* Structured Tax & Grand Total Summary Card */}

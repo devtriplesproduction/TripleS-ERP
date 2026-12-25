@@ -47,6 +47,7 @@ interface SidebarProps {
   hasProjectAccess?: boolean
   hasTasks?: boolean
   department?: string | null
+  designation?: string | null
 }
 
 /**
@@ -78,7 +79,14 @@ export interface MobileNavItem extends NavItem {
   action?: 'open-notifications'
 }
 
-export function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAccess?: boolean, hasTasks?: boolean, department?: string | null): NavItem[] {
+export function getRoleNavItems(
+  userRole: AppRole,
+  isHod?: boolean,
+  hasProjectAccess?: boolean,
+  hasTasks?: boolean,
+  department?: string | null,
+  designation?: string | null
+): NavItem[] {
   const employeesHref = '/employees'
   const eodHref = '/eod'
   const leaveHref = '/leave'
@@ -140,6 +148,9 @@ export function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAc
       allItems.push({ label: 'Tasks Board', href: '/tasks', icon: <CheckSquare className="h-5 w-5 shrink-0" /> })
       allItems.push({ label: 'Clients', href: '/clients', icon: <Briefcase className="h-5 w-5 shrink-0" /> })
     }
+    if (canAccessSales({ role: userRole, designation })) {
+      allItems.push(salesNavItem)
+    }
     allItems.push({ label: 'EOD Reports', href: eodHref, icon: <ClipboardList className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Request Leave / WFH', href: leaveHref, icon: <Calendar className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Upscaling', href: '/upscaling', icon: <GraduationCap className="h-5 w-5 shrink-0" /> })
@@ -153,6 +164,9 @@ export function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAc
     allItems.push({ label: 'Employees', href: employeesHref, icon: <Users className="h-5 w-5 shrink-0" /> })
     if (isHod || hasProjectAccess) {
       allItems.push({ label: 'Projects', href: '/projects', icon: <FolderKanban className="h-5 w-5 shrink-0" /> })
+    }
+    if (canAccessSales({ role: userRole, designation })) {
+      allItems.push(salesNavItem)
     }
     allItems.push({ label: 'My Tasks', href: '/my-tasks', icon: <ClipboardList className="h-5 w-5 shrink-0" /> })
     allItems.push({ label: 'Payroll', href: payrollHref, icon: <CreditCard className="h-5 w-5 shrink-0" /> })
@@ -185,7 +199,7 @@ export function getRoleNavItems(userRole: AppRole, isHod?: boolean, hasProjectAc
     allItems.push({ label: 'Support Tickets', href: '/support-tickets', icon: <Ticket className="h-5 w-5 shrink-0" /> })
   }
 
-  return allItems.filter(item => hasRouteAccess(userRole, item.href, isHod, department))
+  return allItems.filter(item => hasRouteAccess(userRole, item.href, isHod, department, undefined, designation))
 }
 
 /**
@@ -197,7 +211,8 @@ export function getMobileNavItems(
   isHod?: boolean,
   hasProjectAccess?: boolean,
   hasTasks?: boolean,
-  department?: string | null
+  department?: string | null,
+  designation?: string | null
 ): MobileNavItem[] {
   const items: MobileNavItem[] = []
   const hasPmAccess = canAccessProjectManagement(userRole, isHod)
@@ -290,10 +305,10 @@ export function getMobileNavItems(
     icon: <GraduationCap className="h-5 w-5 shrink-0" />,
   })
 
-  return items.filter((item) => hasRouteAccess(userRole, item.href, isHod, department))
+  return items.filter((item) => hasRouteAccess(userRole, item.href, isHod, department, undefined, designation))
 }
 
-export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, department }: SidebarProps) {
+export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, department, designation }: SidebarProps) {
   const pathname = usePathname()
   const { isOpen, closeSidebar, isCollapsed, toggleCollapse, isHydrated } = useSidebar()
   const [openModule, setOpenModule] = useState<string | null>(() => {
@@ -326,8 +341,8 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
     setOpenModule(openModule === moduleName ? null : moduleName)
   }
 
-  const visibleItems = getRoleNavItems(userRole, isHod, hasProjectAccess, hasTasks, department)
-  const mobileVisibleItems = getMobileNavItems(userRole, isHod, hasProjectAccess, hasTasks, department)
+  const visibleItems = getRoleNavItems(userRole, isHod, hasProjectAccess, hasTasks, department, designation)
+  const mobileVisibleItems = getMobileNavItems(userRole, isHod, hasProjectAccess, hasTasks, department, designation)
 
   const isItemActive = (href: string) => {
     if (!href) return false

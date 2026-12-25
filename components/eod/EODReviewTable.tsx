@@ -171,12 +171,12 @@ export function EODReviewTable({ eods }: { eods: (EODReport & { profiles: { firs
                   aria-label="Select all reports"
                 />
               </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Employee</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Clock In</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Hours</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Employee</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Date</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Clock In</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Location</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Hours</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">Actions</th>
             </tr>
           </thead>
           <tbody className="bg-card text-card-foreground border-border divide-y divide-gray-200">

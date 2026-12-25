@@ -639,22 +639,22 @@ export function LedgerlyIncomeView({
         <Table>
  <TableHeader>
             <TableRow className="border-border">
- <TableHead className="w-[120px] text-xs font-semibold tracking-wider text-muted-foreground whitespace-nowrap pl-4">
+ <TableHead className="w-[120px] text-xs font-semibold text-muted-foreground whitespace-nowrap pl-4">
                 Date
               </TableHead>
- <TableHead className="w-[20%] text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="w-[20%] text-xs font-semibold text-muted-foreground">
                 Client
               </TableHead>
- <TableHead className="w-[25%] text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="w-[25%] text-xs font-semibold text-muted-foreground">
                 Project Details
               </TableHead>
- <TableHead className="w-[15%] text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="w-[15%] text-xs font-semibold text-muted-foreground">
                 Category
               </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground">
                 Amount
               </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground w-[120px]">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground w-[120px]">
                 Status
               </TableHead>
  <TableHead className="w-[50px]" />

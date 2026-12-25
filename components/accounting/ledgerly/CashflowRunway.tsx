@@ -76,9 +76,9 @@ export function CashflowRunway({ income, expenses, totalLiquidity }: CashflowRun
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="space-y-6 lg:col-span-1">
-        <Card className="bg-card border border-border rounded-xl shadow-xs">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+      <div className="flex flex-col gap-6 lg:col-span-1">
+        <Card className="bg-card border border-border rounded-xl shadow-xs flex-1 flex flex-col justify-between">
           <CardHeader className="px-5 py-4 pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Est. Runway
@@ -94,7 +94,7 @@ export function CashflowRunway({ income, expenses, totalLiquidity }: CashflowRun
           </CardContent>
         </Card>
 
-        <Card className="bg-card border border-border rounded-xl shadow-xs">
+        <Card className="bg-card border border-border rounded-xl shadow-xs flex-1 flex flex-col justify-between">
           <CardHeader className="px-5 py-4 pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Avg. Monthly Burn
@@ -109,15 +109,15 @@ export function CashflowRunway({ income, expenses, totalLiquidity }: CashflowRun
         </Card>
       </div>
 
-      <Card className="bg-card border border-border rounded-xl shadow-xs lg:col-span-2">
+      <Card className="bg-card border border-border rounded-xl shadow-xs lg:col-span-2 flex flex-col">
         <CardHeader className="px-5 py-4 border-b border-border">
           <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
             <Activity size={15} className="text-primary" /> Cashflow Health (Inflow vs Burn)
           </CardTitle>
         </CardHeader>
-        <CardContent className="h-[350px] p-8 pt-4">
-          <ResponsiveContainer width="100%" height={280}>
-            <ComposedChart data={chartData} margin={{ top: 20, right: 20, bottom: 0, left: 0 }}>
+        <CardContent className="h-[270px] px-5 pt-3 pb-4">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartData} margin={{ top: 12, right: 16, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis dataKey="name" stroke="var(--muted-foreground)" fontSize={11} tickLine={false} axisLine={false} dy={10} />
               <YAxis

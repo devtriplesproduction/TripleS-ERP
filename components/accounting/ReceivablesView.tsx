@@ -271,12 +271,12 @@ export function ReceivablesView({
         </div>
 
         {/* View Mode Switcher */}
-        <div className="flex items-center gap-2 glass p-1 rounded-xl">
+        <div className="flex items-center gap-2 glass h-9 p-1 rounded-lg">
           <button
             type="button"
             onClick={() => setViewMode('INVOICES')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+              'px-3.5 h-7 flex items-center rounded-md text-xs font-semibold transition-colors cursor-pointer',
               viewMode === 'INVOICES'
                 ? 'glass-active'
                 : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -288,7 +288,7 @@ export function ReceivablesView({
             type="button"
             onClick={() => setViewMode('LEGACY')}
             className={cn(
-              'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+              'px-3.5 h-7 flex items-center rounded-md text-xs font-semibold transition-colors cursor-pointer',
               viewMode === 'LEGACY'
                 ? 'glass-active'
                 : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -453,25 +453,25 @@ export function ReceivablesView({
             <Table>
  <TableHeader>
                 <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                     Invoice #
                   </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                     Client / Project
                   </TableHead>
- <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground">
                     Due Date
                   </TableHead>
- <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider text-center">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground text-center">
                     Aging Bracket
                   </TableHead>
- <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider text-right">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground text-right">
                     Invoice Total
                   </TableHead>
- <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground tracking-wider text-right">
+ <TableHead className="py-3 px-3 text-xs font-semibold text-muted-foreground text-right">
                     Amount Due
                   </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-right">
                     Actions
                   </TableHead>
                 </TableRow>
@@ -559,19 +559,19 @@ export function ReceivablesView({
             <Table>
  <TableHeader>
                 <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                     Client / Project
                   </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-40">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-40">
                     Expected Date
                   </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
                     Overdue By
                   </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
                     Amount
                   </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36 text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36 text-right">
                     Actions
                   </TableHead>
                 </TableRow>

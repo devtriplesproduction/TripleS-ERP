@@ -342,7 +342,7 @@ export function IncomeList({
           {unmappedCount > 0 && (
             <div className="flex items-center justify-between p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs">
               <div className="flex items-center gap-2">
-                <span className="font-bold">⚠️ Review Required:</span>
+                <span className="font-bold">âš ï¸ Review Required:</span>
                 <span>{unmappedCount} income entries have legacy project attribution tags that need project mapping review.</span>
               </div>
               <Button
@@ -500,28 +500,28 @@ export function IncomeList({
               <Table>
  <TableHeader>
                   <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Date
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Client / Source
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Scope
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Project Attribution
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Category
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Amount
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                       Status
                     </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right w-20">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-right w-20">
                       Actions
                     </TableHead>
                   </TableRow>

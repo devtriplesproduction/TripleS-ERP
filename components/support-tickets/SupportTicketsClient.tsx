@@ -334,7 +334,7 @@ export function SupportTicketsClient({
               onClick={() =>
                 setApprovalFilter(approvalFilter === 'APPROVED' ? 'ALL' : 'APPROVED')
               }
-              className="gap-1.5 h-8 text-xs"
+              className="gap-1.5 h-9 text-xs"
             >
               Approved
             </Button>
@@ -345,7 +345,7 @@ export function SupportTicketsClient({
               onClick={() =>
                 setApprovalFilter(approvalFilter === 'REJECTED' ? 'ALL' : 'REJECTED')
               }
-              className="gap-1.5 h-8 text-xs"
+              className="gap-1.5 h-9 text-xs"
             >
               Rejected
             </Button>
@@ -353,19 +353,20 @@ export function SupportTicketsClient({
         )}
 
         {/* Filter Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <Card size="sm" className="bg-card border-border/60 rounded-[14px] shadow-xs px-3 py-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           <div className="relative sm:col-span-2 lg:col-span-1 min-w-0">
             <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search ERP-xxxx, title, reporter..."
-              className="h-8 pl-8 text-xs bg-input-bg border-input focus-visible:ring-ring"
+              className="h-9 pl-8 text-xs bg-input-bg border-input focus-visible:ring-ring"
             />
           </div>
 
             <Select value={typeFilter} onValueChange={(v) => v && setTypeFilter(v as 'ALL' | ErpTicketType)}>
-              <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
+              <SelectTrigger className="w-full h-9 data-[size=default]:h-9 py-1.5 text-xs bg-input-bg border-input focus-visible:ring-ring">
                 <SelectValue>
                   {typeFilter === 'ALL'
                     ? 'All Types'
@@ -385,7 +386,7 @@ export function SupportTicketsClient({
               value={approvalFilter}
               onValueChange={(v) => v && setApprovalFilter(v as 'ALL' | ErpTicketApprovalStatus)}
             >
-              <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
+              <SelectTrigger className="w-full h-9 data-[size=default]:h-9 py-1.5 text-xs bg-input-bg border-input focus-visible:ring-ring">
                 <SelectValue>
                   {approvalFilter === 'ALL'
                     ? 'All Approvals'
@@ -403,7 +404,7 @@ export function SupportTicketsClient({
             </Select>
 
             <Select value={statusFilter} onValueChange={(v) => v && setStatusFilter(v as 'ALL' | ErpTicketStatus)}>
-              <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
+              <SelectTrigger className="w-full h-9 data-[size=default]:h-9 py-1.5 text-xs bg-input-bg border-input focus-visible:ring-ring">
                 <SelectValue>
                   {statusFilter === 'ALL'
                     ? 'All Statuses'
@@ -425,7 +426,7 @@ export function SupportTicketsClient({
                 value={priorityFilter}
                 onValueChange={(v) => v && setPriorityFilter(v as 'ALL' | ErpTicketPriority)}
               >
-                <SelectTrigger className="w-full h-8 data-[size=default]:h-8 py-1 text-xs bg-input-bg border-input focus-visible:ring-ring">
+                <SelectTrigger className="w-full h-9 data-[size=default]:h-9 py-1.5 text-xs bg-input-bg border-input focus-visible:ring-ring">
                   <SelectValue>
                     {priorityFilter === 'ALL'
                       ? 'All Priorities'
@@ -449,13 +450,14 @@ export function SupportTicketsClient({
                   size="icon"
                   onClick={resetFilters}
                   title="Reset filters"
-                  className="h-8 w-8 shrink-0"
+                  className="h-9 w-9 shrink-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                 </Button>
               )}
+            </div>
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Ticket Cards List */}

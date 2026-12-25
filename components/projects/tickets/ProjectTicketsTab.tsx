@@ -522,7 +522,7 @@ export function ProjectTicketsTab({
         <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-[13px]">
-              <thead className="bg-secondary/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground select-none">
+              <thead className="bg-secondary/40 border-b border-border text-[11px] font-bold text-muted-foreground select-none">
                 <tr>
                   <th className="py-3 px-4">Ticket</th>
                   <th className="py-3 px-4">Title</th>

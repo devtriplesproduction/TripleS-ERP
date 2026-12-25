@@ -486,7 +486,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                     setNewRule({ status: 'Draft', category: activeCategory })
                     setIsAddOpen(true)
                   }}
-                  className="h-9 sm:h-10 w-full sm:w-auto px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-2 transition-colors shrink-0 shadow-xs"
+                  className="h-9 w-full sm:w-auto px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs flex items-center justify-center gap-2 transition-colors shrink-0 shadow-xs"
                 >
                   <Plus className="h-4 w-4" /> Add Rule
                 </Button>
@@ -554,7 +554,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search Policies..."
-                    className="w-full h-10 pl-10 pr-8 rounded-xl bg-background border border-border text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-ring focus:ring-1 focus:ring-ring transition-colors"
+                    className="w-full h-9 pl-10 pr-8 rounded-lg bg-background border border-border text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-ring focus:ring-1 focus:ring-ring transition-colors"
                   />
                   {searchQuery && (
                     <button
@@ -569,7 +569,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                 {/* Sorting Dropdown */}
                 <div className="shrink-0 w-full sm:w-auto">
                   <Select value={sortBy} onValueChange={(val) => setSortBy(val as SortOption)}>
-                    <SelectTrigger className="w-full sm:w-[155px] h-10 px-3.5 bg-background border border-border text-foreground text-xs sm:text-sm font-medium rounded-xl gap-2 hover:bg-muted/50 transition-colors">
+                    <SelectTrigger className="w-full sm:w-[155px] !h-9 px-3.5 bg-background border border-border text-foreground text-xs sm:text-sm font-medium rounded-lg gap-2 hover:bg-muted/50 transition-colors">
                       <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                       <span className="truncate">{SORT_LABELS[sortBy]}</span>
                     </SelectTrigger>
@@ -672,17 +672,17 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                       <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 w-full md:w-auto pt-2.5 md:pt-0 border-t border-border/50 md:border-t-0">
                         {/* Status Pill */}
                         {isDraft ? (
-                          <div className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-medium shrink-0">
+                          <div className="h-9 px-3.5 sm:px-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-medium shrink-0">
                             <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                             <span>Pending</span>
                           </div>
                         ) : isAcked ? (
-                          <div className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex items-center gap-2 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-medium shrink-0">
+                          <div className="h-9 px-3.5 sm:px-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex items-center gap-2 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-medium shrink-0">
                             <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             <span>Acknowledged</span>
                           </div>
                         ) : (
-                          <div className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl border border-border bg-secondary/30 dark:bg-zinc-800/30 flex items-center gap-2 text-muted-foreground text-xs sm:text-sm font-medium shrink-0">
+                          <div className="h-9 px-3.5 sm:px-4 rounded-xl border border-border bg-secondary/30 dark:bg-zinc-800/30 flex items-center gap-2 text-muted-foreground text-xs sm:text-sm font-medium shrink-0">
                             <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
                             <span>Not Acknowledged</span>
                           </div>

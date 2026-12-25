@@ -114,7 +114,7 @@ export function StatusTransitionModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
+      <DialogContent className="sm:max-w-md max-h-[90dvh] p-0 sm:p-0 overflow-hidden flex flex-col gap-0">
         <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0">
           <DialogTitle>
             Move {lead.lead_code} to {targetStatus}
@@ -195,7 +195,7 @@ export function StatusTransitionModal({
 
           </div>
 
-          <DialogFooter className="static mx-0 mb-0 mt-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/30 flex-row justify-center sm:justify-center gap-3 shrink-0">
+          <DialogFooter className="static mx-0 sm:mx-0 mb-0 sm:mb-0 mt-0 sm:mt-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/30 flex-row justify-center sm:justify-center gap-3 shrink-0">
             <Button
               type="button"
               variant="outline"

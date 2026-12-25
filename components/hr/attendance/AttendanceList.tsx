@@ -106,12 +106,12 @@ export function AttendanceList({
                 placeholder="Search name or ID..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="h-10 pl-9 rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm"
+                className="h-9 pl-9 rounded-lg border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm"
               />
             </div>
             <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
               <Select value={department} onValueChange={v => setDepartment(v || "All")}>
-                <SelectTrigger className="h-10 flex-1 sm:flex-none sm:w-[170px] rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm min-w-0">
+                <SelectTrigger className="!h-9 flex-1 sm:flex-none sm:w-[170px] rounded-lg border-border/80 bg-muted/40 dark:bg-[#141416] text-xs sm:text-sm min-w-0">
                   <span className="truncate flex-1 text-left">
                     {department === "All" ? "All Departments" : department}
                   </span>
@@ -144,7 +144,7 @@ export function AttendanceList({
 
       <div className="grid gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
         {paginatedEmployees.map(emp => (
-          <Card key={emp.id} className="p-4 sm:p-5 hover:bg-muted/50 transition-colors cursor-pointer border-border" onClick={() => router.push(`${basePath}/${emp.id}`)}>
+          <Card key={emp.id} className="p-4 sm:p-5 bg-card hover:bg-muted/50 transition-colors cursor-pointer border-border" onClick={() => router.push(`${basePath}/${emp.id}`)}>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar className="h-10 w-10 shrink-0">
@@ -159,7 +159,7 @@ export function AttendanceList({
               <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-1" />
             </div>
 
-            <div className="mt-4 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs sm:text-sm bg-muted/30 rounded-lg p-2">
+            <div className="mt-4 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs sm:text-sm bg-card-nested rounded-lg p-2">
               <div>
                 <div className="text-emerald-500 font-semibold">{emp.summary.present}</div>
                 <div className="text-[9px] sm:text-[10px] text-muted-foreground uppercase tracking-tight">Present</div>

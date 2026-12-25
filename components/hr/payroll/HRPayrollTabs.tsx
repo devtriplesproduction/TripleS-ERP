@@ -34,11 +34,11 @@ export function HRPayrollTabs({ title, initialEmployees = [], user }: HRPayrollT
   }
 
   const toggleControl = (
-    <div className="flex p-0.5 sm:p-1 glass rounded-xl shrink-0 h-10 items-center">
+    <div className="flex p-1 glass rounded-lg shrink-0 h-9 items-center">
       <button
         type="button"
         className={cn(
-          'px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center cursor-pointer whitespace-nowrap',
+          'px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all h-7 flex items-center cursor-pointer whitespace-nowrap',
           activeTab === 'management'
             ? 'glass-active font-semibold'
             : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -50,7 +50,7 @@ export function HRPayrollTabs({ title, initialEmployees = [], user }: HRPayrollT
       <button
         type="button"
         className={cn(
-          'px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center cursor-pointer whitespace-nowrap',
+          'px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all h-7 flex items-center cursor-pointer whitespace-nowrap',
           activeTab === 'mine'
             ? 'glass-active font-semibold'
             : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'

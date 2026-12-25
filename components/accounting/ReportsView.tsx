@@ -1539,19 +1539,19 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
             </div>
             <div className="flex items-center gap-2">
               <div className="relative w-48 sm:w-64">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={leaderboardSearch}
                   onChange={(e) => setLeaderboardSearch(e.target.value)}
                   placeholder="Filter by project or client..."
-                  className="h-8 text-xs pl-8 bg-background border-border"
+                  className="h-9 text-xs pl-8 bg-background border-border"
                 />
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleExportLeaderboardCSV}
-                className="h-8 text-xs border-border"
+                className="h-9 text-xs border-border"
               >
                 <Download className="w-3.5 h-3.5 mr-1.5" />
                 Export CSV
@@ -1562,10 +1562,10 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
           <Table>
  <TableHeader>
               <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                   Project Name
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                   Client
                 </TableHead>
  <TableHead
@@ -1741,16 +1741,16 @@ export function ReportsView({ metrics: initialMetrics }: ReportsViewProps) {
           <Table>
  <TableHeader>
               <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                   Report Name
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                   Period
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                   Generated
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider text-right w-24">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground text-right w-24">
                   Action
                 </TableHead>
               </TableRow>

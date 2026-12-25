@@ -673,7 +673,7 @@ export function EmployeePayrollClientPage({
   const actionControls = (
     <div className="flex items-center gap-2 flex-wrap">
       {isFinalized && (
-        <Badge variant="outline" className="px-2.5 py-1 text-xs rounded-md border-emerald-500 text-emerald-600 dark:text-emerald-400 gap-1 font-semibold">
+        <Badge variant="outline" className="h-9 px-3 text-xs rounded-lg border-emerald-500 text-emerald-600 dark:text-emerald-400 gap-1 font-semibold flex items-center">
           <Lock className="h-3 w-3" />
           Finalized Payslip
         </Badge>
@@ -689,7 +689,7 @@ export function EmployeePayrollClientPage({
           disabled={loading || isGeneratingPdf}
           variant="outline"
           size="sm"
-          className="h-10 px-3 gap-1.5 text-xs font-medium rounded-xl cursor-pointer shadow-xs"
+          className="h-9 px-3 gap-1.5 text-xs font-medium rounded-lg cursor-pointer shadow-xs"
         >
           {isGeneratingPdf ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
           <span className="hidden sm:inline">Download</span> Payslip
@@ -1180,7 +1180,7 @@ export function EmployeePayrollClientPage({
                 ) : (
                   <div className="rounded-xl border border-border overflow-hidden">
                     <table className="w-full text-sm text-left">
-                      <thead className="text-xs uppercase bg-muted/60 text-muted-foreground">
+                      <thead className="text-xs bg-muted/60 text-muted-foreground">
                         <tr>
                           <th className="px-4 py-3">Effective Date</th>
                           <th className="px-4 py-3 text-right">Previous Monthly (₹)</th>

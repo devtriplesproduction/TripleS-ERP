@@ -147,7 +147,7 @@ export function ManageContentTypesModal({
             <div className="overflow-x-auto rounded-xl border border-border/60">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border/60 bg-muted/40 text-muted-foreground uppercase text-[10px] font-semibold tracking-wider">
+                  <tr className="border-b border-border/60 bg-muted/40 text-muted-foreground text-[10px] font-semibold">
                     <th className="py-2.5 px-3 font-medium">Content Type</th>
                     <th className="py-2.5 px-3 font-medium">Description</th>
                     <th className="py-2.5 px-3 font-medium">Status</th>

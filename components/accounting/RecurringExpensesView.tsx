@@ -109,22 +109,22 @@ export function RecurringExpensesView({
           <Table>
  <TableHeader>
               <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground">
                   Rule Name
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
                   Scope
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
                   Amount
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
                   Category
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-36">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-36">
                   Schedule
                 </TableHead>
- <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground tracking-wider w-28 text-right">
+ <TableHead className="py-3 px-4 text-xs font-semibold text-muted-foreground w-28 text-right">
                   Actions
                 </TableHead>
               </TableRow>

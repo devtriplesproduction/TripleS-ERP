@@ -272,7 +272,7 @@ export function generateInvoicePDF(
   doc.text(formatReceiptINR(invoice.grand_total), 190, payRowY, { align: 'right' })
 
   // 6. Bank Details (left) & Authorised Signature (right)
-  const bankY = Math.max(y + summaryBoxH + 14, 206)
+  const bankY = Math.max(y + summaryBoxH + 16, 206)
   const bank = invoice.company_bank_details
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
@@ -284,7 +284,8 @@ export function generateInvoicePDF(
   doc.text(`IFSC - ${bank?.ifsc_code || 'SBIN0000473'}`, 14, bankY + 17)
   doc.text(`Branch - ${bank?.bank_name || 'Satara'}`, 14, bankY + 22)
 
-  const sigY = bankY + 12
+  const sigY = bankY + 18
+  doc.addImage(CEO_SIGNATURE_DATA_URL, 'PNG', 151, sigY - 29, 45, 30)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -295,9 +296,11 @@ export function generateInvoicePDF(
   doc.text('Authorised Signature', 196, sigY + 6, { align: 'right' })
 
   // 7. Thank You Footer
-  const footerY = Math.max(bankY + 42, 266)
-  doc.setFont('times', 'bolditalic')
-  doc.setFontSize(22)
+  const footerY = Math.max(sigY + 26, 266)
+  doc.addFileToVFS('AlexBrush-Regular.ttf', THANK_YOU_SCRIPT_FONT_BASE64)
+  doc.addFont('AlexBrush-Regular.ttf', 'ThankYouScript', 'normal')
+  doc.setFont('ThankYouScript', 'normal')
+  doc.setFontSize(28)
   doc.setTextColor(...DARK)
   doc.text('Thank You', 105, footerY, { align: 'center' })
 
@@ -478,7 +481,7 @@ export function generateQuotationPDF(
   doc.text(formatReceiptINR(quotation.grand_total), 190, payRowY, { align: 'right' })
 
   // 6. Bank Details (left) & Authorised Signature (right)
-  const bankY = Math.max(y + summaryBoxH + 14, 206)
+  const bankY = Math.max(y + summaryBoxH + 16, 206)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -489,7 +492,8 @@ export function generateQuotationPDF(
   doc.text('IFSC - SBIN0000473', 14, bankY + 17)
   doc.text('Branch - Satara', 14, bankY + 22)
 
-  const sigY = bankY + 12
+  const sigY = bankY + 18
+  doc.addImage(CEO_SIGNATURE_DATA_URL, 'PNG', 151, sigY - 29, 45, 30)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -500,9 +504,11 @@ export function generateQuotationPDF(
   doc.text('Authorised Signature', 196, sigY + 6, { align: 'right' })
 
   // 7. Thank You Footer
-  const footerY = Math.max(bankY + 42, 266)
-  doc.setFont('times', 'bolditalic')
-  doc.setFontSize(22)
+  const footerY = Math.max(sigY + 26, 266)
+  doc.addFileToVFS('AlexBrush-Regular.ttf', THANK_YOU_SCRIPT_FONT_BASE64)
+  doc.addFont('AlexBrush-Regular.ttf', 'ThankYouScript', 'normal')
+  doc.setFont('ThankYouScript', 'normal')
+  doc.setFontSize(28)
   doc.setTextColor(...DARK)
   doc.text('Thank You', 105, footerY, { align: 'center' })
 

@@ -600,7 +600,7 @@ export function EmployeeDetailWorkfolioView({
         </div>
 
         {/* Segmented Toggle matching Leave & WFH page */}
-        <div className="flex w-fit p-0.5 sm:p-1 glass rounded-xl shrink-0 h-10 items-center overflow-x-auto scrollbar-none">
+        <div className="flex w-fit p-1 glass rounded-lg shrink-0 h-9 items-center overflow-x-auto scrollbar-none">
           <button
             type="button"
             onClick={() => {
@@ -608,7 +608,7 @@ export function EmployeeDetailWorkfolioView({
               setRightTab('clock')
             }}
             className={cn(
-              "px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 h-8 whitespace-nowrap shrink-0 cursor-pointer",
+              "px-2.5 sm:px-3 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 h-7 whitespace-nowrap shrink-0 cursor-pointer",
               viewTab === 'overview' && rightTab === 'clock'
                 ? "glass-active font-semibold"
                 : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -625,7 +625,7 @@ export function EmployeeDetailWorkfolioView({
               setRightTab('meetings')
             }}
             className={cn(
-              "px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 h-8 whitespace-nowrap shrink-0 cursor-pointer",
+              "px-2.5 sm:px-3 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 h-7 whitespace-nowrap shrink-0 cursor-pointer",
               viewTab === 'overview' && rightTab === 'meetings'
                 ? "glass-active font-semibold"
                 : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -639,7 +639,7 @@ export function EmployeeDetailWorkfolioView({
             type="button"
             onClick={() => setViewTab('screenshots')}
             className={cn(
-              "px-2.5 sm:px-3 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 h-8 whitespace-nowrap shrink-0 cursor-pointer",
+              "px-2.5 sm:px-3 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 h-7 whitespace-nowrap shrink-0 cursor-pointer",
               viewTab === 'screenshots'
                 ? "glass-active font-semibold"
                 : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"

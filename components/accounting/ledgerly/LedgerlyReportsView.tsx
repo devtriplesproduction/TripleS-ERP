@@ -141,7 +141,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
               <PieChart size={16} className="text-primary" /> Expense Breakdown
             </CardTitle>
           </CardHeader>
-          <CardContent className="h-[300px] w-full p-5">
+          <CardContent className="min-h-[300px] sm:h-[300px] w-full p-5">
             {loading ? (
               <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
                 Loading data...
@@ -158,7 +158,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
               <TrendingUp size={16} className="text-primary" /> Net Profit Trend
             </CardTitle>
           </CardHeader>
-          <CardContent className="h-[300px] w-full p-5">
+          <CardContent className="min-h-[300px] sm:h-[300px] w-full p-5">
             {loading ? (
               <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
                 Loading data...

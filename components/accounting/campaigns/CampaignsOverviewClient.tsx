@@ -108,14 +108,14 @@ export function CampaignsOverviewClient({
           />
         </div>
 
-        <div className="inline-flex flex-wrap items-center p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+        <div className="inline-flex flex-wrap items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {filterTabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                'px-3 h-7 flex items-center rounded-md text-xs font-semibold transition-all cursor-pointer',
                 statusFilter === tab.key
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'

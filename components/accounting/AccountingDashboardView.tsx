@@ -884,7 +884,7 @@ export function AccountingDashboardView({
               </div>
 
               {/* 30D / 60D / 90D Square Toggle Tabs - Reusing existing system styling */}
-              <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border self-start sm:self-auto gap-0.5">
+              <div className="flex items-center bg-muted/60 h-9 p-1 rounded-lg border border-border self-start sm:self-auto gap-0.5">
                 {(['30D', '60D', '90D'] as const).map((d) => {
                   const isActive = forecastDays === d
                   return (
@@ -893,7 +893,7 @@ export function AccountingDashboardView({
                       type="button"
                       onClick={() => setForecastDays(d)}
                       className={cn(
-                        "h-6 px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer flex items-center justify-center",
+                        "h-7 px-2.5 text-xs font-medium rounded-md transition-all cursor-pointer flex items-center justify-center",
                         isActive
                           ? "bg-background text-foreground shadow-xs font-semibold"
                           : "text-muted-foreground hover:text-foreground"
@@ -1319,7 +1319,7 @@ export function AccountingDashboardView({
               </div>
 
               {/* Horizontal Nature Switcher Tabs */}
-              <div className="flex items-center bg-muted/70 p-1 rounded-xl border border-border gap-1 self-start sm:self-auto">
+              <div className="flex items-center bg-muted/70 h-9 p-1 rounded-lg border border-border gap-1 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -1328,7 +1328,7 @@ export function AccountingDashboardView({
                     setEntryStatus('Pending')
                   }}
                   className={cn(
-                    "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer",
+                    "px-3.5 h-7 text-xs font-semibold rounded-md transition-all flex items-center gap-1.5 cursor-pointer",
                     nature === 'Income Entry'
                       ? "bg-emerald-600 text-white shadow-xs font-bold"
                       : "text-muted-foreground hover:text-foreground"

@@ -602,7 +602,7 @@ export function HeadOfContentDashboard({
             <CardContent className="p-0">
               <Table>
                 <TableHeader>
-                  <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40 text-[11px] uppercase tracking-wider">
+                  <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40 text-[11px]">
                     <TableHead className="py-2.5 font-medium">Content Staff</TableHead>
                     <TableHead className="py-2.5 font-medium text-center">Assigned</TableHead>
                     <TableHead className="py-2.5 font-medium text-center">In Progress</TableHead>

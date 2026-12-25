@@ -409,7 +409,7 @@ export function PayrollClientPage({
             {isFinalized ? (
               <Badge
                 variant="default"
-                className="px-3 py-1 font-semibold text-xs rounded-md flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="h-9 px-3 font-semibold text-xs rounded-lg flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
               >
                 <Lock className="h-3 w-3" />
                 FINALIZED
@@ -456,12 +456,12 @@ export function PayrollClientPage({
 
       {/* Sleek Glass Pill Switcher: Payroll Sheet vs Salary Slips & Emails */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="inline-flex p-1 glass rounded-xl h-10 items-center gap-1">
+        <div className="inline-flex p-1 glass rounded-lg h-9 items-center gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('sheet')}
             className={cn(
-              'px-3 py-1.5 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+              'px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
               activeTab === 'sheet'
                 ? 'glass-active font-semibold text-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -475,7 +475,7 @@ export function PayrollClientPage({
             type="button"
             onClick={() => setActiveTab('communications')}
             className={cn(
-              'px-3 py-1.5 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+              'px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
               activeTab === 'communications'
                 ? 'glass-active font-semibold text-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -629,7 +629,7 @@ export function PayrollClientPage({
                 variant="outline"
                 size="sm"
                 onClick={handleExportCSV}
-                className="h-8 gap-1.5 text-xs font-medium"
+                className="h-9 gap-1.5 text-xs font-medium"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export Report (Excel)
@@ -651,7 +651,7 @@ export function PayrollClientPage({
               {/* Desktop Table View (>= 768px) */}
               <div className="hidden md:block relative overflow-x-auto min-w-0">
                 <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase bg-muted text-muted-foreground">
+                  <thead className="text-xs bg-muted text-muted-foreground">
                     <tr>
                       <th className="px-5 py-3">Employee Name</th>
                       <th className="px-4 py-3 text-right">Standard</th>

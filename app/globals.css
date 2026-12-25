@@ -245,6 +245,13 @@
 
 @layer base {
 
+  thead th,
+  [data-slot="table-header"] th,
+  [data-slot="table-head"] {
+    text-transform: none;
+    height: 2.75rem;
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
@@ -357,8 +364,8 @@
 
 /* Shared Reusable Filter Control Styles */
 @utility filter-control {
-  height: 44px !important;
-  min-height: 44px !important;
+  height: 36px !important;
+  min-height: 36px !important;
   box-sizing: border-box !important;
 }
 
@@ -375,6 +382,19 @@
 }
 
 @layer components {
+  .page-header-actions {
+    align-items: center;
+  }
+
+  .page-header-actions > button:not(.hidden),
+  .page-header-actions > [data-slot="button"]:not(.hidden),
+  .page-header-actions > a[data-slot="button"]:not(.hidden),
+  .page-header-actions > [data-slot="select-trigger"]:not(.hidden),
+  .page-header-actions > input:not([type="hidden"]):not(.hidden) {
+    height: 2.25rem;
+    min-height: 2.25rem;
+  }
+
   .erp-ambient-bg {
     background-color: var(--background);
     background-image: var(--ambient-bg-image);
@@ -495,11 +515,11 @@
 }
 
 @utility filter-toggle-container {
-  height: 44px !important;
+  height: 36px !important;
   box-sizing: border-box !important;
   display: flex !important;
   align-items: center !important;
-  padding: 4px !important;
+  padding: 3px !important;
 }
 
 @utility filter-toggle-btn {

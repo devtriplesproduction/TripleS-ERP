@@ -223,7 +223,7 @@ export function AttendanceDetail({
                       aria-label="Back"
                       title="Back"
                       onClick={() => router.push(basePath)}
-                      className="h-10 w-10 rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground flex items-center justify-center shrink-0"
+                      className="h-9 w-9 rounded-lg border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground flex items-center justify-center shrink-0"
                     >
                       <ArrowLeft className="w-4 h-4" />
                     </Button>
@@ -240,7 +240,7 @@ export function AttendanceDetail({
               disabled={isGeneratingPdf || loading || !employee}
               aria-label="Download Monthly EOD & Worked Hours PDF"
               title="Download Monthly EOD & Worked Hours PDF"
-              className="h-10 px-3 gap-1.5 text-xs font-medium rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground cursor-pointer shadow-xs shrink-0"
+              className="h-9 px-3 gap-1.5 text-xs font-medium rounded-lg border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground cursor-pointer shadow-xs shrink-0"
             >
               {isGeneratingPdf ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -424,11 +424,11 @@ export function AttendanceDetail({
 
           {/* Segmented Toggle: Day Details / Monthly Insights */}
           {showMonthlyInsights && (
-            <div className="grid grid-cols-2 p-0.5 sm:p-1 glass rounded-xl h-10 items-center">
+            <div className="grid grid-cols-2 p-1 glass rounded-lg h-9 items-center">
               <button
                 type="button"
                 className={cn(
-                  "px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center justify-center gap-1.5 cursor-pointer",
+                  "px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all h-7 flex items-center justify-center gap-1.5 cursor-pointer",
                   rightPanelTab === 'details'
                     ? "glass-active font-semibold"
                     : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -441,7 +441,7 @@ export function AttendanceDetail({
               <button
                 type="button"
                 className={cn(
-                  "px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center justify-center gap-1.5 cursor-pointer",
+                  "px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all h-7 flex items-center justify-center gap-1.5 cursor-pointer",
                   rightPanelTab === 'insights'
                     ? "glass-active font-semibold"
                     : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"

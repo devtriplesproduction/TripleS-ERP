@@ -282,7 +282,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                           <div
                             role="tablist"
                             aria-label="Average calculation mode"
-                            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-0.5 glass rounded-lg border border-border/60 shrink-0"
+                            className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto h-9 p-1 glass rounded-lg border border-border/60 shrink-0 items-center"
                           >
                             <button
                               type="button"
@@ -293,7 +293,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                                 setAvgMode("employee")
                               }}
                               className={cn(
-                                "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap",
+                                "h-7 px-2.5 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap flex items-center justify-center",
                                 avgMode === "employee"
                                   ? "glass-active font-semibold text-foreground"
                                   : "text-muted-foreground hover:text-foreground"
@@ -310,7 +310,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                                 setAvgMode("company")
                               }}
                               className={cn(
-                                "px-2.5 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap",
+                                "h-7 px-2.5 text-[11px] font-medium rounded-md transition-all cursor-pointer whitespace-nowrap flex items-center justify-center",
                                 avgMode === "company"
                                   ? "glass-active font-semibold text-foreground"
                                   : "text-muted-foreground hover:text-foreground"

@@ -764,7 +764,7 @@ export function BankReconciliationView({
               size="sm"
               onClick={handleRunDiagnostic}
               disabled={isPending || isDiagnosticLoading}
-              className="text-xs h-8"
+              className="text-xs h-9"
               title="Forensic Diagnostic of Historical Variance"
             >
               <History className="w-3.5 h-3.5 mr-1 text-amber-500" />
@@ -773,7 +773,7 @@ export function BankReconciliationView({
             <Button
               size="sm"
               onClick={() => setIsNewSessionModalOpen(true)}
-              className="text-xs h-8 font-semibold"
+              className="text-xs h-9 font-semibold"
             >
               <Plus className="w-3.5 h-3.5 mr-1" />
               New BRS Session

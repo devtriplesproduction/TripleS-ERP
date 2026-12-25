@@ -345,7 +345,7 @@ export function ReviewDashboard({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by employee name, department, or ID..."
-            className="!h-11 w-full !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border dark:hover:!border-border focus-visible:!border-neutral-500 !rounded-xl !pl-10 !pr-4 !text-sm !text-foreground placeholder:!text-muted-foreground !shadow-none transition-colors"
+            className="!h-9 w-full !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border dark:hover:!border-border focus-visible:!border-neutral-500 !rounded-xl !pl-10 !pr-4 !text-sm !text-foreground placeholder:!text-muted-foreground !shadow-none transition-colors"
           />
         </div>
 
@@ -353,7 +353,7 @@ export function ReviewDashboard({
         <div className="w-full sm:w-[190px] lg:w-[210px] shrink-0">
           <Dropdown
             className="!space-y-0 !w-full"
-            buttonClassName="!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
+            buttonClassName="!h-9 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
             value={selectedEmployee}
             onChange={(val) => setSelectedEmployee(val as string)}
             placeholder="All Employees"

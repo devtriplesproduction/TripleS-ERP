@@ -1904,14 +1904,14 @@ export function ContentManagementView({
               </DropdownMenu>
 
               {/* View Switcher: ONLY ICONS for Staff Board, Projects Board, Status Kanban, Gantt Timeline, Calendar Schedule */}
-              <div className="flex items-center gap-1 p-1 glass rounded-xl shrink-0">
+              <div className="flex items-center gap-1 h-9 p-1 glass rounded-lg shrink-0">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setBoardView('employees')}
                   className={cn(
-                    "h-8 w-8 p-0 rounded-lg cursor-pointer transition-all",
+                    "h-7 w-7 p-0 rounded-md cursor-pointer transition-all",
                     boardView === 'employees'
                       ? "glass-active"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -1928,7 +1928,7 @@ export function ContentManagementView({
                   size="sm"
                   onClick={() => setBoardView('projects')}
                   className={cn(
-                    "h-8 w-8 p-0 rounded-lg cursor-pointer transition-all",
+                    "h-7 w-7 p-0 rounded-md cursor-pointer transition-all",
                     boardView === 'projects'
                       ? "glass-active"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -1945,7 +1945,7 @@ export function ContentManagementView({
                   size="sm"
                   onClick={() => setBoardView('kanban')}
                   className={cn(
-                    "h-8 w-8 p-0 rounded-lg cursor-pointer transition-all",
+                    "h-7 w-7 p-0 rounded-md cursor-pointer transition-all",
                     boardView === 'kanban'
                       ? "glass-active"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -1962,7 +1962,7 @@ export function ContentManagementView({
                   size="sm"
                   onClick={() => setBoardView('gantt')}
                   className={cn(
-                    "h-8 w-8 p-0 rounded-lg cursor-pointer transition-all",
+                    "h-7 w-7 p-0 rounded-md cursor-pointer transition-all",
                     boardView === 'gantt'
                       ? "glass-active"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -1979,7 +1979,7 @@ export function ContentManagementView({
                   size="sm"
                   onClick={() => setBoardView('calendar')}
                   className={cn(
-                    "h-8 w-8 p-0 rounded-lg cursor-pointer transition-all",
+                    "h-7 w-7 p-0 rounded-md cursor-pointer transition-all",
                     boardView === 'calendar'
                       ? "glass-active"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -3368,13 +3368,13 @@ export function ContentManagementView({
                 <Table>
                   <TableHeader>
                     <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Task Deliverable</TableHead>
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assigned Content Staff</TableHead>
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assignment Date</TableHead>
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Content Type</TableHead>
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Priority</TableHead>
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</TableHead>
-                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">Actions</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Task Deliverable</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Assigned Content Staff</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Assignment Date</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Content Type</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Priority</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Status</TableHead>
+                      <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -3653,13 +3653,13 @@ export function ContentManagementView({
               <Table>
                 <TableHeader>
                   <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Task Deliverable</TableHead>
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assigned Employee</TableHead>
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Start Date</TableHead>
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Deadline & Category</TableHead>
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Priority</TableHead>
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Status</TableHead>
-                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-right">Quick Reschedule</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Task Deliverable</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Assigned Employee</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Start Date</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Deadline & Category</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Priority</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground">Status</TableHead>
+                    <TableHead className="py-3 px-3.5 text-xs font-semibold text-muted-foreground text-right">Quick Reschedule</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

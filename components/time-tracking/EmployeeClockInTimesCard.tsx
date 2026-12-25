@@ -157,12 +157,12 @@ export function EmployeeClockInTimesCard({
         </div>
 
         {/* Small Toggle Button: All vs Clocked In only */}
-        <div className="inline-flex items-center p-1 rounded-lg bg-muted/60 border border-border/60 gap-0.5">
+        <div className="inline-flex items-center h-9 p-1 rounded-lg bg-muted/60 border border-border/60 gap-0.5">
           <button
             type="button"
             onClick={() => setFilterMode('all')}
             className={cn(
-              "min-w-[70px] sm:min-w-[78px] px-2 h-6 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
+              "min-w-[70px] sm:min-w-[78px] px-2 h-7 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
               filterMode === 'all'
                 ? "bg-background text-foreground shadow-2xs font-semibold border border-border/50"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent"
@@ -176,7 +176,7 @@ export function EmployeeClockInTimesCard({
             type="button"
             onClick={() => setFilterMode('clocked_in')}
             className={cn(
-              "min-w-[95px] sm:min-w-[105px] px-2 h-6 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
+              "min-w-[95px] sm:min-w-[105px] px-2 h-7 flex items-center justify-center text-center text-[11px] font-medium rounded-md transition-all cursor-pointer",
               filterMode === 'clocked_in'
                 ? "bg-background text-foreground shadow-2xs font-semibold border border-border/50"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent"

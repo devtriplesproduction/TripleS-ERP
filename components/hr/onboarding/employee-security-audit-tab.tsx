@@ -524,7 +524,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search IP, location, browser, OS..."
-            className="pl-9 h-8 text-xs bg-card/60 dark:bg-zinc-900/60 border-border/60 rounded-xl"
+            className="pl-9 h-9 text-xs bg-card/60 dark:bg-zinc-900/60 border-border/60 rounded-lg"
           />
         </div>
 
@@ -542,7 +542,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                 setCurrentPage(1)
               }}
             >
-              <SelectTrigger className="h-8 min-w-[145px] text-xs bg-card/60 dark:bg-zinc-900/60 border-border/60 rounded-xl">
+              <SelectTrigger className="h-9 min-w-[145px] text-xs bg-card/60 dark:bg-zinc-900/60 border-border/60 rounded-lg">
                 <SelectValue placeholder="All Statuses">
                   {STATUS_FILTER_LABELS[statusFilter] || 'All Statuses'}
                 </SelectValue>
@@ -568,7 +568,7 @@ export function EmployeeSecurityAuditTab({ employee, initialData }: EmployeeSecu
                 setCurrentPage(1)
               }}
             >
-              <SelectTrigger className="h-8 min-w-[130px] text-xs bg-card/60 dark:bg-zinc-900/60 border-border/60 rounded-xl">
+              <SelectTrigger className="h-9 min-w-[130px] text-xs bg-card/60 dark:bg-zinc-900/60 border-border/60 rounded-lg">
                 <SelectValue placeholder="All Time">
                   {DATE_RANGE_FILTER_LABELS[dateRangeFilter] || 'All Time'}
                 </SelectValue>

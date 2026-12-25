@@ -245,7 +245,7 @@ export async function requireAuth(): Promise<AuthUser> {
  */
 export async function requireRole(pathname: string): Promise<AuthUser> {
   const user = await requireAuth()
-  if (!hasRouteAccess(user.role, pathname, user.is_hod, user.department, `${user.email || ''} ${user.employee_name || ''}`)) {
+  if (!hasRouteAccess(user.role, pathname, user.is_hod, user.department, `${user.email || ''} ${user.employee_name || ''}`, user.designation)) {
     redirect('/unauthorized')
   }
   return user

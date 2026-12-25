@@ -329,11 +329,11 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
                 setPage(1)
               }}
               placeholder="Search description, voucher, recipient..."
-              className="pl-9 h-8 text-xs"
+              className="pl-9 h-9 text-xs"
             />
           </div>
 
-          <div className="inline-flex items-center h-8 p-0.5 rounded-lg bg-muted/40 border border-border/60 gap-1">
+          <div className="inline-flex items-center h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
             {(['ALL', 'TOPUP', 'EXPENSE'] as const).map((t) => (
               <button
                 key={t}

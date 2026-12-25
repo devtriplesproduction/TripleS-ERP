@@ -483,7 +483,7 @@ export function FullNotesView({
         /* ================= LIST VIEW (Clean structured table) ================= */
         <div className="w-full overflow-x-auto rounded-xl border border-border/80 bg-card shadow-xs">
           <table className="w-full text-left text-xs sm:text-sm whitespace-nowrap">
-            <thead className="bg-secondary/40 border-b border-border/70 text-[11px] text-muted-foreground uppercase font-semibold tracking-wider select-none">
+            <thead className="bg-secondary/40 border-b border-border/70 text-[11px] text-muted-foreground font-semibold select-none">
               <tr>
                 <th className="px-3.5 py-3 min-w-[200px]">Note Title</th>
                 <th className="px-3.5 py-3 min-w-[320px]">Content Preview</th>

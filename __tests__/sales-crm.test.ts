@@ -183,9 +183,10 @@ describe('Sales CRM — Strict Admin-Only RBAC', () => {
     mockLeadRows.length = 0
   })
 
-  it('allows only Admin / Super Admin in canAccessSales & hasRouteAccess', () => {
+  it('allows Admin / Super Admin and Business Developer in canAccessSales & hasRouteAccess', () => {
     expect(canAccessSales({ role: 'Admin' })).toBe(true)
     expect(canAccessSales({ role: 'Super Admin' })).toBe(true)
+    expect(canAccessSales({ role: 'Employee', designation: 'Business Developer' })).toBe(true)
     expect(canAccessSales({ role: 'Manager' })).toBe(false)
     expect(canAccessSales({ role: 'HR' })).toBe(false)
     expect(canAccessSales({ role: 'Employee' })).toBe(false)
@@ -193,6 +194,8 @@ describe('Sales CRM — Strict Admin-Only RBAC', () => {
     expect(hasRouteAccess('Admin', '/sales')).toBe(true)
     expect(hasRouteAccess('Admin', '/sales/reports')).toBe(true)
     expect(hasRouteAccess('Admin', '/sales/123')).toBe(true)
+    expect(hasRouteAccess('Employee', '/sales', false, 'Management', null, 'Business Developer')).toBe(true)
+    expect(hasRouteAccess('Employee', '/sales/reports', false, 'Management', null, 'Business Developer')).toBe(true)
 
     expect(hasRouteAccess('Manager', '/sales', true)).toBe(false)
     expect(hasRouteAccess('HR', '/sales', true)).toBe(false)

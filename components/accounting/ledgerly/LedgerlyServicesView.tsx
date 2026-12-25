@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { Plus, Check, Briefcase, Trash2, CornerDownRight, Pencil } from 'lucide-react'
+import { Plus, Check, Briefcase, Trash2, CornerDownRight, Pencil, Search, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dropdown, type DropdownOption } from '@/components/ui/Dropdown'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { Pagination } from '@/components/ui/pagination'
 import { cn } from '@/lib/utils'
 import {
   getLedgerlyServicesAction,
@@ -35,6 +36,9 @@ export function LedgerlyServicesView({
   const [services, setServices] = useState<LedgerlyServiceItem[]>(initialServices)
   const [serviceStats, setServiceStats] = useState<Record<string, LedgerlyServiceStats>>(initialStats)
   const [departmentFilter, setDepartmentFilter] = useState<'all' | 'Content' | 'Development'>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
   const [isAddServiceOpen, setIsAddServiceOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -131,17 +135,36 @@ export function LedgerlyServicesView({
       }
     }
 
+    const q = searchQuery.trim().toLowerCase()
+    const matchesQuery = (s: LedgerlyServiceItem) =>
+      !q ||
+      s.name.toLowerCase().includes(q) ||
+      (s.department || '').toLowerCase().includes(q)
+
     const ordered: LedgerlyServiceItem[] = []
     for (const parent of topLevel) {
-      ordered.push(parent)
-      const kids = childrenByParent.get(parent.id)
-      if (kids && kids.length > 0) {
-        ordered.push(...kids)
+      const kids = childrenByParent.get(parent.id) || []
+      if (!q) {
+        ordered.push(parent, ...kids)
+        continue
+      }
+      const matchingKids = kids.filter(matchesQuery)
+      if (matchesQuery(parent) || matchingKids.length > 0) {
+        ordered.push(parent)
+        ordered.push(...(matchingKids.length > 0 ? matchingKids : []))
       }
     }
-    ordered.push(...orphans)
+    ordered.push(...(q ? orphans.filter(matchesQuery) : orphans))
     return ordered
-  }, [departmentServices])
+  }, [departmentServices, searchQuery])
+
+  const totalServices = hierarchicalServices.length
+  const totalPages = Math.max(1, Math.ceil(totalServices / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const paginatedServices = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return hierarchicalServices.slice(start, start + pageSize)
+  }, [hierarchicalServices, safePage, pageSize])
 
   const parentServiceOptions = useMemo<DropdownOption[]>(() => {
     const topLevelCandidates = services.filter(
@@ -200,12 +223,41 @@ export function LedgerlyServicesView({
         subtitle="Manage your department-wise service offerings and lifetime revenue."
         icon={Briefcase}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="Search service..."
+                className="pl-9 pr-8 h-9 text-xs"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setSearchQuery('')
+                    setPage(1)
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
             <Select
               value={departmentFilter}
-              onValueChange={(val) =>
-                val && setDepartmentFilter(val as 'all' | 'Content' | 'Development')
-              }
+              onValueChange={(val) => {
+                if (val) {
+                  setDepartmentFilter(val as 'all' | 'Content' | 'Development')
+                  setPage(1)
+                }
+              }}
             >
               <SelectTrigger className="w-[170px] !h-9 text-xs font-medium">
                 <SelectValue>
@@ -398,22 +450,22 @@ export function LedgerlyServicesView({
         <Table>
  <TableHeader>
             <TableRow className="border-border">
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground pl-6">
+ <TableHead className="text-xs font-semibold text-muted-foreground pl-6">
                 Service Category
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                 Department
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                 Lifetime Income
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                 Total Clients
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                 Status
               </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground pr-6" />
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground pr-6" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -423,14 +475,14 @@ export function LedgerlyServicesView({
                   Loading services...
                 </TableCell>
               </TableRow>
-            ) : hierarchicalServices.length === 0 ? (
+            ) : paginatedServices.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                   No department services found.
                 </TableCell>
               </TableRow>
             ) : (
-              hierarchicalServices.map((service) => (
+              paginatedServices.map((service) => (
                 <ServiceRow
                   key={service.id}
                   name={service.name}
@@ -475,6 +527,19 @@ export function LedgerlyServicesView({
           </TableBody>
         </Table>
       </div>
+
+      <Pagination
+        total={totalServices}
+        page={safePage}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(next) => {
+          setPageSize(next)
+          setPage(1)
+        }}
+        itemLabel="services"
+        showPageSizeSelector
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

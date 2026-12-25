@@ -265,7 +265,10 @@ export function TicketDetailDialog({
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden p-0 gap-0 glass-popover bg-popover text-popover-foreground border-border/70">
+      <DialogContent
+        overlayClassName="data-closed:animate-none"
+        className="sm:max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden p-0 sm:p-0 gap-0 glass-popover bg-popover text-popover-foreground border-border/70 data-closed:animate-none"
+      >
         {isLoading && !detail ? (
           <div className="flex flex-col items-center justify-center py-16 px-6 gap-2.5 text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />

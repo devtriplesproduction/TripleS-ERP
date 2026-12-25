@@ -171,7 +171,7 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
   return (
     <div className="space-y-4">
       {/* Filters Toolbar */}
-      <div className="flex flex-col lg:flex-row flex-wrap items-start lg:items-center gap-2.5 sm:gap-3 glass-card p-3 rounded-xl">
+      <div className="flex flex-col lg:flex-row flex-wrap items-start lg:items-center gap-2.5 sm:gap-3 bg-card border border-border p-3 rounded-xl">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 flex-1 w-full">
           <div className="relative w-full">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
@@ -244,7 +244,7 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
       </div>
 
       {/* Content Container */}
-      <div className="glass-card rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         {/* Desktop Table View */}
         <div className="hidden md:block">
           <Table>

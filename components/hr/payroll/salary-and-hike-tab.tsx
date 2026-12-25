@@ -97,14 +97,14 @@ export function SalaryAndHikeTab({
     <div
       role="tablist"
       aria-label="Salary Slip and Give Hike toggle"
-      className="flex p-0.5 sm:p-1 glass rounded-xl shrink-0 h-10 items-center border border-border/60"
+      className="flex p-1 glass rounded-lg shrink-0 h-9 items-center border border-border/60"
     >
       <button
         type="button"
         role="tab"
         aria-selected={activeView === 'salary-slip'}
         className={cn(
-          'px-3 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+          'px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
           activeView === 'salary-slip'
             ? 'glass-active font-semibold text-foreground'
             : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -119,7 +119,7 @@ export function SalaryAndHikeTab({
         role="tab"
         aria-selected={activeView === 'give-hike'}
         className={cn(
-          'px-3 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+          'px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
           activeView === 'give-hike'
             ? 'glass-active font-semibold text-foreground'
             : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'

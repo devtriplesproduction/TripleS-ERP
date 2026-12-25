@@ -270,7 +270,7 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
           subtitle="Publish and manage company announcements"
           icon={Megaphone}
           actions={
-            <Button onClick={() => { resetForm(); setIsOpen(true) }} className="h-9 sm:h-10 w-full sm:w-auto rounded-xl gap-1.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
+            <Button onClick={() => { resetForm(); setIsOpen(true) }} className="h-9 w-full sm:w-auto rounded-lg gap-1.5 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
               <Plus className="h-4 w-4 shrink-0" /> New Announcement
             </Button>
           }
@@ -278,13 +278,13 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
 
         {/* Search, Filters & Stats */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:overflow-x-auto no-scrollbar max-w-full">
-          <div className="relative w-full sm:w-80 h-10 flex items-center shrink-0">
+          <div className="relative w-full sm:flex-1 sm:min-w-[260px] h-9 flex items-center">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground z-10 pointer-events-none" />
             <Input 
               placeholder="Search announcements..." 
               value={search} 
               onChange={(e) => setSearch(e.target.value)} 
-              className="pl-9 h-10 text-xs sm:text-sm w-full rounded-lg"
+              className="pl-9 h-9 text-xs sm:text-sm w-full rounded-lg"
             />
           </div>
           <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
@@ -298,8 +298,8 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
                 { value: 'medium', label: 'Medium' },
                 { value: 'low', label: 'Low' },
               ]}
-              className="w-full sm:w-[130px] h-10 space-y-0 shrink-0 flex items-center min-w-0"
-              buttonClassName="glass capitalize h-10 min-h-10 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
+              className="w-full sm:w-[130px] h-9 space-y-0 shrink-0 flex items-center min-w-0"
+              buttonClassName="glass capitalize h-9 min-h-9 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
             />
             <Dropdown
               value={statusFilter}
@@ -309,8 +309,8 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
                 { value: 'active', label: 'Active' },
                 { value: 'inactive', label: 'Inactive' },
               ]}
-              className="w-full sm:w-[130px] h-10 space-y-0 shrink-0 flex items-center min-w-0"
-              buttonClassName="glass capitalize h-10 min-h-10 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
+              className="w-full sm:w-[130px] h-9 space-y-0 shrink-0 flex items-center min-w-0"
+              buttonClassName="glass capitalize h-9 min-h-9 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
             />
 
             {/* Combined Summary Dropdown (Total, Active, Inactive, Urgent) */}
@@ -323,8 +323,8 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
                 { value: 'inactive', label: `Inactive (${stats.inactive})` },
                 { value: 'urgent', label: `Urgent (${stats.urgent})` },
               ]}
-              className="w-full sm:w-[140px] h-10 space-y-0 shrink-0 flex items-center min-w-0"
-              buttonClassName="glass h-10 min-h-10 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
+              className="w-full sm:w-[140px] h-9 space-y-0 shrink-0 flex items-center min-w-0"
+              buttonClassName="glass h-9 min-h-9 text-[11px] sm:text-sm rounded-lg px-2 sm:px-3"
             />
           </div>
         </div>

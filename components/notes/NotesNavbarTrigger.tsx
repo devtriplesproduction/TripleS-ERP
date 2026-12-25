@@ -159,7 +159,7 @@ export function NotesNavbarTrigger({ userId }: NotesNavbarTriggerProps) {
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger
-        className="relative p-1.5 sm:p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group shrink-0"
+        className="relative w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent data-[state=open]:bg-accent data-[state=open]:text-foreground transition-colors outline-none cursor-pointer group shrink-0"
         aria-label={hasUnreadDot ? 'Personal Notes (New shared note)' : 'Personal Notes'}
         title={hasUnreadDot ? 'Personal Notes (New shared note)' : 'Personal Notes'}
       >

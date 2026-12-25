@@ -130,21 +130,21 @@ export function HolidayManager({ initialHolidays, isAdmin }: { initialHolidays: 
         icon={CalendarIcon}
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="flex items-center bg-card rounded-xl ring-1 ring-border p-1">
-              <Button variant="ghost" size="icon" onClick={() => setCurrentYear(y => y - 1)} className="h-8 w-8 rounded-lg">
+            <div className="flex items-center bg-card rounded-lg ring-1 ring-border p-1 h-9">
+              <Button variant="ghost" size="icon" onClick={() => setCurrentYear(y => y - 1)} className="h-7 w-7 rounded-md">
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <span className="px-2 sm:px-3 font-bold text-sm sm:text-base w-14 sm:w-16 text-center">{currentYear}</span>
-              <Button variant="ghost" size="icon" onClick={() => setCurrentYear(y => y + 1)} className="h-8 w-8 rounded-lg">
+              <Button variant="ghost" size="icon" onClick={() => setCurrentYear(y => y + 1)} className="h-7 w-7 rounded-md">
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
 
-            <div className="flex items-center glass rounded-xl p-1 gap-0.5">
+            <div className="flex items-center glass rounded-lg p-1 gap-0.5 h-9">
               <button
                 onClick={() => setView("list")}
                 className={cn(
-                  "h-8 w-8 rounded-lg flex items-center justify-center transition-all cursor-pointer",
+                  "h-7 w-7 rounded-md flex items-center justify-center transition-all cursor-pointer",
                   view === "list" ? "glass-active" : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
                 )}
                 title="List view"
@@ -154,7 +154,7 @@ export function HolidayManager({ initialHolidays, isAdmin }: { initialHolidays: 
               <button
                 onClick={() => setView("grid")}
                 className={cn(
-                  "h-8 w-8 rounded-lg flex items-center justify-center transition-all cursor-pointer",
+                  "h-7 w-7 rounded-md flex items-center justify-center transition-all cursor-pointer",
                   view === "grid" ? "glass-active" : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
                 )}
                 title="Grid view"
@@ -164,7 +164,7 @@ export function HolidayManager({ initialHolidays, isAdmin }: { initialHolidays: 
             </div>
 
             {isAdmin && (
-              <Button onClick={handleOpenNew} className="h-9 sm:h-10 w-full sm:w-auto rounded-xl gap-2 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
+              <Button onClick={handleOpenNew} className="h-9 w-full sm:w-auto rounded-lg gap-2 px-3 sm:px-4 text-xs sm:text-sm font-semibold btn-primary-glow cursor-pointer">
                 <Plus className="w-4 h-4" /> Add Holiday
               </Button>
             )}

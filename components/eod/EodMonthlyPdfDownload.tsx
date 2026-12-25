@@ -59,7 +59,7 @@ export function EodMonthlyPdfDownload({ employeeId, employee }: EodMonthlyPdfDow
         disabled={isGeneratingPdf}
         aria-label="Download Monthly EOD & Worked Hours PDF"
         title="Download Monthly EOD & Worked Hours PDF"
-        className="h-10 px-3 gap-1.5 text-xs font-medium rounded-xl border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground cursor-pointer shadow-xs shrink-0"
+        className="h-9 px-3 gap-1.5 text-xs font-medium rounded-lg border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] text-foreground cursor-pointer shadow-xs shrink-0"
       >
         {isGeneratingPdf ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -439,7 +439,7 @@ export function RecordPaymentModal({
             ) : (
               <div className="border border-border/80 rounded-xl overflow-x-auto bg-muted/10">
                 <table className="w-full text-left text-xs min-w-[650px]">
- <thead className="bg-muted/40 border-b border-border text-[11px] font-bold tracking-wider text-muted-foreground">
+ <thead className="bg-muted/40 border-b border-border text-[11px] font-bold text-muted-foreground">
                     <tr>
  <th className="py-2.5 px-3">Invoice #</th>
  <th className="py-2.5 px-3">Invoice Date</th>

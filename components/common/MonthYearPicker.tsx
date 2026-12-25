@@ -151,7 +151,7 @@ export function MonthYearPicker({
         type="button"
         disabled={disabled}
         className={cn(
-          "h-10 px-3 rounded-xl border border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] hover:border-border text-xs sm:text-sm font-medium text-foreground flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none",
+          "h-9 px-3 rounded-lg border border-border/80 bg-muted/40 dark:bg-[#141416] hover:bg-muted/60 dark:hover:bg-[#1a1a1d] hover:border-border text-xs sm:text-sm font-medium text-foreground flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none",
           className
         )}
         aria-label="Select month and year"

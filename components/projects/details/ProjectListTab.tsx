@@ -108,7 +108,7 @@ export function ProjectListTab({ tasks, onTaskClick }: ProjectListTabProps) {
       <div className="bg-card border border-border/60 rounded-xl shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm whitespace-nowrap">
-            <thead className="bg-secondary/40 border-b border-border/60 text-[11px] text-muted-foreground uppercase font-bold tracking-wider">
+            <thead className="bg-secondary/40 border-b border-border/60 text-[11px] text-muted-foreground font-bold">
               <tr>
                 <th className="px-5 py-3 w-[40%]">Task</th>
                 <th className="px-5 py-3">Status</th>

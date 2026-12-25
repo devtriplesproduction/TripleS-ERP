@@ -286,11 +286,11 @@ export function MyTicketsWorkspace({ currentUser }: MyTicketsWorkspaceProps) {
       <div className="p-4 rounded-xl glass-card space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Main View Switch (Assigned to Me vs Raised by Me) */}
-          <div className="flex items-center p-1 rounded-lg glass shrink-0 gap-1">
+          <div className="flex items-center h-9 p-1 rounded-lg glass shrink-0 gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('assigned')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 h-7 px-3.5 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'assigned'
                   ? 'glass-active'
                   : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -306,7 +306,7 @@ export function MyTicketsWorkspace({ currentUser }: MyTicketsWorkspaceProps) {
             <button
               type="button"
               onClick={() => setActiveTab('raised')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 h-7 px-3.5 rounded-md text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === 'raised'
                   ? 'glass-active'
                   : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -348,7 +348,7 @@ export function MyTicketsWorkspace({ currentUser }: MyTicketsWorkspaceProps) {
         {/* Filters Row */}
         <div className="flex items-center gap-2 pt-2 border-t border-border/60 flex-wrap">
           <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || 'ALL')}>
-            <SelectTrigger className="h-8 text-xs bg-background w-36">
+            <SelectTrigger className="h-9 text-xs bg-background w-36">
               <SelectValue placeholder="Status: All" />
             </SelectTrigger>
             <SelectContent>
@@ -364,7 +364,7 @@ export function MyTicketsWorkspace({ currentUser }: MyTicketsWorkspaceProps) {
           </Select>
 
           <Select value={priorityFilter} onValueChange={(val) => setPriorityFilter(val || 'ALL')}>
-            <SelectTrigger className="h-8 text-xs bg-background w-36">
+            <SelectTrigger className="h-9 text-xs bg-background w-36">
               <SelectValue placeholder="Priority: All" />
             </SelectTrigger>
             <SelectContent>
@@ -411,7 +411,7 @@ export function MyTicketsWorkspace({ currentUser }: MyTicketsWorkspaceProps) {
         <div className="rounded-xl border border-border/80 bg-card overflow-hidden shadow-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-[13px]">
-              <thead className="bg-secondary/40 border-b border-border text-[11px] font-bold uppercase tracking-wider text-muted-foreground select-none">
+              <thead className="bg-secondary/40 border-b border-border text-[11px] font-bold text-muted-foreground select-none">
                 <tr>
                   <th className="py-3 px-4">Ticket</th>
                   <th className="py-3 px-4">Project</th>

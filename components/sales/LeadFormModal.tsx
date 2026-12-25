@@ -265,7 +265,7 @@ export function LeadFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90dvh] p-0 overflow-hidden flex flex-col gap-0">
+      <DialogContent className="sm:max-w-2xl max-h-[90dvh] p-0 sm:p-0 overflow-hidden flex flex-col gap-0">
         <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0 space-y-3">
           <DialogTitle>{isEdit ? `Edit Lead ${lead?.lead_code}` : 'Add New Sales Lead'}</DialogTitle>
           <div className="grid grid-cols-2 gap-2">
@@ -695,7 +695,7 @@ export function LeadFormModal({
           )}
           </div>
 
-          <DialogFooter className="static mx-0 mb-0 mt-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/30 flex-row justify-center sm:justify-center gap-3 shrink-0">
+          <DialogFooter className="static mx-0 sm:mx-0 mb-0 sm:mb-0 mt-0 sm:mt-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/30 flex-row justify-center sm:justify-center gap-3 shrink-0">
             {step === 1 ? (
               <>
                 <Button

@@ -662,12 +662,12 @@ export function LeaveClientPage({
 
             {/* Tab Switcher for Admins/HR */}
             {canApprove && (
-              <div className="flex w-fit p-0.5 sm:p-1 glass rounded-xl shrink-0 h-10 items-center overflow-x-hidden scrollbar-none">
+              <div className="flex w-fit p-1 glass rounded-lg shrink-0 h-9 items-center overflow-x-hidden scrollbar-none">
                 {!isSuperAdmin && (
                   <button
                     type="button"
                     className={cn(
-                      "px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all h-8 flex items-center whitespace-nowrap shrink-0 cursor-pointer",
+                      "px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all h-7 flex items-center whitespace-nowrap shrink-0 cursor-pointer",
                       activeTab === 'mine'
                         ? "glass-active font-semibold"
                         : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -680,7 +680,7 @@ export function LeaveClientPage({
                 <button
                   type="button"
                   className={cn(
-                    "px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 h-8 whitespace-nowrap shrink-0 cursor-pointer",
+                    "px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all flex items-center gap-1.5 h-7 whitespace-nowrap shrink-0 cursor-pointer",
                     activeTab === 'approve'
                       ? "glass-active font-semibold"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -705,7 +705,7 @@ export function LeaveClientPage({
                 <button
                   type="button"
                   className={cn(
-                    "px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1 h-8 whitespace-nowrap shrink-0 cursor-pointer",
+                    "px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all flex items-center gap-1 h-7 whitespace-nowrap shrink-0 cursor-pointer",
                     activeTab === 'comphours'
                       ? "glass-active font-semibold"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -719,7 +719,7 @@ export function LeaveClientPage({
                 <button
                   type="button"
                   className={cn(
-                    "px-2 sm:px-2.5 py-1 text-xs font-medium rounded-lg transition-all flex items-center gap-1 h-8 whitespace-nowrap shrink-0 cursor-pointer",
+                    "px-2 sm:px-2.5 text-xs font-medium rounded-md transition-all flex items-center gap-1 h-7 whitespace-nowrap shrink-0 cursor-pointer",
                     activeTab === 'worklog'
                       ? "glass-active font-semibold"
                       : "text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10"
@@ -746,7 +746,7 @@ export function LeaveClientPage({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by employee name, type, or reason..."
-              className="!h-11 w-full !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border dark:hover:!border-border focus-visible:!border-neutral-500 !rounded-xl !pl-10 !pr-4 !text-sm !text-foreground placeholder:!text-muted-foreground !shadow-none transition-colors"
+              className="!h-9 w-full !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border dark:hover:!border-border focus-visible:!border-neutral-500 !rounded-xl !pl-10 !pr-4 !text-sm !text-foreground placeholder:!text-muted-foreground !shadow-none transition-colors"
             />
           </div>
 
@@ -755,7 +755,7 @@ export function LeaveClientPage({
             <div className="w-full sm:w-[170px] lg:w-[190px] shrink-0">
               <Dropdown
                 className="!space-y-0 !w-full"
-                buttonClassName="!h-10 sm:!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
+                buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
                 value={typeFilter}
                 onChange={(val) => setTypeFilter(val as string)}
                 placeholder="All Types"
@@ -774,7 +774,7 @@ export function LeaveClientPage({
             <div className="w-full sm:w-[150px] lg:w-[170px] shrink-0">
               <Dropdown
                 className="!space-y-0 !w-full"
-                buttonClassName="!h-10 sm:!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
+                buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
                 value={statusFilter}
                 onChange={(val) => setStatusFilter(val as string)}
                 placeholder="All Statuses"
@@ -792,7 +792,7 @@ export function LeaveClientPage({
             <div className="col-span-2 sm:col-span-1 w-full sm:w-[190px] lg:w-[210px] shrink-0">
               <Dropdown
                 className="!space-y-0 !w-full"
-                buttonClassName="!h-10 sm:!h-11 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
+                buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
                 value={dateSort}
                 onChange={(val) => setDateSort(val as string)}
                 placeholder="Sort by"

@@ -147,9 +147,14 @@ export function RaiseTicketModal({
     }
   }
 
+  if (!open) return null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden p-0 gap-0 glass-popover bg-popover text-popover-foreground border-border/70">
+      <DialogContent
+        overlayClassName="backdrop-blur-none data-open:animate-none data-closed:animate-none"
+        className="sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden p-0 sm:p-0 gap-0 glass-popover bg-popover text-popover-foreground border-border/70 data-open:animate-none data-closed:animate-none"
+      >
         <DialogHeader className="static shrink-0 px-5 sm:px-6 pt-4 pb-3 pr-14 border-b border-border/60 bg-popover">
           <DialogTitle className="text-base font-semibold text-foreground">Raise Ticket</DialogTitle>
         </DialogHeader>

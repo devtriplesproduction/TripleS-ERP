@@ -158,11 +158,23 @@ export function canAccessAccounting(user?: { role?: string | null } | null): boo
 }
 
 /**
+/**
  * Centralized Sales CRM module permission check.
- * Sales CRM module (routes, sidebar, APIs/server actions) is strictly Admin / Super Admin only for now.
+ * Sales CRM module (routes, sidebar, APIs/server actions) is accessible to Admin / Super Admin
+ * and users with the Business Developer designation/role.
  */
-export function canAccessSales(user?: { role?: string | null } | null): boolean {
-  return isAdminRole(user?.role)
+export function isBusinessDeveloperDesignation(designation?: string | null): boolean {
+  return designation?.trim().toLowerCase() === 'business developer'
+}
+
+export function canAccessSales(
+  user?: { role?: string | null; designation?: string | null } | null
+): boolean {
+  return (
+    isAdminRole(user?.role) ||
+    isBusinessDeveloperDesignation(user?.designation) ||
+    isBusinessDeveloperDesignation(user?.role)
+  )
 }
 
 /**
@@ -173,7 +185,8 @@ export function hasRouteAccess(
   pathname: string, 
   isHod?: boolean,
   department?: string | null,
-  userIdentifier?: string | null
+  userIdentifier?: string | null,
+  designation?: string | null
 ): boolean {
   const effectiveRole = isAdminRole(role) ? 'Admin' : role
   if (!effectiveRole || !ALL_ROLES.includes(effectiveRole as AppRole)) return false
@@ -183,9 +196,9 @@ export function hasRouteAccess(
     return canAccessAccounting({ role })
   }
 
-  // Sales CRM module routes are strictly limited to Admin / Super Admin
+  // Sales CRM module routes are limited to Admin / Super Admin and Business Developer
   if (pathname === '/sales' || pathname.startsWith('/sales/')) {
-    return canAccessSales({ role })
+    return canAccessSales({ role, designation })
   }
 
   // Special Content Management access for Admin, Manager, HODs, and Content department members

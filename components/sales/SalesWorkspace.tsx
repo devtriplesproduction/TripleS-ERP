@@ -334,7 +334,7 @@ export function SalesWorkspace({
       )}
 
       {/* Search, Filters & View Switcher */}
-      <Card className="glass-card py-0">
+      <Card className="border-border/60 bg-card rounded-xl shadow-xs py-0">
         <CardContent className="p-3 sm:p-3.5 space-y-2.5">
           <div className="flex flex-col lg:flex-row lg:items-center gap-2 justify-between">
             <div className="relative flex-1 min-w-0">

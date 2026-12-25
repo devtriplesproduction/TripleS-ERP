@@ -561,7 +561,7 @@ export function InvoicesView({
         <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
         <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-left text-xs min-w-[850px]">
- <thead className="bg-muted/40 border-b border-border text-[11px] font-bold tracking-wider text-muted-foreground">
+ <thead className="bg-muted/40 border-b border-border text-[11px] font-bold text-muted-foreground">
               <tr>
  <th className="py-3 px-4 whitespace-nowrap">Invoice #</th>
  <th className="py-3 px-4 whitespace-nowrap">Client</th>

@@ -124,7 +124,7 @@ export function TaskGanttView({ tasks, onTaskClick }: TaskGanttViewProps) {
           <div className="min-w-[900px]">
             {/* Days Header Row */}
             <div className="grid grid-cols-[260px_1fr] border-b border-border/80 bg-secondary/30 sticky top-0 z-10">
-              <div className="p-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-r border-border/80 flex items-center">
+              <div className="p-3 text-xs font-semibold text-muted-foreground border-r border-border/80 flex items-center">
                 Task Info
               </div>
               <div

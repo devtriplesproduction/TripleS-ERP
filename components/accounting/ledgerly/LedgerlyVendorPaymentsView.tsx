@@ -403,25 +403,25 @@ export function LedgerlyVendorPaymentsView({
         <Table>
           <TableHeader>
             <TableRow className="border-border">
-              <TableHead className="pl-6 text-xs font-semibold tracking-wider text-muted-foreground">
+              <TableHead className="pl-6 text-xs font-semibold text-muted-foreground">
                 Vendor Name
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                   Terms
                 </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                   Contact
                 </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                   GSTIN / PAN
                 </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground">
                   Total Paid
                 </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground">
                   Pending
                 </TableHead>
- <TableHead className="w-[120px] text-right pr-6 text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="w-[120px] text-right pr-6 text-xs font-semibold text-muted-foreground">
                   Actions
                 </TableHead>
               </TableRow>

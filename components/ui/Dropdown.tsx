@@ -166,7 +166,7 @@ export const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
             disabled={disabled}
             onClick={() => !disabled && setOpen((prev) => !prev)}
             className={cn(
-              "flex w-full items-center justify-between gap-1.5 rounded-lg glass h-10 py-2 pr-2 pl-2.5 text-sm text-left whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+              "flex w-full items-center justify-between gap-1.5 rounded-lg glass h-9 py-1.5 pr-2 pl-2.5 text-sm text-left whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
               error && "border-error focus:ring-error",
               buttonClassName
             )}
@@ -280,7 +280,7 @@ export const Dropdown = forwardRef<HTMLDivElement, DropdownProps>(
           <SelectTrigger 
             id={id}
             className={cn(
-              "h-10 text-sm text-left w-full",
+              "h-9 text-sm text-left w-full",
               error && "border-error focus:ring-error",
               buttonClassName
             )}

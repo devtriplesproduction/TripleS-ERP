@@ -152,19 +152,19 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
         <Table>
  <TableHeader>
             <TableRow className="border-border">
- <TableHead className="w-[150px] text-xs font-semibold tracking-wider text-muted-foreground pl-6">
+ <TableHead className="w-[150px] text-xs font-semibold text-muted-foreground pl-6">
                 Date
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                 Merchant
               </TableHead>
- <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-xs font-semibold text-muted-foreground">
                 Category
               </TableHead>
- <TableHead className="w-[100px] text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="w-[100px] text-right text-xs font-semibold text-muted-foreground">
                 Status
               </TableHead>
- <TableHead className="text-right text-xs font-semibold tracking-wider text-muted-foreground">
+ <TableHead className="text-right text-xs font-semibold text-muted-foreground">
                 Amount
               </TableHead>
  <TableHead className="w-[80px]" />

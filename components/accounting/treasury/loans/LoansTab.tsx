@@ -155,7 +155,7 @@ export function LoansTab({ initialData }: LoansTabProps) {
 
       {/* Filter & Add Loan */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center min-h-8 p-0.5 rounded-lg bg-muted/40 border border-border/60 gap-1">
+        <div className="inline-flex flex-wrap items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {(
             [
               { key: 'ALL', label: `All Loans (${data.loans.length})` },
