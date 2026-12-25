@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { performLogin, validateSupabaseEnv } from '@/lib/services/auth-login.service'
+import { isClientLoginSweepCookie, isSupabaseAuthCookie } from '@/lib/utils/cookie-hygiene'
 
 export async function POST(request: NextRequest) {
   try {
@@ -70,6 +71,23 @@ export async function POST(request: NextRequest) {
     if (!deferCookiesToClient) {
       for (const { name, value, options } of pendingCookies.values()) {
         response.cookies.set(name, value, options)
+      }
+
+      const isProd = process.env.NODE_ENV === 'production'
+      const hasNewAuthCookies = Array.from(pendingCookies.keys()).some(isSupabaseAuthCookie)
+      const swept = new Set<string>()
+      for (const cookie of request.cookies.getAll()) {
+        if (swept.has(cookie.name) || pendingCookies.has(cookie.name)) continue
+        const isObsolete = isClientLoginSweepCookie(cookie.name)
+        const isOrphanAuthChunk = hasNewAuthCookies && isSupabaseAuthCookie(cookie.name)
+        if (isObsolete || isOrphanAuthChunk) {
+          swept.add(cookie.name)
+          response.cookies.set(cookie.name, '', {
+            path: '/',
+            maxAge: 0,
+            secure: isProd,
+          })
+        }
       }
     }
 

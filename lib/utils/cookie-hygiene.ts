@@ -6,6 +6,13 @@ const SB_AUTH_COOKIE_REGEX = /^sb-[a-zA-Z0-9_-]+-auth-token(?:\.\d+)?$/
 const SB_CODE_VERIFIER_REGEX = /^sb-[a-zA-Z0-9_-]+-code-verifier(?:\.\d+)?$/
 
 /**
+ * Returns true for Supabase SSR auth token cookies (base or numbered chunk `.0`, `.1`, ...).
+ */
+export function isSupabaseAuthCookie(name: string): boolean {
+  return SB_AUTH_COOKIE_REGEX.test(name)
+}
+
+/**
  * Returns true for cookie names that should be swept when clearing stale/broken
  * auth or temporary ERP state (logout, unauthenticated /login redirect, revoked session).
  */

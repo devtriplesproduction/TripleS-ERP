@@ -4,8 +4,10 @@ import { isPublicRoute } from '@/config/rbac'
 import { extractUserFromCookies } from '@/lib/utils/auth-token'
 import { isSessionRevokedDistributed } from '@/lib/utils/audit-logger'
 import {
+  isClientLoginSweepCookie,
   isSafeInternalRedirectPath,
   isStaleAuthOrErpCookie,
+  isSupabaseAuthCookie,
   MAX_FORWARDED_SEARCH_LENGTH,
 } from '@/lib/utils/cookie-hygiene'
 
@@ -251,8 +253,34 @@ export async function proxy(request: NextRequest) {
     for (const cookie of response.cookies.getAll()) {
       dedupedCookies.set(cookie.name, cookie)
     }
+    const refreshedAuthCookieNames = new Set<string>()
     for (const { name, value, ...options } of dedupedCookies.values()) {
+      if (isSupabaseAuthCookie(name)) {
+        refreshedAuthCookieNames.add(name)
+      }
       finalResponse.cookies.set(name, value, options as any)
+    }
+
+    // Proactively sweep obsolete non-auth cookies (erp_cleared_*, sb-*-code-verifier*) and any
+    // orphan auth chunks left behind after JWT compaction so Cookie headers never bloat past
+    // Hostinger hcdn's limit and trigger 400 Bad Request.
+    const isProd = process.env.NODE_ENV === 'production'
+    const swept = new Set<string>()
+    for (const cookie of allCookies) {
+      if (swept.has(cookie.name) || dedupedCookies.has(cookie.name)) continue
+      const isObsolete = isClientLoginSweepCookie(cookie.name)
+      const isOrphanAuthChunk =
+        refreshedAuthCookieNames.size > 0 &&
+        isSupabaseAuthCookie(cookie.name) &&
+        !refreshedAuthCookieNames.has(cookie.name)
+      if (isObsolete || isOrphanAuthChunk) {
+        swept.add(cookie.name)
+        finalResponse.cookies.set(cookie.name, '', {
+          path: '/',
+          maxAge: 0,
+          secure: isProd,
+        })
+      }
     }
 
     return finalResponse
