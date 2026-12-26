@@ -67,12 +67,28 @@ const STATUS_BADGE_MAP: Record<CampaignStatus, { label: string; className: strin
   },
 }
 
+const CATEGORY_BADGE_MAP: Record<CampaignExpenseCategory, string> = {
+  TRAVEL: 'bg-sky-500/8 text-sky-600/85 dark:text-sky-300/80 border-sky-500/20',
+  ACCOMMODATION: 'bg-violet-500/8 text-violet-600/85 dark:text-violet-300/80 border-violet-500/20',
+  FOOD: 'bg-amber-500/8 text-amber-600/85 dark:text-amber-300/80 border-amber-500/20',
+  OTHER: 'bg-emerald-500/8 text-emerald-600/85 dark:text-emerald-300/80 border-emerald-500/20',
+}
+
+const PAYMENT_BADGE_MAP: Record<string, string> = {
+  ONLINE: 'bg-indigo-500/8 text-indigo-600/85 dark:text-indigo-300/80 border-indigo-500/20',
+  CASH: 'bg-emerald-500/8 text-emerald-600/85 dark:text-emerald-300/80 border-emerald-500/20',
+  UPI: 'bg-cyan-500/8 text-cyan-600/85 dark:text-cyan-300/80 border-cyan-500/20',
+  CARD: 'bg-purple-500/8 text-purple-600/85 dark:text-purple-300/80 border-purple-500/20',
+  BANK_TRANSFER: 'bg-blue-500/8 text-blue-600/85 dark:text-blue-300/80 border-blue-500/20',
+}
+
 const CATEGORY_CARDS: Array<{
   key: CampaignExpenseCategory
   title: string
   icon: typeof Plane
   iconClass: string
   bgClass: string
+  barClass: string
 }> = [
   {
     key: 'TRAVEL',
@@ -80,6 +96,7 @@ const CATEGORY_CARDS: Array<{
     icon: Plane,
     iconClass: 'text-primary',
     bgClass: 'bg-muted/60 border-border',
+    barClass: 'bg-sky-500/70',
   },
   {
     key: 'ACCOMMODATION',
@@ -87,6 +104,7 @@ const CATEGORY_CARDS: Array<{
     icon: Building2,
     iconClass: 'text-primary',
     bgClass: 'bg-muted/60 border-border',
+    barClass: 'bg-violet-500/70',
   },
   {
     key: 'FOOD',
@@ -94,6 +112,7 @@ const CATEGORY_CARDS: Array<{
     icon: UtensilsCrossed,
     iconClass: 'text-primary',
     bgClass: 'bg-muted/60 border-border',
+    barClass: 'bg-amber-500/70',
   },
   {
     key: 'OTHER',
@@ -101,6 +120,7 @@ const CATEGORY_CARDS: Array<{
     icon: Package,
     iconClass: 'text-primary',
     bgClass: 'bg-muted/60 border-border',
+    barClass: 'bg-emerald-500/70',
   },
 ]
 
@@ -188,39 +208,32 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
 
   return (
     <div className="space-y-6 max-w-full">
-      {/* Top Breadcrumb & Header */}
-      <div className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={() => router.push('/accounting/campaigns')}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors w-fit cursor-pointer"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Campaigns
-        </button>
-
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                {campaign.name}
-              </h1>
-              <Badge
-                variant="outline"
-                className={cn('text-[10px] font-bold tracking-wider px-2.5 py-0.5', statusMeta.className)}
-              >
-                {statusMeta.label}
-              </Badge>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              Client: <span className="text-foreground font-medium">{campaign.client_name || 'Internal Campaign'}</span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {formatReadableDate(campaign.start_date)} – {formatReadableDate(campaign.end_date)}
-            </p>
+      {/* Top Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => router.push('/accounting/campaigns')}
+            aria-label="Back to Campaigns"
+            title="Back to Campaigns"
+            className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
+              {campaign.name}
+            </h1>
+            <Badge
+              variant="outline"
+              className={cn('text-[10px] font-bold tracking-wider px-2.5 py-0.5 shrink-0', statusMeta.className)}
+            >
+              {statusMeta.label}
+            </Badge>
           </div>
+        </div>
 
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
             <Button
               type="button"
               variant="outline"
@@ -239,7 +252,6 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
               <Plus className="h-4 w-4" />
               Add Expense
             </Button>
-          </div>
         </div>
       </div>
 
@@ -367,7 +379,7 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
                       <div
                         className={cn(
                           'h-full rounded-full transition-all',
-                          isOverAlloc ? 'bg-rose-500' : 'bg-emerald-500'
+                          isOverAlloc ? 'bg-rose-500/75' : card.barClass
                         )}
                         style={{ width: `${allocWidth}%` }}
                       />
@@ -458,7 +470,13 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
                       {formatReadableDate(exp.expense_date)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] font-semibold uppercase',
+                          CATEGORY_BADGE_MAP[exp.category] || 'bg-muted text-muted-foreground border-border'
+                        )}
+                      >
                         {CAMPAIGN_CATEGORY_LABELS[exp.category]}
                       </Badge>
                     </TableCell>
@@ -468,7 +486,10 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className="text-[10px] font-semibold uppercase bg-primary/10 text-primary border-primary/20"
+                        className={cn(
+                          'text-[10px] font-semibold uppercase',
+                          PAYMENT_BADGE_MAP[exp.payment_method] || 'bg-primary/10 text-primary border-primary/20'
+                        )}
                       >
                         {CAMPAIGN_PAYMENT_METHOD_LABELS[exp.payment_method] || exp.payment_method}
                       </Badge>

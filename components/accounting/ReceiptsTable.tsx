@@ -22,6 +22,24 @@ export function ReceiptsTable({
   onOpenEmailModal,
 }: ReceiptsTableProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!openMenuId) return
+    const handleOutside = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement)?.closest('[data-action-menu]')) {
+        setOpenMenuId(null)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [openMenuId])
   const { page, pageSize, setPage, setPageSize, resetPage } = useUrlPagination({
     defaultPageSize: 10,
     paramPrefix: 'receipts',
@@ -114,9 +132,8 @@ export function ReceiptsTable({
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     <div
+                      data-action-menu
                       className="relative inline-block text-left"
-                      onMouseEnter={() => setOpenMenuId(r.id)}
-                      onMouseLeave={() => setOpenMenuId((prev) => (prev === r.id ? null : prev))}
                     >
                       <Button
                         type="button"

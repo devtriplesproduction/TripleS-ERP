@@ -266,7 +266,7 @@ export function AnnouncementsClientPage({ announcements: initialAnnouncements, d
       {/* Header & Stats */}
       <div className="flex flex-col gap-6">
         <PageHeader 
-          title="Announcements"
+          title="Company Announcements"
           subtitle="Publish and manage company announcements"
           icon={Megaphone}
           actions={

@@ -7,7 +7,7 @@ import { requireRole } from '@/lib/auth'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Payroll | TripleS ERP',
+  title: 'Payroll Management | TripleS ERP',
   description: 'Manage and view employee compensation, salary structures, and monthly disbursement calculations',
 }
 

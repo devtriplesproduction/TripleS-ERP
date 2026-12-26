@@ -34,6 +34,7 @@ import {
   sendDocumentEmailAction,
 } from '@/lib/actions/accounting-documents'
 import { generateQuotationPDF } from '@/lib/utils/accounting-pdf-generator'
+import { THANK_YOU_IMAGE_DATA_URL } from '@/lib/utils/thankyou-image-data'
 import { TSP_LOGO_DATA_URL } from '@/lib/utils/tsp-logo-data'
 import type {
   Quotation,
@@ -644,9 +645,11 @@ export function QuotationDetailView({
 
           {/* 7. Thank You Footer */}
           <div className="pt-8 pb-2 text-center space-y-1.5">
-            <p className="text-2xl sm:text-3xl font-bold italic text-foreground">
-              Thank You
-            </p>
+            <img
+              src={THANK_YOU_IMAGE_DATA_URL}
+              alt="Thank You"
+              className="h-10 sm:h-11 w-auto mx-auto dark:invert"
+            />
             <p className="text-xs italic text-muted-foreground">
               We look forward to building a great and long-term relationship.
             </p>

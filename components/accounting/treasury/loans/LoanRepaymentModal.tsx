@@ -119,6 +119,25 @@ export function LoanRepaymentModal({
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4 custom-scrollbar">
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-border/70 bg-muted/20 p-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Outstanding Principal
+                </p>
+                <p className="text-sm font-bold font-mono text-foreground tabular-nums mt-0.5">
+                  ₹{loan.outstanding_principal.toLocaleString('en-IN')}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Total Interest Paid
+                </p>
+                <p className="text-sm font-bold font-mono text-rose-600/90 dark:text-rose-400/85 tabular-nums mt-0.5">
+                  ₹{loan.interest_paid.toLocaleString('en-IN')}
+                </p>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">

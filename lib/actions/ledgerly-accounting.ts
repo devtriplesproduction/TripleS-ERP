@@ -1,6 +1,6 @@
 'use server'
 
-import { addDays, eachMonthOfInterval, endOfMonth, format, startOfDay, startOfMonth, subMonths } from 'date-fns'
+import { addDays, eachDayOfInterval, eachMonthOfInterval, endOfMonth, format, startOfDay, startOfMonth, subMonths } from 'date-fns'
 import fs from 'fs'
 import path from 'path'
 import { revalidatePath } from 'next/cache'
@@ -119,7 +119,10 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
     const recurringExpenseList = recurringExpRes.data || []
 
     // 1. KPI Financials (Cash Basis: all received income vs paid expenses)
-    const revenue = incomeList.reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
+    const receivedIncomeList = incomeList.filter(
+      (item) => item.status !== 'Pending' && item.cheque_status !== 'Pending'
+    )
+    const revenue = receivedIncomeList.reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
     const expenses = expenseList
       .filter((e) => !e.cheque_status || e.cheque_status === 'Cleared' || e.payment_method !== 'Cheque')
       .reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
@@ -128,7 +131,7 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
 
     // 1b. Current Month Financials
     const currentMonthPrefix = format(new Date(), 'yyyy-MM')
-    const monthRevenue = incomeList
+    const monthRevenue = receivedIncomeList
       .filter((item) => (item.income_date || '').startsWith(currentMonthPrefix))
       .reduce((sum, item) => sum + Number(item.total_amount ?? item.amount ?? 0), 0)
     const monthExpenses = expenseList
@@ -514,37 +517,41 @@ export async function getLedgerlyPerformanceTrendAction(fromStr?: string, toStr?
       getExpenseRecords({ startDate: sStr, endDate: eStr }),
     ])
 
-    const monthlyMap = new Map<string, { income: number; expense: number }>()
+    const isSingleMonth = format(startDate, 'yyyy-MM') === format(endDate, 'yyyy-MM')
+    const bucketFormat = isSingleMonth ? 'dd MMM' : 'MMM yyyy'
+    const bucketMap = new Map<string, { income: number; expense: number }>()
     try {
-      const months = eachMonthOfInterval({ start: startDate, end: endDate })
-      months.forEach((m) => {
-        monthlyMap.set(format(m, 'MMM yyyy'), { income: 0, expense: 0 })
+      const buckets = isSingleMonth
+        ? eachDayOfInterval({ start: startDate, end: endDate })
+        : eachMonthOfInterval({ start: startDate, end: endDate })
+      buckets.forEach((b) => {
+        bucketMap.set(format(b, bucketFormat), { income: 0, expense: 0 })
       })
     } catch {
-      monthlyMap.set(format(startDate, 'MMM yyyy'), { income: 0, expense: 0 })
+      bucketMap.set(format(startDate, bucketFormat), { income: 0, expense: 0 })
     }
 
     ; (incomeRes.data || []).forEach((item) => {
       const d = toSafeDate(item.income_date)
       if (!d) return
-      const key = format(d, 'MMM yyyy')
-      if (monthlyMap.has(key)) {
-        const cur = monthlyMap.get(key)!
-        monthlyMap.set(key, { ...cur, income: cur.income + Number(item.total_amount ?? item.amount ?? 0) })
+      const key = format(d, bucketFormat)
+      if (bucketMap.has(key)) {
+        const cur = bucketMap.get(key)!
+        bucketMap.set(key, { ...cur, income: cur.income + Number(item.total_amount ?? item.amount ?? 0) })
       }
     })
 
       ; (expensesRes.data || []).forEach((item) => {
         const d = toSafeDate(item.expense_date)
         if (!d) return
-        const key = format(d, 'MMM yyyy')
-        if (monthlyMap.has(key)) {
-          const cur = monthlyMap.get(key)!
-          monthlyMap.set(key, { ...cur, expense: cur.expense + Number(item.total_amount ?? item.amount ?? 0) })
+        const key = format(d, bucketFormat)
+        if (bucketMap.has(key)) {
+          const cur = bucketMap.get(key)!
+          bucketMap.set(key, { ...cur, expense: cur.expense + Number(item.total_amount ?? item.amount ?? 0) })
         }
       })
 
-    const data: LedgerlyBarPoint[] = Array.from(monthlyMap.entries()).map(([name, values]) => ({
+    const data: LedgerlyBarPoint[] = Array.from(bucketMap.entries()).map(([name, values]) => ({
       name,
       income: values.income,
       expense: values.expense,
@@ -599,6 +606,8 @@ export interface LedgerlyServiceItem {
 export interface LedgerlyServiceStats {
   income: number
   clients: number
+  yearIncome?: number
+  yearClients?: number
   directIncome?: number
   directClients?: number
 }
@@ -662,21 +671,43 @@ export async function getLedgerlyServicesAction(): Promise<{
     const incomeRes = await getIncomeRecords()
     const incomeList = incomeRes.data || []
 
-    const agg: Record<string, { income: number; clients: Set<string> }> = {}
+    const currentYear = new Date().getFullYear()
+    const agg: Record<
+      string,
+      { income: number; clients: Set<string>; yearIncome: number; yearClients: Set<string> }
+    > = {}
     services.forEach((s) => {
-      agg[s.name.toLowerCase()] = { income: 0, clients: new Set() }
+      agg[s.name.toLowerCase()] = {
+        income: 0,
+        clients: new Set(),
+        yearIncome: 0,
+        yearClients: new Set(),
+      }
     })
 
     incomeList.forEach((item) => {
       const key = (item.category || '').trim().toLowerCase()
       if (!key) return
       if (!agg[key]) {
-        agg[key] = { income: 0, clients: new Set() }
+        agg[key] = {
+          income: 0,
+          clients: new Set(),
+          yearIncome: 0,
+          yearClients: new Set(),
+        }
       }
-      agg[key].income += Number(item.total_amount ?? item.amount ?? 0)
+      const amt = Number(item.total_amount ?? item.amount ?? 0)
       const clientKey = (item.client_id || item.customer_name || '').trim().toLowerCase()
-      if (clientKey && clientKey !== 'unknown') {
-        agg[key].clients.add(clientKey)
+      const hasClient = Boolean(clientKey && clientKey !== 'unknown')
+
+      agg[key].income += amt
+      if (hasClient) agg[key].clients.add(clientKey)
+
+      const itemDateStr = String(item.payment_date || item.income_date || item.created_at || '')
+      const parsedYear = itemDateStr ? new Date(itemDateStr).getFullYear() : NaN
+      if (parsedYear === currentYear) {
+        agg[key].yearIncome += amt
+        if (hasClient) agg[key].yearClients.add(clientKey)
       }
     })
 
@@ -687,6 +718,8 @@ export async function getLedgerlyServicesAction(): Promise<{
       stats[s.id] = {
         income: entry?.income || 0,
         clients: entry?.clients.size || 0,
+        yearIncome: entry?.yearIncome || 0,
+        yearClients: entry?.yearClients.size || 0,
         directIncome: entry?.income || 0,
         directClients: entry?.clients.size || 0,
       }
@@ -699,14 +732,19 @@ export async function getLedgerlyServicesAction(): Promise<{
         const children = services.filter((c) => c.parent_id === parent.id)
         if (children.length === 0) return
 
-        const mergedClients = new Set<string>(agg[parent.name.toLowerCase()]?.clients || [])
-        let rolledIncome = agg[parent.name.toLowerCase()]?.income || 0
+        const parentEntry = agg[parent.name.toLowerCase()]
+        const mergedClients = new Set<string>(parentEntry?.clients || [])
+        const mergedYearClients = new Set<string>(parentEntry?.yearClients || [])
+        let rolledIncome = parentEntry?.income || 0
+        let rolledYearIncome = parentEntry?.yearIncome || 0
 
         children.forEach((child) => {
           const childEntry = agg[child.name.toLowerCase()]
           if (childEntry) {
             rolledIncome += childEntry.income
+            rolledYearIncome += childEntry.yearIncome
             childEntry.clients.forEach((cl) => mergedClients.add(cl))
+            childEntry.yearClients.forEach((cl) => mergedYearClients.add(cl))
           }
         })
 
@@ -714,6 +752,8 @@ export async function getLedgerlyServicesAction(): Promise<{
           ...stats[parent.id],
           income: rolledIncome,
           clients: mergedClients.size,
+          yearIncome: rolledYearIncome,
+          yearClients: mergedYearClients.size,
         }
       })
 
@@ -1072,7 +1112,7 @@ export async function getLedgerlyReportsDataAction(
           id: i.id,
           amount: Number(i.total_amount ?? i.amount ?? 0),
           date: i.income_date,
-          status: (i.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED') as 'RECEIVED' | 'PENDING' | 'OVERDUE',
+          status: (i.status === 'Pending' || i.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED') as 'RECEIVED' | 'PENDING' | 'OVERDUE',
           category,
           client_name: i.customer_name || 'General',
           department: resolveDept(category),

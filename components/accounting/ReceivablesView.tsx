@@ -259,45 +259,40 @@ export function ReceivablesView({
       <AccountingNavTabs />
 
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <Receipt className="w-6 h-6 text-emerald-500" />
-            Accounts Receivable & Aging
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Track outstanding receivables and aging brackets
-          </p>
-        </div>
-
-        {/* View Mode Switcher */}
-        <div className="flex items-center gap-2 glass h-9 p-1 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setViewMode('INVOICES')}
-            className={cn(
-              'px-3.5 h-7 flex items-center rounded-md text-xs font-semibold transition-colors cursor-pointer',
-              viewMode === 'INVOICES'
-                ? 'glass-active'
-                : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
-            )}
-          >
-            Invoice Receivables ({invoiceAgingMetrics.unpaidCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('LEGACY')}
-            className={cn(
-              'px-3.5 h-7 flex items-center rounded-md text-xs font-semibold transition-colors cursor-pointer',
-              viewMode === 'LEGACY'
-                ? 'glass-active'
-                : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
-            )}
-          >
-            Legacy Records ({receivables.length})
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Receivables & Dues"
+        subtitle="Track outstanding receivables and aging brackets"
+        icon={Receipt}
+        actions={
+          /* View Mode Switcher */
+          <div className="flex items-center gap-2 glass h-9 p-1 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setViewMode('INVOICES')}
+              className={cn(
+                'px-3.5 h-7 flex items-center rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                viewMode === 'INVOICES'
+                  ? 'glass-active'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+              )}
+            >
+              Invoice Receivables ({invoiceAgingMetrics.unpaidCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('LEGACY')}
+              className={cn(
+                'px-3.5 h-7 flex items-center rounded-md text-xs font-semibold transition-colors cursor-pointer',
+                viewMode === 'LEGACY'
+                  ? 'glass-active'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
+              )}
+            >
+              Legacy Records ({receivables.length})
+            </button>
+          </div>
+        }
+      />
 
       {/* Aging Metric Cards (For Invoice AR) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">

@@ -4,7 +4,7 @@ import { canManageClients, canViewRestrictedClientInfo } from '@/lib/permissions
 import { ClientList } from '@/components/clients/ClientList'
 
 export const metadata = {
-  title: 'Clients | TripleS ERP',
+  title: 'Clients Directory | TripleS ERP',
   description: 'Manage corporate accounts and client organizations in TripleS ERP.',
 }
 

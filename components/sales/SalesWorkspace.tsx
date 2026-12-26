@@ -29,7 +29,6 @@ import {
   Plus,
   Search,
   Upload,
-  Webhook,
   LayoutList,
   Kanban,
   AlertCircle,
@@ -70,7 +69,6 @@ import { KpiCard } from '@/components/common/KpiCard'
 import { LeadFormModal } from './LeadFormModal'
 import { StatusTransitionModal } from './StatusTransitionModal'
 import { ImportLeadsModal } from './ImportLeadsModal'
-import { WebhookInfoModal } from './WebhookInfoModal'
 
 interface SalesWorkspaceProps {
   initialLeads: SalesLead[]
@@ -115,7 +113,6 @@ export function SalesWorkspace({
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState<SalesLead | null>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
-  const [webhookModalOpen, setWebhookModalOpen] = useState(false)
 
   // Status transition modal (for drag-drop & quick move)
   const [transitionLead, setTransitionLead] = useState<SalesLead | null>(null)
@@ -259,15 +256,6 @@ export function SalesWorkspace({
             >
               <Upload className="h-4 w-4 mr-1.5" />
               Import Sheet
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setWebhookModalOpen(true)}
-            >
-              <Webhook className="h-4 w-4 mr-1.5" />
-              Website Webhook
             </Button>
             <Button
               type="button"
@@ -475,7 +463,7 @@ export function SalesWorkspace({
 
       {/* Main Content: List View or Kanban Board View */}
       {viewMode === 'list' ? (
-        <Card className="glass-card py-0 overflow-hidden">
+        <Card className="border-border/60 bg-card rounded-xl shadow-xs py-0 overflow-hidden">
           {filteredLeads.length === 0 ? (
             <CardContent className="p-8 text-center text-sm text-muted-foreground">
               No leads match your current filters. Click <strong>+ Add Lead</strong> or{' '}
@@ -540,7 +528,25 @@ export function SalesWorkspace({
                             )}
                           </TableCell>
                           <TableCell>
-                            <SalesStatusBadge status={lead.status} />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <SalesStatusBadge status={lead.status} />
+                              {lead.status === 'Won' && lead.converted_client_id && (
+                                <Link
+                                  href="/clients"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex"
+                                >
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-mono"
+                                  >
+                                    {lead.converted_client_display
+                                      ? `Client: ${lead.converted_client_display}`
+                                      : 'View Client'}
+                                  </Badge>
+                                </Link>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-xs">
                             {lead.next_follow_up_date ? (
@@ -772,6 +778,18 @@ export function SalesWorkspace({
 
                           <div className="flex flex-wrap items-center gap-1.5">
                             <SalesSourceBadge source={lead.source} />
+                            {lead.status === 'Won' && lead.converted_client_id && (
+                              <Link href="/clients" className="inline-flex">
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-mono"
+                                >
+                                  {lead.converted_client_display
+                                    ? `Client: ${lead.converted_client_display}`
+                                    : 'View Client'}
+                                </Badge>
+                              </Link>
+                            )}
                             <span className="text-[11px] text-muted-foreground truncate max-w-[120px]">
                               {lead.location}
                             </span>
@@ -858,8 +876,6 @@ export function SalesWorkspace({
         onOpenChange={setImportModalOpen}
         onSuccess={refreshData}
       />
-
-      <WebhookInfoModal open={webhookModalOpen} onOpenChange={setWebhookModalOpen} />
 
       <ConfirmModal
         open={Boolean(leadToDelete)}

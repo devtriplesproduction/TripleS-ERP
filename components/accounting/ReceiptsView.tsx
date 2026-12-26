@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
+import { PageHeader } from '@/components/PageHeader'
 import { AccountingNavTabs } from './AccountingNavTabs'
 import { RecordPaymentModal } from './RecordPaymentModal'
 import { ReceiptsTable } from './ReceiptsTable'
@@ -153,25 +154,20 @@ export function ReceiptsView({
       <AccountingNavTabs />
 
       {/* Header & Record Action */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <CreditCard className="w-6 h-6 text-emerald-500" />
-            Payment Receipts & Settlements
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Track client payments and settlements
-          </p>
-        </div>
-
-        <Button
-          onClick={() => setIsRecordModalOpen(true)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-xs"
-        >
-          <Plus className="w-4 h-4" />
-          Record Payment Receipt
-        </Button>
-      </div>
+      <PageHeader
+        title="Payment Receipts"
+        subtitle="Track client payments and settlements"
+        icon={Receipt}
+        actions={
+          <Button
+            onClick={() => setIsRecordModalOpen(true)}
+            className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-xs"
+          >
+            <Plus className="w-4 h-4" />
+            Record Payment Receipt
+          </Button>
+        }
+      />
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

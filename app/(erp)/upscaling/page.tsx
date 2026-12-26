@@ -10,7 +10,7 @@ import { getUpscalingPlanningWindow } from '@/lib/utils/upscaling'
 import { UpscalingClientPage } from '@/components/upscaling/UpscalingClientPage'
 
 export const metadata: Metadata = {
-  title: 'Upscaling | TripleS ERP',
+  title: 'Skill Upscaling | TripleS ERP',
   description: 'Monthly learning plans, time tracking, and HR/Admin upscaling audit.',
 }
 

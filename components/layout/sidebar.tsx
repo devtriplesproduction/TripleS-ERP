@@ -30,7 +30,6 @@ import {
   Ticket,
   CalendarClock,
   TrendingUp,
-  Kanban,
   Bell,
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
@@ -121,7 +120,6 @@ export function getRoleNavItems(
 
   const salesChildren: NavItem[] = [
     { label: 'Dashboard & Follow-ups', href: '/sales', icon: <LayoutDashboard className="h-4 w-4 shrink-0" /> },
-    { label: 'Leads & Pipeline', href: '/sales/pipeline', icon: <Kanban className="h-4 w-4 shrink-0" /> },
     { label: 'Sales Reports', href: '/sales/reports', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
   ]
 

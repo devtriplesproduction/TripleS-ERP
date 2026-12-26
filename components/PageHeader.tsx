@@ -12,6 +12,7 @@ import {
   Star,
   Clock,
   Calendar,
+  CalendarClock,
   CalendarDays,
   CalendarCheck2,
   CreditCard,
@@ -22,6 +23,13 @@ import {
   BookOpen,
   StickyNote,
   GraduationCap,
+  ArrowDownLeft,
+  ArrowUpRight,
+  TrendingUp,
+  Receipt,
+  FileEdit,
+  Ticket,
+  Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +49,7 @@ export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIc
   if (typeof title === 'string') {
     const lowerTitle = title.toLowerCase();
     if (lowerTitle.includes('dashboard')) return LayoutDashboard;
-    if (lowerTitle.includes('time') || lowerTitle.includes('track') || lowerTitle.includes('clock') || lowerTitle.includes('activity')) return Clock;
+    if (lowerTitle.includes('time') || lowerTitle.includes('track') || lowerTitle.includes('clock') || lowerTitle.includes('activity') || lowerTitle.includes('worklog')) return Clock;
     if (lowerTitle.includes('onboard') || lowerTitle.includes('create employee')) return UserPlus;
     if (lowerTitle.includes('employee') || lowerTitle.includes('user') || lowerTitle.includes('staff')) return Users;
     if (lowerTitle.includes('setting')) return Settings;
@@ -49,7 +57,16 @@ export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIc
     if (lowerTitle.includes('my task')) return ListTodo;
     if (lowerTitle.includes('tasks board') || lowerTitle.includes('task')) return CheckSquare;
     if (lowerTitle.includes('eod') || lowerTitle.includes('submission')) return ClipboardList;
-    if (lowerTitle.includes('report') || lowerTitle.includes('document')) return FileText;
+    if (lowerTitle.includes('meeting') || lowerTitle.includes('schedule') || lowerTitle.includes('deadline')) return CalendarClock;
+    if (lowerTitle.includes('service')) return Briefcase;
+    if (lowerTitle.includes('income')) return ArrowDownLeft;
+    if (lowerTitle.includes('revenue') || lowerTitle.includes('sales')) return TrendingUp;
+    if (lowerTitle.includes('expense') || lowerTitle.includes('campaign')) return ArrowUpRight;
+    if (lowerTitle.includes('receivable') || lowerTitle.includes('receipt')) return Receipt;
+    if (lowerTitle.includes('quotation')) return FileEdit;
+    if (lowerTitle.includes('invoice') || lowerTitle.includes('report') || lowerTitle.includes('document')) return FileText;
+    if (lowerTitle.includes('ticket')) return Ticket;
+    if (lowerTitle.includes('treasury')) return Landmark;
     if (lowerTitle.includes('announcement') || lowerTitle.includes('notice')) return Megaphone;
     if (lowerTitle.includes('rulebook') || lowerTitle.includes('policy')) return BookOpen;
     if (lowerTitle.includes('note')) return StickyNote;
@@ -59,7 +76,7 @@ export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIc
     if (lowerTitle.includes('leave')) return Calendar;
     if (lowerTitle.includes('payroll') || lowerTitle.includes('salary')) return CreditCard;
     if (lowerTitle.includes('project') || lowerTitle.includes('job')) return FolderKanban;
-    if (lowerTitle.includes('company') || lowerTitle.includes('organization') || lowerTitle.includes('client')) return Building2;
+    if (lowerTitle.includes('company') || lowerTitle.includes('organization') || lowerTitle.includes('client') || lowerTitle.includes('vendor')) return Building2;
   }
   return Star;
 }

@@ -209,7 +209,7 @@ export function LeaveClientPage({
         }
       case "worklog":
         return {
-          title: "Worklog",
+          title: "Worklog & Hours",
           subtitle: "Approved work hours and contributions",
           icon: TrendingUp,
         }

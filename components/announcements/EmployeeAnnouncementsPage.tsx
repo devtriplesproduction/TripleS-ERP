@@ -71,7 +71,7 @@ export function EmployeeAnnouncementsPage({ announcements: initialAnnouncements 
       {/* Header */}
       <div className="flex flex-col gap-6">
         <PageHeader
-          title="Announcements"
+          title="Company Announcements"
           subtitle="Company news and team updates"
           icon={Megaphone}
         />

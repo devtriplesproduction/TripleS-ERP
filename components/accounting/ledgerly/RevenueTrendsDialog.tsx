@@ -1,6 +1,6 @@
 'use client'
 
-import { endOfMonth, startOfMonth, subMonths } from 'date-fns'
+import { endOfMonth, format, startOfMonth, subMonths } from 'date-fns'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { IncomeExpenseBarChart } from './IncomeExpenseBarChart'
 import { BarChart3 } from 'lucide-react'
@@ -12,8 +12,21 @@ interface RevenueTrendsDialogProps {
 }
 
 export function RevenueTrendsDialog({ open, onOpenChange, dateRange }: RevenueTrendsDialogProps) {
-  const trendFrom = startOfMonth(subMonths(dateRange.to, 11))
-  const trendTo = endOfMonth(dateRange.to)
+  const now = new Date()
+  const isAllTime =
+    dateRange.from.getFullYear() <= 2001 || dateRange.to.getFullYear() > now.getFullYear() + 1
+  const isSingleMonth =
+    !isAllTime && format(dateRange.from, 'yyyy-MM') === format(dateRange.to, 'yyyy-MM')
+
+  const trendFrom = isAllTime
+    ? startOfMonth(subMonths(now, 11))
+    : startOfMonth(dateRange.from)
+  const trendTo = isAllTime ? endOfMonth(now) : endOfMonth(dateRange.to)
+  const subtitle = isAllTime
+    ? 'Income vs Expenses (12-Month Trend)'
+    : isSingleMonth
+      ? `Income vs Expenses (${format(dateRange.from, 'MMMM yyyy')} · Daily)`
+      : `Income vs Expenses (${format(dateRange.from, 'MMM yyyy')} – ${format(dateRange.to, 'MMM yyyy')})`
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -23,7 +36,7 @@ export function RevenueTrendsDialog({ open, onOpenChange, dateRange }: RevenueTr
             <BarChart3 className="text-primary" size={18} />
             Revenue Trends
           </DialogTitle>
-          <p className="text-xs text-muted-foreground">Income vs Expenses (12-Month Trend)</p>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
         </DialogHeader>
 
         <div className="h-[340px] w-full flex flex-col">

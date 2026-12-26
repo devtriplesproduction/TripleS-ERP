@@ -12,6 +12,7 @@ import { getMyTicketsAction } from '@/lib/actions/tickets'
 import { TicketStatusBadge } from '@/components/projects/tickets/TicketStatusBadge'
 import { TicketPriorityBadge } from '@/components/projects/tickets/TicketPriorityBadge'
 import { TicketDetailsDrawer } from '@/components/projects/tickets/TicketDetailsDrawer'
+import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -172,16 +173,11 @@ export function MyTicketsWorkspace({ currentUser }: MyTicketsWorkspaceProps) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground font-sans">
-            My Tickets
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Support requests and assigned tickets
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="My Tickets"
+        subtitle="Support requests and assigned tickets"
+        icon={Ticket}
+      />
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

@@ -35,28 +35,40 @@ interface CategoryOverviewModalProps {
 
 const CATEGORY_ICON_MAP: Record<
   CampaignExpenseCategory,
-  { icon: typeof Plane; iconClass: string; bgClass: string }
+  { icon: typeof Plane; iconClass: string; bgClass: string; barClass: string }
 > = {
   TRAVEL: {
     icon: Plane,
-    iconClass: 'text-primary',
-    bgClass: 'bg-muted/60 border-border',
+    iconClass: 'text-sky-600/85 dark:text-sky-300/80',
+    bgClass: 'bg-sky-500/8 border-sky-500/20',
+    barClass: 'bg-sky-500/70',
   },
   ACCOMMODATION: {
     icon: Building2,
-    iconClass: 'text-primary',
-    bgClass: 'bg-muted/60 border-border',
+    iconClass: 'text-violet-600/85 dark:text-violet-300/80',
+    bgClass: 'bg-violet-500/8 border-violet-500/20',
+    barClass: 'bg-violet-500/70',
   },
   FOOD: {
     icon: UtensilsCrossed,
-    iconClass: 'text-primary',
-    bgClass: 'bg-muted/60 border-border',
+    iconClass: 'text-amber-600/85 dark:text-amber-300/80',
+    bgClass: 'bg-amber-500/8 border-amber-500/20',
+    barClass: 'bg-amber-500/70',
   },
   OTHER: {
     icon: Package,
-    iconClass: 'text-primary',
-    bgClass: 'bg-muted/60 border-border',
+    iconClass: 'text-emerald-600/85 dark:text-emerald-300/80',
+    bgClass: 'bg-emerald-500/8 border-emerald-500/20',
+    barClass: 'bg-emerald-500/70',
   },
+}
+
+const PAYMENT_BADGE_MAP: Record<string, string> = {
+  ONLINE: 'bg-indigo-500/8 text-indigo-600/85 dark:text-indigo-300/80 border-indigo-500/20',
+  CASH: 'bg-emerald-500/8 text-emerald-600/85 dark:text-emerald-300/80 border-emerald-500/20',
+  UPI: 'bg-cyan-500/8 text-cyan-600/85 dark:text-cyan-300/80 border-cyan-500/20',
+  CARD: 'bg-purple-500/8 text-purple-600/85 dark:text-purple-300/80 border-purple-500/20',
+  BANK_TRANSFER: 'bg-blue-500/8 text-blue-600/85 dark:text-blue-300/80 border-blue-500/20',
 }
 
 function formatShortDate(dateStr: string): string {
@@ -140,7 +152,7 @@ export function CategoryOverviewModal({
                 <div
                   className={cn(
                     'h-full rounded-full transition-all',
-                    isOver ? 'bg-rose-500' : 'bg-primary'
+                    isOver ? 'bg-rose-500/75' : meta.barClass
                   )}
                   style={{ width: `${progressPct}%` }}
                 />
@@ -174,7 +186,7 @@ export function CategoryOverviewModal({
         {/* Transaction History */}
         <div className="flex items-center justify-between pt-1">
           <div className="flex items-center gap-2">
-            <span className="h-3.5 w-0.5 rounded-full bg-primary" />
+            <span className={cn('h-3.5 w-0.5 rounded-full', meta.barClass)} />
             <h3 className="text-xs font-bold tracking-wider text-foreground uppercase">
               Transaction History
             </h3>
@@ -222,7 +234,13 @@ export function CategoryOverviewModal({
                       {exp.description}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] font-semibold uppercase',
+                          PAYMENT_BADGE_MAP[exp.payment_method] || 'bg-muted text-muted-foreground border-border'
+                        )}
+                      >
                         {CAMPAIGN_PAYMENT_METHOD_LABELS[exp.payment_method] || exp.payment_method}
                       </Badge>
                     </TableCell>

@@ -115,6 +115,7 @@ export interface SalesLead {
   won_payment_details_sent: boolean
   won_first_invoice_sent: boolean
   converted_client_id: string | null
+  converted_client_display?: string | null
   lost_reason: SalesLostReason | null
   lost_reason_note: string | null
   created_by: string | null
@@ -178,6 +179,13 @@ export interface SalesGmailMessage {
   snippet: string
   bodyPreview: string
   direction: 'inbound' | 'outbound'
+}
+
+export interface SalesAutoClientInfo {
+  id: string
+  client_id_display: string
+  name: string
+  linkedExisting?: boolean
 }
 
 export interface SalesCurrencySummary {

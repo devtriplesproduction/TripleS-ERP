@@ -98,6 +98,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           client_id: formData.client_id || null,
           customer_name: formData.client_name || undefined,
           payment_method: formData.paymentMethod,
+          status: formData.status === 'RECEIVED' ? 'Received' : 'Pending',
           cheque_status: formData.status === 'RECEIVED' ? 'Cleared' : 'Pending',
           income_scope: formData.category === 'Retainer Services' ? 'RETAINER' : 'IN_HOUSE_OTHER',
         })

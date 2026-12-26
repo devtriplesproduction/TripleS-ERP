@@ -34,7 +34,7 @@ export default async function EmployeesPage() {
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Header */}
       <PageHeader
-        title="Employees"
+        title="Employees Directory"
         subtitle="Staff directory and employee records"
         icon={Users}
         actions={<AddEmployeeModal />}

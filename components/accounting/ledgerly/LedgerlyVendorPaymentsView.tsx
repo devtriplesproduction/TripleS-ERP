@@ -98,11 +98,9 @@ export function LedgerlyVendorPaymentsView({
   const [phoneError, setPhoneError] = useState(false)
   const [vendorForm, setVendorForm] = useState({
     name: '',
-    payment_terms: 'Net 30',
-    contact_email: '',
     contact_phone: '',
-    gstin: '',
-    pan: '',
+    amount: '',
+    payment_method: 'Bank Transfer' as PaymentMethod,
   })
 
   const refreshAll = async () => {
@@ -286,28 +284,43 @@ export function LedgerlyVendorPaymentsView({
       toast.error(phoneCheck.message || 'Enter a valid 10-digit number')
       return
     }
+    const amountNum = Number(vendorForm.amount || 0)
+    if (vendorForm.amount.trim() && (Number.isNaN(amountNum) || amountNum < 0)) {
+      toast.error('Enter a valid amount')
+      return
+    }
     setIsSavingVendor(true)
     try {
       const res = await createVendorAction({
         name: vendorForm.name.trim(),
-        payment_terms: vendorForm.payment_terms.trim() || 'Net 30',
-        contact_email: vendorForm.contact_email.trim() || undefined,
         contact_phone: phoneCheck.normalized || undefined,
-        gstin: vendorForm.gstin.trim() || undefined,
-        pan: vendorForm.pan.trim() || undefined,
       })
-      if (!res.success) {
+      if (!res.success || !res.data) {
         toast.error(res.error || 'Failed to create vendor')
         return
+      }
+      if (amountNum > 0) {
+        const expRes = await createExpenseAction({
+          expense_date: format(new Date(), 'yyyy-MM-dd'),
+          vendor_id: res.data.id,
+          vendor_payee: res.data.name,
+          description: res.data.name,
+          category: 'Vendor Payment',
+          amount: amountNum,
+          payment_method: vendorForm.payment_method,
+          cheque_status: 'Cleared',
+          expense_scope: 'IN_HOUSE_OVERHEAD',
+        })
+        if (!expRes.success) {
+          toast.error(expRes.error || 'Vendor created, but failed to record initial amount')
+        }
       }
       toast.success(`Vendor "${vendorForm.name.trim()}" added`)
       setVendorForm({
         name: '',
-        payment_terms: 'Net 30',
-        contact_email: '',
         contact_phone: '',
-        gstin: '',
-        pan: '',
+        amount: '',
+        payment_method: 'Bank Transfer',
       })
       setIsAddVendorOpen(false)
       await refreshAll()
@@ -644,67 +657,70 @@ export function LedgerlyVendorPaymentsView({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="grid gap-1.5">
-                <Label className="text-xs text-muted-foreground">Payment Terms</Label>
-                <Input
-                  placeholder="Net 30"
-                  value={vendorForm.payment_terms}
-                  onChange={(e) => setVendorForm({ ...vendorForm, payment_terms: e.target.value })}
-                />
-              </div>
-              <div className="grid gap-1.5">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs text-muted-foreground">Phone</Label>
-                  <span className="text-[11px] text-muted-foreground font-normal">
-                    {getPhoneDigitBadge(vendorForm.contact_phone)}
-                  </span>
-                </div>
-                <Input
-                  type="tel"
-                  placeholder="+91 1234567891 or 1234567891"
-                  value={vendorForm.contact_phone}
-                  onChange={(e) => {
-                    setPhoneError(false)
-                    setVendorForm({ ...vendorForm, contact_phone: sanitizePhoneInput(e.target.value) })
-                  }}
-                  onPaste={(e) => {
-                    e.preventDefault()
-                    setPhoneError(false)
-                    const pasted = e.clipboardData.getData('text')
-                    setVendorForm({ ...vendorForm, contact_phone: sanitizePhoneInput(pasted) })
-                  }}
-                  className={phoneError ? 'border-destructive focus-visible:border-destructive' : ''}
-                />
-              </div>
-            </div>
-
             <div className="grid gap-1.5">
-              <Label className="text-xs text-muted-foreground">Email</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs text-muted-foreground">Contact Number</Label>
+                <span className="text-[11px] text-muted-foreground font-normal">
+                  {getPhoneDigitBadge(vendorForm.contact_phone)}
+                </span>
+              </div>
               <Input
-                type="email"
-                placeholder="billing@vendor.com"
-                value={vendorForm.contact_email}
-                onChange={(e) => setVendorForm({ ...vendorForm, contact_email: e.target.value })}
+                type="tel"
+                placeholder="+91 1234567891 or 1234567891"
+                value={vendorForm.contact_phone}
+                onChange={(e) => {
+                  setPhoneError(false)
+                  setVendorForm({ ...vendorForm, contact_phone: sanitizePhoneInput(e.target.value) })
+                }}
+                onPaste={(e) => {
+                  e.preventDefault()
+                  setPhoneError(false)
+                  const pasted = e.clipboardData.getData('text')
+                  setVendorForm({ ...vendorForm, contact_phone: sanitizePhoneInput(pasted) })
+                }}
+                className={phoneError ? 'border-destructive focus-visible:border-destructive' : ''}
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="grid gap-1.5">
-                <Label className="text-xs text-muted-foreground">GSTIN</Label>
-                <Input
-                  placeholder="Optional"
-                  value={vendorForm.gstin}
-                  onChange={(e) => setVendorForm({ ...vendorForm, gstin: e.target.value })}
-                />
+                <Label className="text-xs text-muted-foreground">Amount (₹)</Label>
+                <div className="relative">
+                  <IndianRupee
+                    size={14}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className="pl-8"
+                    placeholder="0.00"
+                    value={vendorForm.amount}
+                    onChange={(e) => setVendorForm({ ...vendorForm, amount: e.target.value })}
+                  />
+                </div>
               </div>
+
               <div className="grid gap-1.5">
-                <Label className="text-xs text-muted-foreground">PAN</Label>
-                <Input
-                  placeholder="Optional"
-                  value={vendorForm.pan}
-                  onChange={(e) => setVendorForm({ ...vendorForm, pan: e.target.value })}
-                />
+                <Label className="text-xs text-muted-foreground">Payment Option</Label>
+                <Select
+                  value={vendorForm.payment_method}
+                  onValueChange={(val) =>
+                    val && setVendorForm({ ...vendorForm, payment_method: val as PaymentMethod })
+                  }
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="z-[200]">
+                    <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
+                    <SelectItem value="UPI">UPI</SelectItem>
+                    <SelectItem value="Cash">Cash</SelectItem>
+                    <SelectItem value="Cheque">Cheque</SelectItem>
+                    <SelectItem value="Card">Card</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { format, differenceInDays } from 'date-fns'
 import { toast } from 'sonner'
-import { AlertCircle, PauseCircle, CheckCircle, Calendar, Receipt } from 'lucide-react'
+import { AlertCircle, PauseCircle, CheckCircle, Calendar, Receipt, Clock } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -16,20 +16,33 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
-import { getReceivables, extendReceivableDateAction } from '@/lib/actions/accounting'
+import {
+  getReceivables,
+  getIncomeRecords,
+  updateIncomeAction,
+  extendReceivableDateAction,
+} from '@/lib/actions/accounting'
 import {
   resolveLedgerlyReceivableAction,
   putLedgerlyReceivableOnHoldAction,
 } from '@/lib/actions/ledgerly-accounting'
-import type { ReceivableRecord } from '@/types/accounting'
+import type { ReceivableRecord, IncomeRecord } from '@/types/accounting'
 
 interface LedgerlyReceivablesViewProps {
   initialReceivables: ReceivableRecord[]
+  initialPendingIncome?: IncomeRecord[]
 }
 
-export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivablesViewProps) {
-  const [activeTab, setActiveTab] = useState('overdue')
+export function LedgerlyReceivablesView({
+  initialReceivables,
+  initialPendingIncome = [],
+}: LedgerlyReceivablesViewProps) {
+  const [activeTab, setActiveTab] = useState(
+    initialPendingIncome.length > 0 ? 'pending' : 'overdue'
+  )
   const [items, setItems] = useState<ReceivableRecord[]>(initialReceivables)
+  const [pendingIncome, setPendingIncome] = useState<IncomeRecord[]>(initialPendingIncome)
+  const [confirmPendingIncome, setConfirmPendingIncome] = useState<IncomeRecord | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [confirmReceivedItem, setConfirmReceivedItem] = useState<ReceivableRecord | null>(null)
@@ -43,9 +56,35 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
   const [resolveDate, setResolveDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'))
 
   const refreshData = async () => {
-    const res = await getReceivables()
+    const [res, incRes] = await Promise.all([getReceivables(), getIncomeRecords()])
     if (res.success && res.data) {
       setItems(res.data)
+    }
+    if (incRes.success && incRes.data) {
+      setPendingIncome(
+        incRes.data.filter((item) => item.status === 'Pending' || item.cheque_status === 'Pending')
+      )
+    }
+  }
+
+  const handleMarkPendingIncomeReceived = async () => {
+    if (!confirmPendingIncome) return
+    setIsSubmitting(true)
+    try {
+      const res = await updateIncomeAction({
+        id: confirmPendingIncome.id,
+        status: 'Received',
+        cheque_status: 'Cleared',
+      })
+      if (!res.success) {
+        toast.error(res.error || 'Failed to mark received')
+        return
+      }
+      toast.success('Payment marked as received')
+      setConfirmPendingIncome(null)
+      await refreshData()
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -149,11 +188,15 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
       <PageHeader
-        title="Receivables"
+        title="Receivables & Dues"
         subtitle="Track overdue payments, manage grace periods, and resolve holds."
         icon={Receipt}
         actions={
           <TabsList className="w-fit">
+            <TabsTrigger value="pending">
+              <Clock size={14} className="mr-1.5" />
+              Pending ({pendingIncome.length})
+            </TabsTrigger>
             <TabsTrigger value="overdue">
               <AlertCircle size={14} className="mr-1.5" />
               Overdue ({overdueItems.length})
@@ -165,6 +208,83 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
           </TabsList>
         }
       />
+
+      <TabsContent value="pending">
+        <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-border">
+                <TableHead className="text-xs font-semibold text-muted-foreground pl-6">
+                  Client
+                </TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">
+                  Description / Category
+                </TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">
+                  Date
+                </TableHead>
+                <TableHead className="text-xs font-semibold text-muted-foreground">
+                  Payment Via
+                </TableHead>
+                <TableHead className="text-right text-xs font-semibold text-muted-foreground">
+                  Amount
+                </TableHead>
+                <TableHead className="text-right text-xs font-semibold text-muted-foreground pr-6">
+                  Actions
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pendingIncome.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                    No pending income entries found.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pendingIncome.map((entry) => (
+                  <TableRow key={entry.id} className="border-border hover:bg-muted/30">
+                    <TableCell className="font-semibold text-foreground pl-6">
+                      {entry.customer_name || 'Client'}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
+                      {entry.description || entry.category || '—'}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
+                      {entry.income_date}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px]"
+                      >
+                        {entry.payment_method || 'Pending'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-bold text-foreground font-mono whitespace-nowrap">
+                      ₹{Number(entry.total_amount ?? entry.amount ?? 0).toLocaleString('en-IN', {
+                        minimumFractionDigits: 2,
+                      })}
+                    </TableCell>
+                    <TableCell className="text-right pr-6">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        className="h-7 text-xs border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                        onClick={() => setConfirmPendingIncome(entry)}
+                      >
+                        <CheckCircle size={12} className="mr-1" />
+                        Mark Received
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </TabsContent>
 
       <TabsContent value="overdue">
           <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
@@ -317,6 +437,24 @@ export function LedgerlyReceivablesView({ initialReceivables }: LedgerlyReceivab
             </Table>
           </div>
         </TabsContent>
+
+      <ConfirmModal
+        open={!!confirmPendingIncome}
+        onOpenChange={(open) => !open && setConfirmPendingIncome(null)}
+        title="Mark Pending Income as Received"
+        description={
+          confirmPendingIncome
+            ? `Confirm receipt of ₹${Number(
+                confirmPendingIncome.total_amount ?? confirmPendingIncome.amount ?? 0
+              ).toLocaleString('en-IN')} from ${
+                confirmPendingIncome.customer_name || 'Client'
+              }?`
+            : ''
+        }
+        confirmText="Confirm Receipt"
+        onConfirm={handleMarkPendingIncomeReceived}
+        isLoading={isSubmitting}
+      />
 
       <ConfirmModal
         open={!!confirmReceivedItem}

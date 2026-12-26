@@ -7,7 +7,7 @@ import { LedgerlyExpensesView } from '@/components/accounting/ledgerly/LedgerlyE
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Expenses | TripleS ERP',
+  title: 'Expense Ledger | TripleS ERP',
   description: 'Track operational costs and expenses',
 }
 

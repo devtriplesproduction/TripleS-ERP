@@ -295,7 +295,7 @@ export function IncomeList({
   return (
     <div className="space-y-4 max-w-7xl mx-auto pb-12">
       <PageHeader
-        title="Income"
+        title="Income & Revenue"
         actions={
           /* Top Sub-Tabs: Direct Income vs Recurring Income */
           <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border">

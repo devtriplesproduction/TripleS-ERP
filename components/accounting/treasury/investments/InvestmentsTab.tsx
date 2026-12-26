@@ -48,6 +48,14 @@ function getMaturityBadge(maturityDate?: string | null): string | null {
   }
 }
 
+function getInvestmentTypeBadgeLabel(inv: InvestmentWithStats): string {
+  const p = (inv.platform_or_institution || '').toLowerCase()
+  if (p.includes('monthly') || p.includes('sip')) return 'Monthly (SIP)'
+  if (p.includes('lumpsum')) return 'Lumpsum'
+  if (p.includes('one-time') || p.includes('one time')) return 'One-Time'
+  return INVESTMENT_TYPE_LABELS[inv.investment_type]
+}
+
 export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
   const [data, setData] = useState<InvestmentsPayload>(initialData)
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'MATURED' | 'REDEEMED'>('ALL')
@@ -250,7 +258,7 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <Badge variant="outline" className="text-[10px] font-semibold">
-                      {INVESTMENT_TYPE_LABELS[inv.investment_type]}
+                      {getInvestmentTypeBadgeLabel(inv)}
                     </Badge>
                     <Badge
                       variant="outline"

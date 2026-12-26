@@ -20,7 +20,7 @@ import {
 import { numberToWordsINR } from './gst-calculator'
 import { TSP_LOGO_DATA_URL } from './tsp-logo-data'
 import { CEO_SIGNATURE_DATA_URL } from './ceo-signature-data'
-import { THANK_YOU_SCRIPT_FONT_BASE64 } from './thankyou-script-font'
+import { THANK_YOU_IMAGE_DATA_URL } from './thankyou-image-data'
 
 const PRIMARY_COLOR: [number, number, number] = [17, 24, 39] // Zinc 900
 const ACCENT_COLOR: [number, number, number] = [16, 185, 129] // Emerald 600
@@ -128,7 +128,7 @@ export function generateInvoicePDF(
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(17)
   doc.setTextColor(...DARK)
-  doc.text(`${titlePrefix}: ${invoice.invoice_number}`, 196, 21, { align: 'right' })
+  doc.text(titlePrefix, 196, 21, { align: 'right' })
 
   doc.setDrawColor(...DARK)
   doc.setLineWidth(0.35)
@@ -136,17 +136,19 @@ export function generateInvoicePDF(
 
   // 2. Dark Meta Box (top-right)
   doc.setFillColor(...DARK)
-  doc.rect(118, 31, 78, 18, 'F')
+  doc.rect(114, 31, 82, 24, 'F')
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9.5)
-  doc.text('Invoice Date:', 122, 38)
-  doc.text(formatDateDDMMYYYY(invoice.invoice_date), 192, 38, { align: 'right' })
-  doc.text('Due Date:', 122, 45)
-  doc.text(formatDateDDMMYYYY(invoice.due_date), 192, 45, { align: 'right' })
+  doc.text('Invoice No:', 118, 37.5)
+  doc.text(String(invoice.invoice_number || '—'), 192, 37.5, { align: 'right' })
+  doc.text('Invoice Date:', 118, 44)
+  doc.text(formatDateDDMMYYYY(invoice.invoice_date), 192, 44, { align: 'right' })
+  doc.text('Due Date:', 118, 50.5)
+  doc.text(formatDateDDMMYYYY(invoice.due_date), 192, 50.5, { align: 'right' })
 
   // 3. Invoice From / Bill To
-  let y = 58
+  let y = 63
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -297,12 +299,7 @@ export function generateInvoicePDF(
 
   // 7. Thank You Footer
   const footerY = Math.max(sigY + 26, 266)
-  doc.addFileToVFS('AlexBrush-Regular.ttf', THANK_YOU_SCRIPT_FONT_BASE64)
-  doc.addFont('AlexBrush-Regular.ttf', 'ThankYouScript', 'normal')
-  doc.setFont('ThankYouScript', 'normal')
-  doc.setFontSize(28)
-  doc.setTextColor(...DARK)
-  doc.text('Thank You', 105, footerY, { align: 'center' })
+  doc.addImage(THANK_YOU_IMAGE_DATA_URL, 'PNG', 82.5, footerY - 10, 45, 12.1)
 
   doc.setFont('helvetica', 'italic')
   doc.setFontSize(9.5)
@@ -339,7 +336,7 @@ export function generateQuotationPDF(
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(17)
   doc.setTextColor(...DARK)
-  doc.text(`Quotation: ${quotation.quotation_number}`, 196, 21, { align: 'right' })
+  doc.text('Quotation', 196, 21, { align: 'right' })
 
   doc.setDrawColor(...DARK)
   doc.setLineWidth(0.35)
@@ -347,17 +344,19 @@ export function generateQuotationPDF(
 
   // 2. Dark Meta Box (top-right)
   doc.setFillColor(...DARK)
-  doc.rect(118, 31, 78, 18, 'F')
+  doc.rect(114, 31, 82, 24, 'F')
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9.5)
-  doc.text('Quotation Date:', 122, 38)
-  doc.text(formatDateDDMMYYYY(quotation.issue_date), 192, 38, { align: 'right' })
-  doc.text('Valid Until:', 122, 45)
-  doc.text(formatDateDDMMYYYY(quotation.expiry_date), 192, 45, { align: 'right' })
+  doc.text('Quotation No:', 118, 37.5)
+  doc.text(String(quotation.quotation_number || '—'), 192, 37.5, { align: 'right' })
+  doc.text('Quotation Date:', 118, 44)
+  doc.text(formatDateDDMMYYYY(quotation.issue_date), 192, 44, { align: 'right' })
+  doc.text('Valid Until:', 118, 50.5)
+  doc.text(formatDateDDMMYYYY(quotation.expiry_date), 192, 50.5, { align: 'right' })
 
   // 3. Quotation From / Prepared For
-  let y = 58
+  let y = 63
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
@@ -505,12 +504,7 @@ export function generateQuotationPDF(
 
   // 7. Thank You Footer
   const footerY = Math.max(sigY + 26, 266)
-  doc.addFileToVFS('AlexBrush-Regular.ttf', THANK_YOU_SCRIPT_FONT_BASE64)
-  doc.addFont('AlexBrush-Regular.ttf', 'ThankYouScript', 'normal')
-  doc.setFont('ThankYouScript', 'normal')
-  doc.setFontSize(28)
-  doc.setTextColor(...DARK)
-  doc.text('Thank You', 105, footerY, { align: 'center' })
+  doc.addImage(THANK_YOU_IMAGE_DATA_URL, 'PNG', 82.5, footerY - 10, 45, 12.1)
 
   doc.setFont('helvetica', 'italic')
   doc.setFontSize(9.5)
@@ -737,12 +731,7 @@ export function generatePaymentReceiptPDF(
 
   // 7. Thank You Footer
   const footerY = Math.max(sigY + 26, 266)
-  doc.addFileToVFS('AlexBrush-Regular.ttf', THANK_YOU_SCRIPT_FONT_BASE64)
-  doc.addFont('AlexBrush-Regular.ttf', 'ThankYouScript', 'normal')
-  doc.setFont('ThankYouScript', 'normal')
-  doc.setFontSize(28)
-  doc.setTextColor(...DARK)
-  doc.text('Thank You', 105, footerY, { align: 'center' })
+  doc.addImage(THANK_YOU_IMAGE_DATA_URL, 'PNG', 82.5, footerY - 10, 45, 12.1)
 
   doc.setFont('helvetica', 'italic')
   doc.setFontSize(9.5)

@@ -10,7 +10,7 @@ import { LedgerlyIncomeView } from '@/components/accounting/ledgerly/LedgerlyInc
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Income | TripleS ERP',
+  title: 'Income & Revenue | TripleS ERP',
   description: 'Manage revenue streams and income entries',
 }
 

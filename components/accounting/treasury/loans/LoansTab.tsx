@@ -231,17 +231,41 @@ export function LoansTab({ initialData }: LoansTabProps) {
                     {loan.lender_or_party} • {LOAN_TYPE_LABELS[loan.loan_type]}
                   </p>
                 </div>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'text-[10px] font-bold uppercase shrink-0',
-                    loan.status === 'ACTIVE'
-                      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
-                      : 'bg-muted text-muted-foreground border-border'
-                  )}
-                >
-                  {loan.status}
-                </Badge>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-[10px] font-bold uppercase shrink-0 mr-1',
+                      loan.status === 'ACTIVE'
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                        : 'bg-muted text-muted-foreground border-border'
+                    )}
+                  >
+                    {loan.status}
+                  </Badge>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    title="Edit loan"
+                    onClick={() => {
+                      setEditingLoan(loan)
+                      setIsLoanModalOpen(true)
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    title="Delete loan"
+                    className="hover:text-destructive"
+                    onClick={() => setDeleteTarget(loan)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-2.5 pt-2 border-t border-border/50 text-xs">
@@ -282,53 +306,28 @@ export function LoansTab({ initialData }: LoansTabProps) {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
+              <div className="pt-3 border-t border-border/50 flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-3 text-xs flex-1"
+                  onClick={() => setScheduleLoan(loan)}
+                >
+                  <ListChecks className="h-3.5 w-3.5" />
+                  Schedule
+                </Button>
+                {loan.status === 'ACTIVE' && (
                   <Button
                     type="button"
-                    variant="outline"
                     size="sm"
-                    className="h-8 text-xs"
-                    onClick={() => setScheduleLoan(loan)}
+                    className="h-8 px-3 text-xs flex-1"
+                    onClick={() => setRepaymentLoan(loan)}
                   >
-                    <ListChecks className="h-3.5 w-3.5" />
-                    Schedule
+                    <IndianRupee className="h-3.5 w-3.5" />
+                    Record EMI
                   </Button>
-                  {loan.status === 'ACTIVE' && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8 text-xs"
-                      onClick={() => setRepaymentLoan(loan)}
-                    >
-                      <IndianRupee className="h-3.5 w-3.5" />
-                      Record EMI
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => {
-                      setEditingLoan(loan)
-                      setIsLoanModalOpen(true)
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="hover:text-destructive"
-                    onClick={() => setDeleteTarget(loan)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+                )}
               </div>
             </div>
           ))}

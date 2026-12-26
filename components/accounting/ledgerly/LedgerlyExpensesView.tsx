@@ -111,7 +111,7 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Expenses"
+        title="Expense Ledger"
         subtitle="Track operational costs and expenses."
         icon={ArrowUpRight}
         actions={

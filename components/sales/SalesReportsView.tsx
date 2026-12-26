@@ -186,21 +186,17 @@ export function SalesReportsView({
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-10">
-      <div className="flex items-center gap-2">
-        <Link
-          href="/sales"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Sales CRM
-        </Link>
-      </div>
-
       <PageHeader
         title="Sales Reports"
         icon={BarChart3}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/sales">
+              <Button type="button" variant="outline" size="sm" className="h-9">
+                <ArrowLeft className="h-4 w-4 mr-1.5" />
+                Back to Sales CRM
+              </Button>
+            </Link>
             <Select
               value={ownerId}
               onValueChange={(val) => {

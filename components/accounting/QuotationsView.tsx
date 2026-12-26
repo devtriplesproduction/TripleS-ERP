@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   FileEdit,
@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { PageHeader } from '@/components/PageHeader'
 import { DatePicker } from '@/components/ui/date-picker'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { EmployeePagination as Pagination } from '@/components/ui/pagination'
@@ -78,6 +79,24 @@ export function QuotationsView({
   const [revisionHistoryTarget, setRevisionHistoryTarget] = useState<Quotation | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!openMenuId) return
+    const handleOutside = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement)?.closest('[data-action-menu]')) {
+        setOpenMenuId(null)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [openMenuId])
   const [previewQuotation, setPreviewQuotation] = useState<Quotation | null>(null)
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
   const [convertTarget, setConvertTarget] = useState<Quotation | null>(null)
@@ -389,28 +408,23 @@ export function QuotationsView({
   return (
     <div className="space-y-6">
       {/* Header & New Action */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <FileEdit className="w-6 h-6 text-emerald-500" />
-            Quotations & Estimates
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Client estimates, proposals, and revisions
-          </p>
-        </div>
-
-        <Button
-          onClick={() => {
-            setEditingQuotation(null)
-            setIsCreateModalOpen(true)
-          }}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-xs"
-        >
-          <Plus className="w-4 h-4" />
-          Create Quotation
-        </Button>
-      </div>
+      <PageHeader
+        title="Quotations & Estimates"
+        subtitle="Client estimates, proposals, and revisions"
+        icon={FileEdit}
+        actions={
+          <Button
+            onClick={() => {
+              setEditingQuotation(null)
+              setIsCreateModalOpen(true)
+            }}
+            className="h-9 btn-primary-glow font-semibold gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Create Quotation
+          </Button>
+        }
+      />
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -569,9 +583,8 @@ export function QuotationsView({
                     </td>
                     <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                       <div
+                        data-action-menu
                         className="relative inline-block text-left"
-                        onMouseEnter={() => setOpenMenuId(q.id)}
-                        onMouseLeave={() => setOpenMenuId((prev) => (prev === q.id ? null : prev))}
                       >
                         <Button
                           type="button"

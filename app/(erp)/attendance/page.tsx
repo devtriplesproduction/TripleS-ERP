@@ -5,7 +5,7 @@ import { requireRole } from '@/lib/auth'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Attendance | TripleS ERP',
+  title: 'Employee Attendance | TripleS ERP',
   description: 'View and track daily attendance, office check-ins, and leave integration',
 }
 

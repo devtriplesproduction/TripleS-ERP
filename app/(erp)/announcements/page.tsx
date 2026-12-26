@@ -7,7 +7,7 @@ import { DEPARTMENTS } from '@/config/roles'
 export const dynamic = 'force-dynamic'
 
 export const metadata = {
-  title: 'Announcements | TripleS ERP',
+  title: 'Company Announcements | TripleS ERP',
 }
 
 export default async function AnnouncementsPage() {

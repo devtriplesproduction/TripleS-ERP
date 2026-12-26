@@ -198,39 +198,6 @@ export function LoanFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">Direction *</Label>
-                <Dropdown
-                  searchable={false}
-                  value={direction}
-                  onChange={(v) => setDirection(v as LoanDirection)}
-                  options={[
-                    { value: 'BORROWED', label: 'Loan Taken (Liability)' },
-                    { value: 'LENT', label: 'Loan Given (Receivable)' },
-                  ]}
-                  contentClassName="z-[220]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">Loan Type *</Label>
-                <Dropdown
-                  searchable={false}
-                  value={loanType}
-                  onChange={(v) => setLoanType(v as LoanType)}
-                  options={[
-                    { value: 'TERM_LOAN', label: 'Term Loan' },
-                    { value: 'VEHICLE', label: 'Vehicle Loan' },
-                    { value: 'EQUIPMENT', label: 'Equipment Loan' },
-                    { value: 'WORKING_CAPITAL', label: 'Working Capital' },
-                    { value: 'PERSONAL', label: 'Personal / Director' },
-                    { value: 'OTHER', label: 'Other' },
-                  ]}
-                  contentClassName="z-[220]"
-                />
-              </div>
-            </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Principal (₹) *</Label>
@@ -321,34 +288,22 @@ export function LoanFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {isEditing && (
               <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Payment Account / Bank
-                </Label>
-                <Input
-                  value={paymentAccount}
-                  onChange={(e) => setPaymentAccount(e.target.value)}
-                  placeholder="e.g., HDFC Corporate Current"
+                <Label className="text-xs font-medium text-muted-foreground">Status</Label>
+                <Dropdown
+                  searchable={false}
+                  value={status}
+                  onChange={(v) => setStatus(v as LoanStatus)}
+                  options={[
+                    { value: 'ACTIVE', label: 'Active' },
+                    { value: 'CLOSED', label: 'Closed' },
+                    { value: 'DEFAULTED', label: 'Defaulted' },
+                  ]}
+                  contentClassName="z-[220]"
                 />
               </div>
-              {isEditing && (
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium text-muted-foreground">Status</Label>
-                  <Dropdown
-                    searchable={false}
-                    value={status}
-                    onChange={(v) => setStatus(v as LoanStatus)}
-                    options={[
-                      { value: 'ACTIVE', label: 'Active' },
-                      { value: 'CLOSED', label: 'Closed' },
-                      { value: 'DEFAULTED', label: 'Defaulted' },
-                    ]}
-                    contentClassName="z-[220]"
-                  />
-                </div>
-              )}
-            </div>
+            )}
 
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">Notes</Label>

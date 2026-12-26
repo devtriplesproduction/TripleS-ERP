@@ -291,7 +291,7 @@ export function ExpenseList({
   return (
     <div className="space-y-4 max-w-7xl mx-auto pb-12">
       <PageHeader
-        title="Expenses"
+        title="Expense Ledger"
         actions={
           /* Top Sub-Tabs: Direct Expenses vs Recurring Expenses */
           <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border">

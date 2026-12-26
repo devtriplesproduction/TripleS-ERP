@@ -5,6 +5,8 @@ import { getCurrentUser, type AuthUser } from '@/lib/auth'
 import { canAccessSales } from '@/config/rbac'
 import { createAdminClient } from '@/lib/supabase/server'
 import { createClientAction } from '@/lib/actions/clients'
+import { canManageClients } from '@/lib/permissions/project-management'
+import { validateClientPhoneNumber } from '@/lib/validations/client'
 import {
   createGoogleCalendarEvent,
   getGoogleGmailStatus,
@@ -27,6 +29,7 @@ import {
   updateSalesLeadStatusSchema,
 } from '@/lib/validations/sales'
 import type {
+  SalesAutoClientInfo,
   SalesCurrency,
   SalesDuplicateMatch,
   SalesLead,
@@ -211,7 +214,35 @@ export async function getSalesLeadsAction(): Promise<{
       return { success: false, data: [], error: formatSupabaseError(error, 'Failed to fetch leads') }
     }
 
-    return { success: true, data: (data || []) as SalesLead[] }
+    const rows = (data || []) as SalesLead[]
+    const clientIds = Array.from(
+      new Set(rows.map((r) => r.converted_client_id).filter(Boolean) as string[])
+    )
+    if (clientIds.length > 0) {
+      try {
+        const { data: clientRows } = await admin
+          .from('clients')
+          .select('id, client_id_display')
+          .in('id', clientIds)
+        if (clientRows) {
+          const clientMap = new Map(
+            clientRows.map((c: { id: string; client_id_display: string }) => [
+              c.id,
+              c.client_id_display,
+            ])
+          )
+          for (const row of rows) {
+            if (row.converted_client_id) {
+              row.converted_client_display = clientMap.get(row.converted_client_id) || null
+            }
+          }
+        }
+      } catch {
+        // Non-fatal if client display lookup fails
+      }
+    }
+
+    return { success: true, data: rows }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to fetch leads'
     return { success: false, data: [], error: msg }
@@ -260,10 +291,26 @@ export async function getSalesLeadDetailAction(leadId: string): Promise<{
       }
     }
 
+    const lead = leadRes.data as SalesLead
+    if (lead.converted_client_id) {
+      try {
+        const { data: clientRow } = await admin
+          .from('clients')
+          .select('client_id_display')
+          .eq('id', lead.converted_client_id)
+          .maybeSingle()
+        if (clientRow?.client_id_display) {
+          lead.converted_client_display = clientRow.client_id_display
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
     return {
       success: true,
       data: {
-        lead: leadRes.data as SalesLead,
+        lead,
         quotes: (quotesRes.data || []) as SalesLeadQuote[],
         activities: (activitiesRes.data || []) as SalesLeadActivity[],
         googleStatus,
@@ -297,12 +344,256 @@ export async function checkSalesLeadDuplicatesAction(params: {
   }
 }
 
+function revalidateWonClientPaths(leadId: string) {
+  revalidatePath('/clients')
+  revalidatePath('/projects')
+  revalidatePath('/sales')
+  revalidatePath('/sales/pipeline')
+  revalidatePath('/sales/reports')
+  revalidatePath(`/sales/${leadId}`)
+  revalidatePath('/accounting/income')
+  revalidatePath('/accounting/invoices')
+  revalidatePath('/accounting/quotations')
+  revalidatePath('/accounting/receivables')
+}
+
+async function ensureClientCreatedForWonLead(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  lead: SalesLead,
+  actor: AuthUser
+): Promise<{ client?: SalesAutoClientInfo; warning?: string }> {
+  try {
+    const clientsTable = admin.from('clients')
+    if (!clientsTable || typeof clientsTable.select !== 'function') {
+      return {}
+    }
+
+    // 1. Idempotency Guard: verify existing converted_client_id still exists
+    if (lead.converted_client_id) {
+      const { data: existingLinked } = await clientsTable
+        .select('id, client_id_display, name')
+        .eq('id', lead.converted_client_id)
+        .maybeSingle()
+
+      if (existingLinked) {
+        return {
+          client: {
+            id: existingLinked.id,
+            client_id_display: existingLinked.client_id_display,
+            name: existingLinked.name,
+            linkedExisting: true,
+          },
+        }
+      }
+    }
+
+    const clientName = (lead.business_name?.trim() || lead.name || '').trim()
+    const normalizedLeadEmail = normalizeEmail(lead.email)
+    const phoneKey = getPhoneMatchKey(lead.contact_no)
+
+    // 2. Duplicate Check in public.clients (email -> exact name -> phone)
+    let matchedClient: { id: string; client_id_display: string; name: string } | null = null
+
+    if (normalizedLeadEmail) {
+      const { data: byEmail } = await clientsTable
+        .select('id, client_id_display, name')
+        .ilike('email', normalizedLeadEmail)
+        .limit(1)
+      if (byEmail && byEmail.length > 0) {
+        matchedClient = byEmail[0]
+      }
+    }
+
+    if (!matchedClient && clientName) {
+      const { data: byName } = await clientsTable
+        .select('id, client_id_display, name')
+        .ilike('name', clientName)
+        .limit(1)
+      if (byName && byName.length > 0) {
+        matchedClient = byName[0]
+      }
+    }
+
+    if (!matchedClient && phoneKey) {
+      const { data: phoneCandidates } = await clientsTable
+        .select('id, client_id_display, name, contact_number')
+        .not('contact_number', 'is', null)
+        .limit(300)
+      const hit = (phoneCandidates || []).find(
+        (c: { contact_number?: string | null }) =>
+          getPhoneMatchKey(c.contact_number) === phoneKey
+      )
+      if (hit) {
+        matchedClient = {
+          id: hit.id,
+          client_id_display: hit.client_id_display,
+          name: hit.name,
+        }
+      }
+    }
+
+    const actorName = getActorDisplayName(actor)
+    const nowIso = new Date().toISOString()
+
+    if (matchedClient) {
+      await admin
+        .from('sales_leads')
+        .update({
+          converted_client_id: matchedClient.id,
+          last_activity_at: nowIso,
+        })
+        .eq('id', lead.id)
+
+      await appendSalesActivity(admin, {
+        leadId: lead.id,
+        activityType: 'NOTE',
+        title: `Linked to existing ERP Client (${matchedClient.client_id_display})`,
+        description: `Matched existing client "${matchedClient.name}" in /clients.`,
+        metadata: {
+          client_id: matchedClient.id,
+          client_id_display: matchedClient.client_id_display,
+          auto_linked: true,
+        },
+        actorId: actor.id,
+        actorName,
+      })
+
+      revalidateWonClientPaths(lead.id)
+      return {
+        client: {
+          id: matchedClient.id,
+          client_id_display: matchedClient.client_id_display,
+          name: matchedClient.name,
+          linkedExisting: true,
+        },
+      }
+    }
+
+    // 3. Create new client cleanly with sanitized optional fields
+    const safeLocation = lead.location?.trim() || 'Not specified'
+    const rawContact = lead.contact_no?.trim() || null
+    const contactVal = rawContact
+      ? validateClientPhoneNumber(rawContact, 'Contact number')
+      : null
+    const safeContact = contactVal?.valid ? contactVal.normalized || rawContact : null
+
+    const rawWhatsapp = (lead.whatsapp_no || lead.contact_no)?.trim() || null
+    const whatsappVal = rawWhatsapp
+      ? validateClientPhoneNumber(rawWhatsapp, 'WhatsApp number')
+      : null
+    const safeWhatsapp = whatsappVal?.valid ? whatsappVal.normalized || rawWhatsapp : null
+
+    const rawEmail = lead.email?.trim() || null
+    const safeEmail =
+      rawEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : null
+
+    let createdClient: { id: string; client_id_display: string; name: string } | null = null
+    let createError: string | undefined
+
+    if (canManageClients(actor)) {
+      const clientRes = await createClientAction({
+        name: clientName || 'Unnamed Client',
+        location: safeLocation,
+        contact_number: safeContact,
+        whatsapp_number: safeWhatsapp,
+        email: safeEmail,
+        status: 'Active',
+      })
+      if (clientRes.success && clientRes.data) {
+        createdClient = {
+          id: clientRes.data.id,
+          client_id_display: clientRes.data.client_id_display,
+          name: clientRes.data.name,
+        }
+      } else {
+        createError = clientRes.error
+      }
+    } else {
+      const { data: recentClients } = await clientsTable
+        .select('client_id_display')
+        .order('created_at', { ascending: false })
+        .limit(100)
+      let maxNum = 0
+      for (const row of recentClients || []) {
+        const match = row.client_id_display?.match(/^CLI-(\d+)$/i)
+        if (match) {
+          const num = parseInt(match[1], 10)
+          if (num > maxNum) maxNum = num
+        }
+      }
+      const clientIdDisplay = `CLI-${String(maxNum + 1).padStart(3, '0')}`
+      const { data: inserted, error: insertErr } = await clientsTable
+        .insert({
+          client_id_display: clientIdDisplay,
+          name: clientName || 'Unnamed Client',
+          location: safeLocation,
+          contact_number: safeContact,
+          whatsapp_number: safeWhatsapp,
+          email: safeEmail,
+          status: 'Active',
+          created_by: actor.id,
+        })
+        .select('id, client_id_display, name')
+        .single()
+
+      if (!insertErr && inserted) {
+        createdClient = inserted
+      } else {
+        createError = insertErr?.message
+      }
+    }
+
+    if (!createdClient) {
+      return {
+        warning: createError || 'Lead marked Won, but auto-creating ERP client failed.',
+      }
+    }
+
+    await admin
+      .from('sales_leads')
+      .update({
+        converted_client_id: createdClient.id,
+        last_activity_at: nowIso,
+      })
+      .eq('id', lead.id)
+
+    await appendSalesActivity(admin, {
+      leadId: lead.id,
+      activityType: 'NOTE',
+      title: `Client auto-created on Deal Won (${createdClient.client_id_display})`,
+      description: `Client "${createdClient.name}" created in /clients.`,
+      metadata: {
+        client_id: createdClient.id,
+        client_id_display: createdClient.client_id_display,
+        auto_created: true,
+      },
+      actorId: actor.id,
+      actorName,
+    })
+
+    revalidateWonClientPaths(lead.id)
+    return {
+      client: {
+        id: createdClient.id,
+        client_id_display: createdClient.client_id_display,
+        name: createdClient.name,
+        linkedExisting: false,
+      },
+    }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Auto-client creation failed'
+    return { warning: msg }
+  }
+}
+
 export async function createSalesLeadAction(
   rawInput: Record<string, unknown>
 ): Promise<{
   success: boolean
   data?: SalesLead
   duplicates?: SalesDuplicateMatch[]
+  clientCreated?: SalesAutoClientInfo
+  warning?: string
   error?: string
 }> {
   const { user, error: authError } = await requireSalesAdmin()
@@ -402,9 +693,25 @@ export async function createSalesLeadAction(
       })
     }
 
+    const leadResult = created as SalesLead
+    let clientCreated: SalesAutoClientInfo | undefined
+    let warning: string | undefined
+
+    if (leadResult.status === 'Won') {
+      const autoRes = await ensureClientCreatedForWonLead(admin, leadResult, user)
+      if (autoRes.client) {
+        leadResult.converted_client_id = autoRes.client.id
+        leadResult.converted_client_display = autoRes.client.client_id_display
+        clientCreated = autoRes.client
+      } else if (autoRes.warning) {
+        warning = autoRes.warning
+      }
+    }
+
     revalidatePath('/sales')
+    revalidatePath('/sales/pipeline')
     revalidatePath('/sales/reports')
-    return { success: true, data: created as SalesLead }
+    return { success: true, data: leadResult, clientCreated, warning }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to create lead'
     return { success: false, error: msg }
@@ -417,6 +724,8 @@ export async function updateSalesLeadAction(
 ): Promise<{
   success: boolean
   data?: SalesLead
+  clientCreated?: SalesAutoClientInfo
+  warning?: string
   error?: string
 }> {
   const { user, error: authError } = await requireSalesAdmin()
@@ -510,11 +819,26 @@ export async function updateSalesLeadAction(
       })
     }
 
+    const leadResult = updated as SalesLead
+    let clientCreated: SalesAutoClientInfo | undefined
+    let warning: string | undefined
+
+    if (leadResult.status === 'Won') {
+      const autoRes = await ensureClientCreatedForWonLead(admin, leadResult, user)
+      if (autoRes.client) {
+        leadResult.converted_client_id = autoRes.client.id
+        leadResult.converted_client_display = autoRes.client.client_id_display
+        clientCreated = autoRes.client
+      } else if (autoRes.warning) {
+        warning = autoRes.warning
+      }
+    }
+
     revalidatePath('/sales')
     revalidatePath('/sales/pipeline')
     revalidatePath(`/sales/${leadId}`)
     revalidatePath('/sales/reports')
-    return { success: true, data: updated as SalesLead }
+    return { success: true, data: leadResult, clientCreated, warning }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to update lead'
     return { success: false, error: msg }
@@ -554,6 +878,8 @@ export async function updateSalesLeadStatusAction(
 ): Promise<{
   success: boolean
   data?: SalesLead
+  clientCreated?: SalesAutoClientInfo
+  warning?: string
   error?: string
 }> {
   const { user, error: authError } = await requireSalesAdmin()
@@ -640,10 +966,26 @@ export async function updateSalesLeadStatusAction(
       actorName,
     })
 
+    const leadResult = updated as SalesLead
+    let clientCreated: SalesAutoClientInfo | undefined
+    let warning: string | undefined
+
+    if (leadResult.status === 'Won') {
+      const autoRes = await ensureClientCreatedForWonLead(admin, leadResult, user)
+      if (autoRes.client) {
+        leadResult.converted_client_id = autoRes.client.id
+        leadResult.converted_client_display = autoRes.client.client_id_display
+        clientCreated = autoRes.client
+      } else if (autoRes.warning) {
+        warning = autoRes.warning
+      }
+    }
+
     revalidatePath('/sales')
+    revalidatePath('/sales/pipeline')
     revalidatePath(`/sales/${input.leadId}`)
     revalidatePath('/sales/reports')
-    return { success: true, data: updated as SalesLead }
+    return { success: true, data: leadResult, clientCreated, warning }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to update lead status'
     return { success: false, error: msg }
@@ -831,6 +1173,7 @@ export async function updateWonChecklistAction(params: {
 export async function convertWonLeadToClientAction(leadId: string): Promise<{
   success: boolean
   clientId?: string
+  clientCreated?: SalesAutoClientInfo
   error?: string
 }> {
   const { user, error: authError } = await requireSalesAdmin()
@@ -848,47 +1191,16 @@ export async function convertWonLeadToClientAction(leadId: string): Promise<{
       return { success: false, error: 'Lead not found' }
     }
 
-    if (lead.converted_client_id) {
-      return { success: true, clientId: lead.converted_client_id }
+    const res = await ensureClientCreatedForWonLead(admin, lead as SalesLead, user)
+    if (!res.client) {
+      return { success: false, error: res.warning || 'Failed to create ERP client' }
     }
 
-    const clientName = lead.business_name?.trim() || lead.name
-    const clientRes = await createClientAction({
-      name: clientName,
-      location: lead.location,
-      contact_number: lead.contact_no,
-      whatsapp_number: lead.whatsapp_no || lead.contact_no,
-      email: lead.email,
-      status: 'Active',
-    })
-
-    if (!clientRes.success || !clientRes.data) {
-      return { success: false, error: clientRes.error || 'Failed to create ERP client' }
+    return {
+      success: true,
+      clientId: res.client.id,
+      clientCreated: res.client,
     }
-
-    const nowIso = new Date().toISOString()
-    await admin
-      .from('sales_leads')
-      .update({
-        converted_client_id: clientRes.data.id,
-        last_activity_at: nowIso,
-      })
-      .eq('id', leadId)
-
-    await appendSalesActivity(admin, {
-      leadId,
-      activityType: 'NOTE',
-      title: `Converted to ERP Client (${clientRes.data.client_id_display})`,
-      description: `Client "${clientRes.data.name}" created in /clients.`,
-      metadata: { client_id: clientRes.data.id },
-      actorId: user.id,
-      actorName: getActorDisplayName(user),
-    })
-
-    revalidatePath('/sales')
-    revalidatePath(`/sales/${leadId}`)
-    revalidatePath('/clients')
-    return { success: true, clientId: clientRes.data.id }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to convert lead to client'
     return { success: false, error: msg }

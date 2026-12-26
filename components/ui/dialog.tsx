@@ -31,7 +31,7 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/60 duration-100 backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/65 duration-100 data-open:animate-in data-open:fade-in-0",
         className
       )}
       {...props}
@@ -56,8 +56,8 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed z-50 grid gap-4 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-150 outline-none overflow-y-auto",
-          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-full max-sm:max-h-[88dvh] max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] data-open:max-sm:animate-in data-open:max-sm:slide-in-from-bottom-4 data-closed:max-sm:animate-out data-closed:max-sm:slide-out-to-bottom-4",
-          "sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:max-h-[90dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:[translate:-50%_-50%] sm:rounded-xl sm:p-6 data-open:sm:animate-in data-open:sm:fade-in-0 data-open:sm:zoom-in-95 data-closed:sm:animate-out data-closed:sm:fade-out-0 data-closed:sm:zoom-out-95",
+          "max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-full max-sm:max-w-full max-sm:max-h-[88dvh] max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:p-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))] data-open:max-sm:animate-in data-open:max-sm:slide-in-from-bottom-4",
+          "sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:max-h-[90dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:[translate:-50%_-50%] sm:rounded-xl sm:p-6 data-open:sm:animate-in data-open:sm:fade-in-0 data-open:sm:zoom-in-95",
           className
         )}
         {...props}

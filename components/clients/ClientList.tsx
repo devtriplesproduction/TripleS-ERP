@@ -129,7 +129,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
     <div className="space-y-6">
       {/* Top action bar */}
       <PageHeader
-        title="Clients"
+        title="Clients Directory"
         subtitle="Corporate client accounts and directory"
         icon={Building2}
         actions={
@@ -288,7 +288,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
       {viewMode === 'LIST' ? (
         <>
           {/* Desktop Table View (>= 768px) */}
-          <div className="hidden md:block glass-card rounded-xl overflow-hidden">
+          <div className="hidden md:block bg-card border border-border rounded-xl overflow-hidden">
             <table className="w-full text-left text-sm">
               <thead className="bg-black/5 dark:bg-white/5 border-b border-border/60 text-muted-foreground text-xs">
                 <tr>
@@ -427,7 +427,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
           {/* Mobile Card Grid (< 768px) for LIST view */}
           <div className="grid grid-cols-1 gap-2.5 md:hidden items-start">
             {filteredClients.length === 0 ? (
-              <div className="p-6 text-center text-muted-foreground glass-card rounded-xl text-sm">
+              <div className="p-6 text-center text-muted-foreground bg-card border border-border rounded-xl text-sm">
                 No clients found.
               </div>
             ) : (
@@ -443,7 +443,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
                       setSelectedClientForDetails(client)
                     }
                   }}
-                  className="hover:border-foreground/25 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-all duration-200 cursor-pointer group p-3.5 py-3.5 gap-2.5 h-auto min-h-0"
+                  className="bg-card border-border hover:border-foreground/25 hover:bg-muted/50 transition-all duration-200 cursor-pointer group p-3.5 py-3.5 gap-2.5 h-auto min-h-0"
                 >
                   {/* Top row: CLI number left, Active/Inactive badge right */}
                   <div className="flex items-center justify-between gap-2">
@@ -499,7 +499,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3 sm:gap-4 items-start">
           {filteredClients.length === 0 ? (
-            <div className="col-span-full p-8 text-center text-muted-foreground glass-card rounded-xl">
+            <div className="col-span-full p-8 text-center text-muted-foreground bg-card border border-border rounded-xl">
               No clients found.
             </div>
           ) : (
@@ -515,7 +515,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
                     setSelectedClientForDetails(client)
                   }
                 }}
-                className="hover:border-foreground/25 hover:bg-black/[0.03] dark:hover:bg-white/[0.08] transition-all duration-200 cursor-pointer group p-3.5 sm:p-4 py-3.5 sm:py-4 gap-2.5 h-auto min-h-0"
+                className="bg-card border-border hover:border-foreground/25 hover:bg-muted/50 transition-all duration-200 cursor-pointer group p-3.5 sm:p-4 py-3.5 sm:py-4 gap-2.5 h-auto min-h-0"
               >
                 {/* Top row: CLI number left, Active/Inactive badge right */}
                 <div className="flex items-center justify-between gap-2">

@@ -292,7 +292,7 @@ export function UpscalingClientPage({
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="max-w-7xl mx-auto space-y-6 pb-12">
       <PageHeader
-        title="Upscaling"
+        title="Skill Upscaling"
         icon={GraduationCap}
         actions={
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">

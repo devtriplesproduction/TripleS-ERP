@@ -7,7 +7,7 @@ import { ProjectGrid } from '@/components/projects/ProjectGrid'
 import { redirect } from 'next/navigation'
 
 export const metadata = {
-  title: 'Projects | TripleS ERP',
+  title: 'Projects & Deliverables | TripleS ERP',
   description: 'Manage and monitor projects, delivery pipelines, and operational milestones.',
 }
 

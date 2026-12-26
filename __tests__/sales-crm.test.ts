@@ -16,6 +16,7 @@ let mockCurrentUser: AuthUser | null = null
 const mockInsertedActivities: Array<Record<string, unknown>> = []
 const mockInsertedQuotes: Array<Record<string, unknown>> = []
 const mockLeadRows: Array<Record<string, unknown>> = []
+const mockClientRows: Array<Record<string, unknown>> = []
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
@@ -66,22 +67,84 @@ vi.mock('@/lib/supabase/server', () => ({
             }),
           }),
           update: (payload: Record<string, unknown>) => ({
-            eq: (_col: string, val: string) => ({
-              select: () => ({
-                single: async () => ({
-                  data: {
-                    id: val,
-                    lead_code: 'LD-0001',
-                    name: 'Test Lead',
-                    ...payload,
-                  },
-                  error: null,
+            eq: (_col: string, val: string) => {
+              const existingIdx = mockLeadRows.findIndex((r) => r.id === val)
+              const merged =
+                existingIdx >= 0
+                  ? { ...mockLeadRows[existingIdx], ...payload }
+                  : {
+                      id: val,
+                      lead_code: 'LD-0001',
+                      name: 'Test Lead',
+                      ...payload,
+                    }
+              if (existingIdx >= 0) {
+                mockLeadRows[existingIdx] = merged
+              }
+              return {
+                then: (resolve: (res: { data: unknown; error: null }) => void) =>
+                  resolve({ data: merged, error: null }),
+                select: () => ({
+                  single: async () => ({
+                    data: merged,
+                    error: null,
+                  }),
                 }),
-              }),
-            }),
+              }
+            },
           }),
           delete: () => ({
             eq: async () => ({ error: null }),
+          }),
+        }
+      }
+
+      if (table === 'clients') {
+        return {
+          select: () => ({
+            eq: (_col: string, val: string) => ({
+              maybeSingle: async () => ({
+                data: mockClientRows.find((c) => c.id === val) || null,
+                error: null,
+              }),
+            }),
+            ilike: (col: string, val: string) => ({
+              limit: async () => ({
+                data: mockClientRows.filter(
+                  (c) => String(c[col] || '').toLowerCase() === val.toLowerCase()
+                ),
+                error: null,
+              }),
+            }),
+            not: () => ({
+              limit: async () => ({
+                data: mockClientRows.filter((c) => Boolean(c.contact_number)),
+                error: null,
+              }),
+            }),
+            in: (_col: string, vals: string[]) =>
+              Promise.resolve({
+                data: mockClientRows.filter((c) => vals.includes(String(c.id))),
+                error: null,
+              }),
+            order: () => ({
+              limit: async () => ({
+                data: [...mockClientRows].reverse(),
+                error: null,
+              }),
+            }),
+          }),
+          insert: (payload: Record<string, unknown>) => ({
+            select: () => ({
+              single: async () => {
+                const row = {
+                  id: `cli-uuid-${mockClientRows.length + 1}`,
+                  ...payload,
+                }
+                mockClientRows.push(row)
+                return { data: row, error: null }
+              },
+            }),
           }),
         }
       }
@@ -507,5 +570,114 @@ describe('Sales CRM — Website Webhook Security', () => {
     const json = await res.json()
     expect(json.success).toBe(true)
     expect(json.leadCode).toBe('LD-0001')
+  })
+})
+
+describe('Sales CRM — Auto-Create Client on Deal Won', () => {
+  beforeEach(() => {
+    mockCurrentUser = adminUser
+    mockInsertedActivities.length = 0
+    mockLeadRows.length = 0
+    mockClientRows.length = 0
+  })
+
+  it('auto-creates a CLI-xxx client when a lead is marked Won and prevents duplicates on re-save', async () => {
+    mockLeadRows.push({
+      id: '22222222-2222-4222-8222-222222222222',
+      lead_code: 'LD-0010',
+      name: 'Rohan Kulkarni',
+      business_name: 'Kulkarni Foods',
+      contact_no: '+91 9876543210',
+      email: 'rohan@kulkarnifoods.in',
+      whatsapp_no: '+91 9876543210',
+      location: 'Pune, India',
+      status: 'Negotiation',
+      converted_client_id: null,
+      latest_quote_amount: 150000,
+      latest_quote_currency: 'INR',
+      final_deal_value: null,
+      final_deal_currency: null,
+    })
+
+    const wonRes = await updateSalesLeadStatusAction({
+      leadId: '22222222-2222-4222-8222-222222222222',
+      status: 'Won',
+      final_deal_value: 150000,
+      final_deal_currency: 'INR',
+    })
+
+    expect(wonRes.success).toBe(true)
+    expect(wonRes.clientCreated?.client_id_display).toBe('CLI-001')
+    expect(wonRes.data?.converted_client_id).toBe('cli-uuid-1')
+    expect(mockClientRows).toHaveLength(1)
+    expect(
+      mockInsertedActivities.some((a) =>
+        String(a.title).includes('Client auto-created on Deal Won (CLI-001)')
+      )
+    ).toBe(true)
+
+    // Re-saving Won lead must be idempotent (no duplicate client created)
+    const repeatRes = await updateSalesLeadStatusAction({
+      leadId: '22222222-2222-4222-8222-222222222222',
+      status: 'Won',
+      final_deal_value: 160000,
+      final_deal_currency: 'INR',
+    })
+    expect(repeatRes.success).toBe(true)
+    expect(repeatRes.clientCreated?.linkedExisting).toBe(true)
+    expect(mockClientRows).toHaveLength(1)
+  })
+
+  it('links to an existing client by email instead of creating a duplicate', async () => {
+    mockClientRows.push({
+      id: 'cli-existing-1',
+      client_id_display: 'CLI-009',
+      name: 'Existing Studio',
+      email: 'existing@studio.in',
+      contact_number: '+91 9111111111',
+    })
+    mockLeadRows.push({
+      id: '33333333-3333-4333-8333-333333333333',
+      lead_code: 'LD-0011',
+      name: 'Founder',
+      business_name: 'Different Name',
+      contact_no: '+91 9222222222',
+      email: 'EXISTING@studio.in',
+      location: 'Delhi, India',
+      status: 'Quote Sent',
+      converted_client_id: null,
+    })
+
+    const res = await updateSalesLeadStatusAction({
+      leadId: '33333333-3333-4333-8333-333333333333',
+      status: 'Won',
+      final_deal_value: 95000,
+      final_deal_currency: 'INR',
+    })
+
+    expect(res.success).toBe(true)
+    expect(res.clientCreated?.id).toBe('cli-existing-1')
+    expect(res.clientCreated?.client_id_display).toBe('CLI-009')
+    expect(res.clientCreated?.linkedExisting).toBe(true)
+    expect(mockClientRows).toHaveLength(1)
+  })
+
+  it('auto-creates client when a new lead is created directly with Won status', async () => {
+    const res = await createSalesLeadAction({
+      name: 'Direct Won Lead',
+      business_name: 'Direct Won Co',
+      contact_no: '+91 9811122233',
+      email: 'direct@wonco.in',
+      location: 'Bengaluru, India',
+      requirements: ['SEO'],
+      status: 'Won',
+      final_deal_value: 120000,
+      final_deal_currency: 'INR',
+    })
+
+    expect(res.success).toBe(true)
+    expect(res.clientCreated?.client_id_display).toBe('CLI-001')
+    expect(res.data?.converted_client_id).toBe('cli-uuid-1')
+    expect(mockClientRows).toHaveLength(1)
   })
 })

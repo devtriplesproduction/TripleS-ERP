@@ -36,6 +36,8 @@ export function LedgerlyServicesView({
   const [services, setServices] = useState<LedgerlyServiceItem[]>(initialServices)
   const [serviceStats, setServiceStats] = useState<Record<string, LedgerlyServiceStats>>(initialStats)
   const [departmentFilter, setDepartmentFilter] = useState<'all' | 'Content' | 'Development'>('all')
+  const [incomePeriod, setIncomePeriod] = useState<'lifetime' | 'year'>('lifetime')
+  const [sortOrder, setSortOrder] = useState<'name_asc' | 'income_desc' | 'income_asc'>('name_asc')
   const [searchQuery, setSearchQuery] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
@@ -141,9 +143,24 @@ export function LedgerlyServicesView({
       s.name.toLowerCase().includes(q) ||
       (s.department || '').toLowerCase().includes(q)
 
+    const getPeriodIncome = (id: string) =>
+      incomePeriod === 'lifetime'
+        ? serviceStats[id]?.income || 0
+        : serviceStats[id]?.yearIncome || 0
+
+    const sortList = (list: LedgerlyServiceItem[]) => {
+      if (sortOrder === 'name_asc') return list
+      return [...list].sort((a, b) => {
+        const diff = getPeriodIncome(b.id) - getPeriodIncome(a.id)
+        if (diff !== 0) return sortOrder === 'income_desc' ? diff : -diff
+        return a.name.localeCompare(b.name)
+      })
+    }
+
+    const sortedTopLevel = sortList(topLevel)
     const ordered: LedgerlyServiceItem[] = []
-    for (const parent of topLevel) {
-      const kids = childrenByParent.get(parent.id) || []
+    for (const parent of sortedTopLevel) {
+      const kids = sortList(childrenByParent.get(parent.id) || [])
       if (!q) {
         ordered.push(parent, ...kids)
         continue
@@ -154,9 +171,9 @@ export function LedgerlyServicesView({
         ordered.push(...(matchingKids.length > 0 ? matchingKids : []))
       }
     }
-    ordered.push(...(q ? orphans.filter(matchesQuery) : orphans))
+    ordered.push(...sortList(q ? orphans.filter(matchesQuery) : orphans))
     return ordered
-  }, [departmentServices, searchQuery])
+  }, [departmentServices, searchQuery, incomePeriod, sortOrder, serviceStats])
 
   const totalServices = hierarchicalServices.length
   const totalPages = Math.max(1, Math.ceil(totalServices / pageSize))
@@ -219,83 +236,133 @@ export function LedgerlyServicesView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Services"
+        title="Service Categories"
         subtitle="Manage your department-wise service offerings and lifetime revenue."
         icon={Briefcase}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value)
-                  setPage(1)
-                }}
-                placeholder="Search service..."
-                className="pl-9 pr-8 h-9 text-xs"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setSearchQuery('')
-                    setPage(1)
-                  }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            <Select
-              value={departmentFilter}
-              onValueChange={(val) => {
-                if (val) {
-                  setDepartmentFilter(val as 'all' | 'Content' | 'Development')
-                  setPage(1)
-                }
-              }}
-            >
-              <SelectTrigger className="w-[170px] !h-9 text-xs font-medium">
-                <SelectValue>
-                  {departmentFilter === 'all'
-                    ? `All (${contentCount + devCount})`
-                    : departmentFilter === 'Content'
-                      ? `Content (${contentCount})`
-                      : `Development (${devCount})`}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent className="z-[200]">
-                <SelectItem value="all">All ({contentCount + devCount})</SelectItem>
-                <SelectItem value="Content">Content ({contentCount})</SelectItem>
-                <SelectItem value="Development">Development ({devCount})</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button
-              type="button"
-              onClick={() => {
-                setIsEditing(false)
-                setCurrentServiceId(null)
-                setNewService({
-                  name: '',
-                  department: departmentFilter === 'Development' ? 'Development' : 'Content',
-                  parent_id: null,
-                  status: 'Active',
-                })
-                setValidationError('')
-                setIsAddServiceOpen(true)
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              Add Service
-            </Button>
-          </div>
+          <Button
+            type="button"
+            onClick={() => {
+              setIsEditing(false)
+              setCurrentServiceId(null)
+              setNewService({
+                name: '',
+                department: departmentFilter === 'Development' ? 'Development' : 'Content',
+                parent_id: null,
+                status: 'Active',
+              })
+              setValidationError('')
+              setIsAddServiceOpen(true)
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            Add Service
+          </Button>
         }
       />
+
+      {/* Search & Filters Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-2.5 sm:p-3 rounded-xl border border-border shadow-xs">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value)
+              setPage(1)
+            }}
+            placeholder="Search service..."
+            className="pl-9 pr-8 h-9 text-xs"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchQuery('')
+                setPage(1)
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Select
+            value={incomePeriod}
+            onValueChange={(val) => {
+              if (val) {
+                setIncomePeriod(val as 'lifetime' | 'year')
+                setPage(1)
+              }
+            }}
+          >
+            <SelectTrigger className="w-[140px] !h-9 text-xs font-medium">
+              <SelectValue>
+                {incomePeriod === 'lifetime'
+                  ? 'Lifetime'
+                  : `This Year (${new Date().getFullYear()})`}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="z-[200]">
+              <SelectItem value="lifetime">Lifetime</SelectItem>
+              <SelectItem value="year">This Year ({new Date().getFullYear()})</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={sortOrder}
+            onValueChange={(val) => {
+              if (val) {
+                setSortOrder(val as 'name_asc' | 'income_desc' | 'income_asc')
+                setPage(1)
+              }
+            }}
+          >
+            <SelectTrigger className="w-[150px] !h-9 text-xs font-medium">
+              <SelectValue>
+                {sortOrder === 'name_asc'
+                  ? 'Sort: A–Z'
+                  : sortOrder === 'income_desc'
+                    ? 'High to Low'
+                    : 'Low to High'}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="z-[200]">
+              <SelectItem value="name_asc">Sort: A–Z</SelectItem>
+              <SelectItem value="income_desc">High to Low</SelectItem>
+              <SelectItem value="income_asc">Low to High</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={departmentFilter}
+            onValueChange={(val) => {
+              if (val) {
+                setDepartmentFilter(val as 'all' | 'Content' | 'Development')
+                setPage(1)
+              }
+            }}
+          >
+            <SelectTrigger className="w-[175px] !h-9 text-xs font-medium">
+              <SelectValue>
+                {departmentFilter === 'all'
+                  ? `All Categories (${contentCount + devCount})`
+                  : departmentFilter === 'Content'
+                    ? `Content (${contentCount})`
+                    : `Development (${devCount})`}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent className="z-[200]">
+              <SelectItem value="all">All Categories ({contentCount + devCount})</SelectItem>
+              <SelectItem value="Content">Content ({contentCount})</SelectItem>
+              <SelectItem value="Development">Development ({devCount})</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
 
       <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
         <DialogContent className="sm:max-w-[500px] gap-2 overflow-visible">
@@ -457,7 +524,7 @@ export function LedgerlyServicesView({
                 Department
               </TableHead>
  <TableHead className="text-xs font-semibold text-muted-foreground">
-                Lifetime Income
+                {incomePeriod === 'lifetime' ? 'Lifetime Income' : 'This Year Income'}
               </TableHead>
  <TableHead className="text-xs font-semibold text-muted-foreground">
                 Total Clients
@@ -488,8 +555,16 @@ export function LedgerlyServicesView({
                   name={service.name}
                   department={service.department || 'Content'}
                   status={service.status}
-                  totalIncome={serviceStats[service.id]?.income || 0}
-                  totalClients={serviceStats[service.id]?.clients || 0}
+                  totalIncome={
+                    incomePeriod === 'lifetime'
+                      ? serviceStats[service.id]?.income || 0
+                      : serviceStats[service.id]?.yearIncome || 0
+                  }
+                  totalClients={
+                    incomePeriod === 'lifetime'
+                      ? serviceStats[service.id]?.clients || 0
+                      : serviceStats[service.id]?.yearClients || 0
+                  }
                   isSubService={Boolean(service.parent_id)}
                   hasChildren={services.some((s) => s.parent_id === service.id)}
                   onAddSubService={

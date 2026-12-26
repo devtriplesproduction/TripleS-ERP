@@ -6,7 +6,7 @@ import { LedgerlyServicesView } from '@/components/accounting/ledgerly/LedgerlyS
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Services | TripleS ERP',
+  title: 'Service Categories | TripleS ERP',
   description: 'Manage your service offerings and lifetime income per service',
 }
 

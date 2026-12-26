@@ -103,7 +103,7 @@ export function DeadlinesView({ items }: DeadlinesViewProps) {
   return (
     <div className="space-y-5 max-w-6xl mx-auto">
       <PageHeader
-        title="Deadlines"
+        title="Project Deadlines"
         subtitle="Open tasks and project milestones grouped in IST"
         icon={CalendarClock}
       />

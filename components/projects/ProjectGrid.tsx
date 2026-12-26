@@ -109,10 +109,9 @@ export function ProjectGrid({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Projects"
+        title="Projects & Deliverables"
         subtitle="Active client projects and deliverables"
         icon={FolderKanban}
-        className="flex-row items-center"
         actions={
           canCreate ? (
             <Button

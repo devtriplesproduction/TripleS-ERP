@@ -83,6 +83,47 @@ export function getIndianFinancialYear(dateStr?: string): string {
   }
 }
 
+function createAsyncMutex() {
+  let queue: Promise<void> = Promise.resolve()
+  return function withLock<T>(fn: () => Promise<T>): Promise<T> {
+    const next = queue.then(fn, fn)
+    queue = next.then(
+      () => undefined,
+      () => undefined
+    )
+    return next
+  }
+}
+
+const withDocNumberLock = createAsyncMutex()
+const withReceiptLock = createAsyncMutex()
+const withInvoiceLock = createAsyncMutex()
+const withQuotationLock = createAsyncMutex()
+
+const CALENDAR_YEAR_DOC_CONFIG: Record<
+  string,
+  { prefix: string; storeKey: 'receipts' | 'invoices' | 'quotations'; numberField: string }
+> = {
+  RECEIPT: { prefix: 'REC', storeKey: 'receipts', numberField: 'receipt_number' },
+  INVOICE: { prefix: 'INV', storeKey: 'invoices', numberField: 'invoice_number' },
+  QUOTATION: { prefix: 'QTN', storeKey: 'quotations', numberField: 'quotation_number' },
+}
+
+function getCalendarMonthYear(dateStr: string): { month: string; year: string } {
+  const match = String(dateStr || '')
+    .trim()
+    .match(/^(\d{4})-(\d{2})/)
+  if (match) {
+    return { year: match[1], month: match[2] }
+  }
+  const d = new Date(dateStr || Date.now())
+  const safeDate = Number.isNaN(d.getTime()) ? new Date() : d
+  return {
+    year: String(safeDate.getFullYear()),
+    month: String(safeDate.getMonth() + 1).padStart(2, '0'),
+  }
+}
+
 /**
  * Sequential, gap-free document number generator
  */
@@ -94,58 +135,96 @@ export async function generateDocumentNumber(
   if (!__accountingAuth.authorized) {
       throw new Error(__accountingAuth.response.error);
   }
-  const fy = getIndianFinancialYear(docDate)
-  let prefix = 'DOC'
-  switch (docType) {
-    case 'QUOTATION': prefix = 'QTN'; break
-    case 'INVOICE': prefix = 'INV'; break
-    case 'PROFORMA': prefix = 'PI'; break
-    case 'RECEIPT': prefix = 'REC'; break
-    case 'ADVANCE_RECEIPT': prefix = 'ARV'; break
-    case 'PAYMENT_VOUCHER': prefix = 'PV'; break
-    case 'CREDIT_NOTE': prefix = 'CN'; break
-  }
 
-  // 1. Try Supabase function first
-  try {
-    const admin = await createAdminClient()
-    if (admin) {
-      const { data, error } = await admin.rpc('next_accounting_document_number', {
-        p_doc_type: docType,
-        p_date: docDate,
-      })
-      if (!error && data) {
-        return data as string
+  return withDocNumberLock(async () => {
+    const fy = getIndianFinancialYear(docDate)
+    let prefix = 'DOC'
+    switch (docType) {
+      case 'QUOTATION': prefix = 'QTN'; break
+      case 'INVOICE': prefix = 'INV'; break
+      case 'PROFORMA': prefix = 'PI'; break
+      case 'RECEIPT': prefix = 'REC'; break
+      case 'ADVANCE_RECEIPT': prefix = 'ARV'; break
+      case 'PAYMENT_VOUCHER': prefix = 'PV'; break
+      case 'CREDIT_NOTE': prefix = 'CN'; break
+    }
+
+    // 1. Try Supabase function first
+    try {
+      const admin = await createAdminClient()
+      if (admin) {
+        const { data, error } = await admin.rpc('next_accounting_document_number', {
+          p_doc_type: docType,
+          p_date: docDate,
+        })
+        if (!error && data) {
+          return data as string
+        }
       }
+    } catch {
+      // Fall back to local store
     }
-  } catch {
-    // Fall back to local store
-  }
 
-  // 2. Fallback to local store with atomic sequential increment
-  const store = readStoreFile()
-  if (!store.documentSeries) store.documentSeries = []
+    // 2. Fallback to local store with atomic sequential increment
+    const store = readStoreFile()
+    if (!store.documentSeries) store.documentSeries = []
 
-  const key = `${docType}_${fy}`
-  let seriesItem = store.documentSeries.find((s: any) => s.document_type === docType && s.financial_year === fy)
+    const calConfig = CALENDAR_YEAR_DOC_CONFIG[docType]
+    if (calConfig) {
+      const { month, year } = getCalendarMonthYear(docDate)
+      const { prefix: targetPrefix, storeKey, numberField } = calConfig
+      let seriesItem = store.documentSeries.find(
+        (s: any) => s.document_type === docType && s.financial_year === year
+      )
 
-  if (!seriesItem) {
-    seriesItem = {
-      id: `ds-${key}`,
-      document_type: docType,
-      prefix,
-      financial_year: fy,
-      current_number: 1,
-      padding_digits: 4,
+      if (!seriesItem) {
+        const sourceRows = store[storeKey] || []
+        const pattern = new RegExp(`^${targetPrefix}-\\d{2}-${year}-(\\d+)$`)
+        const existingMax = sourceRows.reduce((max: number, row: any) => {
+          const m = String(row?.[numberField] || '').match(pattern)
+          if (!m) return max
+          const num = parseInt(m[1], 10)
+          return Number.isFinite(num) && num > max ? num : max
+        }, 0)
+
+        seriesItem = {
+          id: `ds-${docType}_${year}`,
+          document_type: docType,
+          prefix: targetPrefix,
+          financial_year: year,
+          current_number: existingMax + 1,
+          padding_digits: 1,
+        }
+        store.documentSeries.push(seriesItem)
+      } else {
+        seriesItem.current_number += 1
+      }
+
+      writeStoreFile(store)
+      return `${targetPrefix}-${month}-${year}-${seriesItem.current_number}`
     }
-    store.documentSeries.push(seriesItem)
-  } else {
-    seriesItem.current_number += 1
-  }
 
-  writeStoreFile(store)
-  const padded = String(seriesItem.current_number).padStart(seriesItem.padding_digits || 4, '0')
-  return `${prefix}-${fy}-${padded}`
+    const key = `${docType}_${fy}`
+    let seriesItem = store.documentSeries.find((s: any) => s.document_type === docType && s.financial_year === fy)
+
+    if (!seriesItem) {
+      seriesItem = {
+        id: `ds-${key}`,
+        document_type: docType,
+        prefix,
+        financial_year: fy,
+        current_number: 1,
+        padding_digits: 4,
+      }
+      store.documentSeries.push(seriesItem)
+    } else {
+      seriesItem.current_number += 1
+    }
+
+    writeStoreFile(store)
+    const padded = String(seriesItem.current_number).padStart(seriesItem.padding_digits || 4, '0')
+    return `${prefix}-${fy}-${padded}`
+  })
 }
 
 function safeRevalidatePaths() {
@@ -251,6 +330,7 @@ export async function createQuotationAction(input: CreateQuotationInput): Promis
   if (!__accountingAuth.authorized) {
       return __accountingAuth.response;
   }
+  return withQuotationLock(async () => {
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -321,7 +401,7 @@ export async function createQuotationAction(input: CreateQuotationInput): Promis
 
     const issueDate = input.issue_date || getTodayIST()
     const qtnNumber = await generateDocumentNumber('QUOTATION', issueDate)
-    const qtnId = `qtn-${Date.now()}`
+    const qtnId = `qtn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     const now = new Date().toISOString()
 
     calculatedItems.forEach((ci) => { ci.quotation_id = qtnId })
@@ -364,6 +444,7 @@ export async function createQuotationAction(input: CreateQuotationInput): Promis
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to create quotation' }
   }
+  })
 }
 
 export async function updateQuotationAction(input: UpdateQuotationInput): Promise<AccountingActionResponse<Quotation>> {
@@ -529,7 +610,7 @@ export async function createQuotationVersionAction(id: string): Promise<Accounti
     const baseNumber = original.quotation_number.replace(/-v\d+$/, '')
     const versionNumber = `${baseNumber}-v${nextVer}`
     const now = new Date().toISOString()
-    const newId = `qtn-${Date.now()}`
+    const newId = `qtn-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
     const clonedItems: QuotationItem[] = (original.items || []).map((it: QuotationItem, i: number) => ({
       ...it,
@@ -894,6 +975,7 @@ export async function createInvoiceAction(input: CreateInvoiceInput): Promise<Ac
   if (!__accountingAuth.authorized) {
       return __accountingAuth.response;
   }
+  return withInvoiceLock(async () => {
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -966,7 +1048,7 @@ export async function createInvoiceAction(input: CreateInvoiceInput): Promise<Ac
     )
 
     const invoiceDate = input.invoice_date || getTodayIST()
-    const invoiceId = `inv-${Date.now()}`
+    const invoiceId = `inv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     const now = new Date().toISOString()
 
     calculatedItems.forEach((ci) => { ci.invoice_id = invoiceId })
@@ -1039,6 +1121,7 @@ export async function createInvoiceAction(input: CreateInvoiceInput): Promise<Ac
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to create invoice' }
   }
+  })
 }
 
 /**
@@ -1058,6 +1141,7 @@ export async function issueInvoiceAction(id: string): Promise<AccountingActionRe
   if (!__accountingAuth.authorized) {
       return __accountingAuth.response;
   }
+  return withInvoiceLock(async () => {
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1207,6 +1291,7 @@ export async function issueInvoiceAction(id: string): Promise<AccountingActionRe
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to issue invoice' }
   }
+  })
 }
 
 export async function cancelInvoiceAction(
@@ -1436,6 +1521,7 @@ export async function recordReceiptAction(input: RecordReceiptInput): Promise<Ac
   if (!__accountingAuth.authorized) {
       return __accountingAuth.response;
   }
+  return withReceiptLock(async () => {
   try {
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
@@ -1717,6 +1803,91 @@ export async function recordReceiptAction(input: RecordReceiptInput): Promise<Ac
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to record receipt' }
   }
+  })
+}
+
+/**
+ * Ensures an income record has a persisted PaymentReceipt with a sequential
+ * REC-MM-YYYY-N receipt number (without creating a duplicate income entry).
+ */
+export async function ensureReceiptForIncomeAction(input: {
+  income_id: string
+  receipt_date: string
+  client_id?: string | null
+  client_name: string
+  amount: number
+  payment_method?: string
+  bank_account_id?: string | null
+  bank_account_name?: string | null
+  notes?: string | null
+}): Promise<AccountingActionResponse<PaymentReceipt>> {
+  const __accountingAuth = await requireAccountingAdmin()
+  if (!__accountingAuth.authorized) {
+    return __accountingAuth.response
+  }
+
+  return withReceiptLock(async () => {
+    try {
+      const user = await getCurrentUser()
+      if (!user) return { success: false, error: 'Authentication required' }
+
+      const store = readStoreFile()
+      if (!store.receipts) store.receipts = []
+
+      const existing = store.receipts.find(
+        (r: PaymentReceipt) => r.income_id && r.income_id === input.income_id
+      )
+      if (existing) {
+        return { success: true, data: existing }
+      }
+
+      const receiptDate = input.receipt_date || getTodayIST()
+      const receiptNumber = await generateDocumentNumber('RECEIPT', receiptDate)
+
+      const freshStore = readStoreFile()
+      if (!freshStore.receipts) freshStore.receipts = []
+
+      const now = new Date().toISOString()
+      const amount = roundPaise(Number(input.amount || 0))
+      const receipt: PaymentReceipt = {
+        id: `rcp-inc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        receipt_number: receiptNumber,
+        receipt_type: 'MONEY_RECEIPT',
+        receipt_date: receiptDate,
+        client_id: input.client_id || null,
+        client_name: (input.client_name || 'Client').trim(),
+        amount_received: amount,
+        tds_amount: 0,
+        bank_charges: 0,
+        total_credit_amount: amount,
+        advance_amount: 0,
+        gst_rate: 0,
+        cgst_amount: 0,
+        sgst_amount: 0,
+        igst_amount: 0,
+        payment_method: (input.payment_method as PaymentReceipt['payment_method']) || 'BANK_TRANSFER',
+        payment_reference: null,
+        bank_account_id: input.bank_account_id || null,
+        bank_account_name: input.bank_account_name || null,
+        notes: input.notes || null,
+        attachment_url: null,
+        income_id: input.income_id,
+        journal_entry_id: null,
+        created_by: user.id,
+        created_at: now,
+        updated_at: now,
+        allocations: [],
+      }
+
+      freshStore.receipts.unshift(receipt)
+      writeStoreFile(freshStore)
+      safeRevalidatePaths()
+
+      return { success: true, data: receipt }
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to generate income receipt' }
+    }
+  })
 }
 
 // ==============================================================================

@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { format, parseISO } from 'date-fns'
 import { Plus, Search, TrendingUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/PageHeader'
@@ -32,6 +33,16 @@ const STATUS_BADGE_MAP: Record<CampaignStatus, { label: string; className: strin
     label: 'COMPLETED',
     className: 'bg-muted text-muted-foreground border-border',
   },
+}
+
+function formatReadableDate(dateStr: string): string {
+  try {
+    const parsed = parseISO(dateStr)
+    if (isNaN(parsed.getTime())) return dateStr
+    return format(parsed, 'MMM d, yyyy')
+  } catch {
+    return dateStr
+  }
 }
 
 export function CampaignsOverviewClient({
@@ -160,24 +171,39 @@ export function CampaignsOverviewClient({
                 }}
                 className="bg-card border border-border rounded-xl p-5 hover:border-border/80 transition-all cursor-pointer flex flex-col justify-between gap-4 shadow-xs"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-bold text-foreground truncate" title={campaign.name}>
+                <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-lg font-bold text-foreground truncate min-w-0" title={campaign.name}>
                       {campaign.name}
                     </h3>
-                    <p className="text-xs text-muted-foreground truncate mt-0.5">
-                      {campaign.client_name || 'Internal Campaign'}
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-bold tracking-wider px-2.5 py-0.5 shrink-0',
+                        badgeMeta.className
+                      )}
+                    >
+                      {badgeMeta.label}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <p className="truncate min-w-0">
+                      {campaign.client_name ? (
+                        <>
+                          Client:{' '}
+                          <span className="text-foreground font-medium">
+                            {campaign.client_name}
+                          </span>
+                        </>
+                      ) : (
+                        'Internal Campaign'
+                      )}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
+                      {formatReadableDate(campaign.start_date)} –{' '}
+                      {formatReadableDate(campaign.end_date)}
                     </p>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      'text-[10px] font-bold tracking-wider px-2.5 py-0.5 shrink-0',
-                      badgeMeta.className
-                    )}
-                  >
-                    {badgeMeta.label}
-                  </Badge>
                 </div>
 
                 <div className="space-y-3 pt-2 border-t border-border/50">

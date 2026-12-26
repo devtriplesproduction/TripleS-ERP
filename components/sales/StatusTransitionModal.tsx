@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Dialog,
   DialogContent,
@@ -46,6 +47,7 @@ export function StatusTransitionModal({
   targetStatus,
   onSuccess,
 }: StatusTransitionModalProps) {
+  const router = useRouter()
   const [submitting, setSubmitting] = useState(false)
   const [nextFollowUpDate, setNextFollowUpDate] = useState(getTodayISTDateString())
   const [finalDealValue, setFinalDealValue] = useState('')
@@ -104,7 +106,22 @@ export function StatusTransitionModal({
         return
       }
 
-      toast.success(`Moved ${lead.lead_code} to ${targetStatus}`)
+      if (res.clientCreated) {
+        const verb = res.clientCreated.linkedExisting ? 'linked' : 'created'
+        toast.success(
+          `Deal marked Won & Client ${res.clientCreated.client_id_display} ${verb}`,
+          {
+            action: {
+              label: 'View Client',
+              onClick: () => router.push('/clients'),
+            },
+          }
+        )
+      } else if (res.warning) {
+        toast.warning(`Moved ${lead.lead_code} to ${targetStatus}. ${res.warning}`)
+      } else {
+        toast.success(`Moved ${lead.lead_code} to ${targetStatus}`)
+      }
       onOpenChange(false)
       onSuccess?.(res.data)
     } finally {

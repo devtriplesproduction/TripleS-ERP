@@ -12,7 +12,7 @@ import type { AccountingCompanySettings } from '@/types/accounting'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Payment Receipts & Settlements | TripleS ERP',
+  title: 'Payment Receipts | TripleS ERP',
   description: 'Manage money receipts, customer collections, invoice allocations, and advance vouchers',
 }
 

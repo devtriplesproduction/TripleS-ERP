@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { PageHeader } from '@/components/PageHeader'
 import { Pagination } from '@/components/ui/pagination'
 import { useUrlPagination } from '@/hooks/useUrlPagination'
 import { toast } from 'sonner'
@@ -81,6 +82,24 @@ export function InvoicesView({
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<Invoice | null>(null)
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!openMenuId) return
+    const handleOutside = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement)?.closest('[data-action-menu]')) {
+        setOpenMenuId(null)
+      }
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [openMenuId])
   const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null)
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null)
   const [deletingInvoice, setDeletingInvoice] = useState<Invoice | null>(null)
@@ -438,32 +457,26 @@ export function InvoicesView({
   return (
     <div className="space-y-6">
       {/* Header & Create Action */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
-            <Receipt className="w-6 h-6 text-emerald-500" />
-            Invoices & Billing
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Track client invoices and billing records
-          </p>
-        </div>
-
-        <Button
-          onClick={() => setIsCreateModalOpen(true)}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-xs"
-        >
-          <Plus className="w-4 h-4" />
-          Create Invoice
-        </Button>
-      </div>
+      <PageHeader
+        title="Invoices & Billing"
+        subtitle="Track client invoices and billing records"
+        actions={
+          <Button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="h-9 btn-primary-glow font-semibold gap-2"
+          >
+            <Plus className="w-4 h-4" />
+            Create Invoice
+          </Button>
+        }
+      />
 
       {/* Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Total Invoiced</span>
-            <DollarSign className="w-4 h-4 text-emerald-500" />
+            <DollarSign className="w-4 h-4 text-emerald-500/85" />
           </div>
           <div className="mt-2 text-xl sm:text-2xl font-extrabold text-foreground">
             ₹{metrics.totalInvoiced.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
@@ -476,9 +489,9 @@ export function InvoicesView({
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Received (Paid)</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-500/85" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
+          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-emerald-600/90 dark:text-emerald-400/85">
             ₹{metrics.totalReceived.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -489,9 +502,9 @@ export function InvoicesView({
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Outstanding Due</span>
-            <Clock className="w-4 h-4 text-amber-500" />
+            <Clock className="w-4 h-4 text-amber-500/85" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-amber-600/90 dark:text-amber-400/85">
             ₹{metrics.totalOutstanding.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -502,9 +515,9 @@ export function InvoicesView({
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
             <span>Overdue Amount</span>
-            <AlertCircle className="w-4 h-4 text-rose-500" />
+            <AlertCircle className="w-4 h-4 text-rose-500/85" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400">
+          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-rose-600/90 dark:text-rose-400/85">
             ₹{metrics.overdueAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
           <p className="text-[11px] text-muted-foreground mt-1">
@@ -608,7 +621,7 @@ export function InvoicesView({
                       <td className="py-3 px-3 text-muted-foreground whitespace-nowrap">
                         {inv.invoice_date}
                       </td>
-                      <td className={cn('py-3 px-3 font-medium whitespace-nowrap', isOverdue ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-muted-foreground')}>
+                      <td className={cn('py-3 px-3 font-medium whitespace-nowrap', isOverdue ? 'text-rose-600/90 dark:text-rose-400/85 font-bold' : 'text-muted-foreground')}>
                         {inv.due_date}
                       </td>
                       <td className="py-3 px-3 text-right font-medium text-foreground whitespace-nowrap font-mono">
@@ -616,11 +629,11 @@ export function InvoicesView({
                       </td>
                       <td className="py-3 px-3 text-right font-bold text-foreground whitespace-nowrap font-mono">
                         {inv.amount_due > 0 ? (
-                          <span className={isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}>
+                          <span className={isOverdue ? 'text-rose-600/90 dark:text-rose-400/85' : 'text-amber-600/90 dark:text-amber-400/85'}>
                             ₹{inv.amount_due.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                           </span>
                         ) : (
-                          <span className="text-emerald-600 dark:text-emerald-400">₹0.00</span>
+                          <span className="text-emerald-600/90 dark:text-emerald-400/85">₹0.00</span>
                         )}
                       </td>
                       <td className="py-3 px-3 text-center whitespace-nowrap">
@@ -628,9 +641,8 @@ export function InvoicesView({
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div
+                          data-action-menu
                           className="relative inline-block text-left"
-                          onMouseEnter={() => setOpenMenuId(inv.id)}
-                          onMouseLeave={() => setOpenMenuId((prev) => (prev === inv.id ? null : prev))}
                         >
                           <Button
                             type="button"

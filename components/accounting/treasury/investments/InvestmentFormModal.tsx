@@ -13,9 +13,16 @@ import { Dropdown } from '@/components/ui/Dropdown'
 import { upsertInvestmentAction } from '@/lib/actions/accounting-investments'
 import type {
   InvestmentStatus,
-  InvestmentType,
   InvestmentWithStats,
 } from '@/types/accounting-treasury'
+
+type InvestmentMode = 'ONE_TIME' | 'LUMPSUM' | 'MONTHLY_SIP'
+
+const INVESTMENT_MODE_LABELS: Record<InvestmentMode, string> = {
+  ONE_TIME: 'One-Time Investment',
+  LUMPSUM: 'Lumpsum Investment',
+  MONTHLY_SIP: 'Monthly (SIP)',
+}
 
 interface InvestmentFormModalProps {
   open: boolean
@@ -34,57 +41,45 @@ export function InvestmentFormModal({
   const today = format(new Date(), 'yyyy-MM-dd')
 
   const [name, setName] = useState('')
-  const [investmentType, setInvestmentType] = useState<InvestmentType>('FD')
-  const [platform, setPlatform] = useState('')
-  const [folioNo, setFolioNo] = useState('')
+  const [investmentMode, setInvestmentMode] = useState<InvestmentMode>('ONE_TIME')
   const [investedAmount, setInvestedAmount] = useState('')
-  const [currentValue, setCurrentValue] = useState('')
-  const [expectedRate, setExpectedRate] = useState('7.5')
   const [startDate, setStartDate] = useState(today)
-  const [maturityDate, setMaturityDate] = useState('')
   const [status, setStatus] = useState<InvestmentStatus>('ACTIVE')
-  const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (!open) return
     if (investmentToEdit) {
       setName(investmentToEdit.name)
-      setInvestmentType(investmentToEdit.investment_type)
-      setPlatform(investmentToEdit.platform_or_institution)
-      setFolioNo(investmentToEdit.folio_or_account_no || '')
+      const rawPlatform = (investmentToEdit.platform_or_institution || '').toLowerCase()
+      setInvestmentMode(
+        rawPlatform.includes('monthly') || rawPlatform.includes('sip')
+          ? 'MONTHLY_SIP'
+          : rawPlatform.includes('lumpsum')
+            ? 'LUMPSUM'
+            : 'ONE_TIME'
+      )
       setInvestedAmount(String(investmentToEdit.invested_amount))
-      setCurrentValue(String(investmentToEdit.current_value))
-      setExpectedRate(String(investmentToEdit.expected_return_rate))
       setStartDate(investmentToEdit.start_date)
-      setMaturityDate(investmentToEdit.maturity_date || '')
       setStatus(investmentToEdit.status)
-      setNotes(investmentToEdit.notes || '')
     } else {
       setName('')
-      setInvestmentType('FD')
-      setPlatform('')
-      setFolioNo('')
+      setInvestmentMode('ONE_TIME')
       setInvestedAmount('')
-      setCurrentValue('')
-      setExpectedRate('7.5')
       setStartDate(today)
-      setMaturityDate('')
       setStatus('ACTIVE')
-      setNotes('')
     }
   }, [open, investmentToEdit, today])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !platform.trim()) {
-      toast.error('Investment name and platform/institution are required')
+    if (!name.trim()) {
+      toast.error('Investment name is required')
       return
     }
     const invAmt = parseFloat(investedAmount)
-    const curVal = currentValue === '' ? invAmt : parseFloat(currentValue)
-    if (isNaN(invAmt) || invAmt < 0 || isNaN(curVal) || curVal < 0) {
-      toast.error('Enter valid amounts')
+    if (isNaN(invAmt) || invAmt < 0) {
+      toast.error('Enter a valid amount')
       return
     }
 
@@ -93,16 +88,16 @@ export function InvestmentFormModal({
       const res = await upsertInvestmentAction({
         id: investmentToEdit?.id,
         name: name.trim(),
-        investment_type: investmentType,
-        platform_or_institution: platform.trim(),
-        folio_or_account_no: folioNo.trim() || null,
+        investment_type: investmentToEdit?.investment_type || 'OTHER',
+        platform_or_institution: INVESTMENT_MODE_LABELS[investmentMode],
+        folio_or_account_no: investmentToEdit?.folio_or_account_no || null,
         invested_amount: invAmt,
-        current_value: curVal,
-        expected_return_rate: parseFloat(expectedRate) || 0,
+        current_value: isEditing ? investmentToEdit!.current_value : invAmt,
+        expected_return_rate: investmentToEdit?.expected_return_rate || 0,
         start_date: startDate,
-        maturity_date: maturityDate || null,
+        maturity_date: investmentToEdit?.maturity_date || null,
         status,
-        notes: notes.trim() || null,
+        notes: investmentToEdit?.notes || null,
       })
 
       if (!res.success) {
@@ -153,17 +148,12 @@ export function InvestmentFormModal({
                 <Label className="text-xs font-medium text-muted-foreground">Type *</Label>
                 <Dropdown
                   searchable={false}
-                  value={investmentType}
-                  onChange={(v) => setInvestmentType(v as InvestmentType)}
+                  value={investmentMode}
+                  onChange={(v) => setInvestmentMode(v as InvestmentMode)}
                   options={[
-                    { value: 'FD', label: 'Fixed Deposit (FD)' },
-                    { value: 'MUTUAL_FUND', label: 'Mutual Fund' },
-                    { value: 'EQUITY', label: 'Equity / Stocks' },
-                    { value: 'GOLD', label: 'Gold' },
-                    { value: 'BONDS', label: 'Bonds' },
-                    { value: 'REAL_ESTATE', label: 'Real Estate' },
-                    { value: 'EQUIPMENT_ASSET', label: 'Equipment Asset' },
-                    { value: 'OTHER', label: 'Other' },
+                    { value: 'ONE_TIME', label: 'One-Time Investment' },
+                    { value: 'LUMPSUM', label: 'Lumpsum Investment' },
+                    { value: 'MONTHLY_SIP', label: 'Monthly (SIP)' },
                   ]}
                   contentClassName="z-[220]"
                 />
@@ -173,30 +163,6 @@ export function InvestmentFormModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  Platform / Institution *
-                </Label>
-                <Input
-                  value={platform}
-                  onChange={(e) => setPlatform(e.target.value)}
-                  placeholder="e.g., HDFC Bank, Zerodha Coin"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Folio / Account No.
-                </Label>
-                <Input
-                  value={folioNo}
-                  onChange={(e) => setFolioNo(e.target.value)}
-                  placeholder="Optional"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
                   Invested Amount (₹) *
                 </Label>
                 <Input
@@ -204,62 +170,17 @@ export function InvestmentFormModal({
                   min="0"
                   step="0.01"
                   value={investedAmount}
-                  onChange={(e) => {
-                    setInvestedAmount(e.target.value)
-                    if (!isEditing && currentValue === '') {
-                      setCurrentValue(e.target.value)
-                    }
-                  }}
+                  onChange={(e) => setInvestedAmount(e.target.value)}
                   placeholder="100000"
                   required
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Current Value (₹) *
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={currentValue}
-                  onChange={(e) => setCurrentValue(e.target.value)}
-                  placeholder="100000"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Expected Return (% p.a.)
-                </Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={expectedRate}
-                  onChange={(e) => setExpectedRate(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Start Date *</Label>
                 <DatePicker
                   value={startDate}
                   displayFormat="DD MMM YYYY"
                   onChange={(d) => d && setStartDate(d)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Maturity Date (Optional)
-                </Label>
-                <DatePicker
-                  value={maturityDate}
-                  displayFormat="DD MMM YYYY"
-                  placeholder="Optional"
-                  onChange={(d) => setMaturityDate(d || '')}
                 />
               </div>
             </div>
@@ -280,15 +201,6 @@ export function InvestmentFormModal({
                 />
               </div>
             )}
-
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Notes</Label>
-              <Input
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Optional remarks"
-              />
-            </div>
           </div>
 
           <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-center gap-2.5">

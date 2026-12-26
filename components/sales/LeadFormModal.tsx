@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   Dialog,
   DialogContent,
@@ -67,6 +68,7 @@ export function LeadFormModal({
   owners,
   onSuccess,
 }: LeadFormModalProps) {
+  const router = useRouter()
   const isEdit = Boolean(lead)
   const [submitting, setSubmitting] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
@@ -80,7 +82,6 @@ export function LeadFormModal({
   const [location, setLocation] = useState('')
   const [requirements, setRequirements] = useState<SalesRequirement[]>(['Website Development'])
   const [extraDetails, setExtraDetails] = useState('')
-  const [linkedinUrl, setLinkedinUrl] = useState('')
   const [source, setSource] = useState<SalesSource>('LinkedIn')
   const [status, setStatus] = useState<SalesStatus>('New')
   const [ownerId, setOwnerId] = useState('')
@@ -107,7 +108,6 @@ export function LeadFormModal({
       setLocation(lead.location)
       setRequirements(lead.requirements?.length ? lead.requirements : ['Other'])
       setExtraDetails(lead.extra_details || '')
-      setLinkedinUrl(lead.linkedin_url || '')
       setSource(lead.source)
       setStatus(lead.status)
       setOwnerId(lead.owner_id || '')
@@ -127,7 +127,6 @@ export function LeadFormModal({
       setLocation('')
       setRequirements(['Website Development'])
       setExtraDetails('')
-      setLinkedinUrl('')
       setSource('LinkedIn')
       setStatus('New')
       setOwnerId(owners[0]?.id || '')
@@ -230,7 +229,7 @@ export function LeadFormModal({
         location,
         requirements,
         extra_details: extraDetails || null,
-        linkedin_url: linkedinUrl || null,
+        linkedin_url: lead?.linkedin_url ?? null,
         source,
         status,
         owner_id: ownerId || null,
@@ -255,7 +254,24 @@ export function LeadFormModal({
         return
       }
 
-      toast.success(isEdit ? 'Lead updated' : `Lead ${res.data.lead_code} created`)
+      if (res.clientCreated) {
+        const verb = res.clientCreated.linkedExisting ? 'linked' : 'created'
+        toast.success(
+          `Deal marked Won & Client ${res.clientCreated.client_id_display} ${verb}`,
+          {
+            action: {
+              label: 'View Client',
+              onClick: () => router.push('/clients'),
+            },
+          }
+        )
+      } else if (res.warning) {
+        toast.warning(
+          `${isEdit ? 'Lead updated' : `Lead ${res.data.lead_code} created`}. ${res.warning}`
+        )
+      } else {
+        toast.success(isEdit ? 'Lead updated' : `Lead ${res.data.lead_code} created`)
+      }
       onOpenChange(false)
       onSuccess?.(res.data)
     } finally {
@@ -531,7 +547,7 @@ export function LeadFormModal({
           {step === 2 && (
             <>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Lead Source *</Label>
               <Select
@@ -572,55 +588,19 @@ export function LeadFormModal({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Owner</Label>
-              <Select
-                value={ownerId || '__default__'}
-                onValueChange={(val) => setOwnerId(val === '__default__' || !val ? '' : val)}
-              >
-                <SelectTrigger className="w-full h-9">
-                  <SelectValue>
-                    {ownerId
-                      ? owners.find((o) => o.id === ownerId)?.name || 'Current Admin'
-                      : 'Current Admin'}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {owners.length === 0 && (
-                    <SelectItem value="__default__">Current Admin</SelectItem>
-                  )}
-                  {owners.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {isOpenSalesStatus(status) && (
-              <div className="space-y-1.5">
-                <Label>Next Follow-Up Date *</Label>
-                <DatePicker
-                  value={nextFollowUpDate}
-                  onChange={(d) => setNextFollowUpDate(d)}
-                  displayFormat="DD MMM YYYY"
-                  placeholder="Pick follow-up date"
-                />
-              </div>
-            )}
+          {isOpenSalesStatus(status) && (
             <div className="space-y-1.5">
-              <Label htmlFor="lead-linkedin">LinkedIn Profile URL</Label>
-              <Input
-                id="lead-linkedin"
-                value={linkedinUrl}
-                onChange={(e) => setLinkedinUrl(e.target.value)}
-                placeholder="https://linkedin.com/in/..."
+              <Label>Next Follow-Up Date *</Label>
+              <DatePicker
+                value={nextFollowUpDate}
+                onChange={(d) => setNextFollowUpDate(d)}
+                displayFormat="DD MMM YYYY"
+                placeholder="Pick follow-up date"
               />
             </div>
-          </div>
+          )}
 
           {status === 'Won' && (
             <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">

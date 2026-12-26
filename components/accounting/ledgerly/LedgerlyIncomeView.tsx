@@ -27,7 +27,10 @@ import {
   updateIncomeAction,
   deleteIncomeAction,
 } from '@/lib/actions/accounting'
-import { getPaymentReceipts } from '@/lib/actions/accounting-documents'
+import {
+  getPaymentReceipts,
+  ensureReceiptForIncomeAction,
+} from '@/lib/actions/accounting-documents'
 import type { LedgerlyServiceItem } from '@/lib/actions/ledgerly-accounting'
 import { generatePaymentReceiptPDF } from '@/lib/utils/accounting-pdf-generator'
 import type {
@@ -111,7 +114,8 @@ function mapIncomeRecord(item: IncomeRecord): IncomeItem {
     category: item.category || 'General',
     amount: Number(item.total_amount ?? item.amount ?? 0),
     description: item.description || '',
-    status: item.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED',
+    status:
+      item.status === 'Pending' || item.cheque_status === 'Pending' ? 'PENDING' : 'RECEIVED',
     payment_method: item.payment_method || 'Bank Transfer',
     bank_account_id: item.bank_account_id || null,
     bank_name: item.bank_account_name || item.bank_name || item.account_name || null,
@@ -169,10 +173,24 @@ export function LedgerlyIncomeView({
       }
 
       const fallbackDate = item.date || format(new Date(), 'yyyy-MM-dd')
-      const fallbackNumber = `REC-${fallbackDate.slice(0, 7).replace('-', '')}-${item.id
-        .replace(/[^a-zA-Z0-9]/g, '')
-        .slice(-5)
-        .toUpperCase()}`
+      const ensured = await ensureReceiptForIncomeAction({
+        income_id: item.id,
+        receipt_date: fallbackDate,
+        client_id: item.client_id,
+        client_name: item.client || 'Client',
+        amount: Number(item.amount || 0),
+        payment_method: item.payment_method || 'Bank Transfer',
+        bank_account_id: item.bank_account_id || null,
+        bank_account_name: item.bank_name || null,
+        notes: item.description ? `${item.category} — ${item.description}` : item.category,
+      })
+
+      if (ensured.success && ensured.data) {
+        setReceipts((prev) => [ensured.data!, ...prev])
+        return ensured.data
+      }
+
+      const fallbackNumber = `REC-${fallbackDate.slice(5, 7)}-${fallbackDate.slice(0, 4)}-1`
 
       return {
         id: item.id,
@@ -513,6 +531,7 @@ export function LedgerlyIncomeView({
           category: formData.category || 'General',
           amount: amountVal,
           payment_method: formData.payment_method,
+          status: formData.status === 'RECEIVED' ? 'Received' : 'Pending',
           cheque_status: formData.status === 'RECEIVED' ? 'Cleared' : 'Pending',
         })
         if (!res.success) {
@@ -539,6 +558,7 @@ export function LedgerlyIncomeView({
           category: formData.category || 'General',
           amount: amountVal,
           payment_method: formData.payment_method,
+          status: formData.status === 'RECEIVED' ? 'Received' : 'Pending',
           cheque_status: formData.status === 'RECEIVED' ? 'Cleared' : 'Pending',
           income_scope: formData.category === 'Retainer Services' ? 'RETAINER' : 'IN_HOUSE_OTHER',
         })
@@ -591,7 +611,7 @@ export function LedgerlyIncomeView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Income"
+        title="Income & Revenue"
         subtitle="Manage revenue streams and income entries."
         icon={ArrowDownLeft}
         actions={

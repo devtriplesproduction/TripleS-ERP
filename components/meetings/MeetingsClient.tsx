@@ -72,7 +72,7 @@ export function MeetingsClient({ initialData, initialWarning }: MeetingsClientPr
   return (
     <div className="space-y-5 sm:space-y-6 pb-10">
       <PageHeader
-        title="Meetings"
+        title="Meetings & Schedules"
         icon={CalendarClock}
         actions={
           <Button

@@ -405,8 +405,17 @@ export function SalesLeadDetailView({
         toast.error(res.error || 'Failed to create ERP client')
         return
       }
-      setLead((prev) => ({ ...prev, converted_client_id: res.clientId! }))
-      toast.success('Client created in ERP /clients')
+      setLead((prev) => ({
+        ...prev,
+        converted_client_id: res.clientId!,
+        converted_client_display:
+          res.clientCreated?.client_id_display || prev.converted_client_display,
+      }))
+      toast.success(
+        res.clientCreated
+          ? `Client ${res.clientCreated.client_id_display} ${res.clientCreated.linkedExisting ? 'linked' : 'created'} in /clients`
+          : 'Client created in ERP /clients'
+      )
       router.refresh()
     } finally {
       setConvertingClient(false)
@@ -698,12 +707,25 @@ export function SalesLeadDetailView({
 
                 <div className="pt-2 border-t border-emerald-500/20">
                   {lead.converted_client_id ? (
-                    <Link href="/clients">
-                      <Button type="button" size="sm" variant="outline" className="w-full">
-                        <Building2 className="h-4 w-4 mr-1.5" />
-                        Added to ERP Clients (View /clients)
-                      </Button>
-                    </Link>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">ERP Client</span>
+                        <Badge
+                          variant="outline"
+                          className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono"
+                        >
+                          {lead.converted_client_display
+                            ? `Client: ${lead.converted_client_display}`
+                            : 'Client Linked'}
+                        </Badge>
+                      </div>
+                      <Link href="/clients" className="block">
+                        <Button type="button" size="sm" variant="outline" className="w-full">
+                          <Building2 className="h-4 w-4 mr-1.5" />
+                          View Client
+                        </Button>
+                      </Link>
+                    </div>
                   ) : (
                     <Button
                       type="button"
