@@ -39,7 +39,7 @@ export async function submitEODAction(formData: FormData) {
   return measureAsync('submitEODAction', async () => {
     try {
       const deviceCheck = isMobileSubmissionDevice(await headers());
-      if (deviceCheck.blocked) {
+      if (deviceCheck.blocked || formData.get('client_is_mobile_hardware') === '1') {
         return { success: false, error: MOBILE_EOD_BLOCK_ERROR };
       }
       let officeHours = Number(formData.get('office_hours'));
@@ -198,7 +198,7 @@ export async function fetchEODAction(employeeId: string, reportDate: string, rol
 export async function updateEODAction(formData: FormData) {
   try {
     const deviceCheck = isMobileSubmissionDevice(await headers());
-    if (deviceCheck.blocked) {
+    if (deviceCheck.blocked || formData.get('client_is_mobile_hardware') === '1') {
       return { success: false, error: MOBILE_EOD_BLOCK_ERROR };
     }
     

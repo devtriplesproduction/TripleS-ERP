@@ -26,6 +26,50 @@ type EmployeeOption = { id: string; first_name: string; last_name: string; emplo
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
+export function detectClientMobileHardware(env?: {
+  userAgent?: string
+  userAgentDataMobile?: boolean
+  maxTouchPoints?: number
+  screenWidth?: number
+  screenHeight?: number
+  matchesCoarseNoHover?: boolean
+  matchesAnyFinePointer?: boolean
+}): boolean {
+  if (typeof window === 'undefined' && !env) return false
+
+  const ua = env?.userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent || '' : '')
+  const uaDataMobile =
+    env?.userAgentDataMobile ??
+    (typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile === true
+      : false)
+  const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua)
+
+  const maxTouchPoints =
+    env?.maxTouchPoints ?? (typeof navigator !== 'undefined' ? navigator.maxTouchPoints || 0 : 0)
+
+  const hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  const coarseNoHover =
+    env?.matchesCoarseNoHover ??
+    (hasMatchMedia ? window.matchMedia('(pointer: coarse) and (hover: none)').matches : false)
+  const anyFinePointer =
+    env?.matchesAnyFinePointer ??
+    (hasMatchMedia ? window.matchMedia('(any-pointer: fine)').matches : false)
+
+  // Real phones/tablets in "Desktop site" mode still have coarse touch without a fine mouse/hover pointer
+  const isTouchOnlyHardware = coarseNoHover && !anyFinePointer
+
+  const screenWidth =
+    env?.screenWidth ?? (typeof window !== 'undefined' && window.screen ? window.screen.width || 0 : 0)
+  const screenHeight =
+    env?.screenHeight ?? (typeof window !== 'undefined' && window.screen ? window.screen.height || 0 : 0)
+  const minPhysicalScreen =
+    screenWidth > 0 && screenHeight > 0 ? Math.min(screenWidth, screenHeight) : 0
+  const isPhonePhysicalScreen = maxTouchPoints > 0 && minPhysicalScreen > 0 && minPhysicalScreen < 600
+
+  return Boolean(uaDataMobile || mobileUa || isTouchOnlyHardware || isPhonePhysicalScreen)
+}
+
 export function EODSubmissionForm({
   employeeId,
   canEditDate = false,
@@ -56,16 +100,7 @@ export function EODSubmissionForm({
 
   useEffect(() => {
     const checkMobileDevice = () => {
-      if (typeof window === 'undefined') return;
-      const ua = navigator.userAgent || '';
-      const uaDataMobile =
-        (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile === true;
-      const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
-      const touchPhoneOnly =
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(pointer: coarse) and (hover: none)').matches &&
-        window.innerWidth < 768;
-      setIsClientMobile(Boolean(uaDataMobile || mobileUa || touchPhoneOnly));
+      setIsClientMobile(detectClientMobileHardware())
     };
 
     checkMobileDevice();
@@ -420,6 +455,9 @@ export function EODSubmissionForm({
 
       const roleContext = (canManage && selectedEmployeeId === employeeId) ? 'HR' : 'Employee';
       formData.set('role_context', roleContext);
+      if (isMobileRestricted || detectClientMobileHardware()) {
+        formData.set('client_is_mobile_hardware', '1');
+      }
 
       const res = isUpdate ? await updateEODAction(formData) : await submitEODAction(formData);
 

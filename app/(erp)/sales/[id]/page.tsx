@@ -35,6 +35,7 @@ export default async function SalesLeadDetailPage({
       initialActivities={detailRes.data.activities}
       owners={ownersRes.data || []}
       googleStatus={detailRes.data.googleStatus}
+      smtpFromEmail={detailRes.data.smtpFromEmail}
     />
   )
 }

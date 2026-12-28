@@ -17,6 +17,10 @@ import {
   type FetchLeadGmailResult,
 } from '@/lib/services/sales-gmail.service'
 import {
+  getSalesSmtpConfig,
+  sendSalesSmtpEmail,
+} from '@/lib/services/sales-email.service'
+import {
   addQuoteSchema,
   computeSalesReport,
   createSalesLeadSchema,
@@ -261,6 +265,7 @@ export async function getSalesLeadDetailAction(leadId: string): Promise<{
       hasGmail: boolean
       googleEmail: string | null
     }
+    smtpFromEmail: string | null
   }
   error?: string
 }> {
@@ -314,6 +319,7 @@ export async function getSalesLeadDetailAction(leadId: string): Promise<{
         quotes: (quotesRes.data || []) as SalesLeadQuote[],
         activities: (activitiesRes.data || []) as SalesLeadActivity[],
         googleStatus,
+        smtpFromEmail: getSalesSmtpConfig()?.user || null,
       },
     }
   } catch (err: unknown) {
@@ -1464,7 +1470,7 @@ export async function sendLeadEmailAction(params: {
   leadId: string
   subject: string
   body: string
-}): Promise<{ success: boolean; error?: string }> {
+}): Promise<{ success: boolean; fromEmail?: string; error?: string }> {
   const { user, error: authError } = await requireSalesAdmin()
   if (!user) return { success: false, error: authError }
 
@@ -1487,11 +1493,34 @@ export async function sendLeadEmailAction(params: {
       return { success: false, error: 'Lead does not have an email address.' }
     }
 
-    const sent = await sendLeadGmailMessage(user.id, {
-      to: lead.email,
-      subject: params.subject.trim(),
-      body: params.body.trim(),
-    })
+    const smtpCfg = getSalesSmtpConfig()
+    let metadata: Record<string, unknown> = { to: lead.email }
+    let fromEmail: string | undefined
+
+    if (smtpCfg) {
+      const sent = await sendSalesSmtpEmail({
+        to: lead.email,
+        subject: params.subject.trim(),
+        body: params.body.trim(),
+      })
+      fromEmail = sent.fromEmail
+      metadata = {
+        smtp_message_id: sent.messageId,
+        from: sent.fromEmail,
+        to: lead.email,
+      }
+    } else {
+      const sent = await sendLeadGmailMessage(user.id, {
+        to: lead.email,
+        subject: params.subject.trim(),
+        body: params.body.trim(),
+      })
+      metadata = {
+        gmail_message_id: sent.messageId,
+        thread_id: sent.threadId,
+        to: lead.email,
+      }
+    }
 
     const nowIso = new Date().toISOString()
     await admin
@@ -1507,18 +1536,14 @@ export async function sendLeadEmailAction(params: {
       activityType: 'EMAIL_SENT',
       title: `Email sent: ${params.subject.trim()}`,
       description: params.body.trim().slice(0, 400),
-      metadata: {
-        gmail_message_id: sent.messageId,
-        thread_id: sent.threadId,
-        to: lead.email,
-      },
+      metadata,
       actorId: user.id,
       actorName: getActorDisplayName(user),
     })
 
     revalidatePath('/sales')
     revalidatePath(`/sales/${params.leadId}`)
-    return { success: true }
+    return { success: true, fromEmail }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to send email'
     return { success: false, error: msg }

@@ -2,7 +2,7 @@ import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { isMobileSubmissionDevice } from '@/lib/utils/device-parser'
-import { EODSubmissionForm } from '@/components/eod/EODSubmissionForm'
+import { EODSubmissionForm, detectClientMobileHardware } from '@/components/eod/EODSubmissionForm'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -99,5 +99,35 @@ describe('EOD Mobile Submission Block', () => {
       <EODSubmissionForm employeeId="emp-1" isMobileDevice={false} />
     )
     expect(desktopHtml).not.toContain('EOD Submission Not Allowed on Mobile')
+  })
+
+  it('detects mobile hardware even when Desktop Site spoofs UA, Client Hints, and innerWidth', () => {
+    // Chrome Android "Desktop site" spoofs X11 Linux UA & mobile=false, but keeps coarse-only touch & 412x915 screen
+    expect(
+      detectClientMobileHardware({
+        userAgent:
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        userAgentDataMobile: false,
+        maxTouchPoints: 5,
+        screenWidth: 412,
+        screenHeight: 915,
+        matchesCoarseNoHover: true,
+        matchesAnyFinePointer: false,
+      })
+    ).toBe(true)
+
+    // Windows touchscreen laptop has fine pointer + hover + >=768px screen -> NOT blocked
+    expect(
+      detectClientMobileHardware({
+        userAgent:
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        userAgentDataMobile: false,
+        maxTouchPoints: 10,
+        screenWidth: 1536,
+        screenHeight: 864,
+        matchesCoarseNoHover: false,
+        matchesAnyFinePointer: true,
+      })
+    ).toBe(false)
   })
 })

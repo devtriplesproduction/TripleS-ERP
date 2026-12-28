@@ -102,6 +102,7 @@ interface SalesLeadDetailViewProps {
     hasGmail: boolean
     googleEmail: string | null
   }
+  smtpFromEmail?: string | null
 }
 
 type TimelineFilter = 'all' | 'calls_chats' | 'emails' | 'meetings' | 'quotes' | 'status'
@@ -112,7 +113,9 @@ export function SalesLeadDetailView({
   initialActivities,
   owners,
   googleStatus: initialGoogleStatus,
+  smtpFromEmail,
 }: SalesLeadDetailViewProps) {
+  const canSendEmail = Boolean(smtpFromEmail || initialGoogleStatus.hasGmail)
   const router = useRouter()
   const [lead, setLead] = useState<SalesLead>(initialLead)
   const [quotes, setQuotes] = useState<SalesLeadQuote[]>(initialQuotes)
@@ -349,7 +352,7 @@ export function SalesLeadDetailView({
         toast.error(res.error || 'Failed to send email')
         return
       }
-      toast.success('Email sent via Gmail')
+      toast.success(res.fromEmail ? `Email sent from ${res.fromEmail}` : 'Email sent via Gmail')
       setComposeOpen(false)
       setEmailSubject('')
       setEmailBody('')
@@ -440,82 +443,85 @@ export function SalesLeadDetailView({
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-24 sm:pb-10">
-      {/* Top Breadcrumb & Header */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/sales"
-            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Sales CRM
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Edit className="h-4 w-4 mr-1.5" />
-              Edit Lead
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
-              onClick={() => setDeleteModalOpen(true)}
-            >
-              <Trash2 className="h-4 w-4 mr-1.5" />
-              Delete
-            </Button>
-          </div>
-        </div>
-
-        <Card className="glass-card overflow-hidden">
-          <CardContent className="p-5 sm:p-6 space-y-5">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <div className="h-12 w-12 rounded-xl bg-primary/15 border border-primary/25 flex items-center justify-center text-primary font-bold text-lg shrink-0">
-                  {lead.name.trim().charAt(0).toUpperCase()}
+      {/* Header Card */}
+      <Card className="border-border/60 bg-card rounded-xl shadow-xs overflow-hidden">
+        <CardContent className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="h-12 w-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-semibold text-lg shrink-0">
+                {lead.name.trim().charAt(0).toUpperCase()}
+              </div>
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-muted/70 border border-border/60 text-muted-foreground">
+                    {lead.lead_code}
+                  </span>
+                  <SalesStatusBadge status={lead.status} />
+                  <SalesSourceBadge source={lead.source} />
+                  {stale && (
+                    <Badge
+                      variant="outline"
+                      className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    >
+                      <Clock className="h-3 w-3 mr-1" /> 7d+ Inactive
+                    </Badge>
+                  )}
                 </div>
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-muted/80 border border-border/60">
-                      {lead.lead_code}
-                    </span>
-                    <SalesStatusBadge status={lead.status} />
-                    <SalesSourceBadge source={lead.source} />
-                    {stale && (
-                      <Badge
-                        variant="outline"
-                        className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                      >
-                        <Clock className="h-3 w-3 mr-1" /> 7d+ Inactive
-                      </Badge>
-                    )}
-                  </div>
-                  <h1 className="text-2xl font-bold tracking-tight truncate">{lead.name}</h1>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-muted-foreground">
-                    {lead.business_name && (
-                      <span className="inline-flex items-center gap-1">
-                        <Briefcase className="h-3.5 w-3.5" />
-                        {lead.business_name}
-                      </span>
-                    )}
+                <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
+                  {lead.name}
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-muted-foreground">
+                  {lead.business_name && (
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {lead.location}
+                      <Briefcase className="h-3.5 w-3.5" />
+                      {lead.business_name}
                     </span>
-                    {lead.owner_name && (
-                      <span className="inline-flex items-center gap-1">
-                        <User className="h-3.5 w-3.5" />
-                        Owner: {lead.owner_name}
-                      </span>
-                    )}
-                  </div>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {lead.location}
+                  </span>
                 </div>
+              </div>
+            </div>
+
+            <div className="shrink-0 flex flex-col items-end gap-2">
+              <div className="flex items-center gap-2">
+                <Link href="/sales" aria-label="Back to Sales CRM">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={() => setEditOpen(true)}
+                  aria-label="Edit Lead"
+                >
+                  <Edit className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8 text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+                  onClick={() => setDeleteModalOpen(true)}
+                  aria-label="Delete Lead"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
               </div>
 
               {/* Next Follow-up Date (1-step auto-save) */}
               {isOpenSalesStatus(lead.status) && (
-                <div className="shrink-0 flex flex-col sm:items-end gap-1">
+                <div className="flex flex-col sm:items-end gap-1">
                   <span
                     className={`text-[11px] font-medium flex items-center gap-1 ${
                       overdue ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'
@@ -543,9 +549,10 @@ export function SalesLeadDetailView({
                 </div>
               )}
             </div>
+          </div>
 
-            {/* Status Stepper Bar */}
-            <div className="pt-3 border-t border-border/50">
+          {/* Status Stepper Bar */}
+            <div className="pt-3.5 border-t border-border/50">
               <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-2">
                 Pipeline Stage
               </div>
@@ -565,13 +572,13 @@ export function SalesLeadDetailView({
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer ${
                         isCurrent
                           ? st === 'Won'
-                            ? 'bg-emerald-500 text-white border-emerald-500 shadow-xs'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 shadow-xs'
                             : st === 'Lost'
-                            ? 'bg-rose-500 text-white border-rose-500 shadow-xs'
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40 shadow-xs'
                             : 'bg-primary text-primary-foreground border-primary shadow-xs'
                           : isCompleted
-                          ? 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
-                          : 'bg-background/40 text-muted-foreground border-border/60 hover:text-foreground hover:bg-muted/50'
+                          ? 'bg-muted/50 text-foreground/85 border-border/60 hover:bg-muted/80'
+                          : 'bg-transparent text-muted-foreground/75 border-border/40 hover:text-foreground hover:bg-muted/40'
                       }`}
                     >
                       {st}
@@ -582,14 +589,13 @@ export function SalesLeadDetailView({
             </div>
           </CardContent>
         </Card>
-      </div>
 
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column */}
         <div className="lg:col-span-5 space-y-5">
           {/* Quick Action Bar */}
-          <Card className="glass-card">
+          <Card className="border-border/60 bg-card rounded-xl shadow-xs">
             <CardHeader className="pb-2.5 border-b border-border/40">
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
@@ -664,7 +670,7 @@ export function SalesLeadDetailView({
 
           {/* Won Onboarding Checklist */}
           {lead.status === 'Won' && (
-            <Card className="glass-card border-emerald-500/30 bg-emerald-500/5">
+            <Card className="rounded-xl shadow-xs bg-card border-emerald-500/30 bg-emerald-500/5">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-semibold flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
@@ -746,7 +752,7 @@ export function SalesLeadDetailView({
 
           {/* Lost Reason Card */}
           {lead.status === 'Lost' && (
-            <Card className="glass-card border-rose-500/30 bg-rose-500/5">
+            <Card className="rounded-xl shadow-xs bg-card border-rose-500/30 bg-rose-500/5">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-semibold text-rose-700 dark:text-rose-300">
                   Lost Reason
@@ -773,7 +779,7 @@ export function SalesLeadDetailView({
           )}
 
           {/* Lead Profile Card */}
-          <Card className="glass-card">
+          <Card className="border-border/60 bg-card rounded-xl shadow-xs">
             <CardHeader className="pb-2.5 border-b border-border/40">
               <CardTitle className="text-sm font-semibold">Lead Profile</CardTitle>
             </CardHeader>
@@ -833,7 +839,7 @@ export function SalesLeadDetailView({
           </Card>
 
           {/* Quotes & Revisions Card */}
-          <Card className="glass-card">
+          <Card className="border-border/60 bg-card rounded-xl shadow-xs">
             <CardHeader className="pb-2 flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-semibold">
                 Quotes &amp; Revisions ({quotes.length})
@@ -883,7 +889,7 @@ export function SalesLeadDetailView({
           </Card>
 
           {/* Gmail Conversations Card */}
-          <Card className="glass-card">
+          <Card className="border-border/60 bg-card rounded-xl shadow-xs">
             <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
               <CardTitle className="text-sm font-semibold">Gmail Conversations</CardTitle>
               {lead.email && googleStatus.hasGmail && (
@@ -911,8 +917,25 @@ export function SalesLeadDetailView({
                       : 'Connect your Google account to sync Gmail threads and send emails directly.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    {smtpFromEmail && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="default"
+                        className="h-7 text-xs"
+                        onClick={() => setComposeOpen(true)}
+                      >
+                        <Send className="h-3 w-3 mr-1" />
+                        Send Email
+                      </Button>
+                    )}
                     <a href={`/api/integrations/google/connect?gmail=1&next=/sales/${lead.id}`}>
-                      <Button type="button" size="sm" variant="default" className="h-7 text-xs">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={smtpFromEmail ? 'outline' : 'default'}
+                        className="h-7 text-xs"
+                      >
                         {googleStatus.connected ? 'Reconnect Google for Gmail' : 'Connect Google'}
                       </Button>
                     </a>
@@ -965,7 +988,7 @@ export function SalesLeadDetailView({
 
         {/* Right Column — Chronological Timeline (Newest First) */}
         <div className="lg:col-span-7">
-          <Card className="glass-card lg:sticky lg:top-4">
+          <Card className="border-border/60 bg-card rounded-xl shadow-xs lg:sticky lg:top-4">
             <CardHeader className="pb-3 border-b border-border/40 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base">
@@ -1343,6 +1366,16 @@ export function SalesLeadDetailView({
           </DialogHeader>
           <form onSubmit={handleSendEmail} className="flex flex-col flex-1 min-h-0">
             <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
+            <div className="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs space-y-0.5">
+              <div>
+                <span className="text-muted-foreground">From:</span>{' '}
+                <span className="font-medium">{smtpFromEmail || googleStatus.googleEmail || 'Gmail'}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">To:</span>{' '}
+                <span className="font-medium">{lead.email}</span>
+              </div>
+            </div>
             <div className="space-y-1.5">
               <Label>Subject *</Label>
               <Input
@@ -1366,13 +1399,13 @@ export function SalesLeadDetailView({
               <Button type="button" variant="outline" onClick={() => setComposeOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={sendingEmail || !googleStatus.hasGmail}>
+              <Button type="submit" disabled={sendingEmail || !canSendEmail}>
                 {sendingEmail ? (
                   <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
                 ) : (
                   <Send className="h-4 w-4 mr-1.5" />
                 )}
-                Send via Gmail
+                Send Email
               </Button>
             </DialogFooter>
           </form>
