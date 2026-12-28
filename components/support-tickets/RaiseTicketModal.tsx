@@ -20,6 +20,7 @@ import {
   submitErpTicketAction,
   uploadErpTicketAttachmentAction,
 } from '@/lib/actions/support-tickets'
+import { validateClientFile, UPLOAD_PROFILES } from '@/lib/security/file-upload-constants'
 import {
   ERP_MODULE_AREAS,
   ERP_TICKET_SEVERITIES,
@@ -86,6 +87,11 @@ export function RaiseTicketModal({
     setIsUploading(true)
     try {
       for (const file of Array.from(files)) {
+        const check = validateClientFile(file, { profile: 'IMAGE_ONLY', maxSizeBytes: 5 * 1024 * 1024 })
+        if (!check.valid) {
+          toast.error(`${file.name}: ${check.error}`)
+          continue
+        }
         const fd = new FormData()
         fd.append('file', file)
         const res = await uploadErpTicketAttachmentAction(fd)
@@ -267,7 +273,7 @@ export function RaiseTicketModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  accept={UPLOAD_PROFILES.IMAGE_ONLY.acceptAttribute}
                   multiple
                   className="hidden"
                   onChange={handleFileUpload}

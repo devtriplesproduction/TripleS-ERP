@@ -424,8 +424,19 @@ export async function parseStatementFileAction(
       return { success: false, error: 'No file provided in upload.' }
     }
 
-    const arrayBuffer = await file.arrayBuffer()
-    const buffer = Buffer.from(arrayBuffer)
+    const { validateUploadedFile, sanitizeCsvBuffer } = await import('@/lib/security/file-upload-guard')
+    const validation = await validateUploadedFile(file, {
+      profile: 'BANK_STATEMENT',
+      maxSizeBytes: 10 * 1024 * 1024,
+      context: `bank_statement:${bankAccountId}`,
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
+    }
+
+    const buffer = validation.extension === '.csv'
+      ? sanitizeCsvBuffer(validation.buffer)
+      : validation.buffer
     const fileHash = crypto.createHash('sha256').update(buffer).digest('hex')
 
     const parsed = await parseStatementBuffer(buffer, presetKey)

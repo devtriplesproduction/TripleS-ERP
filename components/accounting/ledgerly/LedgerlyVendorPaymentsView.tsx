@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Dropdown } from '@/components/ui/Dropdown'
 import { Pagination } from '@/components/ui/pagination'
 import {
   Table,
@@ -53,11 +54,12 @@ import {
   sanitizePhoneInput,
   getPhoneDigitBadge,
 } from '@/lib/validations/client'
-import type { ExpenseRecord, PaymentMethod, Vendor } from '@/types/accounting'
+import type { BankAccount, ExpenseRecord, PaymentMethod, Vendor } from '@/types/accounting'
 
 interface LedgerlyVendorPaymentsViewProps {
   initialVendors: Vendor[]
   initialExpenses: ExpenseRecord[]
+  bankAccounts?: BankAccount[]
 }
 
 const ITEMS_PER_PAGE = 10
@@ -65,6 +67,7 @@ const ITEMS_PER_PAGE = 10
 export function LedgerlyVendorPaymentsView({
   initialVendors,
   initialExpenses,
+  bankAccounts = [],
 }: LedgerlyVendorPaymentsViewProps) {
   const [activeTab, setActiveTab] = useState<'payments' | 'vendors'>('payments')
   const [vendors, setVendors] = useState<Vendor[]>(initialVendors)
@@ -90,6 +93,7 @@ export function LedgerlyVendorPaymentsView({
     date: format(new Date(), 'yyyy-MM-dd'),
     paymentMethod: 'Bank Transfer' as PaymentMethod,
     status: 'PAID' as 'PAID' | 'PENDING',
+    bank_account_id: '',
   })
 
   // Add Vendor dialog
@@ -101,6 +105,7 @@ export function LedgerlyVendorPaymentsView({
     contact_phone: '',
     amount: '',
     payment_method: 'Bank Transfer' as PaymentMethod,
+    bank_account_id: '',
   })
 
   const refreshAll = async () => {
@@ -216,6 +221,7 @@ export function LedgerlyVendorPaymentsView({
       date: format(new Date(), 'yyyy-MM-dd'),
       paymentMethod: 'Bank Transfer',
       status: 'PAID',
+      bank_account_id: '',
     })
     setIsPayOpen(true)
   }
@@ -244,6 +250,7 @@ export function LedgerlyVendorPaymentsView({
         payment_method: payForm.paymentMethod,
         cheque_status: payForm.status === 'PAID' ? 'Cleared' : 'Pending',
         expense_scope: 'IN_HOUSE_OVERHEAD',
+        bank_account_id: payForm.bank_account_id || null,
       })
       if (!res.success) {
         toast.error(res.error || 'Failed to record vendor payment')
@@ -310,6 +317,7 @@ export function LedgerlyVendorPaymentsView({
           payment_method: vendorForm.payment_method,
           cheque_status: 'Cleared',
           expense_scope: 'IN_HOUSE_OVERHEAD',
+          bank_account_id: vendorForm.bank_account_id || null,
         })
         if (!expRes.success) {
           toast.error(expRes.error || 'Vendor created, but failed to record initial amount')
@@ -321,6 +329,7 @@ export function LedgerlyVendorPaymentsView({
         contact_phone: '',
         amount: '',
         payment_method: 'Bank Transfer',
+        bank_account_id: '',
       })
       setIsAddVendorOpen(false)
       await refreshAll()
@@ -397,7 +406,7 @@ export function LedgerlyVendorPaymentsView({
           Vendors Directory ({filteredVendors.length})
         </h2>
 
-        <div className="relative w-64 ml-auto">
+        <div className="relative w-full sm:w-64 sm:ml-auto">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search vendors..."
@@ -412,7 +421,7 @@ export function LedgerlyVendorPaymentsView({
       </div>
 
       {/* Vendors Directory Table */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
           <TableHeader>
             <TableRow className="border-border">
@@ -627,6 +636,28 @@ export function LedgerlyVendorPaymentsView({
               </div>
             </div>
 
+            {bankAccounts.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label className="text-xs text-muted-foreground">Paid From Bank Account</Label>
+                <Dropdown
+                  searchable
+                  searchPlaceholder="Search bank / cash account..."
+                  value={payForm.bank_account_id || 'NONE'}
+                  onChange={(val) =>
+                    setPayForm({ ...payForm, bank_account_id: val === 'NONE' ? '' : val })
+                  }
+                  options={[
+                    { value: 'NONE', label: 'Unspecified / Default' },
+                    ...bankAccounts.map((b) => ({
+                      value: b.id,
+                      label: `${b.account_name}${b.bank_name ? ` (${b.bank_name})` : ''}`,
+                    })),
+                  ]}
+                  placeholder="Select bank / cash account"
+                />
+              </div>
+            )}
+
             <div className="flex items-center justify-center gap-2.5 pt-4 mt-2 border-t border-border">
               <Button type="button" variant="outline" onClick={() => setIsPayOpen(false)}>
                 Cancel
@@ -724,6 +755,28 @@ export function LedgerlyVendorPaymentsView({
               </div>
             </div>
 
+            {bankAccounts.length > 0 && Number(vendorForm.amount || 0) > 0 && (
+              <div className="grid gap-1.5">
+                <Label className="text-xs text-muted-foreground">Paid From Bank Account</Label>
+                <Dropdown
+                  searchable
+                  searchPlaceholder="Search bank / cash account..."
+                  value={vendorForm.bank_account_id || 'NONE'}
+                  onChange={(val) =>
+                    setVendorForm({ ...vendorForm, bank_account_id: val === 'NONE' ? '' : val })
+                  }
+                  options={[
+                    { value: 'NONE', label: 'Unspecified / Default' },
+                    ...bankAccounts.map((b) => ({
+                      value: b.id,
+                      label: `${b.account_name}${b.bank_name ? ` (${b.bank_name})` : ''}`,
+                    })),
+                  ]}
+                  placeholder="Select bank / cash account"
+                />
+              </div>
+            )}
+
             <div className="flex items-center justify-center gap-2.5 pt-4 mt-2 border-t border-border">
               <Button type="button" variant="outline" onClick={() => setIsAddVendorOpen(false)}>
                 Cancel
@@ -740,6 +793,7 @@ export function LedgerlyVendorPaymentsView({
         open={!!editingPayment}
         onOpenChange={(open) => !open && setEditingPayment(null)}
         expense={editingPayment}
+        bankAccounts={bankAccounts}
         onSuccess={refreshAll}
       />
     </div>

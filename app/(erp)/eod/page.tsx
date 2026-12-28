@@ -17,6 +17,8 @@ import { BranchSelectorClient } from "@/components/eod/BranchSelectorClient"
 import { EodTabsClient } from "@/components/eod/EodTabsClient"
 import { EodMonthlyPdfDownload } from "@/components/eod/EodMonthlyPdfDownload"
 import { requireRole } from '@/lib/auth'
+import { headers } from 'next/headers'
+import { isMobileSubmissionDevice } from '@/lib/utils/device-parser'
 import { getTodaySyncedQuickTasksForEODAction } from '@/lib/actions/quick-tasks'
 import { getTodayISTDateString } from '@/lib/utils/eod-quick-tasks'
 
@@ -46,6 +48,7 @@ export default async function EODPage({ searchParams }: PageProps) {
 
   const isSuperAdmin = authUser.role === 'Admin'
   const canReview = authUser.role === 'Admin' || authUser.role === 'HR'
+  const isMobileRestricted = isMobileSubmissionDevice(await headers()).blocked
 
   const params = searchParams ? await searchParams : {}
   const activeTab = canReview ? (params?.tab || 'review') : 'submit'
@@ -275,6 +278,7 @@ export default async function EODPage({ searchParams }: PageProps) {
               employmentType={user.employment_type || null}
               paidHolidayDates={paidHolidayDates}
               initialSyncedQuickTasks={initialSyncedQuickTasks}
+              isMobileDevice={isMobileRestricted}
             />
           </div>
 

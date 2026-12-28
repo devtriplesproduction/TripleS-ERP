@@ -728,6 +728,91 @@ export function parseDetailedUserAgent(
   }
 }
 
+export interface MobileSubmissionCheckResult {
+  blocked: boolean
+  reason?: string
+  deviceType: string
+  os: string
+}
+
+/**
+ * Determines whether a request originates from a mobile/tablet device or mobile app
+ * where EOD submission must be blocked.
+ * Never false-positives on Windows, macOS, or Linux desktop/laptop browsers.
+ */
+export function isMobileSubmissionDevice(
+  headerStore: Headers | Record<string, string | string[] | undefined>
+): MobileSubmissionCheckResult {
+  const getHeader = (name: string): string => {
+    if (!headerStore) return ''
+    if (typeof (headerStore as Headers).get === 'function') {
+      return (headerStore as Headers).get(name) || ''
+    }
+    const record = headerStore as Record<string, string | string[] | undefined>
+    const val = record[name] ?? record[name.toLowerCase()]
+    if (Array.isArray(val)) return val[0] || ''
+    return val || ''
+  }
+
+  const ua = getHeader('user-agent').trim()
+  const clientInfo = parseDetailedUserAgent(ua, headerStore)
+
+  const secChUaMobile = getHeader('sec-ch-ua-mobile').trim()
+  const secChUaPlatform = getHeader('sec-ch-ua-platform')
+    .replace(/^["']|["']$/g, '')
+    .trim()
+    .toLowerCase()
+  const xRequestedWith = getHeader('x-requested-with').trim().toLowerCase()
+  const xClientPlatform = getHeader('x-client-platform').trim().toLowerCase()
+
+  if (clientInfo.clientType === 'desktop_app') {
+    return {
+      blocked: false,
+      deviceType: clientInfo.deviceType,
+      os: clientInfo.osName,
+    }
+  }
+
+  const isMobileAppClient =
+    (clientInfo.clientType as string) === 'mobile_app' ||
+    /com\.triples|triples\.erp|webview|android/i.test(xRequestedWith) ||
+    /Capacitor|Cordova|; wv\)/i.test(ua)
+
+  const isMobileClientHint =
+    secChUaMobile === '?1' ||
+    secChUaPlatform === 'android' ||
+    secChUaPlatform === 'ios' ||
+    xClientPlatform === 'android' ||
+    xClientPlatform === 'ios'
+
+  const isMobileOsOrDevice =
+    clientInfo.deviceType === 'Mobile' ||
+    clientInfo.deviceType === 'Tablet' ||
+    clientInfo.osName === 'Android' ||
+    clientInfo.osName === 'iOS'
+
+  if (isMobileAppClient || isMobileClientHint || isMobileOsOrDevice) {
+    return {
+      blocked: true,
+      reason:
+        'EOD submission is disabled on mobile devices. Please use a desktop or laptop computer to submit your EOD.',
+      deviceType: clientInfo.deviceType,
+      os:
+        secChUaPlatform === 'android'
+          ? 'Android'
+          : secChUaPlatform === 'ios'
+            ? 'iOS'
+            : clientInfo.osName,
+    }
+  }
+
+  return {
+    blocked: false,
+    deviceType: clientInfo.deviceType,
+    os: clientInfo.osName,
+  }
+}
+
 /**
  * Parses user-agent string into Browser, OS, and Device category.
  */

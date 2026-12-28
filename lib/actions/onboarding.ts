@@ -621,24 +621,26 @@ export async function uploadEmployeeFileAction(formData: FormData) {
   try {
     await guardServerAction(['HR', 'Admin'])
     const { createAdminClient } = await import('@/lib/supabase/server')
+    const { validateUploadedFile, generateSafeStorageKey } = await import('@/lib/security/file-upload-guard')
     const admin = await createAdminClient()
     const file = formData.get('file') as File
     if (!file) return { success: false, error: 'No file provided' }
 
-    if (file.size > 5 * 1024 * 1024) {
-      return { success: false, error: 'File size exceeds 5MB limit' }
+    const validation = await validateUploadedFile(file, {
+      profile: 'DOCUMENT',
+      maxSizeBytes: 5 * 1024 * 1024,
+      context: 'employee_onboarding',
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
     }
 
-    const fileExt = file.name.split('.').pop()
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExt}`
-    const filePath = `onboarding/${fileName}`
-
-    const fileBuffer = Buffer.from(await file.arrayBuffer())
+    const filePath = generateSafeStorageKey('onboarding', validation.extension)
 
     const { error } = await admin.storage
       .from('employee-documents')
-      .upload(filePath, fileBuffer, {
-        contentType: file.type || 'application/octet-stream',
+      .upload(filePath, validation.buffer, {
+        contentType: validation.contentType,
         upsert: false
       })
 
@@ -650,6 +652,52 @@ export async function uploadEmployeeFileAction(formData: FormData) {
   } catch (err: any) {
     console.error('uploadEmployeeFileAction error:', err)
     return { success: false, error: err.message || 'Failed to upload document' }
+  }
+}
+
+export async function uploadEmployeeProfilePhotoAction(employeeId: string, formData: FormData) {
+  try {
+    const { getCurrentUser } = await import('@/lib/auth')
+    const user = await getCurrentUser()
+    if (!user) return { success: false, error: 'Authentication required' }
+
+    const file = formData.get('file') as File | null
+    if (!file) return { success: false, error: 'No file provided' }
+
+    const { validateUploadedFile, generateSafeStorageKey } = await import('@/lib/security/file-upload-guard')
+    const validation = await validateUploadedFile(file, {
+      profile: 'IMAGE_ONLY',
+      maxSizeBytes: 5 * 1024 * 1024,
+      userId: user.id,
+      employeeId,
+      employeeIdNumber: user.employee_id,
+      employeeName: user.employee_name,
+      context: 'employee_profile_photo',
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
+    }
+
+    const { createAdminClient } = await import('@/lib/supabase/server')
+    const admin = await createAdminClient()
+    const filePath = generateSafeStorageKey(`profile-photos/${employeeId}`, validation.extension)
+
+    const { error } = await admin.storage
+      .from('employee-documents')
+      .upload(filePath, validation.buffer, {
+        contentType: validation.contentType,
+        upsert: false
+      })
+
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    const { data: urlData } = admin.storage.from('employee-documents').getPublicUrl(filePath)
+    return { success: true, path: filePath, publicUrl: urlData?.publicUrl || '' }
+  } catch (err: any) {
+    console.error('uploadEmployeeProfilePhotoAction error:', err)
+    return { success: false, error: err.message || 'Failed to upload profile photo' }
   }
 }
 

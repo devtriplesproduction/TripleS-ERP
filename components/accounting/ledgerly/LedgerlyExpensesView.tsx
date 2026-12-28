@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, Suspense, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { startOfMonth, endOfMonth, format } from 'date-fns'
 import { Search, Pencil, ArrowUpRight } from 'lucide-react'
 import { PageHeader } from '@/components/PageHeader'
@@ -16,6 +17,7 @@ import type { ExpenseRecord } from '@/types/accounting'
 
 interface LedgerlyExpensesViewProps {
   initialExpenses: ExpenseRecord[]
+  bankAccounts?: Array<{ id: string; bank_name?: string; account_name?: string }>
 }
 
 function mapExpenseRecord(item: ExpenseRecord): LedgerlyExpenseRow {
@@ -28,10 +30,17 @@ function mapExpenseRecord(item: ExpenseRecord): LedgerlyExpenseRow {
     payment_method: item.payment_method || 'Bank Transfer',
     vendor: item.vendor_payee || item.description || 'Unknown',
     status: item.cheque_status === 'Pending' ? 'UNPAID' : 'PAID',
+    bank_account_id: item.bank_account_id || null,
+    bank_name: item.bank_name || null,
   }
 }
 
-export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewProps) {
+export function LedgerlyExpensesView({
+  initialExpenses,
+  bankAccounts = [],
+}: LedgerlyExpensesViewProps) {
+  const router = useRouter()
+  const [addExpenseOpen, setAddExpenseOpen] = useState(false)
   const [editingExpense, setEditingExpense] = useState<LedgerlyExpenseRow | null>(null)
   const [expensesData, setExpensesData] = useState<LedgerlyExpenseRow[]>(() =>
     initialExpenses.map(mapExpenseRecord)
@@ -89,6 +98,16 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
     fetchExpenses()
   }, [fetchExpenses])
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('new') === '1') {
+        setAddExpenseOpen(true)
+        router.replace('/accounting/expenses', { scroll: false })
+      }
+    }
+  }, [router])
+
   const filteredExpenses = expensesData.filter(
     (item) =>
       item.vendor.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -124,17 +143,22 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
                 ₹{selectedMonthExpense.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
-            <AddExpenseDialog onSuccess={fetchExpenses} />
+            <AddExpenseDialog
+              onSuccess={fetchExpenses}
+              open={addExpenseOpen}
+              onOpenChange={setAddExpenseOpen}
+              bankAccounts={bankAccounts}
+            />
           </div>
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-3 rounded-xl border border-border shadow-xs">
-        <div className="relative">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 bg-card p-3 rounded-xl border border-border shadow-xs">
+        <div className="relative w-full sm:w-auto">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search expenses..."
-            className="pl-9 w-64 h-9"
+            className="pl-9 w-full sm:w-64 h-9"
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value)
@@ -143,12 +167,12 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
           />
         </div>
 
-        <Suspense fallback={<div className="h-9 w-64 bg-muted rounded-lg animate-pulse" />}>
+        <Suspense fallback={<div className="h-9 w-full sm:w-64 bg-muted rounded-lg animate-pulse" />}>
           <MonthFilter />
         </Suspense>
       </div>
 
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
  <TableHeader>
             <TableRow className="border-border">
@@ -198,15 +222,25 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
-                    <span
-                      className={`text-[10px] font-bold ${
-                        item.status === 'PAID'
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-amber-600 dark:text-amber-400'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+                    <div className="flex flex-col items-end">
+                      <span
+                        className={`text-[10px] font-bold ${
+                          item.status === 'PAID'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-amber-600 dark:text-amber-400'
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                      {(item.bank_name ||
+                        (item.bank_account_id &&
+                          bankAccounts.find((b) => b.id === item.bank_account_id)?.account_name)) && (
+                        <span className="text-[10px] text-muted-foreground truncate max-w-[140px]">
+                          {item.bank_name ||
+                            bankAccounts.find((b) => b.id === item.bank_account_id)?.account_name}
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-right font-bold text-foreground font-mono">
                     ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
@@ -243,6 +277,7 @@ export function LedgerlyExpensesView({ initialExpenses }: LedgerlyExpensesViewPr
         onOpenChange={(open) => !open && setEditingExpense(null)}
         expense={editingExpense}
         onSuccess={fetchExpenses}
+        bankAccounts={bankAccounts}
       />
     </div>
   )

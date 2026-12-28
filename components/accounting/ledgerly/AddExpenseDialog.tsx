@@ -11,11 +11,15 @@ import { Plus, IndianRupee } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { createExpenseAction } from '@/lib/actions/accounting'
+import { Dropdown } from '@/components/ui/Dropdown'
 import { ExpenseCategorySelect } from './ExpenseCategorySelect'
 import type { PaymentMethod } from '@/types/accounting'
 
 interface AddExpenseDialogProps {
   onSuccess: () => void
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  bankAccounts?: Array<{ id: string; bank_name?: string; account_name?: string }>
 }
 
 const PAYMENT_VIA_DEFAULT_KEY = 'tsp_expense_default_payment_method'
@@ -30,8 +34,15 @@ function getDefaultPaymentMethod(): PaymentMethod {
   return 'Bank Transfer'
 }
 
-export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
-  const [open, setOpen] = useState(false)
+export function AddExpenseDialog({
+  onSuccess,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  bankAccounts = [],
+}: AddExpenseDialogProps) {
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = controlledOnOpenChange ?? setInternalOpen
   const [formData, setFormData] = useState(() => ({
     vendor: '',
     category: 'Variable Cost',
@@ -39,6 +50,7 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
     date: format(new Date(), 'yyyy-MM-dd'),
     paymentMethod: getDefaultPaymentMethod(),
     status: 'PAID',
+    bank_account_id: bankAccounts[0]?.id || '',
   }))
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -64,6 +76,7 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
         category: formData.category,
         amount: amountVal,
         payment_method: formData.paymentMethod,
+        bank_account_id: formData.bank_account_id || null,
         cheque_status: formData.status === 'PAID' ? 'Cleared' : 'Pending',
         expense_scope: 'IN_HOUSE_OVERHEAD',
       })
@@ -82,6 +95,7 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
         date: format(new Date(), 'yyyy-MM-dd'),
         paymentMethod: getDefaultPaymentMethod(),
         status: 'PAID',
+        bank_account_id: bankAccounts[0]?.id || '',
       })
       onSuccess()
     } finally {
@@ -187,6 +201,26 @@ export function AddExpenseDialog({ onSuccess }: AddExpenseDialogProps) {
                 </Select>
               </div>
             </div>
+
+            {bankAccounts.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label className="text-xs text-muted-foreground">Paid From Bank Account</Label>
+                <Dropdown
+                  searchable
+                  searchPlaceholder="Search bank account..."
+                  value={formData.bank_account_id}
+                  onChange={(val) => setFormData({ ...formData, bank_account_id: val })}
+                  options={[
+                    { value: '', label: 'Auto / Default Account' },
+                    ...bankAccounts.map((b) => ({
+                      value: b.id,
+                      label: b.account_name || b.bank_name || b.id,
+                    })),
+                  ]}
+                  contentClassName="z-[220]"
+                />
+              </div>
+            )}
           </div>
 
           <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">

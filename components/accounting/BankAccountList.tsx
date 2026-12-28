@@ -1,15 +1,24 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { BankAccount, BankAccountStatus } from '@/types/accounting'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { Pagination } from '@/components/ui/pagination'
 import { BankAccountModal } from './BankAccountModal'
-import { toggleBankAccountStatusAction, deleteBankAccountAction } from '@/lib/actions/accounting'
+import {
+  getBankAccounts,
+  getBankAccountTransactionsAction,
+  toggleBankAccountStatusAction,
+  deleteBankAccountAction,
+  type BankAccountLedgerEntry,
+} from '@/lib/actions/accounting'
 import { cn, formatCurrency } from '@/lib/utils'
 import { toast } from 'sonner'
 import {
@@ -20,11 +29,13 @@ import {
   Power,
   Eye,
   EyeOff,
-  CreditCard,
   Wallet,
   CheckCircle2,
-  AlertCircle,
   Copy,
+  Search,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Loader2,
 } from 'lucide-react'
 
 interface BankAccountListProps {
@@ -34,15 +45,61 @@ interface BankAccountListProps {
 export function BankAccountList({ initialAccounts }: BankAccountListProps) {
   const [accounts, setAccounts] = useState<BankAccount[]>(initialAccounts)
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({})
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'Active' | 'Inactive'>('ALL')
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [accountToEdit, setAccountToEdit] = useState<BankAccount | null>(null)
 
+  // Ledger / Transactions modal state
+  const [ledgerAccount, setLedgerAccount] = useState<BankAccount | null>(null)
+  const [ledgerEntries, setLedgerEntries] = useState<BankAccountLedgerEntry[]>([])
+  const [isLoadingLedger, setIsLoadingLedger] = useState(false)
+  const [ledgerPage, setLedgerPage] = useState(1)
+  const LEDGER_PAGE_SIZE = 10
+
   // Delete modal state
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const refreshAccounts = async () => {
+    const res = await getBankAccounts()
+    if (res.success && res.data) {
+      setAccounts(res.data)
+    }
+  }
+
+  const filteredAccounts = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return accounts.filter((a) => {
+      if (statusFilter !== 'ALL' && a.status !== statusFilter) return false
+      if (!q) return true
+      return (
+        a.account_name.toLowerCase().includes(q) ||
+        a.bank_name.toLowerCase().includes(q) ||
+        (a.account_number || '').toLowerCase().includes(q) ||
+        (a.ifsc_code || '').toLowerCase().includes(q)
+      )
+    })
+  }, [accounts, search, statusFilter])
+
+  const openLedgerModal = async (acc: BankAccount) => {
+    setLedgerAccount(acc)
+    setLedgerPage(1)
+    setIsLoadingLedger(true)
+    try {
+      const res = await getBankAccountTransactionsAction(acc.id)
+      if (res.success && res.data) {
+        setLedgerEntries(res.data)
+      } else {
+        setLedgerEntries([])
+      }
+    } finally {
+      setIsLoadingLedger(false)
+    }
+  }
 
   const totalBalance = accounts
     .filter((a) => a.status === 'Active')
@@ -128,6 +185,8 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
         setDeletingId(null)
       } else {
         toast.error(res.error || 'Failed to delete account.')
+        setIsDeleteModalOpen(false)
+        setDeletingId(null)
       }
     } catch (err: any) {
       toast.error(err.message || 'Error deleting account.')
@@ -221,25 +280,61 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
         </Card>
       </div>
 
+      {/* Search & Status Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-2.5 sm:p-3 rounded-xl border border-border shadow-xs">
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search bank, account name, IFSC..."
+            className="pl-9 h-9 text-xs"
+          />
+        </div>
+
+        <div className="inline-flex items-center h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
+          {(['ALL', 'Active', 'Inactive'] as const).map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={cn(
+                'inline-flex items-center h-full px-3 rounded-md text-xs font-semibold transition-all cursor-pointer',
+                statusFilter === st
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {st === 'ALL'
+                ? `All (${accounts.length})`
+                : st === 'Active'
+                  ? `Active (${activeAccountsCount})`
+                  : `Inactive (${accounts.length - activeAccountsCount})`}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Account Cards Grid - Small compact boxes with edit icon button on top without text */}
-      {accounts.length === 0 ? (
+      {filteredAccounts.length === 0 ? (
         <Card className="rounded-xl border border-border bg-card shadow-xs p-6 text-center">
           <Building2 className="w-7 h-7 text-muted-foreground/50 mx-auto mb-1.5" />
-          <p className="text-xs sm:text-sm font-semibold text-foreground">No bank accounts registered</p>
+          <p className="text-xs sm:text-sm font-semibold text-foreground">No bank accounts found</p>
           <p className="text-[11px] text-muted-foreground mt-0.5">
-            Click &quot;Add Bank Account&quot; to add your first corporate bank or cash account.
+            Click &quot;Add Bank Account&quot; to add a corporate bank or cash account.
           </p>
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {accounts.map((acc) => {
+          {filteredAccounts.map((acc) => {
             const isRevealed = !!revealedIds[acc.id]
 
             return (
               <Card
                 key={acc.id}
+                onClick={() => openLedgerModal(acc)}
                 className={cn(
-                  "rounded-xl border bg-card shadow-xs hover:border-foreground/30 transition-all duration-200 py-0 gap-0 [--card-spacing:0px]",
+                  "rounded-xl border bg-card shadow-xs hover:border-foreground/30 transition-all duration-200 py-0 gap-0 [--card-spacing:0px] cursor-pointer",
                   acc.status === 'Active'
                     ? 'border-border'
                     : 'border-border/40 opacity-75 bg-muted/20'
@@ -261,7 +356,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                     </Badge>
 
                     {/* Top Edit and Delete Icon Buttons */}
-                    <div className="flex items-center gap-0.5">
+                    <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
                       <Button
                         type="button"
                         variant="ghost"
@@ -309,7 +404,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                         {maskAccountNumber(acc.account_number, isRevealed)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-0.5 shrink-0">
+                    <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => toggleMask(acc.id)}
@@ -358,7 +453,10 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                   </div>
 
                   {/* Quick Toggle Status */}
-                  <div className="pt-1.5 border-t border-border/40 flex items-center justify-between">
+                  <div
+                    className="pt-1.5 border-t border-border/40 flex items-center justify-between"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <Button
                       variant="ghost"
                       size="xs"
@@ -368,6 +466,13 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
                       <Power className={`w-2.5 h-2.5 mr-1 ${acc.status === 'Active' ? 'text-amber-500' : 'text-emerald-500'}`} />
                       {acc.status === 'Active' ? 'Deactivate' : 'Activate'}
                     </Button>
+                    <button
+                      type="button"
+                      onClick={() => openLedgerModal(acc)}
+                      className="text-[10px] font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      View Ledger →
+                    </button>
                   </div>
                 </CardContent>
               </Card>
@@ -380,9 +485,120 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
       <BankAccountModal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSuccess={() => window.location.reload()}
+        onSuccess={refreshAccounts}
         accountToEdit={accountToEdit}
       />
+
+      {/* Bank Account Ledger / Transactions Modal */}
+      <Dialog open={Boolean(ledgerAccount)} onOpenChange={(op) => !op && setLedgerAccount(null)}>
+        <DialogContent className="sm:max-w-3xl max-h-[88dvh] flex flex-col bg-card border-border rounded-2xl gap-4 p-5 sm:p-6">
+          <DialogHeader className="!static !pb-0">
+            <div className="flex items-center justify-between gap-3 pr-8">
+              <div>
+                <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                  Account Ledger
+                </p>
+                <DialogTitle className="text-lg font-bold">
+                  {ledgerAccount?.account_name}
+                </DialogTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {ledgerAccount?.bank_name} • Current Balance:{' '}
+                  <span className="font-mono font-bold text-foreground">
+                    {formatCurrency(ledgerAccount?.current_balance || 0)}
+                  </span>
+                </p>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-border bg-background/40">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border">
+                  <TableHead className="text-xs font-semibold text-muted-foreground pl-4">Date</TableHead>
+                  <TableHead className="text-xs font-semibold text-muted-foreground">Source</TableHead>
+                  <TableHead className="text-xs font-semibold text-muted-foreground">Party</TableHead>
+                  <TableHead className="text-xs font-semibold text-muted-foreground">Description</TableHead>
+                  <TableHead className="text-xs font-semibold text-muted-foreground">Mode</TableHead>
+                  <TableHead className="text-right text-xs font-semibold text-muted-foreground pr-4">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoadingLedger ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center text-xs text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin inline mr-2" />
+                      Loading transactions...
+                    </TableCell>
+                  </TableRow>
+                ) : ledgerEntries.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center text-xs text-muted-foreground">
+                      No transactions linked to this bank account yet.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  ledgerEntries
+                    .slice((ledgerPage - 1) * LEDGER_PAGE_SIZE, ledgerPage * LEDGER_PAGE_SIZE)
+                    .map((entry) => (
+                      <TableRow key={`${entry.source}-${entry.id}`} className="border-border hover:bg-muted/30">
+                        <TableCell className="text-xs text-muted-foreground pl-4 whitespace-nowrap">
+                          {String(entry.date).slice(0, 10)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[10px] font-semibold',
+                              entry.type === 'INFLOW'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                            )}
+                          >
+                            {entry.type === 'INFLOW' ? (
+                              <ArrowDownLeft className="h-2.5 w-2.5 mr-1" />
+                            ) : (
+                              <ArrowUpRight className="h-2.5 w-2.5 mr-1" />
+                            )}
+                            {entry.source}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs font-medium text-foreground max-w-[140px] truncate">
+                          {entry.party}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground max-w-[180px] truncate">
+                          {entry.description}
+                        </TableCell>
+                        <TableCell className="text-[11px] text-muted-foreground whitespace-nowrap">
+                          {entry.payment_method}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            'text-right font-mono font-bold text-xs pr-4 whitespace-nowrap',
+                            entry.type === 'INFLOW'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          )}
+                        >
+                          {entry.type === 'INFLOW' ? '+' : '-'}₹
+                          {entry.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          <Pagination
+            total={ledgerEntries.length}
+            page={ledgerPage}
+            pageSize={LEDGER_PAGE_SIZE}
+            onPageChange={setLedgerPage}
+            itemLabel="transactions"
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Modal */}
       <ConfirmModal

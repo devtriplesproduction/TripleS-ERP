@@ -15,6 +15,7 @@ import { sanitizePhoneInput, getPhoneDigitBadge } from "@/lib/validations/client
 import { DEPARTMENTS, DIVISIONS, DESIGNATIONS, ROLES, HOD_STATUS } from "@/config/roles"
 import Image from "next/image"
 import { onboardEmployeeAction, uploadEmployeeFileAction } from "@/lib/actions/onboarding"
+import { validateClientFile, UPLOAD_PROFILES } from "@/lib/security/file-upload-constants"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -385,6 +386,12 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
+      const check = validateClientFile(file, { profile: 'IMAGE_ONLY', maxSizeBytes: 5 * 1024 * 1024 })
+      if (!check.valid) {
+        toast({ title: "Invalid Photo", description: check.error, variant: "destructive" })
+        e.target.value = ''
+        return
+      }
       const reader = new FileReader()
       reader.onloadend = () => { setSelectedAvatar(reader.result as string); setSelectedAvatarFile(file) }
       reader.readAsDataURL(file)
@@ -394,8 +401,9 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
   const addFiles = (files: File[]) => {
     if (!files || files.length === 0) return
     files.forEach((file: File, index: number) => {
-      if (file.size > 5 * 1024 * 1024) {
-        toast({ title: "File too large", description: `"${file.name}" exceeds 5MB limit.`, variant: "destructive" })
+      const check = validateClientFile(file, { profile: 'DOCUMENT', maxSizeBytes: 5 * 1024 * 1024 })
+      if (!check.valid) {
+        toast({ title: "Invalid File", description: `"${file.name}": ${check.error}`, variant: "destructive" })
         return
       }
       const fileId = `file-${Date.now()}-${index}`
@@ -735,7 +743,7 @@ export function OnboardWizard({ onSuccess, onClose }: OnboardFormProps) {
                       <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
                         {/* Photo Upload */}
                         <div className="flex-shrink-0 self-center">
-                          <input type="file" id="photo" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+                          <input type="file" id="photo" accept={UPLOAD_PROFILES.IMAGE_ONLY.acceptAttribute} className="hidden" onChange={handlePhotoUpload} />
                           <div
                             onClick={() => document.getElementById("photo")?.click()}
                             className="w-32 h-32 rounded-xl border border-dashed border-border bg-transparent flex flex-col items-center justify-center cursor-pointer hover:border-foreground transition-colors overflow-hidden group"

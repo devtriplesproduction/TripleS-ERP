@@ -8,15 +8,21 @@ import dayjs from 'dayjs'
 import {
   Activity,
   AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
   Bell,
   Building2,
+  CalendarClock,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
   Clock,
   FolderKanban,
   FolderPlus,
   Plus,
+  TrendingUp,
   Users,
+  Wallet,
   Zap,
 } from 'lucide-react'
 import { AuthUser } from '@/lib/auth'
@@ -45,6 +51,13 @@ const ClientModal = dynamic(
 )
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { getProfilePhotoUrl } from '@/lib/utils/profile-photos'
 import { getInitials } from '@/lib/utils/top-contributor'
@@ -104,6 +117,7 @@ export function AdminDashboardView({
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false)
   const [isNewClientOpen, setIsNewClientOpen] = useState(false)
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false)
+  const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [middleCardView, setMiddleCardView] = useState<'runway' | 'review'>('runway')
   const [workloadDeptFilter, setWorkloadDeptFilter] = useState<'DEVELOPMENT' | 'CONTENT'>('DEVELOPMENT')
@@ -233,6 +247,11 @@ export function AdminDashboardView({
 
   const pendingEodSubmissionCount = useMemo(
     () => eodStatusRows.filter((r) => r.state === 'pending_submission').length,
+    [eodStatusRows]
+  )
+
+  const pendingEodReviewCount = useMemo(
+    () => eodStatusRows.filter((r) => r.state === 'pending_review').length,
     [eodStatusRows]
   )
 
@@ -382,7 +401,115 @@ export function AdminDashboardView({
 
   return (
     <div className="space-y-6">
-      {/* Main 3-Column Bento Grid */}
+      {/* Mobile-only Admin Quick Actions (2x2 Grid) */}
+      <section aria-label="Admin Quick Actions" className="md:hidden space-y-2.5">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-sm font-semibold tracking-tight text-foreground">
+            Quick Actions
+          </h2>
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Admin Shortcuts
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* 1. Meetings */}
+          <div className="relative min-w-0">
+            <Link
+              href="/meetings"
+              className="flex flex-col justify-between min-h-[82px] rounded-2xl glass-card p-3.5 pr-10 active:scale-[0.98] transition-all"
+            >
+              <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                <CalendarClock className="w-4 h-4" />
+              </div>
+              <div className="mt-2.5 min-w-0">
+                <p className="text-sm font-semibold text-foreground leading-tight truncate">
+                  Meetings
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                  View &amp; schedule
+                </p>
+              </div>
+            </Link>
+            <Link
+              href="/meetings?new=1"
+              aria-label="Schedule new meeting"
+              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg border border-border/70 bg-background/80 flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-95 transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          {/* 2. Add Payment */}
+          <button
+            type="button"
+            onClick={() => setIsAddPaymentOpen(true)}
+            className="flex flex-col justify-between text-left min-h-[82px] rounded-2xl glass-card p-3.5 active:scale-[0.98] transition-all cursor-pointer min-w-0"
+          >
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+              <Wallet className="w-4 h-4" />
+            </div>
+            <div className="mt-2.5 min-w-0">
+              <p className="text-sm font-semibold text-foreground leading-tight truncate">
+                Add Payment
+              </p>
+              <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                Income or Expense
+              </p>
+            </div>
+          </button>
+
+          {/* 3. New Lead */}
+          <Link
+            href="/sales?new=1"
+            className="flex flex-col justify-between min-h-[82px] rounded-2xl glass-card p-3.5 active:scale-[0.98] transition-all min-w-0"
+          >
+            <div className="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+            <div className="mt-2.5 min-w-0">
+              <p className="text-sm font-semibold text-foreground leading-tight truncate">
+                New Lead
+              </p>
+              <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                Add Sales CRM lead
+              </p>
+            </div>
+          </Link>
+
+          {/* 4. Review EOD */}
+          <Link
+            href="/eod"
+            className="flex flex-col justify-between min-h-[82px] rounded-2xl glass-card p-3.5 active:scale-[0.98] transition-all min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                <ClipboardList className="w-4 h-4" />
+              </div>
+              <span
+                className={cn(
+                  'inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold tabular-nums',
+                  pendingEodReviewCount > 0
+                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                    : 'bg-muted text-muted-foreground border border-border/60'
+                )}
+              >
+                {pendingEodReviewCount > 0 ? pendingEodReviewCount : todayEODs.length}
+              </span>
+            </div>
+            <div className="mt-2.5 min-w-0">
+              <p className="text-sm font-semibold text-foreground leading-tight truncate">
+                Review EOD
+              </p>
+              <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                Approve team logs
+              </p>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {/* Main 3-Column Bento Grid (Only Command Center shown on mobile; rest >= 768px) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT COLUMN: Command Center */}
         <div className="lg:col-span-3 space-y-5">
@@ -449,15 +576,17 @@ export function AdminDashboardView({
             </div>
           </div>
 
-          <DashboardDailyQuickTasksCard
-            userId={user.id}
-            userRole={user.role}
-            initialTasks={dailyQuickTasks}
-            hideWhenEmpty
-          />
+          <div className="hidden md:block">
+            <DashboardDailyQuickTasksCard
+              userId={user.id}
+              userRole={user.role}
+              initialTasks={dailyQuickTasks}
+              hideWhenEmpty
+            />
+          </div>
 
           {/* Project Stats */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+          <div className="hidden md:block rounded-2xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2 min-w-0">
                 <FolderKanban className="w-4 h-4 text-foreground shrink-0" />
@@ -530,7 +659,7 @@ export function AdminDashboardView({
         </div>
 
         {/* MIDDLE COLUMN: Task Runway / Review Tasks */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="hidden md:block lg:col-span-5 space-y-5">
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
@@ -945,7 +1074,7 @@ export function AdminDashboardView({
         </div>
 
         {/* RIGHT COLUMN: Projects Near Overdue + EOD Submission Status & Time Tracking */}
-        <div className="lg:col-span-4 space-y-5">
+        <div className="hidden md:block lg:col-span-4 space-y-5">
           {/* Projects Near Overdue */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 mb-4">
@@ -1283,6 +1412,65 @@ export function AdminDashboardView({
           employees={assignableEmployees}
           canManage={true}
         />
+
+        <Dialog open={isAddPaymentOpen} onOpenChange={setIsAddPaymentOpen}>
+          <DialogContent className="sm:max-w-[400px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <Wallet className="w-4 h-4 text-primary" />
+                Add Payment
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Choose the accounting entry type to record.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-1 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddPaymentOpen(false)
+                  router.push('/accounting/income?new=1')
+                }}
+                className="flex items-center gap-3.5 min-h-[68px] w-full rounded-2xl glass-card p-3.5 text-left active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <ArrowDownLeft className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-foreground leading-tight">
+                    Add Income
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Record client payment or revenue
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddPaymentOpen(false)
+                  router.push('/accounting/expenses?new=1')
+                }}
+                className="flex items-center gap-3.5 min-h-[68px] w-full rounded-2xl glass-card p-3.5 text-left active:scale-[0.98] transition-all cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-rose-500/12 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+                  <ArrowUpRight className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-foreground leading-tight">
+                    Add Expense
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Record vendor bill or operational cost
+                  </p>
+                </div>
+                <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
       )
 }

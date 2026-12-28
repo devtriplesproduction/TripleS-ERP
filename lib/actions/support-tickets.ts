@@ -1128,31 +1128,27 @@ export async function uploadErpTicketAttachmentAction(
       return { success: false, error: 'No image file provided.', status: 400 }
     }
 
-    if (!ALLOWED_MIME_TYPES.has(file.type)) {
-      return {
-        success: false,
-        error: 'Only PNG, JPEG, WEBP, or GIF screenshot images are allowed.',
-        status: 400,
-      }
+    const { validateUploadedFile, generateSafeStorageKey } = await import('@/lib/security/file-upload-guard')
+    const validation = await validateUploadedFile(file, {
+      profile: 'IMAGE_ONLY',
+      maxSizeBytes: MAX_ATTACHMENT_BYTES,
+      userId: user.id,
+      employeeIdNumber: user.employee_id,
+      employeeName: user.employee_name,
+      context: 'support_ticket_screenshot',
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error, status: 400 }
     }
 
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      return {
-        success: false,
-        error: 'Screenshot must be 5 MB or smaller.',
-        status: 400,
-      }
-    }
-
-    const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
-    const filePath = `${user.id}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`
-    const buffer = Buffer.from(await file.arrayBuffer())
+    const filePath = generateSafeStorageKey(user.id, validation.extension)
+    const buffer = validation.buffer
 
     const admin = await createAdminClient()
     const { error: uploadError } = await admin.storage
       .from(TICKET_BUCKET)
       .upload(filePath, buffer, {
-        contentType: file.type,
+        contentType: validation.contentType,
         upsert: false,
       })
 
@@ -1169,7 +1165,7 @@ export async function uploadErpTicketAttachmentAction(
       success: true,
       data: {
         url: publicUrlData.publicUrl,
-        fileName: file.name,
+        fileName: validation.sanitizedName,
       },
       status: 201,
     }

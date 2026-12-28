@@ -6,6 +6,11 @@ import { revalidatePath } from 'next/cache'
 import { attachProfilePhotos } from '@/lib/utils/profile-photos'
 import { checkRateLimit } from '@/lib/utils/rate-limiter'
 import { assertProjectNotFrozen } from '@/lib/actions/projects'
+import {
+  validateUploadedFile,
+  generateSafeStorageKey,
+  getSafeSignedUrlOptions,
+} from '@/lib/security/file-upload-guard'
 
 let isBucketVerified = false
 
@@ -60,19 +65,16 @@ export async function uploadProjectFileAction(projectId: string, formData: FormD
     const file = formData.get('file') as File
     if (!file) return { success: false, error: 'No file provided' }
 
-    // Validate size (max 5MB)
-    const MAX_SIZE = 5 * 1024 * 1024
-    if (file.size > MAX_SIZE) {
-      return { success: false, error: 'File size exceeds 5MB limit' }
-    }
-
-    // Validate type (block executables)
-    const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1']
-    const fileName = file.name
-    const fileExt = fileName.substring(fileName.lastIndexOf('.')).toLowerCase()
-    
-    if (dangerousExtensions.includes(fileExt)) {
-      return { success: false, error: 'Executable files are not allowed' }
+    const validation = await validateUploadedFile(file, {
+      profile: 'DOCUMENT',
+      maxSizeBytes: 5 * 1024 * 1024,
+      userId: user.id,
+      employeeIdNumber: user.employee_id,
+      employeeName: user.employee_name,
+      context: `project_files:${projectId}`,
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
     }
 
     const admin = await createAdminClient()
@@ -97,16 +99,13 @@ export async function uploadProjectFileAction(projectId: string, formData: FormD
       isBucketVerified = true
     }
 
-    const uniqueId = crypto.randomUUID()
-    const sanitizedName = fileName.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-    const storagePath = `${projectId}/${uniqueId}-${sanitizedName}`
-
-    const fileBuffer = Buffer.from(await file.arrayBuffer())
+    const storagePath = generateSafeStorageKey(projectId, validation.extension)
+    const fileBuffer = validation.buffer
 
     const { error: uploadError } = await admin.storage
       .from('project-files')
       .upload(storagePath, fileBuffer, {
-        contentType: file.type || 'application/octet-stream',
+        contentType: validation.contentType,
         upsert: false
       })
 
@@ -123,10 +122,10 @@ export async function uploadProjectFileAction(projectId: string, formData: FormD
       .insert({
         project_id: projectId,
         uploaded_by: user.id,
-        file_name: fileName,
+        file_name: validation.sanitizedName,
         storage_path: storagePath,
-        file_size: file.size,
-        mime_type: file.type
+        file_size: validation.byteLength,
+        mime_type: validation.contentType
       })
       .select(`
         *,
@@ -279,7 +278,13 @@ export async function getProjectFileDownloadUrlAction(
     // 300-second (5 min) signed URL
     const { data, error } = await admin.storage
       .from('project-files')
-      .createSignedUrl(storagePath, 300, options ? { download: options.download } : undefined)
+      .createSignedUrl(
+        storagePath,
+        300,
+        options?.download
+          ? getSafeSignedUrlOptions(typeof options.download === 'string' ? options.download : undefined)
+          : undefined
+      )
     
     if (error || !data) {
       return { success: false, error: error?.message || 'Failed to generate download URL' }
@@ -353,15 +358,16 @@ export async function updateProjectFileAction(
     }
 
     if (file && file.size > 0) {
-      const MAX_SIZE = 5 * 1024 * 1024
-      if (file.size > MAX_SIZE) {
-        return { success: false, error: 'File size exceeds 5MB limit' }
-      }
-
-      const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1']
-      const fileExt = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-      if (dangerousExtensions.includes(fileExt)) {
-        return { success: false, error: 'Executable files are not allowed' }
+      const validation = await validateUploadedFile(file, {
+        profile: 'DOCUMENT',
+        maxSizeBytes: 5 * 1024 * 1024,
+        userId: user.id,
+        employeeIdNumber: user.employee_id,
+        employeeName: user.employee_name,
+        context: `project_files_update:${projectId}`,
+      })
+      if (!validation.valid) {
+        return { success: false, error: validation.error }
       }
 
       // Create bucket if it doesn't exist
@@ -370,16 +376,13 @@ export async function updateProjectFileAction(
         await admin.storage.createBucket('project-files', { public: false })
       }
 
-      const uniqueId = crypto.randomUUID()
-      const sanitizedName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-      const storagePath = `${projectId}/${uniqueId}-${sanitizedName}`
-
-      const fileBuffer = Buffer.from(await file.arrayBuffer())
+      const storagePath = generateSafeStorageKey(projectId, validation.extension)
+      const fileBuffer = validation.buffer
 
       const { error: uploadError } = await admin.storage
         .from('project-files')
         .upload(storagePath, fileBuffer, {
-          contentType: file.type || 'application/octet-stream',
+          contentType: validation.contentType,
           upsert: false
         })
 
@@ -393,12 +396,12 @@ export async function updateProjectFileAction(
       }
 
       updatePayload.storage_path = storagePath
-      updatePayload.file_size = file.size
-      updatePayload.mime_type = file.type || 'application/octet-stream'
+      updatePayload.file_size = validation.byteLength
+      updatePayload.mime_type = validation.contentType
       if (!newName || newName === currentFile.file_name) {
-        updatePayload.file_name = file.name
+        updatePayload.file_name = validation.sanitizedName
       } else {
-        const fileExt = file.name.includes('.') ? file.name.substring(file.name.lastIndexOf('.')) : ''
+        const fileExt = validation.extension
         if (!newName.includes('.') && fileExt) {
           updatePayload.file_name = `${newName}${fileExt}`
         } else {

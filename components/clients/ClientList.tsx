@@ -245,7 +245,7 @@ export function ClientList({ initialClients, canManage, canViewContact }: Client
           </PopoverContent>
         </Popover>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar shrink-0">
           {(['ALL', 'Active', 'Inactive'] as const).map((st) => (
             <button
               key={st}

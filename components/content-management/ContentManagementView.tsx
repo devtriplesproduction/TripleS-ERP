@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { getTodayIST } from '@/lib/utils/date'
+import { validateClientFile, UPLOAD_PROFILES } from '@/lib/security/file-upload-constants'
 import {
   KanbanSquare,
   PlusCircle,
@@ -1703,7 +1704,7 @@ export function ContentManagementView({
               <FolderKanban className="w-4 h-4 stroke-[1.75]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
                   Head of Content Department
                 </h1>
@@ -4081,10 +4082,17 @@ export function ContentManagementView({
                         <span>{attachmentFile ? 'Replace File' : 'Choose File'}</span>
                         <input
                           type="file"
+                          accept={UPLOAD_PROFILES.CONTENT_MEDIA.acceptAttribute}
                           className="hidden"
                           onChange={(e) => {
                             const file = e.target.files?.[0]
                             if (file) {
+                              const check = validateClientFile(file, { profile: 'CONTENT_MEDIA' })
+                              if (!check.valid) {
+                                toast({ title: 'Invalid File', description: check.error, variant: 'destructive' })
+                                e.target.value = ''
+                                return
+                              }
                               setAttachmentFile(file)
                               setFormData({ ...formData, reference_attachment: file.name })
                             }

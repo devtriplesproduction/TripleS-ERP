@@ -21,6 +21,7 @@ import {
   getReceivables,
   getRetainerContracts,
   getRecurringExpenses,
+  getBankAccounts,
   createIncomeAction,
   markReceivablePaidAction,
   toggleReceivableHoldAction,
@@ -82,6 +83,14 @@ export interface LedgerlyDashboardPayload {
   payables: LedgerlyScheduleItem[]
   recentTransactions: LedgerlyRecentTx[]
   clients: Array<{ id: string; name: string }>
+  bankAccounts?: Array<{
+    id: string
+    account_name: string
+    bank_name: string | null
+    account_type: string
+    current_balance: number
+    status: string
+  }>
 }
 
 function toSafeDate(dateStr?: string | null): Date | null {
@@ -101,7 +110,7 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
   }
 
   try {
-    const [incomeRes, expensesRes, invoicesRes, receivablesRes, retainersRes, recurringExpRes, clientsRes] = await Promise.all([
+    const [incomeRes, expensesRes, invoicesRes, receivablesRes, retainersRes, recurringExpRes, clientsRes, banksRes] = await Promise.all([
       getIncomeRecords(),
       getExpenseRecords(),
       getInvoices(),
@@ -109,6 +118,7 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
       getRetainerContracts(),
       getRecurringExpenses(),
       getClients().catch(() => ({ success: false, data: [] })),
+      getBankAccounts().catch(() => ({ success: false, data: [] })),
     ])
 
     const incomeList = incomeRes.data || []
@@ -352,6 +362,17 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
       name: c.name,
     }))
 
+    const bankAccounts = (banksRes.data || [])
+      .filter((b) => b.status === 'Active')
+      .map((b) => ({
+        id: b.id,
+        account_name: b.account_name,
+        bank_name: b.bank_name,
+        account_type: b.account_type,
+        current_balance: Number(b.current_balance || 0),
+        status: b.status,
+      }))
+
     return {
       success: true,
       data: {
@@ -367,6 +388,7 @@ export async function getLedgerlyDashboardPayloadAction(): Promise<{
         payables: topPayables,
         recentTransactions,
         clients,
+        bankAccounts,
       },
     }
   } catch (err: any) {

@@ -75,16 +75,16 @@ function PayrollStatCard({
   subtext: React.ReactNode
 }) {
   return (
-    <Card className="bg-card h-full flex flex-col justify-between gap-2 py-4 min-h-[126px]">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1">
-        <CardTitle className="text-xs sm:text-sm font-medium text-muted-foreground whitespace-nowrap">
+    <Card className="bg-card h-full flex flex-col justify-between gap-1.5 sm:gap-2 py-3 sm:py-4 min-h-[102px] sm:min-h-[126px] min-w-0">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 px-3.5 sm:px-6 pb-1 gap-1.5">
+        <CardTitle className="text-[11px] sm:text-sm font-medium text-muted-foreground truncate">
           {title}
         </CardTitle>
         {icon}
       </CardHeader>
-      <CardContent className="flex-1 flex flex-col justify-between gap-2 pt-0">
+      <CardContent className="flex-1 flex flex-col justify-between gap-1.5 sm:gap-2 px-3.5 sm:px-6 pt-0">
         <div>
-          <div className="text-xl font-bold tracking-tight whitespace-nowrap flex items-baseline gap-2">
+          <div className="text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap flex items-baseline gap-1.5">
             {value}
           </div>
           {note && (
@@ -456,12 +456,12 @@ export function PayrollClientPage({
 
       {/* Sleek Glass Pill Switcher: Payroll Sheet vs Salary Slips & Emails */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="inline-flex p-1 glass rounded-lg h-9 items-center gap-1">
+        <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 glass rounded-lg h-9 items-center gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('sheet')}
             className={cn(
-              'px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+              'px-2.5 sm:px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap',
               activeTab === 'sheet'
                 ? 'glass-active font-semibold text-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -475,7 +475,7 @@ export function PayrollClientPage({
             type="button"
             onClick={() => setActiveTab('communications')}
             className={cn(
-              'px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center gap-1.5 cursor-pointer whitespace-nowrap',
+              'px-2.5 sm:px-3 text-xs font-medium rounded-md transition-all h-7 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap truncate',
               activeTab === 'communications'
                 ? 'glass-active font-semibold text-foreground'
                 : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10'
@@ -556,7 +556,7 @@ export function PayrollClientPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 items-stretch">
         <PayrollStatCard
           title="Eligible Employees"
           icon={<Clock className="h-4 w-4 text-muted-foreground shrink-0" />}
@@ -610,7 +610,7 @@ export function PayrollClientPage({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
             {!isFinalized && (
               <Button
                 size="sm"
@@ -618,7 +618,7 @@ export function PayrollClientPage({
                   setPreselectedEmpId(undefined)
                   setIsAddDeductionOpen(true)
                 }}
-                className="h-8 gap-1.5 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 shadow-xs rounded-md"
+                className="h-9 sm:h-8 w-full sm:w-auto justify-center gap-1.5 text-xs font-semibold bg-foreground text-background hover:bg-foreground/90 shadow-xs rounded-md"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Deduction
@@ -629,10 +629,11 @@ export function PayrollClientPage({
                 variant="outline"
                 size="sm"
                 onClick={handleExportCSV}
-                className="h-9 gap-1.5 text-xs font-medium"
+                className="h-9 w-full sm:w-auto justify-center gap-1.5 text-xs font-medium"
               >
                 <Download className="h-3.5 w-3.5" />
-                Export Report (Excel)
+                <span className="sm:hidden">Export Excel</span>
+                <span className="hidden sm:inline">Export Report (Excel)</span>
               </Button>
             )}
           </div>

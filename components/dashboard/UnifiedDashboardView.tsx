@@ -444,17 +444,19 @@ export function UnifiedDashboardView({
         </div>
       ) : null}
 
-      {/* Mobile 2x2 At-a-Glance Actionable KPI Strip (< 768px only) */}
-      <MobileDashboardKpiStrip
-        userRole={user.role}
-        isHod={user.is_hod}
-        allTasks={allTasks}
-        taskData={taskData}
-        allProjects={allProjects}
-        myProjects={myProjects}
-        announcementsCount={announcements.length}
-        pendingLeavesCount={hrLeaves.filter((l: any) => l?.status === 'Pending').length}
-      />
+      {/* Mobile 2x2 At-a-Glance Actionable KPI Strip (< 768px only, non-Admin) */}
+      {!(isAdmin && activeDashboardTab === 'ADMIN') && (
+        <MobileDashboardKpiStrip
+          userRole={user.role}
+          isHod={user.is_hod}
+          allTasks={allTasks}
+          taskData={taskData}
+          allProjects={allProjects}
+          myProjects={myProjects}
+          announcementsCount={announcements.length}
+          pendingLeavesCount={hrLeaves.filter((l: any) => l?.status === 'Pending').length}
+        />
+      )}
 
       {/* 0. ADMIN VIEW */}
       {effectiveAllowedViews.includes('ADMIN') && activeDashboardTab === 'ADMIN' && isAdmin && (

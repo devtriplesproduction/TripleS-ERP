@@ -3,6 +3,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { submitEODAction, fetchEODAction, updateEODAction } from '@/actions/eod.actions';
+import { uploadEodPhotoAction } from '@/lib/actions/secure-uploads';
+import { validateClientFile, UPLOAD_PROFILES } from '@/lib/security/file-upload-constants';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { Input } from '@/components/ui/input';
@@ -10,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Dropdown } from '@/components/ui/Dropdown';
-import { ImagePlus, Clock, X, Plus, User, Key, RefreshCw } from 'lucide-react';
+import { ImagePlus, Clock, X, Plus, User, Key, RefreshCw, ShieldAlert } from 'lucide-react';
 import Image from 'next/image';
 import { format } from 'date-fns';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -34,6 +36,7 @@ export function EODSubmissionForm({
   employmentType = null,
   paidHolidayDates = [],
   initialSyncedQuickTasks = [],
+  isMobileDevice = false,
 }: {
   employeeId: string,
   canEditDate?: boolean,
@@ -44,10 +47,33 @@ export function EODSubmissionForm({
   employmentType?: string | null,
   paidHolidayDates?: string[],
   initialSyncedQuickTasks?: string[],
+  isMobileDevice?: boolean,
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [isClientMobile, setIsClientMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobileDevice = () => {
+      if (typeof window === 'undefined') return;
+      const ua = navigator.userAgent || '';
+      const uaDataMobile =
+        (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile === true;
+      const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+      const touchPhoneOnly =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse) and (hover: none)').matches &&
+        window.innerWidth < 768;
+      setIsClientMobile(Boolean(uaDataMobile || mobileUa || touchPhoneOnly));
+    };
+
+    checkMobileDevice();
+    window.addEventListener('resize', checkMobileDevice);
+    return () => window.removeEventListener('resize', checkMobileDevice);
+  }, []);
+
+  const isMobileRestricted = Boolean(isMobileDevice || isClientMobile);
 
   const [location, setLocation] = useState<'Office' | 'Field' | 'Work From Home'>('Office');
   const [file, setFile] = useState<File | null>(null);
@@ -308,13 +334,13 @@ export function EODSubmissionForm({
       setFile(null);
       return;
     }
-    if (!selectedFile.type.startsWith('image/')) {
-      toast.error('Only image files are allowed.');
-      setFile(null);
-      return;
-    }
-    if (selectedFile.size > MAX_FILE_SIZE) {
-      toast.error('File size must be less than 5MB.');
+    const check = validateClientFile(selectedFile, {
+      profile: 'IMAGE_ONLY',
+      maxSizeBytes: MAX_FILE_SIZE,
+    });
+    if (!check.valid) {
+      toast.error(check.error);
+      e.target.value = '';
       setFile(null);
       return;
     }
@@ -328,6 +354,13 @@ export function EODSubmissionForm({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isMobileRestricted) {
+      const msg =
+        'EOD submission is disabled on mobile devices. Please use a desktop or laptop computer to submit your EOD.';
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
     setLoading(true);
     setError('');
     setSuccess('');
@@ -356,19 +389,14 @@ export function EODSubmissionForm({
       let photoPath = '';
 
       if (location === 'Field' && file) {
-        // Securely upload the file directly using the authenticated client
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${selectedEmployeeId}/${Date.now()}.${fileExt}`;
-
-        const { error: uploadError, data: uploadData } = await supabase.storage
-          .from('eod_photos')
-          .upload(fileName, file);
-
-        if (uploadError) {
-          throw new Error(`Failed to upload photo: ${uploadError.message}`);
+        const photoFd = new FormData();
+        photoFd.append('file', file);
+        photoFd.append('employee_id', selectedEmployeeId);
+        const uploadRes = await uploadEodPhotoAction(photoFd);
+        if (!uploadRes.success || !uploadRes.path) {
+          throw new Error(`Failed to upload photo: ${uploadRes.error || 'Upload rejected'}`);
         }
-
-        photoPath = uploadData.path; // Store the secure internal path, NOT a public URL
+        photoPath = uploadRes.path;
       }
 
       const formData = new FormData(e.currentTarget);
@@ -428,6 +456,24 @@ export function EODSubmissionForm({
 
   return (
     <form onSubmit={handleSubmit} className={canManage ? "bg-surface p-4 sm:p-6 rounded-xl shadow-sm border border-border space-y-5 sm:space-y-6 w-full min-w-0" : "p-4 sm:p-6 space-y-5 sm:space-y-6 w-full min-w-0"}>
+      {isMobileRestricted && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-start gap-3"
+        >
+          <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0 text-amber-600 dark:text-amber-400">
+            <ShieldAlert className="w-5 h-5" />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <h3 className="text-sm font-semibold text-foreground leading-tight">
+              EOD Submission Not Allowed on Mobile
+            </h3>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              For accuracy and compliance, EOD reports can only be submitted from a desktop or laptop computer. You can still view your submission history below.
+            </p>
+          </div>
+        </div>
+      )}
       {canManage && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
           <div className="space-y-1.5">
@@ -670,7 +716,7 @@ export function EODSubmissionForm({
                         <p className="mb-1 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
                         <p className="text-xs text-muted-foreground">PNG, JPG up to 5MB</p>
                       </div>
-                      <input id="dropzone-file" type="file" accept="image/*" onChange={handleFileChange} className="hidden" required={location === 'Field' && !existingPhotoUrl} />
+                      <input id="dropzone-file" type="file" accept={UPLOAD_PROFILES.IMAGE_ONLY.acceptAttribute} onChange={handleFileChange} className="hidden" required={location === 'Field' && !existingPhotoUrl} />
                     </Label>
                   </div>
                 ) : (
@@ -681,7 +727,7 @@ export function EODSubmissionForm({
               </div>
             )}
 
-            <Button type="submit" className="w-full mt-2" disabled={loading || fetching} isLoading={loading}>
+            <Button type="submit" className="w-full mt-2" disabled={loading || fetching || isMobileRestricted} isLoading={loading}>
               {isUpdate ? 'Update EOD' : 'Submit EOD'}
             </Button>
           </div>

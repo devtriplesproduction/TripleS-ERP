@@ -20,6 +20,7 @@ import {
 } from '@/types/tickets'
 import { TicketStatusBadge } from './TicketStatusBadge'
 import { TicketPriorityBadge } from './TicketPriorityBadge'
+import { validateClientFile, UPLOAD_PROFILES } from '@/lib/security/file-upload-constants'
 import {
   getProjectTicketByIdAction,
   updateTicketStatusAction,
@@ -815,10 +816,18 @@ export function TicketDetailsDrawer({
                         <input
                           ref={fileInputRef}
                           type="file"
+                          accept={UPLOAD_PROFILES.DOCUMENT.acceptAttribute}
                           className="hidden"
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
-                              setSelectedFile(e.target.files[0])
+                              const f = e.target.files[0]
+                              const check = validateClientFile(f, { profile: 'DOCUMENT', maxSizeBytes: 5 * 1024 * 1024 })
+                              if (!check.valid) {
+                                toast.error(check.error)
+                                e.target.value = ''
+                                return
+                              }
+                              setSelectedFile(f)
                             }
                           }}
                         />

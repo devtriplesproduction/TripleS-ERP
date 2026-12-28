@@ -157,7 +157,6 @@ export function BankAccountModal({
               placeholder="e.g. HDFC Main Operations Current"
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
-              className="bg-input border-border"
               required
             />
           </div>
@@ -172,7 +171,6 @@ export function BankAccountModal({
                 placeholder="e.g. HDFC Bank, ICICI, SBI, Petty Cash"
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
-                className="bg-input border-border"
                 required
               />
             </div>
@@ -193,7 +191,7 @@ export function BankAccountModal({
                   { value: 'Overdraft', label: 'Overdraft / Cash Credit' },
                   { value: 'Other', label: 'Other Account' },
                 ]}
-                buttonClassName="bg-input border-border w-full"
+                buttonClassName="w-full"
               />
             </div>
           </div>
@@ -208,7 +206,7 @@ export function BankAccountModal({
                 placeholder="e.g. 50200012345678"
                 value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
-                className="bg-input border-border font-mono"
+                className="font-mono"
                 required
               />
             </div>
@@ -222,7 +220,7 @@ export function BankAccountModal({
                 placeholder="e.g. HDFC0001234"
                 value={ifscCode}
                 onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
-                className="bg-input border-border font-mono uppercase"
+                className="font-mono uppercase"
               />
             </div>
           </div>
@@ -237,7 +235,6 @@ export function BankAccountModal({
                 placeholder="e.g. Connaught Place, New Delhi"
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
-                className="bg-input border-border"
               />
             </div>
 
@@ -253,7 +250,7 @@ export function BankAccountModal({
                   placeholder="0.00"
                   value={openingBalance}
                   onChange={(e) => setOpeningBalance(e.target.value)}
-                  className="bg-input border-border font-semibold"
+                  className="font-semibold"
                   required
                 />
               </div>
@@ -270,7 +267,7 @@ export function BankAccountModal({
                     { value: 'Active', label: 'Active' },
                     { value: 'Inactive', label: 'Inactive / Suspended' },
                   ]}
-                  buttonClassName="bg-input border-border w-full"
+                  buttonClassName="w-full"
                 />
               </div>
             )}

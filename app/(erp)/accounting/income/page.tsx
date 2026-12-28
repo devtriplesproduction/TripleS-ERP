@@ -37,11 +37,13 @@ export default async function AccountingIncomePage() {
   }))
   const initialReceipts = receiptsRes.data || []
   const companySettings = companySettingsRes.data || undefined
-  const bankAccounts = (banksRes.data || []).map((b: any) => ({
-    id: b.id,
-    bank_name: b.bank_name,
-    account_name: b.account_name,
-  }))
+  const bankAccounts = (banksRes.data || [])
+    .filter((b: any) => b.status === 'Active')
+    .map((b: any) => ({
+      id: b.id,
+      bank_name: b.bank_name,
+      account_name: b.account_name,
+    }))
   const services = servicesRes.data?.services || []
 
   return (

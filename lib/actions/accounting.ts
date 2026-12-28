@@ -122,7 +122,6 @@ const FALLBACK_DIR = ACCOUNTING_STORE_DIR
 
 // Tables known not to exist in Supabase schema cache; avoid remote network timeouts
 const missingSupabaseTables = new Set<string>([
-  'bank_accounts',
   'accounting_income',
   'accounting_expenses',
   'accounting_company_settings',
@@ -771,7 +770,11 @@ export async function getBankAccounts(): Promise<AccountingActionResponse<BankAc
           .select('*')
           .order('created_at', { ascending: false })
 
-        if (!error && data && data.length > 0) {
+        if (error) {
+          if (error.code === 'PGRST205' || error.code === '42P01') {
+            missingSupabaseTables.add('bank_accounts')
+          }
+        } else if (data && data.length > 0) {
           return { success: true, data: data as BankAccount[] }
         }
       } catch {
@@ -864,6 +867,11 @@ export async function createBankAccountAction(
 
       if (!error && data) {
         safeRevalidatePath('/accounting/bank-accounts')
+        safeRevalidatePath('/accounting/income')
+        safeRevalidatePath('/accounting/expenses')
+        safeRevalidatePath('/accounting/invoices')
+        safeRevalidatePath('/accounting/vendors')
+        safeRevalidatePath('/accounting/dashboard')
         return { success: true, data: data as BankAccount }
       }
     } catch {
@@ -875,6 +883,11 @@ export async function createBankAccountAction(
     writeStore(store)
 
     safeRevalidatePath('/accounting/bank-accounts')
+    safeRevalidatePath('/accounting/income')
+    safeRevalidatePath('/accounting/expenses')
+    safeRevalidatePath('/accounting/invoices')
+    safeRevalidatePath('/accounting/vendors')
+    safeRevalidatePath('/accounting/dashboard')
     return { success: true, data: newAccount }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to create bank account' }
@@ -915,6 +928,11 @@ export async function updateBankAccountAction(
 
       if (!error && data) {
         safeRevalidatePath('/accounting/bank-accounts')
+        safeRevalidatePath('/accounting/income')
+        safeRevalidatePath('/accounting/expenses')
+        safeRevalidatePath('/accounting/invoices')
+        safeRevalidatePath('/accounting/vendors')
+        safeRevalidatePath('/accounting/dashboard')
         return { success: true, data: data as BankAccount }
       }
     } catch {
@@ -925,14 +943,27 @@ export async function updateBankAccountAction(
     const idx = store.bankAccounts.findIndex((a) => a.id === input.id)
     if (idx === -1) return { success: false, error: 'Bank account not found' }
 
+    const prevAcc = store.bankAccounts[idx]
+    let nextCurrentBalance = prevAcc.current_balance
+    if (typeof input.opening_balance === 'number' && !Number.isNaN(input.opening_balance)) {
+      const delta = input.opening_balance - Number(prevAcc.opening_balance || 0)
+      nextCurrentBalance = Math.round((Number(prevAcc.current_balance || 0) + delta) * 100) / 100
+    }
+
     store.bankAccounts[idx] = {
-      ...store.bankAccounts[idx],
+      ...prevAcc,
       ...input,
+      current_balance: nextCurrentBalance,
       updated_at: now,
     }
     writeStore(store)
 
     safeRevalidatePath('/accounting/bank-accounts')
+    safeRevalidatePath('/accounting/income')
+    safeRevalidatePath('/accounting/expenses')
+    safeRevalidatePath('/accounting/invoices')
+    safeRevalidatePath('/accounting/vendors')
+    safeRevalidatePath('/accounting/dashboard')
     return { success: true, data: store.bankAccounts[idx] }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to update bank account' }
@@ -959,25 +990,135 @@ export async function deleteBankAccountAction(id: string): Promise<AccountingAct
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
 
-    try {
-      const admin = await createAdminClient()
-      const { error } = await admin.from('bank_accounts').delete().eq('id', id)
-      if (!error) {
-        safeRevalidatePath('/accounting/bank-accounts')
-        return { success: true, data: true }
+    const store = readStore()
+    const targetAcc = store.bankAccounts.find((a) => a.id === id)
+
+    // Safe delete protection: block if any accounting transaction or rule references this bank account
+    let linkedCount = 0
+    linkedCount += (store.income || []).filter((i) => i.bank_account_id === id).length
+    linkedCount += (store.expenses || []).filter((e) => e.bank_account_id === id).length
+    linkedCount += (store.receipts || []).filter((r: any) => r.bank_account_id === id).length
+    linkedCount += (store.retainers || []).filter((r: any) => r.bank_account_id === id).length
+    linkedCount += (store.recurringExpenses || []).filter((r: any) => r.bank_account_id === id).length
+
+    if (linkedCount > 0) {
+      const label = targetAcc?.account_name || 'this bank account'
+      return {
+        success: false,
+        error: `Cannot delete "${label}" because it is linked to ${linkedCount} existing transaction(s). Mark it Inactive instead.`,
       }
-    } catch {
-      // Fallback
     }
 
-    const store = readStore()
+    if (shouldTrySupabase('bank_accounts')) {
+      try {
+        const admin = await createAdminClient()
+        const { error } = await admin.from('bank_accounts').delete().eq('id', id)
+        if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+          missingSupabaseTables.add('bank_accounts')
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     store.bankAccounts = store.bankAccounts.filter((a) => a.id !== id)
     writeStore(store)
 
     safeRevalidatePath('/accounting/bank-accounts')
+    safeRevalidatePath('/accounting/income')
+    safeRevalidatePath('/accounting/expenses')
+    safeRevalidatePath('/accounting/invoices')
+    safeRevalidatePath('/accounting/vendors')
+    safeRevalidatePath('/accounting/dashboard')
     return { success: true, data: true }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to delete bank account' }
+  }
+}
+
+export interface BankAccountLedgerEntry {
+  id: string
+  date: string
+  type: 'INFLOW' | 'OUTFLOW'
+  source: 'Income' | 'Payment Receipt' | 'Expense' | 'Vendor Payment'
+  party: string
+  description: string
+  payment_method: string
+  amount: number
+  reference?: string | null
+}
+
+export async function getBankAccountTransactionsAction(
+  bankAccountId: string
+): Promise<AccountingActionResponse<BankAccountLedgerEntry[]>> {
+  const __accountingAuth = await requireAccountingAdmin()
+  if (!__accountingAuth.authorized) {
+    return __accountingAuth.response
+  }
+  try {
+    const user = await getCurrentUser()
+    if (!user) return { success: false, error: 'Authentication required' }
+
+    const store = readStore()
+    const entries: BankAccountLedgerEntry[] = []
+
+    // Inflows from Income (skip receipt-linked duplicates by tracking income_id)
+    const receiptIncomeIds = new Set(
+      (store.receipts || []).map((r: any) => r.income_id).filter(Boolean)
+    )
+
+    for (const r of store.receipts || []) {
+      if ((r as any).bank_account_id !== bankAccountId) continue
+      entries.push({
+        id: r.id,
+        date: r.receipt_date || r.created_at,
+        type: 'INFLOW',
+        source: 'Payment Receipt',
+        party: r.client_name || 'Client',
+        description: r.notes || `Receipt #${r.receipt_number}`,
+        payment_method: r.payment_method || 'Bank Transfer',
+        amount: Number(r.amount_received || 0),
+        reference: r.receipt_number,
+      })
+    }
+
+    for (const inc of store.income || []) {
+      if (inc.bank_account_id !== bankAccountId) continue
+      if (receiptIncomeIds.has(inc.id)) continue
+      if (inc.status === 'Pending' || inc.cheque_status === 'Pending') continue
+      entries.push({
+        id: inc.id,
+        date: inc.income_date || inc.created_at,
+        type: 'INFLOW',
+        source: 'Income',
+        party: inc.customer_name || 'Client',
+        description: inc.description || inc.category || 'Income',
+        payment_method: inc.payment_method || 'Bank Transfer',
+        amount: Number(inc.received_amount ?? inc.total_amount ?? inc.amount ?? 0),
+        reference: inc.income_number,
+      })
+    }
+
+    for (const exp of store.expenses || []) {
+      if (exp.bank_account_id !== bankAccountId) continue
+      if (exp.cheque_status === 'Pending' && exp.payment_method === 'Cheque') continue
+      entries.push({
+        id: exp.id,
+        date: exp.expense_date || exp.created_at,
+        type: 'OUTFLOW',
+        source: exp.vendor_id ? 'Vendor Payment' : 'Expense',
+        party: exp.vendor_payee || 'Vendor',
+        description: exp.description || exp.category || 'Expense',
+        payment_method: exp.payment_method || 'Bank Transfer',
+        amount: Number(exp.paid_amount ?? exp.total_amount ?? exp.amount ?? 0),
+        reference: exp.expense_number,
+      })
+    }
+
+    entries.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+    return { success: true, data: entries }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to load bank transactions' }
   }
 }
 
@@ -2998,38 +3139,23 @@ export async function uploadAccountingAttachmentAction(formData: FormData): Prom
       return { success: false, error: 'No file provided' }
     }
 
-    // Allowed extensions and MIME types: PDF, PNG, JPG/JPEG
-    const allowedExtensions = ['.pdf', '.png', '.jpg', '.jpeg']
-    const allowedMimeTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg']
-
-    const originalName = file.name || 'document'
-    const lastDotIndex = originalName.lastIndexOf('.')
-    if (lastDotIndex === -1) {
-      return { success: false, error: 'Invalid file. File must have an extension (.pdf, .png, .jpg, .jpeg).' }
-    }
-    const ext = originalName.substring(lastDotIndex).toLowerCase()
-
-    if (!allowedExtensions.includes(ext)) {
-      return { success: false, error: 'Invalid file type. Only PDF, PNG, and JPG/JPEG files are allowed.' }
-    }
-
-    if (file.type && !allowedMimeTypes.includes(file.type.toLowerCase())) {
-      return { success: false, error: 'Invalid file MIME type. Only PDF, PNG, and JPG/JPEG files are allowed.' }
+    const { validateUploadedFile, generateSafeStorageKey } = await import('@/lib/security/file-upload-guard')
+    const validation = await validateUploadedFile(file, {
+      profile: 'DOCUMENT',
+      allowedExtensions: ['.pdf', '.png', '.jpg', '.jpeg'],
+      maxSizeBytes: 5 * 1024 * 1024,
+      userId: user.id,
+      employeeIdNumber: user.employee_id,
+      employeeName: user.employee_name,
+      context: 'accounting_attachment',
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
     }
 
-    // File size validation: 5MB
-    const MAX_SIZE = 5 * 1024 * 1024 // 5MB
-    if (file.size > MAX_SIZE) {
-      const sizeMb = (file.size / (1024 * 1024)).toFixed(2)
-      return { success: false, error: `File size exceeds 5MB limit (selected: ${sizeMb} MB).` }
-    }
-
-    const sanitizedBase = originalName
-      .substring(0, lastDotIndex)
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 50)
-    const uniqueFileName = `${Date.now()}-${sanitizedBase}${ext}`
-    const buffer = Buffer.from(await file.arrayBuffer())
+    const storagePath = generateSafeStorageKey('proofs', validation.extension)
+    const uniqueFileName = storagePath.split('/').pop() || `${crypto.randomUUID()}${validation.extension}`
+    const buffer = validation.buffer
 
     // 1. Try Supabase storage first
     try {
@@ -3040,11 +3166,10 @@ export async function uploadAccountingAttachmentAction(formData: FormData): Prom
         if (!buckets?.find((b: any) => b.name === bucketName)) {
           await admin.storage.createBucket(bucketName, { public: true })
         }
-        const storagePath = `proofs/${uniqueFileName}`
         const { error: uploadError } = await admin.storage
           .from(bucketName)
           .upload(storagePath, buffer, {
-            contentType: file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
+            contentType: validation.contentType,
             upsert: false
           })
 
@@ -3055,9 +3180,9 @@ export async function uploadAccountingAttachmentAction(formData: FormData): Prom
               success: true,
               url: urlData.publicUrl,
               storagePath,
-              fileName: originalName,
-              fileSize: file.size,
-              mimeType: file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
+              fileName: validation.sanitizedName,
+              fileSize: validation.byteLength,
+              mimeType: validation.contentType,
             }
           }
         }
@@ -3079,9 +3204,9 @@ export async function uploadAccountingAttachmentAction(formData: FormData): Prom
       success: true,
       url: publicUrl,
       storagePath: `local:${publicUrl}`,
-      fileName: originalName,
-      fileSize: file.size,
-      mimeType: file.type || (ext === '.pdf' ? 'application/pdf' : 'image/jpeg'),
+      fileName: validation.sanitizedName,
+      fileSize: validation.byteLength,
+      mimeType: validation.contentType,
     }
   } catch (err: any) {
     return { success: false, error: err.message || 'Failed to process attachment upload' }

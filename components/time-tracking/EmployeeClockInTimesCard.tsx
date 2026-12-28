@@ -189,13 +189,13 @@ export function EmployeeClockInTimesCard({
       </div>
 
       {/* Main Table using Project's Common Table Component */}
-      <div className="relative w-full max-h-[175px] overflow-y-auto rounded-lg border border-border/50 custom-scrollbar my-auto">
+      <div className="relative w-full max-h-[175px] overflow-y-auto overflow-x-auto rounded-lg border border-border/50 custom-scrollbar my-auto">
         <Table className="text-xs">
           <TableHeader className="bg-muted/40 sticky top-0 z-10 border-b border-border text-[11px]">
             <TableRow className="hover:bg-transparent">
-              <TableHead className="py-1.5 px-3 font-semibold text-muted-foreground h-8">Employee</TableHead>
-              <TableHead className="py-1.5 px-2 font-semibold text-muted-foreground h-8 text-center">Status</TableHead>
-              <TableHead className="py-1.5 px-3 font-semibold text-muted-foreground h-8 text-right">Clock In</TableHead>
+              <TableHead className="py-1.5 px-2.5 sm:px-3 font-semibold text-muted-foreground h-8">Employee</TableHead>
+              <TableHead className="py-1.5 px-1.5 sm:px-2 font-semibold text-muted-foreground h-8 text-center">Status</TableHead>
+              <TableHead className="py-1.5 px-2.5 sm:px-3 font-semibold text-muted-foreground h-8 text-right whitespace-nowrap">Clock In</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className="divide-y divide-border/40">
@@ -213,7 +213,7 @@ export function EmployeeClockInTimesCard({
                     )}
                   >
                     {/* Employee Avatar + Name */}
-                    <TableCell className="py-2 px-3 font-medium">
+                    <TableCell className="py-2 px-2.5 sm:px-3 font-medium max-w-[140px] sm:max-w-none">
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="w-6 h-6 rounded-full bg-muted border border-border flex items-center justify-center text-[10px] font-bold text-foreground shrink-0">
                           {initial}
@@ -230,7 +230,7 @@ export function EmployeeClockInTimesCard({
                     </TableCell>
 
                     {/* Status Badge */}
-                    <TableCell className="py-2 px-2 text-center whitespace-nowrap">
+                    <TableCell className="py-2 px-1.5 sm:px-2 text-center whitespace-nowrap">
                       {renderStatusBadge(emp.status)}
                     </TableCell>
 

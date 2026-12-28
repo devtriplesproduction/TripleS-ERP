@@ -1796,6 +1796,15 @@ export async function recordReceiptAction(input: RecordReceiptInput): Promise<Ac
     }
 
     freshStore.receipts.unshift(receipt)
+    if (bankAccountId && amountReceived > 0 && Array.isArray(freshStore.bankAccounts)) {
+      const bIdx = freshStore.bankAccounts.findIndex((b: any) => b.id === bankAccountId)
+      if (bIdx !== -1) {
+        freshStore.bankAccounts[bIdx].current_balance = roundPaise(
+          Number(freshStore.bankAccounts[bIdx].current_balance || 0) + amountReceived
+        )
+        freshStore.bankAccounts[bIdx].updated_at = new Date().toISOString()
+      }
+    }
     writeStoreFile(freshStore)
     safeRevalidatePaths()
 

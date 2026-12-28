@@ -14,6 +14,8 @@ import { getTodayIST } from "@/lib/utils/date"
 import { cn } from "@/lib/utils"
 
 import { submitLeaveAction } from "@/actions/leave.actions"
+import { uploadLeaveCertificateAction } from "@/lib/actions/secure-uploads"
+import { validateClientFile } from "@/lib/security/file-upload-constants"
 
 export function LeaveForm({ 
   onCancel, 
@@ -82,22 +84,13 @@ export function LeaveForm({
       return
     }
 
-    // 3MB limit (3 * 1024 * 1024 bytes)
-    const MAX_FILE_SIZE = 3 * 1024 * 1024
-    if (selectedFile.size > MAX_FILE_SIZE) {
-      toast.error("File size exceeds 3MB limit")
-      e.target.value = ""
-      setFile(null)
-      return
-    }
-
-    // Supported formats: PDF, JPG, PNG
-    const validExtensions = ['pdf', 'jpg', 'jpeg', 'png']
-    const fileExt = selectedFile.name.split('.').pop()?.toLowerCase() || ''
-    const validMimeTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg']
-    
-    if (!validExtensions.includes(fileExt) && !validMimeTypes.includes(selectedFile.type)) {
-      toast.error("Only PDF, JPG, and PNG files are supported")
+    const check = validateClientFile(selectedFile, {
+      profile: 'DOCUMENT',
+      allowedExtensions: ['.pdf', '.jpg', '.jpeg', '.png'],
+      maxSizeBytes: 3 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast.error(check.error)
       e.target.value = ""
       setFile(null)
       return
@@ -138,18 +131,15 @@ export function LeaveForm({
 
     // Only upload medical certificate when request is Sick Leave and a file was provided
     if (requestType === 'LEAVE' && leaveType === 'Sick Leave' && file) {
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${currentEmployeeId}-${Date.now()}.${fileExt}`
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('leave_documents')
-        .upload(`leave-certificates/${fileName}`, file)
-        
-      if (uploadError) {
-        console.error("Upload error:", uploadError)
-        toast.error("Document upload failed (bucket might be missing). Proceeding without it.")
+      const certFd = new FormData()
+      certFd.append('file', file)
+      certFd.append('employee_id', currentEmployeeId)
+      const uploadRes = await uploadLeaveCertificateAction(certFd)
+
+      if (!uploadRes.success) {
+        toast.error(uploadRes.error || "Document upload failed. Proceeding without it.")
       } else {
-        const { data: urlData } = supabase.storage.from('leave_documents').getPublicUrl(`leave-certificates/${fileName}`)
-        fileUrl = urlData.publicUrl
+        fileUrl = uploadRes.url || null
       }
     }
 

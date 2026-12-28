@@ -26,6 +26,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 import { cn } from '@/lib/utils'
 import type { DocumentItem } from '@/components/documents/DocumentUploadSection'
 
@@ -106,16 +107,12 @@ export function EditDocumentModal({
   }, [document, isOpen])
 
   const handleFileChange = (file: File) => {
-    const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1']
-    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-
-    if (dangerousExtensions.includes(ext)) {
-      toast.error(`"${file.name}" cannot be uploaded because executable files are not allowed.`)
-      return
-    }
-
-    if (maxSizeBytes && file.size > maxSizeBytes) {
-      toast.error(`"${file.name}" exceeds the ${maxSizeLabel} file size limit.`)
+    const check = validateClientFile(file, {
+      profile: 'DOCUMENT',
+      maxSizeBytes: maxSizeBytes || 5 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast.error(`"${file.name}": ${check.error}`)
       return
     }
 

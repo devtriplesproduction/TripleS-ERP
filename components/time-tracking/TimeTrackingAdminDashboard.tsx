@@ -769,11 +769,11 @@ export function TimeTrackingAdminDashboard() {
       {/* Top Header Row: Title on Left, Controls on Right */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full select-none mb-6">
         {/* Left: Icon & Title */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center shrink-0 shadow-xs">
             <Clock className="w-4 h-4 text-foreground stroke-[1.75]" />
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground whitespace-nowrap font-sans">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground sm:whitespace-nowrap font-sans leading-tight">
             Time Tracking &amp; Activity Analytics
           </h1>
         </div>
@@ -1018,9 +1018,9 @@ export function TimeTrackingAdminDashboard() {
       {viewMode === 'daily' && (
         <>
           {/* Workfolio Overview Metric Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             {/* Total Team Members */}
-            <div className="relative overflow-hidden p-3.5 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors">
+            <div className="relative overflow-hidden p-3 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
                   Total Team Members
@@ -1035,7 +1035,7 @@ export function TimeTrackingAdminDashboard() {
             </div>
 
             {/* Currently Working */}
-            <div className="relative overflow-hidden p-3.5 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors">
+            <div className="relative overflow-hidden p-3 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
                   Currently Working
@@ -1056,7 +1056,7 @@ export function TimeTrackingAdminDashboard() {
             </div>
 
             {/* Currently On Break */}
-            <div className="relative overflow-hidden p-3.5 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors">
+            <div className="relative overflow-hidden p-3 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
                   Currently On Break
@@ -1071,7 +1071,7 @@ export function TimeTrackingAdminDashboard() {
             </div>
 
             {/* Currently Stopped Work */}
-            <div className="relative overflow-hidden p-3.5 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors">
+            <div className="relative overflow-hidden p-3 sm:p-4 rounded-xl border border-border/70 dark:border-border/60 bg-card shadow-xs transition-colors min-w-0">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-medium text-muted-foreground truncate">
                   Currently Stopped Work

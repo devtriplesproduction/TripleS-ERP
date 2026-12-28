@@ -38,7 +38,7 @@ export default async function InvoicesPage() {
   const initialInvoices = invoicesRes.data || []
   const initialReceipts = receiptsRes.data || []
   const companySettings = companySettingsRes.data || DEFAULT_COMPANY_SETTINGS
-  const bankAccounts = banksRes.data || []
+  const bankAccounts = (banksRes.data || []).filter((b) => b.status === 'Active')
   const existingClients = (clientsRes.data || []).map((c) => ({
     id: c.id,
     name: c.name,

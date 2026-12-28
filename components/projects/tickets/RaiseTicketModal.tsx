@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 import {
   Dialog,
   DialogContent,
@@ -100,8 +101,10 @@ export function RaiseTicketModal({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
-      if (file.size > 5 * 1024 * 1024) {
-        toast.error('File size cannot exceed 5MB')
+      const check = validateClientFile(file, { profile: 'DOCUMENT', maxSizeBytes: 5 * 1024 * 1024 })
+      if (!check.valid) {
+        toast.error(check.error)
+        e.target.value = ''
         return
       }
       setSelectedFile(file)

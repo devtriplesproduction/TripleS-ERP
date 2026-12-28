@@ -142,11 +142,11 @@ export function DashboardDailyQuickTasksCard({
   }
 
   return (
-    <div className={`rounded-2xl border border-border bg-card p-5 shadow-xs ${className}`}>
+    <div className={`rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-3.5">
         <div className="flex items-center gap-2 min-w-0">
           <Repeat className="w-4 h-4 text-foreground shrink-0" />
-          <h2 className="text-base font-semibold tracking-tight text-foreground truncate">
+          <h2 className="text-sm sm:text-base font-semibold tracking-tight text-foreground truncate">
             Daily Quick Tasks
           </h2>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-foreground border border-border/60 shrink-0">
@@ -155,9 +155,10 @@ export function DashboardDailyQuickTasksCard({
         </div>
         <Link
           href="/quick-tasks"
-          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 shrink-0"
+          className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
         >
-          <span>View Quick Tasks</span>
+          <span className="sm:hidden">View All</span>
+          <span className="hidden sm:inline">View Quick Tasks</span>
           <ArrowRight className="w-3 h-3" />
         </Link>
       </div>

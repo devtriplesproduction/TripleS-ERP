@@ -23,6 +23,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 import type { DocumentItem } from './DocumentUploadSection'
 
 export interface DocumentCardProps {
@@ -156,16 +157,12 @@ export function DocumentCard({
   }
 
   const handleReplacementFileChange = (file: File) => {
-    const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1']
-    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-
-    if (dangerousExtensions.includes(ext)) {
-      toast.error(`"${file.name}" cannot be uploaded because executable files are not allowed.`)
-      return
-    }
-
-    if (maxSizeBytes && file.size > maxSizeBytes) {
-      toast.error(`"${file.name}" exceeds the ${maxSizeLabel} file size limit.`)
+    const check = validateClientFile(file, {
+      profile: 'DOCUMENT',
+      maxSizeBytes: maxSizeBytes || 5 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast.error(`"${file.name}": ${check.error}`)
       return
     }
 

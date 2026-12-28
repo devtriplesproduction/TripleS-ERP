@@ -196,6 +196,22 @@ export async function createTicketAction(formData: FormData): Promise<TicketActi
     if (!description) return { success: false, error: 'Ticket description is required' }
     if (!assignedTo) return { success: false, error: 'Assigned employee is required' }
 
+    const { validateUploadedFile, generateSafeStorageKey, getSafeSignedUrlOptions } = await import('@/lib/security/file-upload-guard')
+    let validatedAttachment: Awaited<ReturnType<typeof validateUploadedFile>> | null = null
+    if (attachmentFile && attachmentFile.size > 0) {
+      validatedAttachment = await validateUploadedFile(attachmentFile, {
+        profile: 'DOCUMENT',
+        maxSizeBytes: 5 * 1024 * 1024,
+        userId: user.id,
+        employeeIdNumber: user.employee_id,
+        employeeName: user.employee_name,
+        context: `ticket_create:${projectId}`,
+      })
+      if (!validatedAttachment.valid) {
+        return { success: false, error: validatedAttachment.error }
+      }
+    }
+
     const admin = await createAdminClient()
 
     // 1. Authorize creator has project access
@@ -296,16 +312,18 @@ export async function createTicketAction(formData: FormData): Promise<TicketActi
     const ticketId = createdTicket.id
 
     // 3. Handle Initial Attachment Upload if present
-    if (attachmentFile && attachmentFile.size > 0) {
-      const safeName = attachmentFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-      const storagePath = `projects/${projectId}/tickets/${ticketId}/${Date.now()}-${safeName}`
-      const fileBuffer = Buffer.from(await attachmentFile.arrayBuffer())
+    if (validatedAttachment && validatedAttachment.valid) {
+      const storagePath = generateSafeStorageKey(
+        `projects/${projectId}/tickets/${ticketId}`,
+        validatedAttachment.extension
+      )
+      const fileBuffer = validatedAttachment.buffer
 
       const { error: uploadErr } = await admin.storage
         .from('project-files')
         .upload(storagePath, fileBuffer, {
-          contentType: attachmentFile.type || 'application/octet-stream',
-          upsert: true,
+          contentType: validatedAttachment.contentType,
+          upsert: false,
         })
 
       if (!uploadErr) {
@@ -319,10 +337,10 @@ export async function createTicketAction(formData: FormData): Promise<TicketActi
             id: attId,
             ticket_id: ticketId,
             uploaded_by: user.id,
-            file_name: attachmentFile.name,
+            file_name: validatedAttachment.sanitizedName,
             file_path: storagePath,
-            file_type: attachmentFile.type,
-            file_size: attachmentFile.size,
+            file_type: validatedAttachment.contentType,
+            file_size: validatedAttachment.byteLength,
           })
           if (!insAttErr) attSaved = true
         } catch { }
@@ -334,10 +352,10 @@ export async function createTicketAction(formData: FormData): Promise<TicketActi
             id: attId,
             ticket_id: ticketId,
             uploaded_by: user.id,
-            file_name: attachmentFile.name,
+            file_name: validatedAttachment.sanitizedName,
             file_path: storagePath,
-            file_type: attachmentFile.type,
-            file_size: attachmentFile.size,
+            file_type: validatedAttachment.contentType,
+            file_size: validatedAttachment.byteLength,
             created_at: now,
           })
           writeTicketsStore(store)
@@ -1213,6 +1231,22 @@ export async function addTicketCommentAction(
       return { success: false, error: 'Message or attachment is required.' }
     }
 
+    const { validateUploadedFile, generateSafeStorageKey } = await import('@/lib/security/file-upload-guard')
+    let validatedAttachment: Awaited<ReturnType<typeof validateUploadedFile>> | null = null
+    if (attachmentFile && attachmentFile.size > 0) {
+      validatedAttachment = await validateUploadedFile(attachmentFile, {
+        profile: 'DOCUMENT',
+        maxSizeBytes: 5 * 1024 * 1024,
+        userId: user.id,
+        employeeIdNumber: user.employee_id,
+        employeeName: user.employee_name,
+        context: `ticket_comment:${ticketId}`,
+      })
+      if (!validatedAttachment.valid) {
+        return { success: false, error: validatedAttachment.error }
+      }
+    }
+
     const admin = await createAdminClient()
     const { data: ticket } = await getProjectTicketByIdAction(ticketId)
     if (!ticket) return { success: false, error: 'Ticket not found' }
@@ -1273,16 +1307,18 @@ export async function addTicketCommentAction(
     }
 
     // Handle Comment Attachment
-    if (attachmentFile && attachmentFile.size > 0) {
-      const safeName = attachmentFile.name.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-      const storagePath = `projects/${ticket.project_id}/tickets/${ticketId}/comments/${commentId}-${safeName}`
-      const fileBuffer = Buffer.from(await attachmentFile.arrayBuffer())
+    if (validatedAttachment && validatedAttachment.valid) {
+      const storagePath = generateSafeStorageKey(
+        `projects/${ticket.project_id}/tickets/${ticketId}/comments`,
+        validatedAttachment.extension
+      )
+      const fileBuffer = validatedAttachment.buffer
 
       const { error: uploadErr } = await admin.storage
         .from('project-files')
         .upload(storagePath, fileBuffer, {
-          contentType: attachmentFile.type || 'application/octet-stream',
-          upsert: true,
+          contentType: validatedAttachment.contentType,
+          upsert: false,
         })
 
       if (!uploadErr) {
@@ -1292,10 +1328,10 @@ export async function addTicketCommentAction(
           ticket_id: ticketId,
           comment_id: commentId,
           uploaded_by: user.id,
-          file_name: attachmentFile.name,
+          file_name: validatedAttachment.sanitizedName,
           file_path: storagePath,
-          file_type: attachmentFile.type,
-          file_size: attachmentFile.size,
+          file_type: validatedAttachment.contentType,
+          file_size: validatedAttachment.byteLength,
           created_at: now,
         }
 
@@ -1571,10 +1607,11 @@ export async function getTicketAttachmentUrlAction(
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
 
+    const { getSafeSignedUrlOptions } = await import('@/lib/security/file-upload-guard')
     const admin = await createAdminClient()
     const { data, error } = await admin.storage
       .from('project-files')
-      .createSignedUrl(filePath, 300, downloadName ? { download: downloadName } : undefined)
+      .createSignedUrl(filePath, 300, downloadName ? getSafeSignedUrlOptions(downloadName) : undefined)
 
     if (error || !data) {
       return { success: false, error: error?.message || 'Failed to generate signed URL' }

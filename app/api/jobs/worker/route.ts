@@ -1,5 +1,7 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/auth';
 import { flushAuditQueue } from '@/lib/services/audit-queue.service';
 import { sendBulkNotifications } from '@/lib/services/bulk-notification.service';
 import { batchReviewEODs } from '@/lib/actions/eod';
@@ -8,17 +10,31 @@ import { withApiTiming } from '@/lib/utils/api-timing';
 
 export const dynamic = 'force-dynamic';
 
+function isValidCronBearer(req: NextRequest): boolean {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) return false;
+  const authHeader = req.headers.get('authorization') || '';
+  if (!authHeader.toLowerCase().startsWith('bearer ')) return false;
+  const token = authHeader.slice(7).trim();
+  const expectedBuf = Buffer.from(cronSecret, 'utf8');
+  const actualBuf = Buffer.from(token, 'utf8');
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+
 /**
- * Worker endpoint for executing scheduled / queued background jobs
- * Compatible with Vercel Cron and authenticated internal server requests
+ * Worker endpoint for executing scheduled / queued background jobs.
+ * Fail-closed: requires valid CRON_SECRET bearer token OR an authenticated Admin session.
  */
 export const POST = withApiTiming('/api/jobs/worker', async (req: NextRequest) => {
-  // Authorization check: Verify CRON_SECRET or bearer token
-  const authHeader = req.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  if (!isValidCronBearer(req)) {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    if (user.role !== 'Admin') {
+      return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
+    }
   }
 
   const results: any[] = [];

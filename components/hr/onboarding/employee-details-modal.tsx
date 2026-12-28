@@ -18,7 +18,8 @@ import {
 } from 'lucide-react'
 import { Employee } from '@/lib/supabase/types'
 import { createClient } from '@/lib/supabase/client'
-import { updateEmployeeData, uploadEmployeeFileAction } from '@/lib/actions/onboarding'
+import { updateEmployeeData, uploadEmployeeFileAction, uploadEmployeeProfilePhotoAction } from '@/lib/actions/onboarding'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 import { sanitizePhoneInput, validateClientPhoneNumber, getPhoneDigitBadge } from '@/lib/validations/client'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -805,32 +806,37 @@ export function EmployeeDetailsClient({
     const file = e.target.files?.[0]
     if (!file) return
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast({ title: 'Error', description: 'File size must be less than 5MB', variant: 'destructive' })
+    const check = validateClientFile(file, {
+      profile: 'IMAGE_ONLY',
+      maxSizeBytes: 5 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast({ title: 'Error', description: check.error, variant: 'destructive' })
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
     setIsUploadingPhoto(true)
     try {
-      const supabase = createClient()
-      const fileExt = file.name.split('.').pop()
-      const filePath = `profile-photos/${employee.id}.${fileExt}`
-
       const objectUrl = URL.createObjectURL(file)
       setLocalPhotoUrl(objectUrl)
 
+      const formData = new FormData()
+      formData.append('file', file)
+      const uploadRes = await uploadEmployeeProfilePhotoAction(employee.id, formData)
+      if (!uploadRes.success || !uploadRes.path) {
+        throw new Error(uploadRes.error || 'Failed to upload photo')
+      }
+
       if (employee.profile_photo) {
+        const supabase = createClient()
         await supabase.storage.from('employee-documents').remove([employee.profile_photo])
       }
 
-      const { error: uploadError } = await supabase.storage.from('employee-documents').upload(filePath, file, { upsert: true })
-      if (uploadError) throw uploadError
+      await updateEmployeeData(employee.id, { profile_photo: uploadRes.path })
 
-      await updateEmployeeData(employee.id, { profile_photo: filePath })
-
-      const newUrl = supabase.storage.from('employee-documents').getPublicUrl(filePath).data.publicUrl
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('profile-photo-updated', { detail: { photoUrl: newUrl } }))
+        window.dispatchEvent(new CustomEvent('profile-photo-updated', { detail: { photoUrl: uploadRes.publicUrl } }))
       }
 
       toast({ title: 'Success', description: 'Profile photo updated!' })

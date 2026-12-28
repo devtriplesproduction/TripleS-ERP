@@ -210,7 +210,7 @@ export function SupportTicketsClient({
               onValueChange={(v) => setActiveTab(v as TicketTab)}
               className="w-auto max-w-full"
             >
-              <TabsList className="justify-start w-auto">
+              <TabsList className="justify-start w-auto max-w-full overflow-x-auto no-scrollbar">
                 {viewer.canViewAll && (
                   <>
                     <TabsTrigger

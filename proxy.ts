@@ -42,19 +42,24 @@ function redirectToLogin(
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Allow PWA manifest, service worker, offline fallback, and Digital Asset Links
+  // Allow robots.txt, PWA manifest, service worker, offline fallback, and Digital Asset Links
   if (
+    pathname === '/robots.txt' ||
     pathname === '/manifest.webmanifest' ||
     pathname === '/sw.js' ||
     pathname === '/offline.html' ||
     pathname.startsWith('/.well-known/')
   ) {
-    return NextResponse.next()
+    const res = NextResponse.next()
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex')
+    return res
   }
 
   // Allow public routes
   if (isPublicRoute(pathname)) {
-    return NextResponse.next()
+    const res = NextResponse.next()
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet, noimageindex')
+    return res
   }
 
   // Allow static assets and API routes

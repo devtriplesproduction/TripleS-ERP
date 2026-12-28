@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { TrendingUp, Activity, Wallet, Plus, Calendar as CalendarIcon } from 'lucide-react'
+import Link from 'next/link'
+import { TrendingUp, Activity, Wallet, Plus, Calendar as CalendarIcon, Landmark, ArrowRight } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Dropdown } from '@/components/ui/Dropdown'
 import { CONTENT_SERVICES } from '@/lib/constants/project-services'
 import { ServiceCategorySelector } from './ServiceCategorySelector'
 import { ExpenseCategorySelect } from './ExpenseCategorySelect'
@@ -56,6 +58,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
     client_name: '',
     paymentMethod: 'Bank Transfer' as PaymentMethod,
     status: 'RECEIVED',
+    bank_account_id: '',
   })
 
   useEffect(() => {
@@ -101,6 +104,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           status: formData.status === 'RECEIVED' ? 'Received' : 'Pending',
           cheque_status: formData.status === 'RECEIVED' ? 'Cleared' : 'Pending',
           income_scope: formData.category === 'Retainer Services' ? 'RETAINER' : 'IN_HOUSE_OTHER',
+          bank_account_id: formData.bank_account_id || null,
         })
         if (!res.success) {
           toast.error(res.error || 'Failed to add income')
@@ -121,6 +125,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           payment_method: formData.paymentMethod,
           cheque_status: formData.status === 'PAID' ? 'Cleared' : 'Pending',
           expense_scope: 'IN_HOUSE_OVERHEAD',
+          bank_account_id: formData.bank_account_id || null,
         })
         if (!res.success) {
           toast.error(res.error || 'Failed to add expense')
@@ -140,6 +145,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
         client_name: '',
         date: format(new Date(), 'yyyy-MM-dd'),
         status: 'RECEIVED',
+        bank_account_id: '',
       })
       await refreshDashboard()
     } finally {
@@ -359,6 +365,30 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
               </div>
             </div>
 
+            {(payload.bankAccounts?.length || 0) > 0 && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">
+                  {formData.type === 'income' ? 'Deposited In (Bank / Cash Account)' : 'Paid From Bank Account'}
+                </Label>
+                <Dropdown
+                  searchable
+                  searchPlaceholder="Search bank / cash account..."
+                  value={formData.bank_account_id || 'NONE'}
+                  onChange={(val) =>
+                    setFormData({ ...formData, bank_account_id: val === 'NONE' ? '' : val })
+                  }
+                  options={[
+                    { value: 'NONE', label: 'Unspecified / Default' },
+                    ...(payload.bankAccounts || []).map((b) => ({
+                      value: b.id,
+                      label: `${b.account_name}${b.bank_name ? ` (${b.bank_name})` : ''}`,
+                    })),
+                  ]}
+                  placeholder="Select bank / cash account"
+                />
+              </div>
+            )}
+
             <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
               <Button
                 type="button"
@@ -470,6 +500,61 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           </div>
         )
       })()}
+
+      {/* Bank & Cash Balances Strip */}
+      {(payload.bankAccounts?.length || 0) > 0 && (
+        <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
+          <CardContent className="p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <Landmark className="h-4 w-4 text-primary" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Bank &amp; Cash Balances
+                </span>
+                <span className="text-xs font-bold text-foreground px-2 py-0.5 rounded-full bg-muted/60 border border-border font-mono">
+                  Total ₹
+                  {(payload.bankAccounts || [])
+                    .reduce((sum, b) => sum + Number(b.current_balance || 0), 0)
+                    .toLocaleString('en-IN')}
+                </span>
+              </div>
+              <Link
+                href="/accounting/bank-accounts"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              >
+                Manage Accounts
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {(payload.bankAccounts || []).slice(0, 4).map((acc) => (
+                <Link
+                  key={acc.id}
+                  href="/accounting/bank-accounts"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 hover:bg-muted/40 px-3 py-2 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground truncate">
+                      {acc.account_name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {acc.bank_name || acc.account_type}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      'text-xs font-bold font-mono shrink-0',
+                      acc.current_balance >= 0 ? 'text-emerald-500' : 'text-rose-500'
+                    )}
+                  >
+                    ₹{Number(acc.current_balance || 0).toLocaleString('en-IN')}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">

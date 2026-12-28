@@ -11,6 +11,7 @@ import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { Trash2, IndianRupee } from 'lucide-react'
 import { toast } from 'sonner'
 import { updateExpenseAction, deleteExpenseAction } from '@/lib/actions/accounting'
+import { Dropdown } from '@/components/ui/Dropdown'
 import { ExpenseCategorySelect } from './ExpenseCategorySelect'
 import type { PaymentMethod } from '@/types/accounting'
 
@@ -23,6 +24,8 @@ export interface LedgerlyExpenseRow {
   payment_method: string
   vendor: string
   status: string
+  bank_account_id?: string | null
+  bank_name?: string | null
 }
 
 interface EditExpenseDialogProps {
@@ -30,6 +33,7 @@ interface EditExpenseDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSuccess: () => void
+  bankAccounts?: Array<{ id: string; bank_name?: string; account_name?: string }>
 }
 
 const EXPENSE_CATEGORIES = [
@@ -44,7 +48,13 @@ const EXPENSE_CATEGORIES = [
   { value: 'Travel & Meals', label: 'Travel & Meals' },
 ]
 
-export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: EditExpenseDialogProps) {
+export function EditExpenseDialog({
+  expense,
+  open,
+  onOpenChange,
+  onSuccess,
+  bankAccounts = [],
+}: EditExpenseDialogProps) {
   const [formData, setFormData] = useState({
     vendor: '',
     category: 'Variable Cost',
@@ -52,6 +62,7 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
     date: '',
     paymentMethod: 'Bank Transfer' as PaymentMethod,
     status: 'PAID',
+    bank_account_id: '',
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
@@ -65,6 +76,7 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
         date: expense.date ? expense.date.slice(0, 10) : '',
         paymentMethod: (expense.payment_method as PaymentMethod) || 'Bank Transfer',
         status: expense.status || 'PAID',
+        bank_account_id: expense.bank_account_id || '',
       })
     }
   }, [expense])
@@ -93,6 +105,7 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
         category: formData.category,
         amount: amountVal,
         payment_method: formData.paymentMethod,
+        bank_account_id: formData.bank_account_id || null,
         cheque_status: formData.status === 'PAID' ? 'Cleared' : 'Pending',
       })
 
@@ -178,6 +191,26 @@ export function EditExpenseDialog({ expense, open, onOpenChange, onSuccess }: Ed
               placeholder="E.g. AWS, Office Rent"
             />
           </div>
+
+          {bankAccounts.length > 0 && (
+            <div className="grid gap-1.5">
+              <Label className="text-xs text-muted-foreground">Paid From Bank Account</Label>
+              <Dropdown
+                searchable
+                searchPlaceholder="Search bank account..."
+                value={formData.bank_account_id}
+                onChange={(val) => setFormData({ ...formData, bank_account_id: val })}
+                options={[
+                  { value: '', label: 'Auto / Default Account' },
+                  ...bankAccounts.map((b) => ({
+                    value: b.id,
+                    label: b.account_name || b.bank_name || b.id,
+                  })),
+                ]}
+                contentClassName="z-[220]"
+              />
+            </div>
+          )}
         </div>
 
         <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">

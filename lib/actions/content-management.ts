@@ -429,34 +429,17 @@ export async function uploadContentAttachment(
     const file = formData.get('file') as File
     if (!file) return { success: false, error: 'No file selected for upload' }
 
-    const MAX_FILE_SIZE = 5 * 1024 * 1024
-    if (file.size > MAX_FILE_SIZE) {
-      return { success: false, error: 'File exceeds maximum allowed size of 5MB.' }
-    }
-
-    const fileName = file.name
-    const fileExt = fileName.substring(fileName.lastIndexOf('.')).toLowerCase()
-    const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.vbs', '.ps1', '.msi', '.com']
-    if (dangerousExtensions.includes(fileExt)) {
-      return { success: false, error: 'Executable and script files are strictly blocked for security.' }
-    }
-
-    const allowedMimeOrExt = [
-      'image/png', 'image/jpeg', 'image/webp', 'image/svg+xml', 'image/gif',
-      'application/pdf', 'application/json', 'application/zip', 'application/x-zip-compressed',
-      'text/plain', 'text/markdown', 'text/csv',
-      '.pdf', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.md', '.txt', '.json', '.zip', '.csv', '.doc', '.docx'
-    ]
-
-    const isAllowed = allowedMimeOrExt.some(val =>
-      file.type.toLowerCase().includes(val) || fileExt === val
-    )
-
-    if (!isAllowed) {
-      return {
-        success: false,
-        error: `File type "${fileExt}" is not permitted. Allowed: Images, PDFs, Markdown, Docs, JSON, ZIP.`,
-      }
+    const { validateUploadedFile, generateSafeStorageKey } = await import('@/lib/security/file-upload-guard')
+    const validation = await validateUploadedFile(file, {
+      profile: 'CONTENT_MEDIA',
+      maxSizeBytes: 25 * 1024 * 1024,
+      userId: user.id,
+      employeeIdNumber: user.employee_id,
+      employeeName: user.employee_name,
+      context: 'content_management',
+    })
+    if (!validation.valid) {
+      return { success: false, error: validation.error }
     }
 
     const uploadsDir = path.join(process.cwd(), 'public', 'uploads', 'content')
@@ -465,12 +448,10 @@ export async function uploadContentAttachment(
     }
 
     const uniqueId = 'att-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-    const sanitizedName = fileName.replace(/[^a-zA-Z0-9.\-_]/g, '_')
-    const diskFileName = `${uniqueId}-${sanitizedName}`
+    const diskFileName = generateSafeStorageKey('', validation.extension)
     const diskPath = path.join(uploadsDir, diskFileName)
 
-    const buffer = Buffer.from(await file.arrayBuffer())
-    await fs.promises.writeFile(diskPath, buffer)
+    await fs.promises.writeFile(diskPath, validation.buffer)
 
     const publicUrl = `/uploads/content/${diskFileName}`
     const now = new Date()
@@ -491,9 +472,9 @@ export async function uploadContentAttachment(
 
     const attachmentRecord: ContentAttachment = {
       id: uniqueId,
-      file_name: fileName,
-      file_size: file.size,
-      mime_type: file.type || 'application/octet-stream',
+      file_name: validation.sanitizedName,
+      file_size: validation.byteLength,
+      mime_type: validation.contentType,
       file_url: publicUrl,
       uploaded_by_id: user.id,
       uploaded_by_name: user.employee_name || 'Staff Member',
@@ -522,9 +503,9 @@ export async function uploadContentAttachment(
 
     await logContentActivity(
       contentId || uniqueId,
-      contentTitle || fileName,
+      contentTitle || validation.sanitizedName,
       'Created',
-      `Uploaded attachment "${fileName}" (${Math.round(file.size / 1024)} KB) by ${user.employee_name || 'Staff'}`,
+      `Uploaded attachment "${validation.sanitizedName}" (${Math.round(validation.byteLength / 1024)} KB) by ${user.employee_name || 'Staff'}`,
       user.id,
       user.employee_name
     )

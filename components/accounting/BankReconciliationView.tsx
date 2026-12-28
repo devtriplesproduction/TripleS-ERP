@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   Dialog,
@@ -286,6 +287,17 @@ export function BankReconciliationView({
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const check = validateClientFile(file, {
+      profile: 'BANK_STATEMENT',
+      maxSizeBytes: 10 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast.error(check.error)
+      e.target.value = ''
+      setImportFile(null)
+      setImportPreview(null)
+      return
+    }
     setImportFile(file)
 
     const formData = new FormData()

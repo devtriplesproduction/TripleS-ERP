@@ -2,11 +2,16 @@
 'use server';
 
 import { z } from 'zod';
+import { headers } from 'next/headers';
 import { submitEOD, reviewEOD, batchReviewEODs, updateEOD, getEODByEmployeeAndDate } from '@/lib/actions/eod';
 import { revalidatePath } from 'next/cache';
 import { parseHHMM, minutesToCanonicalDecimalHours } from '@/lib/utils/time';
 import { checkRateLimit, checkRateLimitDistributed } from '@/lib/utils/rate-limiter';
 import { measureAsync } from '@/lib/utils/perf-monitor';
+import { isMobileSubmissionDevice } from '@/lib/utils/device-parser';
+
+const MOBILE_EOD_BLOCK_ERROR =
+  'EOD submission is disabled on mobile devices. Please use a desktop or laptop computer to submit your EOD.';
 
 
 
@@ -33,6 +38,10 @@ const eodSubmitSchema = z.object({
 export async function submitEODAction(formData: FormData) {
   return measureAsync('submitEODAction', async () => {
     try {
+      const deviceCheck = isMobileSubmissionDevice(await headers());
+      if (deviceCheck.blocked) {
+        return { success: false, error: MOBILE_EOD_BLOCK_ERROR };
+      }
       let officeHours = Number(formData.get('office_hours'));
       const workedHours = formData.get('worked_hours');
       if (typeof workedHours === 'string' && workedHours.trim()) {
@@ -188,6 +197,10 @@ export async function fetchEODAction(employeeId: string, reportDate: string, rol
 
 export async function updateEODAction(formData: FormData) {
   try {
+    const deviceCheck = isMobileSubmissionDevice(await headers());
+    if (deviceCheck.blocked) {
+      return { success: false, error: MOBILE_EOD_BLOCK_ERROR };
+    }
     
     let officeHours = Number(formData.get('office_hours'));
     const workedHours = formData.get('worked_hours');

@@ -12,6 +12,7 @@ import {
   Calendar,
   ChevronRight,
   ClipboardList,
+  CreditCard,
   ExternalLink,
   Eye,
   FileText,
@@ -193,52 +194,52 @@ export function EmployeeDashboardView({
       />
 
       {/* 2. 4 KPI Cards (including Performance Score card) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-foreground/20 bg-gradient-to-br from-secondary/80 via-card to-card p-5 shadow-xs">
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="rounded-2xl border border-foreground/20 bg-gradient-to-br from-secondary/80 via-card to-card p-3.5 sm:p-5 shadow-xs min-w-0">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             PERFORMANCE SCORE
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {performanceScore}/100
           </p>
-          <p className="text-xs text-muted-foreground mt-1">Grade: {performanceGrade}</p>
+          <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 truncate">Grade: {performanceGrade}</p>
         </div>
 
         <Link
           href="/my-tasks"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-border bg-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             PENDING TASKS
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {pendingTasksCount}
           </p>
-          <p className="text-xs text-muted-foreground mt-1">Active Sprint</p>
+          <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 truncate">Active Sprint</p>
         </Link>
 
         <Link
           href="/eod"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-border bg-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             EOD STATUS
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2">{todayEodStatusLabel}</p>
-          <p className="text-xs text-muted-foreground mt-1">Daily Check-in</p>
+          <p className="text-xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 truncate">{todayEodStatusLabel}</p>
+          <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 truncate">Daily Check-in</p>
         </Link>
 
         <Link
           href="/attendance"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-border bg-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             MONTHLY PRESENCE
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {monthlyPresenceDays} {monthlyPresenceDays === 1 ? 'Day' : 'Days'}
           </p>
-          <p className="text-xs text-muted-foreground mt-1">Active Days this month</p>
+          <p className="text-[11px] sm:text-xs text-muted-foreground mt-1 truncate">Active Days this month</p>
         </Link>
       </div>
 
@@ -394,7 +395,7 @@ export function EmployeeDashboardView({
           </div>
 
           {/* Top Performers (Employee's Own Monthly Summary) */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+          <div className="hidden md:block rounded-2xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-foreground shrink-0" />
@@ -443,11 +444,22 @@ export function EmployeeDashboardView({
                 href="/eod"
                 className={cn(
                   buttonVariants({ variant: 'default' }),
-                  'w-full h-10 rounded-xl text-xs font-semibold gap-2 shadow-xs'
+                  'hidden md:inline-flex w-full h-10 rounded-xl text-xs font-semibold gap-2 shadow-xs'
                 )}
               >
                 <FileText className="w-4 h-4" />
                 <span>Submit EOD</span>
+              </Link>
+
+              <Link
+                href="/payroll"
+                className={cn(
+                  buttonVariants({ variant: 'default' }),
+                  'inline-flex md:hidden w-full h-10 rounded-xl text-xs font-semibold gap-2 shadow-xs'
+                )}
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>My Payroll</span>
               </Link>
 
               <Link
@@ -486,7 +498,7 @@ export function EmployeeDashboardView({
           </div>
 
           {/* Month Pace */}
-          <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
+          <div className="hidden md:block rounded-2xl border border-border bg-card p-5 shadow-xs">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-foreground shrink-0" />

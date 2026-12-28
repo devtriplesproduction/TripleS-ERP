@@ -41,44 +41,47 @@ export default async function EmployeesPage() {
       />
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-4">
         {/* TOTAL STAFF */}
-        <div className="bg-card border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-full bg-input flex items-center justify-center shrink-0">
-            <Users className="w-6 h-6 text-foreground" />
+        <div className="bg-card border border-border rounded-xl p-3 md:p-5 flex items-center gap-2.5 md:gap-4 shadow-sm min-w-0">
+          <div className="w-9 h-9 md:w-12 md:h-12 rounded-full bg-input flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4 md:w-6 md:h-6 text-foreground" />
           </div>
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <div className="min-w-0">
+            <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider truncate">
               Total Staff
             </p>
-            <h3 className="text-2xl font-bold tracking-tight text-foreground">{total}</h3>
+            <h3 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">{total}</h3>
           </div>
         </div>
 
         {/* ACTIVE WORKFORCE */}
-        <div className="bg-card border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-full bg-input flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6 text-foreground" />
+        <div className="bg-card border border-border rounded-xl p-3 md:p-5 flex items-center gap-2.5 md:gap-4 shadow-sm min-w-0">
+          <div className="w-9 h-9 md:w-12 md:h-12 rounded-full bg-input flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4 md:w-6 md:h-6 text-foreground" />
           </div>
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+          <div className="min-w-0">
+            <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider truncate">
               Active / In Service
             </p>
-            <h3 className="text-2xl font-bold tracking-tight text-foreground">{activeAccounts}</h3>
+            <h3 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">{activeAccounts}</h3>
           </div>
         </div>
 
         {/* SYSTEM ADMINISTRATORS */}
-        <div className="bg-card border border-border rounded-xl p-5 flex items-center gap-4 shadow-sm">
-          <div className="w-12 h-12 rounded-full bg-input flex items-center justify-center shrink-0">
-            <Clock className="w-6 h-6 text-foreground" />
+        <div className="col-span-2 md:col-span-1 bg-card border border-border rounded-xl px-3.5 py-2.5 md:p-5 flex items-center justify-between md:justify-start gap-3 md:gap-4 shadow-sm min-w-0">
+          <div className="flex items-center gap-2.5 md:gap-4 min-w-0">
+            <div className="w-9 h-9 md:w-12 md:h-12 rounded-full bg-input flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4 md:w-6 md:h-6 text-foreground" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider truncate">
+                Management & HR
+              </p>
+              <h3 className="hidden md:block text-2xl font-bold tracking-tight text-foreground">{admins}</h3>
+            </div>
           </div>
-          <div>
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Management & HR
-            </p>
-            <h3 className="text-2xl font-bold tracking-tight text-foreground">{admins}</h3>
-          </div>
+          <h3 className="md:hidden text-xl font-bold tracking-tight text-foreground shrink-0">{admins}</h3>
         </div>
       </div>
 

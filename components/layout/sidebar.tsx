@@ -106,6 +106,7 @@ export function getRoleNavItems(
     { label: 'Recurring Expenses', href: '/accounting/recurring-expenses', icon: <CreditCard className="h-4 w-4 shrink-0" /> },
     { label: 'Treasury & Capital', href: '/accounting/treasury', icon: <Wallet className="h-4 w-4 shrink-0" /> },
     { label: 'Receivables', href: '/accounting/receivables', icon: <Receipt className="h-4 w-4 shrink-0" /> },
+    { label: 'Bank Accounts', href: '/accounting/bank-accounts', icon: <Landmark className="h-4 w-4 shrink-0" /> },
     { label: 'Reports', href: '/accounting/reports', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
     { label: 'Settings', href: '/accounting/settings', icon: <Settings className="h-4 w-4 shrink-0" /> },
   ]
@@ -636,50 +637,130 @@ export function Sidebar({ userRole, isHod, hasProjectAccess, hasTasks, departmen
             <span className="truncate flex-1">Dashboard</span>
           </Link>
 
-          {mobileVisibleItems.map((item) => {
-            if (item.action === 'open-notifications') {
-              return (
-                <button
-                  key={`${item.label}-${item.action}`}
-                  type="button"
-                  onClick={() => {
-                    closeSidebar()
-                    if (typeof window !== 'undefined') {
-                      window.dispatchEvent(new CustomEvent('erp-open-notifications'))
-                    }
-                  }}
-                  className={cn(
-                    "w-full text-left flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg mt-1 whitespace-nowrap cursor-pointer",
-                    "glass-sidebar-item text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <span className="w-5 h-5 flex items-center justify-center shrink-0">
-                    {item.icon}
-                  </span>
-                  <span className="truncate flex-1">{item.label}</span>
-                </button>
-              )
-            }
+          {userRole === 'Admin'
+            ? visibleItems.map((item) => {
+                const isGroup = !!(item.children && item.moduleKey)
 
-            return (
-              <Link
-                key={`${item.label}-${item.href}`}
-                href={item.href as any}
-                onClick={closeSidebar}
-                className={cn(
-                  "flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg mt-1 whitespace-nowrap",
-                  isItemActive(item.href)
-                    ? "glass-sidebar-active"
-                    : "glass-sidebar-item text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span className="w-5 h-5 flex items-center justify-center shrink-0">
-                  {item.icon || renderDotIcon(isItemActive(item.href))}
-                </span>
-                <span className="truncate flex-1">{item.label}</span>
-              </Link>
-            )
-          })}
+                if (isGroup) {
+                  const isGroupOpen = openModule === item.moduleKey
+                  return (
+                    <div key={item.moduleKey} className="space-y-1 mt-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleModule(item.moduleKey!)}
+                        aria-expanded={isGroupOpen}
+                        className={cn(
+                          "w-full text-left flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg cursor-pointer whitespace-nowrap",
+                          isGroupOpen
+                            ? "text-foreground"
+                            : "glass-sidebar-item text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                          {item.icon}
+                        </span>
+                        <span className="flex-1 truncate">{item.label}</span>
+                        <ChevronDown
+                          className={cn(
+                            "h-4 w-4 transition-transform shrink-0",
+                            isGroupOpen ? "" : "-rotate-90"
+                          )}
+                        />
+                      </button>
+
+                      {isGroupOpen && (
+                        <div className="pt-1 pb-2 space-y-1 pl-2">
+                          {item.children!.map((child) => {
+                            const active = isItemActive(child.href)
+                            return (
+                              <Link
+                                key={child.href}
+                                href={child.href as any}
+                                onClick={closeSidebar}
+                                className={cn(
+                                  "flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg whitespace-nowrap",
+                                  active
+                                    ? "glass-sidebar-active"
+                                    : "glass-sidebar-item text-muted-foreground hover:text-foreground"
+                                )}
+                              >
+                                <span className="w-4 h-4 flex items-center justify-center shrink-0">
+                                  {child.icon || renderDotIcon(active)}
+                                </span>
+                                <span className="truncate">{child.label}</span>
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                const active = isItemActive(item.href)
+                return (
+                  <Link
+                    key={`${item.label}-${item.href}`}
+                    href={item.href as any}
+                    onClick={closeSidebar}
+                    className={cn(
+                      "flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg mt-1 whitespace-nowrap",
+                      active
+                        ? "glass-sidebar-active"
+                        : "glass-sidebar-item text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                      {item.icon || renderDotIcon(active)}
+                    </span>
+                    <span className="truncate flex-1">{item.label}</span>
+                  </Link>
+                )
+              })
+            : mobileVisibleItems.map((item) => {
+                if (item.action === 'open-notifications') {
+                  return (
+                    <button
+                      key={`${item.label}-${item.action}`}
+                      type="button"
+                      onClick={() => {
+                        closeSidebar()
+                        if (typeof window !== 'undefined') {
+                          window.dispatchEvent(new CustomEvent('erp-open-notifications'))
+                        }
+                      }}
+                      className={cn(
+                        "w-full text-left flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg mt-1 whitespace-nowrap cursor-pointer",
+                        "glass-sidebar-item text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                        {item.icon}
+                      </span>
+                      <span className="truncate flex-1">{item.label}</span>
+                    </button>
+                  )
+                }
+
+                return (
+                  <Link
+                    key={`${item.label}-${item.href}`}
+                    href={item.href as any}
+                    onClick={closeSidebar}
+                    className={cn(
+                      "flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] text-sm font-medium rounded-lg mt-1 whitespace-nowrap",
+                      isItemActive(item.href)
+                        ? "glass-sidebar-active"
+                        : "glass-sidebar-item text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                      {item.icon || renderDotIcon(isItemActive(item.href))}
+                    </span>
+                    <span className="truncate flex-1">{item.label}</span>
+                  </Link>
+                )
+              })}
         </nav>
       </div>
 

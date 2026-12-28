@@ -192,7 +192,7 @@ export function LedgerlyReceivablesView({
         subtitle="Track overdue payments, manage grace periods, and resolve holds."
         icon={Receipt}
         actions={
-          <TabsList className="w-fit">
+          <TabsList className="w-fit max-w-full overflow-x-auto no-scrollbar">
             <TabsTrigger value="pending">
               <Clock size={14} className="mr-1.5" />
               Pending ({pendingIncome.length})
@@ -210,7 +210,7 @@ export function LedgerlyReceivablesView({
       />
 
       <TabsContent value="pending">
-        <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+        <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
           <Table>
             <TableHeader>
               <TableRow className="border-border">
@@ -287,7 +287,7 @@ export function LedgerlyReceivablesView({
       </TabsContent>
 
       <TabsContent value="overdue">
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+          <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
             <Table>
  <TableHeader>
                 <TableRow className="border-border">
@@ -378,7 +378,7 @@ export function LedgerlyReceivablesView({
         </TabsContent>
 
         <TabsContent value="hold">
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+          <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
             <Table>
  <TableHeader>
                 <TableRow className="border-border">

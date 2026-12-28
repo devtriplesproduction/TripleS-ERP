@@ -513,7 +513,7 @@ export function LedgerlyServicesView({
         </DialogContent>
       </Dialog>
 
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
  <TableHeader>
             <TableRow className="border-border">

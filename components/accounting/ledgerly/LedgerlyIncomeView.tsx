@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, Suspense, useCallback, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import { startOfMonth, endOfMonth, format } from 'date-fns'
 import { Plus, Search, Pencil, Trash2, IndianRupee, BarChart3, ArrowDownLeft, Receipt, Download } from 'lucide-react'
 import { toast } from 'sonner'
@@ -13,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DatePicker } from '@/components/ui/date-picker'
+import { Dropdown } from '@/components/ui/Dropdown'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { Pagination } from '@/components/ui/pagination'
 import { CONTENT_SERVICES } from '@/lib/constants/project-services'
@@ -130,6 +132,7 @@ export function LedgerlyIncomeView({
   bankAccounts = [],
   services = [],
 }: LedgerlyIncomeViewProps) {
+  const router = useRouter()
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isTrendsOpen, setIsTrendsOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -308,6 +311,7 @@ export function LedgerlyIncomeView({
     date: format(new Date(), 'yyyy-MM-dd'),
     status: 'RECEIVED',
     payment_method: 'Bank Transfer' as PaymentMethod,
+    bank_account_id: bankAccounts[0]?.id || '',
   })
 
   const [incomeData, setIncomeData] = useState<IncomeItem[]>(() => initialIncome.map(mapIncomeRecord))
@@ -459,7 +463,7 @@ export function LedgerlyIncomeView({
     return 'Bank Transfer'
   }, [])
 
-  const openAddModal = () => {
+  const openAddModal = useCallback(() => {
     setIsEditing(false)
     setCurrentId(null)
     setFormData({
@@ -471,9 +475,20 @@ export function LedgerlyIncomeView({
       date: format(new Date(), 'yyyy-MM-dd'),
       status: 'RECEIVED',
       payment_method: getDefaultPaymentMethod(),
+      bank_account_id: '',
     })
     setIsModalOpen(true)
-  }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('new') === '1') {
+        openAddModal()
+        router.replace('/accounting/income', { scroll: false })
+      }
+    }
+  }, [openAddModal, router])
 
   const openEditModal = (item: IncomeItem) => {
     setIsEditing(true)
@@ -487,6 +502,7 @@ export function LedgerlyIncomeView({
       date: item.date.slice(0, 10),
       status: item.status === 'RECEIVED' ? 'RECEIVED' : 'PENDING',
       payment_method: item.payment_method || 'Bank Transfer',
+      bank_account_id: item.bank_account_id || '',
     })
     setIsModalOpen(true)
   }
@@ -531,6 +547,7 @@ export function LedgerlyIncomeView({
           category: formData.category || 'General',
           amount: amountVal,
           payment_method: formData.payment_method,
+          bank_account_id: formData.bank_account_id || null,
           status: formData.status === 'RECEIVED' ? 'Received' : 'Pending',
           cheque_status: formData.status === 'RECEIVED' ? 'Cleared' : 'Pending',
         })
@@ -558,6 +575,7 @@ export function LedgerlyIncomeView({
           category: formData.category || 'General',
           amount: amountVal,
           payment_method: formData.payment_method,
+          bank_account_id: formData.bank_account_id || null,
           status: formData.status === 'RECEIVED' ? 'Received' : 'Pending',
           cheque_status: formData.status === 'RECEIVED' ? 'Cleared' : 'Pending',
           income_scope: formData.category === 'Retainer Services' ? 'RETAINER' : 'IN_HOUSE_OTHER',
@@ -636,12 +654,12 @@ export function LedgerlyIncomeView({
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-card p-3 rounded-xl border border-border shadow-xs">
-        <div className="relative">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 bg-card p-3 rounded-xl border border-border shadow-xs">
+        <div className="relative w-full sm:w-auto">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Search income..."
-            className="pl-9 w-64 h-9"
+            className="pl-9 w-full sm:w-64 h-9"
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value)
@@ -650,12 +668,12 @@ export function LedgerlyIncomeView({
           />
         </div>
 
-        <Suspense fallback={<div className="h-9 w-64 bg-muted rounded-lg animate-pulse" />}>
+        <Suspense fallback={<div className="h-9 w-full sm:w-64 bg-muted rounded-lg animate-pulse" />}>
           <MonthFilter />
         </Suspense>
       </div>
 
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
  <TableHeader>
             <TableRow className="border-border">
@@ -887,6 +905,25 @@ export function LedgerlyIncomeView({
                 </Select>
               </div>
             </div>
+            {bankAccounts.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label className="text-xs text-muted-foreground">Deposited In (Bank / Cash Account)</Label>
+                <Dropdown
+                  searchable
+                  searchPlaceholder="Search bank account..."
+                  value={formData.bank_account_id}
+                  onChange={(val) => setFormData({ ...formData, bank_account_id: val })}
+                  options={[
+                    { value: '', label: 'Auto / Default Account' },
+                    ...bankAccounts.map((b) => ({
+                      value: b.id,
+                      label: b.account_name || b.bank_name || b.id,
+                    })),
+                  ]}
+                  contentClassName="z-[220]"
+                />
+              </div>
+            )}
           </div>
 
           <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">

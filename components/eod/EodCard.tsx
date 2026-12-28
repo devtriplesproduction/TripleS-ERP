@@ -102,49 +102,71 @@ export function EodCard({
         className="px-4 py-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between cursor-pointer hover:bg-muted/30"
         onClick={() => !rejectMode && !isEditing && setExpanded(!expanded)}
       >
-        <div className="flex-1 flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-muted border border-border flex items-center justify-center text-muted-foreground font-semibold shrink-0 uppercase">
-            {eod.profiles?.first_name?.[0] || '?'}{eod.profiles?.last_name?.[0] || ''}
+        <div className="flex-1 flex items-center justify-between gap-3 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-muted border border-border flex items-center justify-center text-muted-foreground font-semibold shrink-0 uppercase">
+              {eod.profiles?.first_name?.[0] || '?'}{eod.profiles?.last_name?.[0] || ''}
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-foreground font-semibold truncate">{eod.profiles?.first_name || 'Unknown'} {eod.profiles?.last_name || 'Employee'}</span>
+              <span className="text-xs text-muted-foreground truncate">{eod.profiles?.department || 'Department not assigned'}</span>
+            </div>
           </div>
-          <div className="flex flex-col">
-            <span className="text-foreground font-semibold">{eod.profiles?.first_name || 'Unknown'} {eod.profiles?.last_name || 'Employee'}</span>
-            <span className="text-xs text-muted-foreground">{eod.profiles?.department || 'Department not assigned'}</span>
+
+          <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+            <div className={`flex items-center justify-center gap-1 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider rounded-md border ${eod.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' :
+              eod.status === 'Rejected' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20' :
+                'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+              }`}>
+              {eod.status === 'Approved' && <Smile className="w-3 h-3" />}
+              {eod.status === 'Approved' ? 'GOOD' : eod.status}
+            </div>
+            <button
+              className="p-1 text-muted-foreground hover:text-foreground transition-colors"
+              onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
+              aria-label={expanded ? 'Collapse EOD details' : 'Expand EOD details'}
+            >
+              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center flex-wrap gap-3 sm:gap-5 shrink-0 mt-3 sm:mt-0 ml-14 sm:ml-0">
-          <div className="flex items-center flex-wrap gap-3 sm:gap-4 shrink-0">
-            <div className="flex items-center justify-start gap-1.5 text-xs sm:text-sm text-muted-foreground shrink-0" title={eod.clock_in_time ? `Clocked in at ${eod.clock_in_time}` : 'No clock-in recorded'}>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-5 min-w-0 mt-2.5 sm:mt-0">
+          <div className="flex items-center flex-wrap gap-x-3 gap-y-1.5 sm:gap-4 min-w-0">
+            <div className="hidden sm:flex items-center justify-start gap-1.5 text-xs sm:text-sm text-muted-foreground shrink-0" title={eod.clock_in_time ? `Clocked in at ${eod.clock_in_time}` : 'No clock-in recorded'}>
               <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <span className="whitespace-nowrap tabular-nums">{eod.clock_in_time ? `In: ${eod.clock_in_time}` : 'In: —'}</span>
               <LateEntryBadge isLateEntry={eod.is_late_entry} lateByMinutes={eod.late_by_minutes} />
             </div>
             <div className="w-px h-4 bg-border shrink-0 hidden sm:block" aria-hidden="true" />
-            <div className="flex items-center gap-2 text-sm text-muted-foreground w-[115px] sm:w-[120px] shrink-0" title={`${taskCount} completed`}>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span className="truncate">{taskCount} completed</span>
+            <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-muted-foreground w-auto sm:w-[120px] shrink-0" title={`${taskCount} completed`}>
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
+              <span className="whitespace-nowrap">{taskCount} completed</span>
             </div>
-            <div className="w-px h-4 bg-border shrink-0" aria-hidden="true" />
-            <div className="flex items-center gap-2 text-sm text-muted-foreground w-[120px] sm:w-[130px] shrink-0" title={`${formatCanonicalDuration(Number(eod.office_hours))} logged`}>
-              <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
-              <span className="truncate">{formatCanonicalDuration(Number(eod.office_hours))} logged</span>
+            <div className="w-px h-4 bg-border shrink-0 hidden sm:block" aria-hidden="true" />
+            <div className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-muted-foreground w-auto sm:w-[130px] shrink-0" title={`${formatCanonicalDuration(Number(eod.office_hours))} logged`}>
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground shrink-0" />
+              <span className="whitespace-nowrap">{formatCanonicalDuration(Number(eod.office_hours))} logged</span>
             </div>
           </div>
 
-          <div className={`flex items-center justify-center gap-1.5 px-2.5 py-1 sm:min-w-[74px] text-[10px] font-semibold uppercase tracking-wider rounded-md border ${eod.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' :
-            eod.status === 'Rejected' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20' :
-              'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
-            }`}>
-            {eod.status === 'Approved' && <Smile className="w-3 h-3" />}
-            {eod.status === 'Approved' ? 'GOOD' : eod.status}
-          </div>
+          <div className="hidden sm:flex items-center justify-end gap-2 w-auto shrink-0">
+            <div className={`flex items-center justify-center gap-1.5 px-2.5 py-1 sm:min-w-[74px] text-[10px] font-semibold uppercase tracking-wider rounded-md border ${eod.status === 'Approved' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' :
+              eod.status === 'Rejected' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20' :
+                'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+              }`}>
+              {eod.status === 'Approved' && <Smile className="w-3 h-3" />}
+              {eod.status === 'Approved' ? 'GOOD' : eod.status}
+            </div>
 
-          <button
-            className="p-1 text-muted-foreground hover:text-foreground transition-colors ml-2"
-            onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
-          >
-            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
+            <button
+              className="p-1 text-muted-foreground hover:text-foreground transition-colors ml-2"
+              onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
+              aria-label={expanded ? 'Collapse EOD details' : 'Expand EOD details'}
+            >
+              {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       </div>
 

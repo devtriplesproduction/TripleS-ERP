@@ -25,6 +25,7 @@ export type SecurityEventType =
   | 'password_reset'
   | 'session_revoked'
   | 'suspicious_attempt'
+  | 'malicious_upload_blocked'
 
 export type SecurityEventStatus = 'Success' | 'Failed'
 export type SessionStatus = 'Active' | 'Logged Out' | 'Revoked' | 'Expired'

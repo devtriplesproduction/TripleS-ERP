@@ -76,27 +76,27 @@ export function ReminderTriggerPopup({
       }}
     >
       <DialogContent
-        className="sm:max-w-[420px] rounded-2xl border border-border/80 shadow-2xl max-sm:top-1/2 max-sm:bottom-auto max-sm:left-1/2 max-sm:right-auto max-sm:w-[calc(100vw-1.5rem)] max-sm:max-w-[420px] max-sm:-translate-x-1/2 max-sm:-translate-y-1/2 max-sm:[translate:-50%_-50%] max-sm:rounded-2xl max-sm:pb-4"
+        className="sm:max-w-[420px] rounded-2xl border border-border/80 shadow-2xl max-sm:top-1/2 max-sm:bottom-auto max-sm:left-1/2 max-sm:right-auto max-sm:w-[calc(100vw-1.5rem)] max-sm:max-w-[420px] max-sm:-translate-x-1/2 max-sm:-translate-y-1/2 max-sm:[translate:-50%_-50%] max-sm:rounded-2xl max-sm:p-4 max-sm:gap-3"
         data-testid="reminder-trigger-popup"
       >
-        <DialogHeader className="space-y-3 text-left">
+        <DialogHeader className="space-y-2 sm:space-y-3 text-left">
           <div className="flex items-center justify-between gap-2 pr-8">
             <div className="inline-flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 ring-1 ring-red-500/30">
-                <AlarmClock className="h-4 w-4 animate-bounce" />
+              <span className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 ring-1 ring-red-500/30">
+                <AlarmClock className="h-3.5 w-3.5 sm:h-4 sm:w-4 animate-bounce" />
               </span>
               <span className="text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
                 Reminder Triggered
               </span>
             </div>
 
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-foreground shrink-0">
               <Repeat className="h-3 w-3" />
               {occurrenceNumber} of {current.total_count}
             </span>
           </div>
 
-          <DialogTitle className="text-lg font-semibold leading-snug text-foreground break-words">
+          <DialogTitle className="text-base sm:text-lg font-semibold leading-snug text-foreground break-words">
             {current.subject}
           </DialogTitle>
           <DialogDescription className="sr-only">
@@ -105,7 +105,7 @@ export function ReminderTriggerPopup({
         </DialogHeader>
 
         {/* Details Body */}
-        <div className="space-y-4 pt-1">
+        <div className="space-y-3 sm:space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-muted/60 text-foreground font-medium">
               <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
@@ -133,13 +133,13 @@ export function ReminderTriggerPopup({
           )}
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-border/50">
-            <div className="inline-flex items-center h-9 rounded-lg border border-border bg-background overflow-hidden">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center gap-2 pt-3 border-t border-border/50">
+            <div className="inline-flex items-center h-11 sm:h-9 w-full sm:w-auto rounded-xl sm:rounded-lg border border-border bg-background overflow-hidden">
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={() => handleAction(() => onSnooze(current, snoozeMinutes))}
-                className="h-full px-3 text-xs font-medium text-foreground hover:bg-muted/70 transition-colors cursor-pointer disabled:opacity-50"
+                className="flex-1 sm:flex-initial h-full px-3 text-xs font-medium text-foreground hover:bg-muted/70 transition-colors cursor-pointer disabled:opacity-50"
               >
                 Snooze {selectedSnooze.short}
               </button>
@@ -148,7 +148,7 @@ export function ReminderTriggerPopup({
                   type="button"
                   disabled={isBusy}
                   aria-label="Select snooze duration"
-                  className="h-full px-2 border-l border-border text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center outline-none"
+                  className="h-full px-2.5 sm:px-2 border-l border-border text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center outline-none"
                 >
                   <ChevronDown className="w-3.5 h-3.5" />
                 </DropdownMenuTrigger>
@@ -176,7 +176,7 @@ export function ReminderTriggerPopup({
                 size="sm"
                 disabled={isBusy}
                 onClick={() => handleAction(() => onCompleteAll(current))}
-                className="h-9 px-3 text-xs rounded-lg cursor-pointer gap-1.5"
+                className="col-span-2 sm:col-span-1 order-last sm:order-none h-10 sm:h-9 w-full sm:w-auto px-3 text-xs rounded-xl sm:rounded-lg cursor-pointer gap-1.5"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>Stop & Complete</span>
@@ -188,7 +188,7 @@ export function ReminderTriggerPopup({
               size="sm"
               disabled={isBusy}
               onClick={() => handleAction(() => onAcknowledge(current))}
-              className="h-9 px-4 text-xs font-semibold rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer gap-1.5"
+              className="h-11 sm:h-9 w-full sm:w-auto px-4 text-xs font-semibold rounded-xl sm:rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer gap-1.5"
             >
               {isBusy ? (
                 <>

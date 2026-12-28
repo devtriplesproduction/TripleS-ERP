@@ -188,7 +188,7 @@ export function EmployeeReportCard({ employee, onClick }: EmployeeReportCardProp
           </div>
 
           {/* Progress Timeline Bar */}
-          <div className="flex-1 min-w-[50px] px-0.5">
+          <div className="flex-1 min-w-[36px] sm:min-w-[50px] px-0.5">
             <div className="h-3 sm:h-3.5 w-full rounded-sm bg-zinc-200 dark:bg-zinc-800 overflow-hidden relative border border-border/50 dark:border-white/10">
               <div
                 className="h-full rounded-sm transition-all duration-300 bg-zinc-700 dark:bg-zinc-200"

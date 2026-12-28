@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 
 export interface DocumentItem {
   id?: string
@@ -99,16 +100,14 @@ export function DocumentUploadSection({
     if (!canUpload || isUploading) return
 
     const validFiles: File[] = []
-    const dangerousExtensions = ['.exe', '.bat', '.cmd', '.sh', '.ps1']
 
     for (const file of files) {
-      const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-      if (dangerousExtensions.includes(ext)) {
-        toast.error(`"${file.name}" cannot be uploaded because executable files are not allowed.`)
-        continue
-      }
-      if (maxSizeBytes && file.size > maxSizeBytes) {
-        toast.error(`"${file.name}" exceeds the ${maxSizeLabel} file size limit.`)
+      const check = validateClientFile(file, {
+        profile: 'DOCUMENT',
+        maxSizeBytes: maxSizeBytes || 5 * 1024 * 1024,
+      })
+      if (!check.valid) {
+        toast.error(`"${file.name}": ${check.error}`)
         continue
       }
       validFiles.push(file)

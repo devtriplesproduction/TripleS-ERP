@@ -266,11 +266,11 @@ export function ReviewDashboard({
           icon={icon || (typeof title === 'string' && title.toLowerCase().includes('report') ? ClipboardList : FileText)}
           className="gap-y-4 xl:flex-nowrap"
           actions={
-            <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap justify-end">
-              {tabs && <div className="shrink-0">{tabs}</div>}
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 sm:flex-nowrap sm:justify-end w-full sm:w-auto">
+              {tabs && <div className="col-span-2 sm:col-span-1 shrink-0">{tabs}</div>}
 
               {/* Reports */}
-              <div className="w-[110px] sm:w-[118px] xl:w-[126px] h-[46px] sm:h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center shrink-0 shadow-xs">
+              <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted/50 border border-border/80 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
                   <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground/80" />
                 </div>
@@ -285,7 +285,7 @@ export function ReviewDashboard({
               </div>
 
               {/* Approved */}
-              <div className="w-[110px] sm:w-[118px] xl:w-[126px] h-[46px] sm:h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center shrink-0 shadow-xs">
+              <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
                   <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" />
                 </div>
@@ -300,7 +300,7 @@ export function ReviewDashboard({
               </div>
 
               {/* Pending */}
-              <div className="w-[110px] sm:w-[118px] xl:w-[126px] h-[46px] sm:h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center shrink-0 shadow-xs">
+              <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
                   <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400" />
                 </div>
@@ -316,7 +316,7 @@ export function ReviewDashboard({
 
               {/* Today */}
               {showTodayKpi && (
-                <div className="w-[110px] sm:w-[118px] xl:w-[126px] h-[46px] sm:h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1 sm:py-1.5 flex items-center shrink-0 shadow-xs">
+                <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
                   <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted/50 border border-border/80 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
                     <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground/80" />
                   </div>
@@ -336,9 +336,9 @@ export function ReviewDashboard({
       )}
 
       {/* Modern Filter Row */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
+      <div className="grid grid-cols-2 sm:flex sm:flex-row sm:items-center gap-2 sm:gap-3 w-full">
         {/* Employee search */}
-        <div className="relative flex-1 w-full min-w-0">
+        <div className="relative col-span-2 sm:flex-1 w-full min-w-0">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
           <Input
             type="text"
@@ -350,10 +350,10 @@ export function ReviewDashboard({
         </div>
 
         {/* All Employees dropdown */}
-        <div className="w-full sm:w-[190px] lg:w-[210px] shrink-0">
+        <div className="col-span-1 w-full sm:w-[190px] lg:w-[210px] shrink-0">
           <Dropdown
             className="!space-y-0 !w-full"
-            buttonClassName="!h-9 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
+            buttonClassName="!h-9 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
             value={selectedEmployee}
             onChange={(val) => setSelectedEmployee(val as string)}
             placeholder="All Employees"
@@ -374,41 +374,41 @@ export function ReviewDashboard({
           />
         </div>
 
-        {/* Start Date */}
-        <div className="w-full sm:w-[150px] lg:w-[165px] shrink-0">
-          <DatePicker
-            placeholder="Start Date"
-            value={fromDate}
-            onChange={(date) => setFromDate(date)}
-            className="!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-sm !text-foreground !px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
-          />
-        </div>
-
-        {/* End Date */}
-        <div className="w-full sm:w-[150px] lg:w-[165px] shrink-0">
-          <DatePicker
-            placeholder="End Date"
-            value={toDate}
-            onChange={(date) => setToDate(date)}
-            className="!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-sm !text-foreground !px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
-          />
-        </div>
-
-        {/* Late Entries Only toggle */}
+        {/* Late Entries Only toggle (2nd col on mobile, last on sm+) */}
         <Button
           type="button"
           variant="outline"
           onClick={() => setLateEntriesOnly((prev) => !prev)}
           className={cn(
-            '!h-11 rounded-xl px-3.5 text-sm font-medium shrink-0 whitespace-nowrap shadow-none transition-colors',
+            'col-span-1 sm:order-last w-full sm:w-auto !h-9 sm:!h-11 rounded-xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium shrink-0 whitespace-nowrap shadow-none transition-colors justify-center',
             lateEntriesOnly
               ? 'bg-foreground text-background hover:bg-foreground/90 border-foreground'
               : 'bg-card dark:bg-[#141416] hover:bg-card/90 dark:hover:bg-[#1a1a1d] border-border/80 hover:border-border text-muted-foreground hover:text-foreground'
           )}
         >
-          <Clock className="w-3.5 h-3.5 mr-1.5" />
-          Late Entries Only
+          <Clock className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+          <span className="truncate">Late Entries</span>
         </Button>
+
+        {/* Start Date */}
+        <div className="col-span-1 w-full sm:w-[150px] lg:w-[165px] shrink-0">
+          <DatePicker
+            placeholder="Start Date"
+            value={fromDate}
+            onChange={(date) => setFromDate(date)}
+            className="!h-9 sm:!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
+          />
+        </div>
+
+        {/* End Date */}
+        <div className="col-span-1 w-full sm:w-[150px] lg:w-[165px] shrink-0">
+          <DatePicker
+            placeholder="End Date"
+            value={toDate}
+            onChange={(date) => setToDate(date)}
+            className="!h-9 sm:!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
+          />
+        </div>
       </div>
 
       {/* Batch approve action if pending > 0 */}

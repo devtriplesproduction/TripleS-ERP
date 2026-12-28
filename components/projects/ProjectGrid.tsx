@@ -116,7 +116,7 @@ export function ProjectGrid({
           canCreate ? (
             <Button
               onClick={handleOpenCreateModal}
-              className="h-9 px-3 sm:px-4 btn-primary-glow font-medium text-xs sm:text-sm rounded-lg shrink-0 ml-auto"
+              className="h-9 w-full sm:w-auto justify-center px-3 sm:px-4 btn-primary-glow font-medium text-xs sm:text-sm rounded-lg shrink-0 sm:ml-auto"
             >
               <Plus className="mr-1 sm:mr-1.5 h-4 w-4" />
               New Project
@@ -179,15 +179,15 @@ export function ProjectGrid({
           </div>
         </div>
 
-        {/* Right: 3-col Filters on mobile, inline on desktop + Desktop Grid/List Switcher */}
-        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2.5 shrink-0 w-full sm:w-auto">
+        {/* Right: 2-col Filters on mobile (no label truncation), inline on desktop + Desktop Grid/List Switcher */}
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5 shrink-0 w-full sm:w-auto">
           {/* All Departments Filter */}
           <Dropdown
             value={departmentFilter}
             onChange={(val) => { setDepartmentFilter(val || 'ALL'); setCurrentPage(1); }}
             options={departmentOptions}
             className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg glass font-normal sm:min-w-[145px]"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-2.5 sm:px-3 rounded-lg glass font-normal sm:min-w-[145px]"
           />
 
           {/* All Clients Filter */}
@@ -199,7 +199,7 @@ export function ProjectGrid({
               ...clients.map(c => ({ value: c.id, label: c.name }))
             ]}
             className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg glass font-normal sm:min-w-[130px]"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-2.5 sm:px-3 rounded-lg glass font-normal sm:min-w-[130px]"
           />
 
           {/* All Priorities Filter */}
@@ -213,8 +213,8 @@ export function ProjectGrid({
               { value: 'HIGH', label: 'High' },
               { value: 'URGENT', label: 'Urgent' },
             ]}
-            className="w-full sm:w-auto space-y-0 shrink-0 min-w-0"
-            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-[11px] sm:!text-xs px-2 sm:px-3 rounded-lg glass font-normal sm:min-w-[120px]"
+            className="col-span-2 sm:col-span-1 w-full sm:w-auto space-y-0 shrink-0 min-w-0"
+            buttonClassName="!h-9 !min-h-[36px] !max-h-[36px] !text-xs px-2.5 sm:px-3 rounded-lg glass font-normal sm:min-w-[120px]"
           />
 
           {/* Segmented View Switcher: Grid | List (desktop/tablet >= 640px) */}

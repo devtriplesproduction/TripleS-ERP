@@ -114,6 +114,16 @@ export function SalesWorkspace({
   const [editingLead, setEditingLead] = useState<SalesLead | null>(null)
   const [importModalOpen, setImportModalOpen] = useState(false)
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('new') === '1') {
+        setAddModalOpen(true)
+        router.replace('/sales', { scroll: false })
+      }
+    }
+  }, [router])
+
   // Status transition modal (for drag-drop & quick move)
   const [transitionLead, setTransitionLead] = useState<SalesLead | null>(null)
   const [transitionTarget, setTransitionTarget] = useState<SalesStatus | null>(null)
@@ -247,11 +257,12 @@ export function SalesWorkspace({
         title={pageTitle}
         icon={TrendingUp}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto justify-center"
               onClick={() => setImportModalOpen(true)}
             >
               <Upload className="h-4 w-4 mr-1.5" />
@@ -260,6 +271,7 @@ export function SalesWorkspace({
             <Button
               type="button"
               size="sm"
+              className="w-full sm:w-auto justify-center"
               onClick={() => {
                 setEditingLead(null)
                 setAddModalOpen(true)
@@ -345,7 +357,7 @@ export function SalesWorkspace({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:items-center gap-2 shrink-0">
               <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v || 'all')}>
                 <SelectTrigger className="w-full lg:w-40 !h-9 text-xs" aria-label="Filter by Status">
                   <SelectValue>
@@ -384,7 +396,7 @@ export function SalesWorkspace({
                   setQuickFilter((v as 'all' | 'overdue' | 'due_today' | 'stale') || 'all')
                 }
               >
-                <SelectTrigger className="w-full lg:w-40 !h-9 text-xs" aria-label="Filter by Follow-Up">
+                <SelectTrigger className="col-span-2 sm:col-span-1 w-full lg:w-40 !h-9 text-xs" aria-label="Filter by Follow-Up">
                   <SelectValue>
                     {quickFilter === 'all'
                       ? `All Follow-Ups (${leads.length})`

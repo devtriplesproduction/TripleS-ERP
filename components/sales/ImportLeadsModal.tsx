@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/select'
 import { Upload, FileSpreadsheet, Loader2, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { validateClientFile } from '@/lib/security/file-upload-constants'
 import {
   SALES_REQUIREMENTS,
   SALES_SOURCES,
@@ -132,6 +133,16 @@ export function ImportLeadsModal({ open, onOpenChange, onSuccess }: ImportLeadsM
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const check = validateClientFile(file, {
+      profile: 'BANK_STATEMENT',
+      allowedExtensions: ['.xlsx', '.xls', '.csv'],
+      maxSizeBytes: 10 * 1024 * 1024,
+    })
+    if (!check.valid) {
+      toast.error(check.error)
+      e.target.value = ''
+      return
+    }
     setResult(null)
     setFileName(file.name)
 

@@ -101,6 +101,58 @@ function getFileTypeIcon(category: FileCategory) {
   }
 }
 
+function getSafePreviewUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return null
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+    return trimmed
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:') {
+      return trimmed
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+function sanitizePreviewHtml(rawHtml: string): string {
+  if (!rawHtml) return ''
+  let clean = rawHtml
+    .replace(/<(script|style|iframe|object|embed|svg|math|form|meta|link|base)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|svg|math|form|meta|link|base)[^>]*\/?>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(href|src|xlink:href|action|formaction)\s*=\s*(["'])\s*(?:javascript|vbscript|data\s*:\s*text\/html):[^"']*\2/gi, ' $1="#"')
+  if (typeof window !== 'undefined' && typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(clean, 'text/html')
+    const dangerous = doc.querySelectorAll('script,style,iframe,object,embed,svg,math,form,meta,link,base')
+    dangerous.forEach((el) => el.remove())
+    doc.body.querySelectorAll('*').forEach((el) => {
+      for (const attr of Array.from(el.attributes)) {
+        const name = attr.name.toLowerCase()
+        const val = attr.value.trim().toLowerCase()
+        if (name.startsWith('on') || name === 'srcdoc') {
+          el.removeAttribute(attr.name)
+        } else if (
+          (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action') &&
+          /^(javascript|vbscript|data\s*:\s*text\/html):/i.test(val.replace(/[\u0000-\u001F\s]+/g, ''))
+        ) {
+          el.setAttribute(attr.name, '#')
+        }
+      }
+      if (el.tagName === 'A') {
+        el.setAttribute('target', '_blank')
+        el.setAttribute('rel', 'noopener noreferrer')
+      }
+    })
+    clean = doc.body.innerHTML
+  }
+  return clean
+}
+
 function getColLabel(index: number): string {
   let label = ''
   let num = index
@@ -119,6 +171,7 @@ export function DocumentPreviewModal({
   isLoading = false,
   onDownload,
 }: DocumentPreviewModalProps) {
+  const safeFileUrl = useMemo(() => getSafePreviewUrl(fileUrl), [fileUrl])
   const displayName = document?.name || 'Document'
   const extMatch = displayName.lastIndexOf('.') !== -1
     ? displayName.substring(displayName.lastIndexOf('.') + 1).toUpperCase()
@@ -139,14 +192,14 @@ export function DocumentPreviewModal({
     let isMounted = true
 
     async function parseDocument() {
-      if (!isOpen || !fileUrl) return
+      if (!isOpen || !safeFileUrl) return
 
       if (category === 'spreadsheet') {
         setParsingLoading(true)
         setParsingError(null)
         try {
           const XLSX = await import('xlsx')
-          const res = await fetch(fileUrl)
+          const res = await fetch(safeFileUrl)
           if (!res.ok) throw new Error('Failed to fetch spreadsheet file')
           const buf = await res.arrayBuffer()
           const wb = XLSX.read(buf, { type: 'array' })
@@ -174,12 +227,12 @@ export function DocumentPreviewModal({
         try {
           const mammothModule = await import('mammoth')
           const mammoth = mammothModule.default || mammothModule
-          const res = await fetch(fileUrl)
+          const res = await fetch(safeFileUrl)
           if (!res.ok) throw new Error('Failed to fetch Word document')
           const buf = await res.arrayBuffer()
           const result = await mammoth.convertToHtml({ arrayBuffer: buf })
           if (isMounted) {
-            setWordHtml(result.value)
+            setWordHtml(sanitizePreviewHtml(result.value))
           }
         } catch (err: any) {
           if (isMounted) {
@@ -192,7 +245,7 @@ export function DocumentPreviewModal({
         setParsingLoading(true)
         setParsingError(null)
         try {
-          const res = await fetch(fileUrl)
+          const res = await fetch(safeFileUrl)
           if (!res.ok) throw new Error('Failed to fetch text file')
           const txt = await res.text()
           if (isMounted) {
@@ -213,7 +266,7 @@ export function DocumentPreviewModal({
     return () => {
       isMounted = false
     }
-  }, [isOpen, fileUrl, category])
+  }, [isOpen, safeFileUrl, category])
 
   // Active sheet
   const currentSheet = sheets[activeSheetIndex] || { name: '', rows: [] }
@@ -236,8 +289,8 @@ export function DocumentPreviewModal({
   if (!document) return null
 
   const handleOpenExternal = () => {
-    if (fileUrl) {
-      window.open(fileUrl, '_blank', 'noopener,noreferrer')
+    if (safeFileUrl) {
+      window.open(safeFileUrl, '_blank', 'noopener,noreferrer')
     }
   }
 
@@ -268,7 +321,7 @@ export function DocumentPreviewModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {fileUrl && (
+            {safeFileUrl && (
               <Button
                 type="button"
                 variant="outline"
@@ -467,18 +520,18 @@ export function DocumentPreviewModal({
                 <pre className="whitespace-pre-wrap break-words">{textContent || 'Empty file'}</pre>
               </div>
             )
-          ) : category === 'image' ? (
+          ) : category === 'image' && safeFileUrl ? (
             <div className="w-full h-full flex items-center justify-center overflow-auto">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={fileUrl}
+                src={safeFileUrl}
                 alt={displayName}
                 className="max-h-[calc(88vh-80px)] max-w-full object-contain rounded-lg shadow-sm"
               />
             </div>
-          ) : category === 'pdf' ? (
+          ) : category === 'pdf' && safeFileUrl ? (
             <iframe
-              src={fileUrl}
+              src={safeFileUrl}
               title={displayName}
               className="w-full h-full rounded-lg border border-border/60 bg-white"
             />
