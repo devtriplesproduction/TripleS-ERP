@@ -1,9 +1,8 @@
 import { Metadata } from 'next'
-import { Settings } from 'lucide-react'
 import { requireRole } from '@/lib/auth'
-import { PageHeader } from '@/components/PageHeader'
 import { getAccountingCategorySettingsAction } from '@/lib/actions/ledgerly-accounting'
-import { AccountingCategoriesSettingsCard } from '@/components/settings/AccountingCategoriesSettingsCard'
+import { getTermsTemplatesAction } from '@/lib/actions/accounting-terms'
+import { AccountingSettingsClient } from '@/components/settings/AccountingSettingsClient'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,10 +13,16 @@ export const metadata: Metadata = {
 
 export default async function AccountingSettingsPage() {
   await requireRole('/accounting')
-  const res = await getAccountingCategorySettingsAction().catch(() => ({
-    success: false,
-    data: undefined,
-  }))
+  const [res, termsRes] = await Promise.all([
+    getAccountingCategorySettingsAction().catch(() => ({
+      success: false,
+      data: undefined,
+    })),
+    getTermsTemplatesAction().catch(() => ({
+      success: false,
+      data: [],
+    })),
+  ])
 
   const initialCategories = res.data || {
     income: [
@@ -44,14 +49,9 @@ export default async function AccountingSettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Accounting Settings"
-        subtitle="Manage category dropdown options for income and expense entries"
-        icon={Settings}
-      />
-
-      <AccountingCategoriesSettingsCard initialCategories={initialCategories} />
-    </div>
+    <AccountingSettingsClient
+      initialCategories={initialCategories}
+      initialTemplates={termsRes.data || []}
+    />
   )
 }

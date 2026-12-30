@@ -40,6 +40,7 @@ export default async function QuotationsPage() {
     name: c.name,
     email: c.email || undefined,
     location: c.location || undefined,
+    phone: c.contact_number || c.whatsapp_number || undefined,
   }))
 
   return (

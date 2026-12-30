@@ -26,7 +26,71 @@ const PRIMARY_COLOR: [number, number, number] = [17, 24, 39] // Zinc 900
 const ACCENT_COLOR: [number, number, number] = [16, 185, 129] // Emerald 600
 const MUTED_COLOR: [number, number, number] = [100, 116, 139] // Slate 500
 const BORDER_COLOR: [number, number, number] = [226, 232, 240] // Slate 200
-const BG_LIGHT: [number, number, number] = [248, 250, 252] // Slate 50
+const BG_LIGHT: [number, number, number] = [248, 250, 252] // Slate 200 -> 50
+
+export interface PDFClientMeta {
+  address?: string
+  phone?: string
+  email?: string
+  website?: string
+}
+
+function buildClientToLines(
+  doc: jsPDF,
+  address?: string | null,
+  clientMeta?: PDFClientMeta,
+  extraLines: string[] = []
+): string[] {
+  const addr = address || clientMeta?.address
+  const lines: string[] = addr ? doc.splitTextToSize(addr, 78) : []
+  if (clientMeta?.phone) lines.push(clientMeta.phone)
+  if (clientMeta?.email) lines.push(clientMeta.email)
+  if (clientMeta?.website) lines.push(clientMeta.website)
+  for (const extra of extraLines) {
+    if (extra) lines.push(extra)
+  }
+  return lines.slice(0, 6)
+}
+
+function resolveCompanyFromBlock(
+  doc: jsPDF,
+  company: Partial<AccountingCompanySettings>,
+  rawName?: string | null,
+  rawAddress?: string | null
+): { companyName: string; fromLines: string[] } {
+  const companyMeta = company as Partial<AccountingCompanySettings> & {
+    address?: string
+    phone?: string
+  }
+  const candidateName = (rawName || company.company_name || '').trim()
+  const companyName =
+    !candidateName || /erp\s*inc/i.test(candidateName)
+      ? 'Triple S Production'
+      : candidateName
+
+  const candidateAddr = (rawAddress || company.company_address || companyMeta.address || '').trim()
+  const isOldPlaceholderAddr =
+    !candidateAddr ||
+    /industrial\s+area\s+phase\s+ii|okhla|110020/i.test(candidateAddr)
+
+  const fromLines = isOldPlaceholderAddr
+    ? ['First Floor, Rajdhani Towers,', 'Satara, Maharashtra, India 415002']
+    : doc.splitTextToSize(candidateAddr, 82)
+
+  const rawPhone = companyMeta.phone || company.contact_phone || ''
+  const phone = !rawPhone || /4567\s*8900/.test(rawPhone) ? '+91 8956183973' : rawPhone
+  const rawEmail = company.email || ''
+  const email =
+    !rawEmail || rawEmail.toLowerCase() === 'accounts@triplesproduction.com'
+      ? 'info@triplesproduction.com'
+      : rawEmail
+
+  fromLines.push(phone)
+  fromLines.push(email)
+  fromLines.push('www.triplesproduction.com')
+
+  return { companyName, fromLines }
+}
 
 function formatINR(val?: number): string {
   if (val === undefined || isNaN(val)) return '0.00'
@@ -105,7 +169,8 @@ function drawBrandLogo(doc: jsPDF, darkColor: [number, number, number]) {
  */
 export function generateInvoicePDF(
   invoice: Invoice,
-  company: Partial<AccountingCompanySettings>
+  company: Partial<AccountingCompanySettings>,
+  clientMeta?: PDFClientMeta
 ): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const DARK: [number, number, number] = [23, 23, 23]
@@ -155,11 +220,18 @@ export function generateInvoicePDF(
   doc.text('Invoice From:', 14, y)
   doc.text('Bill To:', 118, y)
 
+  const { companyName, fromLines } = resolveCompanyFromBlock(
+    doc,
+    company,
+    invoice.company_name,
+    invoice.company_address
+  )
+
   y += 8
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10.5)
   doc.setTextColor(...DARK)
-  doc.text(invoice.company_name || company.company_name || 'Triple S Production', 14, y)
+  doc.text(companyName, 14, y)
   doc.text(invoice.client_name || 'Client', 118, y)
 
   y += 5.5
@@ -167,27 +239,11 @@ export function generateInvoicePDF(
   doc.setFontSize(9.5)
   doc.setTextColor(...MUTED)
 
-  const fromAddress = invoice.company_address || company.company_address || companyMeta.address
-  const fromLines = fromAddress
-    ? doc.splitTextToSize(fromAddress, 82)
-    : ['2nd Floor Rajdhani Towers, Rajwada', 'Satara, Maharashtra, India 415002']
-  fromLines.push(companyMeta.phone || '+91 8956183973')
-  fromLines.push(company.email || 'info@triplesproduction.com')
-  fromLines.push('www.triplesproduction.com')
-
   fromLines.forEach((line: string, i: number) => {
     doc.text(line, 14, y + i * 5)
   })
 
-  const toLines: string[] = invoice.billing_address
-    ? doc.splitTextToSize(invoice.billing_address, 78)
-    : []
-  if (invoice.client_gstin) {
-    toLines.push(`GSTIN: ${invoice.client_gstin}`)
-  }
-  if (invoice.place_of_supply) {
-    toLines.push(`Place of Supply: ${invoice.place_of_supply}`)
-  }
+  const toLines = buildClientToLines(doc, invoice.billing_address, clientMeta)
   toLines.forEach((line, i) => {
     doc.text(line, 118, y + i * 5)
   })
@@ -275,16 +331,15 @@ export function generateInvoicePDF(
 
   // 6. Bank Details (left) & Authorised Signature (right)
   const bankY = Math.max(y + summaryBoxH + 16, 206)
-  const bank = invoice.company_bank_details
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   doc.setTextColor(...MUTED)
   doc.text('Bank details-', 14, bankY)
   doc.setFontSize(9.5)
-  doc.text(`Name- ${bank?.account_name || 'TRIPLE S PRODUCTION'}`, 14, bankY + 7)
-  doc.text(`Account No- ${bank?.account_number || '43997272573'}`, 14, bankY + 12)
-  doc.text(`IFSC - ${bank?.ifsc_code || 'SBIN0000473'}`, 14, bankY + 17)
-  doc.text(`Branch - ${bank?.bank_name || 'Satara'}`, 14, bankY + 22)
+  doc.text('Name- TRIPLE S PRODUCTION', 14, bankY + 7)
+  doc.text('Account No- 43997272573', 14, bankY + 12)
+  doc.text('IFSC - SBIN0000473', 14, bankY + 17)
+  doc.text('Branch - Satara', 14, bankY + 22)
 
   const sigY = bankY + 18
   doc.addImage(CEO_SIGNATURE_DATA_URL, 'PNG', 151, sigY - 29, 45, 30)
@@ -319,7 +374,8 @@ export function generateInvoicePDF(
  */
 export function generateQuotationPDF(
   quotation: Quotation,
-  company: Partial<AccountingCompanySettings>
+  company: Partial<AccountingCompanySettings>,
+  clientMeta?: PDFClientMeta
 ): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const DARK: [number, number, number] = [23, 23, 23]
@@ -363,11 +419,13 @@ export function generateQuotationPDF(
   doc.text('Quotation From:', 14, y)
   doc.text('Prepared For:', 118, y)
 
+  const { companyName, fromLines } = resolveCompanyFromBlock(doc, company)
+
   y += 8
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10.5)
   doc.setTextColor(...DARK)
-  doc.text(company.company_name || 'Triple S Production', 14, y)
+  doc.text(companyName, 14, y)
   doc.text(quotation.client_name || 'Client', 118, y)
 
   y += 5.5
@@ -375,22 +433,16 @@ export function generateQuotationPDF(
   doc.setFontSize(9.5)
   doc.setTextColor(...MUTED)
 
-  const fromAddress = company.company_address || companyMeta.address
-  const fromLines = fromAddress
-    ? doc.splitTextToSize(fromAddress, 82)
-    : ['2nd Floor Rajdhani Towers, Rajwada', 'Satara, Maharashtra, India 415002']
-  fromLines.push(companyMeta.phone || '+91 8956183973')
-  fromLines.push(company.email || 'info@triplesproduction.com')
-  fromLines.push('www.triplesproduction.com')
-
   fromLines.forEach((line: string, i: number) => {
     doc.text(line, 14, y + i * 5)
   })
 
-  const toLines: string[] = []
-  if (quotation.place_of_supply) {
-    toLines.push(`Place of Supply: ${quotation.place_of_supply}`)
-  }
+  const toLines = buildClientToLines(
+    doc,
+    null,
+    clientMeta,
+    quotation.place_of_supply ? [`Place of Supply: ${quotation.place_of_supply}`] : []
+  )
   toLines.forEach((line, i) => {
     doc.text(line, 118, y + i * 5)
   })
@@ -545,7 +597,8 @@ function formatDateDDMMYYYY(dateStr?: string): string {
  */
 export function generatePaymentReceiptPDF(
   receipt: PaymentReceipt,
-  company: Partial<AccountingCompanySettings>
+  company: Partial<AccountingCompanySettings>,
+  clientMeta?: PDFClientMeta
 ): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const DARK: [number, number, number] = [23, 23, 23]
@@ -593,11 +646,13 @@ export function generatePaymentReceiptPDF(
   doc.text('Receipt From:', 14, y)
   doc.text('Receipt To:', 118, y)
 
+  const { companyName, fromLines } = resolveCompanyFromBlock(doc, company)
+
   y += 8
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(10.5)
   doc.setTextColor(...DARK)
-  doc.text(company.company_name || 'Triple S Production', 14, y)
+  doc.text(companyName, 14, y)
   doc.text(receipt.client_name || 'Client', 118, y)
 
   y += 5.5
@@ -609,27 +664,22 @@ export function generatePaymentReceiptPDF(
     address?: string
     phone?: string
   }
-  const fromLines = companyMeta.address
-    ? doc.splitTextToSize(companyMeta.address, 82)
-    : ['2nd Floor Rajdhani Towers, Rajwada', 'Satara, Maharashtra, India 415002']
-  fromLines.push(companyMeta.phone || '+91 8956183973')
-  fromLines.push(company.email || 'info@triplesproduction.com')
-  fromLines.push('www.triplesproduction.com')
 
   fromLines.forEach((line: string, i: number) => {
     doc.text(line, 14, y + i * 5)
   })
 
-  const toLines: string[] = []
+  const extraReceiptLines: string[] = []
   if (receipt.payment_reference) {
-    toLines.push(`Ref: ${receipt.payment_reference}`)
+    extraReceiptLines.push(`Ref: ${receipt.payment_reference}`)
   }
   if (receipt.bank_account_name) {
-    toLines.push(`Deposited In: ${receipt.bank_account_name}`)
+    extraReceiptLines.push(`Deposited In: ${receipt.bank_account_name}`)
   }
   if (receipt.tds_amount > 0) {
-    toLines.push(`TDS Deducted: ${formatReceiptINR(receipt.tds_amount)}`)
+    extraReceiptLines.push(`TDS Deducted: ${formatReceiptINR(receipt.tds_amount)}`)
   }
+  const toLines = buildClientToLines(doc, null, clientMeta, extraReceiptLines)
   toLines.forEach((line, i) => {
     doc.text(line, 118, y + i * 5)
   })

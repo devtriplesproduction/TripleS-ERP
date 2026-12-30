@@ -51,7 +51,7 @@ import type { Quotation, AccountingCompanySettings, QuotationStatus } from '@/ty
 interface QuotationsViewProps {
   initialQuotations: Quotation[]
   companySettings: AccountingCompanySettings
-  existingClients: Array<{ id: string; name: string; email?: string; location?: string }>
+  existingClients: Array<{ id: string; name: string; email?: string; location?: string; phone?: string }>
 }
 
 const STATUS_FILTERS: Array<{ key: string; label: string }> = [
@@ -111,7 +111,19 @@ export function QuotationsView({
   const handlePreviewPDF = (q: Quotation) => {
     try {
       if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl)
-      const doc = generateQuotationPDF(q, companySettings)
+      const matchingClient = existingClients.find(
+        (c) =>
+          (q.client_id && c.id === q.client_id) ||
+          c.name.trim().toLowerCase() === (q.client_name || '').trim().toLowerCase()
+      )
+      const clientMeta = matchingClient
+        ? {
+            address: matchingClient.location,
+            phone: matchingClient.phone,
+            email: matchingClient.email,
+          }
+        : undefined
+      const doc = generateQuotationPDF(q, companySettings, clientMeta)
       const blob = doc.output('blob')
       const url = URL.createObjectURL(blob)
       setPreviewPdfUrl(url)
@@ -178,7 +190,19 @@ export function QuotationsView({
   // Handlers
   const handleDownloadPDF = (quotation: Quotation) => {
     try {
-      const doc = generateQuotationPDF(quotation, companySettings)
+      const matchingClient = existingClients.find(
+        (c) =>
+          (quotation.client_id && c.id === quotation.client_id) ||
+          c.name.trim().toLowerCase() === (quotation.client_name || '').trim().toLowerCase()
+      )
+      const clientMeta = matchingClient
+        ? {
+            address: matchingClient.location,
+            phone: matchingClient.phone,
+            email: matchingClient.email,
+          }
+        : undefined
+      const doc = generateQuotationPDF(quotation, companySettings, clientMeta)
       doc.save(`${quotation.quotation_number}.pdf`)
       toast.success(`Downloaded ${quotation.quotation_number}.pdf`)
     } catch (err: unknown) {

@@ -600,7 +600,7 @@ export function PayrollClientPage({
         />
       </div>
 
-      <Card className="w-full min-w-0 overflow-hidden">
+      <Card className="w-full min-w-0 overflow-hidden bg-card border-border shadow-xs">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <CardTitle className="text-lg">Payroll Overview</CardTitle>

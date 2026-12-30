@@ -68,7 +68,7 @@ export function AccountingCategoriesSettingsCard({
   }
 
   return (
-    <Card size="sm" className="md:col-span-2 shadow-sm border border-border/60">
+    <Card size="sm" className="md:col-span-2 !bg-card border border-border rounded-xl shadow-xs">
       <CardHeader className="pb-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

@@ -39,7 +39,7 @@ interface ReceiptsViewProps {
   companySettings: AccountingCompanySettings
   invoices: Invoice[]
   bankAccounts: BankAccount[]
-  existingClients: Array<{ id: string; name: string; email?: string }>
+  existingClients: Array<{ id: string; name: string; email?: string; location?: string; phone?: string }>
 }
 
 export function ReceiptsView({
@@ -103,7 +103,19 @@ export function ReceiptsView({
   // Handlers
   const handleDownloadPDF = (receipt: PaymentReceipt) => {
     try {
-      const doc = generatePaymentReceiptPDF(receipt, companySettings)
+      const matchingClient = existingClients.find(
+        (c) =>
+          (receipt.client_id && c.id === receipt.client_id) ||
+          c.name.trim().toLowerCase() === (receipt.client_name || '').trim().toLowerCase()
+      )
+      const clientMeta = matchingClient
+        ? {
+            address: matchingClient.location,
+            phone: matchingClient.phone,
+            email: matchingClient.email,
+          }
+        : undefined
+      const doc = generatePaymentReceiptPDF(receipt, companySettings, clientMeta)
       doc.save(`${receipt.receipt_number}.pdf`)
       toast.success(`Downloaded ${receipt.receipt_number}.pdf`)
     } catch (err: unknown) {

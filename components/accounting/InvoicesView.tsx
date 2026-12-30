@@ -50,6 +50,7 @@ import type {
   PaymentReceipt,
   AccountingCompanySettings,
   BankAccount,
+  AccountingTermsTemplate,
 } from '@/types/accounting'
 
 interface InvoicesViewProps {
@@ -57,7 +58,8 @@ interface InvoicesViewProps {
   initialReceipts?: PaymentReceipt[]
   companySettings: AccountingCompanySettings
   bankAccounts: BankAccount[]
-  existingClients: Array<{ id: string; name: string; email?: string; location?: string }>
+  existingClients: Array<{ id: string; name: string; email?: string; location?: string; phone?: string }>
+  termsTemplates?: AccountingTermsTemplate[]
 }
 
 const STATUS_FILTERS = [
@@ -73,6 +75,7 @@ export function InvoicesView({
   companySettings,
   bankAccounts = [],
   existingClients = [],
+  termsTemplates = [],
 }: InvoicesViewProps) {
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices)
   const [receipts, setReceipts] = useState<PaymentReceipt[]>(initialReceipts)
@@ -212,8 +215,20 @@ export function InvoicesView({
           (r.client_name?.toLowerCase() === invoice.client_name?.toLowerCase() &&
             Math.abs((r.amount_received || 0) - (invoice.amount_paid || invoice.grand_total)) < 0.01)
       )
+      const matchingClient = existingClients.find(
+        (c) =>
+          (invoice.client_id && c.id === invoice.client_id) ||
+          c.name.trim().toLowerCase() === (invoice.client_name || '').trim().toLowerCase()
+      )
+      const clientMeta = matchingClient
+        ? {
+            address: matchingClient.location,
+            phone: matchingClient.phone,
+            email: matchingClient.email,
+          }
+        : undefined
       if (matchingReceipt) {
-        return generatePaymentReceiptPDF(matchingReceipt, companySettings)
+        return generatePaymentReceiptPDF(matchingReceipt, companySettings, clientMeta)
       }
       const paidAmt = invoice.amount_paid || invoice.grand_total
       const fallbackReceipt: PaymentReceipt = {
@@ -247,9 +262,21 @@ export function InvoicesView({
         created_at: invoice.updated_at || invoice.created_at,
         updated_at: invoice.updated_at || invoice.created_at,
       }
-      return generatePaymentReceiptPDF(fallbackReceipt, companySettings)
+      return generatePaymentReceiptPDF(fallbackReceipt, companySettings, clientMeta)
     }
-    return generateInvoicePDF(invoice, companySettings)
+    const matchingClient = existingClients.find(
+      (c) =>
+        (invoice.client_id && c.id === invoice.client_id) ||
+        c.name.trim().toLowerCase() === (invoice.client_name || '').trim().toLowerCase()
+    )
+    const clientMeta = matchingClient
+      ? {
+          address: matchingClient.location,
+          phone: matchingClient.phone,
+          email: matchingClient.email,
+        }
+      : undefined
+    return generateInvoicePDF(invoice, companySettings, clientMeta)
   }
 
   const handlePreviewPDF = (invoice: Invoice) => {
@@ -302,7 +329,19 @@ export function InvoicesView({
 
   const handleDownloadReceiptPDF = (receipt: PaymentReceipt) => {
     try {
-      const doc = generatePaymentReceiptPDF(receipt, companySettings)
+      const matchingClient = existingClients.find(
+        (c) =>
+          (receipt.client_id && c.id === receipt.client_id) ||
+          c.name.trim().toLowerCase() === (receipt.client_name || '').trim().toLowerCase()
+      )
+      const clientMeta = matchingClient
+        ? {
+            address: matchingClient.location,
+            phone: matchingClient.phone,
+            email: matchingClient.email,
+          }
+        : undefined
+      const doc = generatePaymentReceiptPDF(receipt, companySettings, clientMeta)
       doc.save(`${receipt.receipt_number}.pdf`)
       toast.success(`Downloaded ${receipt.receipt_number}.pdf`)
     } catch (err: unknown) {
@@ -792,6 +831,7 @@ export function InvoicesView({
         companyState={companySettings.state || '07-Delhi'}
         bankAccounts={bankAccounts}
         existingClients={existingClients}
+        termsTemplates={termsTemplates}
       />
 
       {/* Record Payment Modal */}

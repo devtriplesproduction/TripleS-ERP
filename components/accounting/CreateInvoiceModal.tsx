@@ -1,11 +1,13 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import Link from 'next/link'
 import { Receipt, ShieldAlert, ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { DatePicker } from '@/components/ui/date-picker'
 import { getTodayIST } from '@/lib/utils/date'
@@ -20,12 +22,14 @@ import {
   extractStateCode,
 } from '@/lib/utils/gst-calculator'
 import { createInvoiceAction, issueInvoiceAction } from '@/lib/actions/accounting-documents'
+import { getTermsTemplatesAction } from '@/lib/actions/accounting-terms'
 import { getProjects } from '@/lib/actions/projects'
 import type {
   Invoice,
   CreateInvoiceItemInput,
   InvoiceType,
   BankAccount,
+  AccountingTermsTemplate,
 } from '@/types/accounting'
 import { AccountingWizardShell } from './AccountingWizardShell'
 import { LineItemsEditor, type EditableLineItemBase } from './LineItemsEditor'
@@ -37,6 +41,7 @@ interface CreateInvoiceModalProps {
   companyState?: string
   bankAccounts?: BankAccount[]
   existingClients?: Array<{ id: string; name: string; email?: string; location?: string }>
+  termsTemplates?: AccountingTermsTemplate[]
 }
 
 const DEFAULT_LINE_ITEM: EditableLineItemBase = {
@@ -80,6 +85,7 @@ export function CreateInvoiceModal({
   companyState = '07-Delhi',
   bankAccounts = [],
   existingClients = [],
+  termsTemplates = [],
 }: CreateInvoiceModalProps) {
   const [step, setStep] = useState<1 | 2>(1)
   const [invoiceType, setInvoiceType] = useState<InvoiceType>('TAX_INVOICE')
@@ -107,9 +113,9 @@ export function CreateInvoiceModal({
   const [selectedBankId, setSelectedBankId] = useState<string>(bankAccounts[0]?.id || '')
 
   const [items, setItems] = useState<EditableLineItemBase[]>([{ ...DEFAULT_LINE_ITEM }])
-  const [termsAndConditions, setTermsAndConditions] = useState(
-    '1. Payment is due within 15 days of invoice date.\n2. Please mention the invoice number in the bank transfer reference / remarks.\n3. Delayed payments beyond 30 days are subject to 1.5% interest per month.'
-  )
+  const [availableTemplates, setAvailableTemplates] = useState<AccountingTermsTemplate[]>(termsTemplates)
+  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([])
+  const [termsAndConditions, setTermsAndConditions] = useState('')
   const [notes, setNotes] = useState('Thank you for choosing Triple S Production.')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [shouldIssueNow, setShouldIssueNow] = useState(true)
@@ -150,13 +156,35 @@ export function CreateInvoiceModal({
       setReverseCharge(false)
       setSelectedBankId(bankAccounts[0]?.id || '')
       setItems([{ ...DEFAULT_LINE_ITEM }])
-      setTermsAndConditions(
-        '1. Payment is due within 15 days of invoice date.\n2. Please mention the invoice number in the bank transfer reference / remarks.\n3. Delayed payments beyond 30 days are subject to 1.5% interest per month.'
-      )
       setNotes('Thank you for choosing Triple S Production.')
       setShouldIssueNow(true)
+
+      const applyDefaults = (list: AccountingTermsTemplate[]) => {
+        const defaults = list.filter((t) => t.is_active !== false && t.is_default)
+        setSelectedTemplateIds(defaults.map((t) => t.id))
+        const combined = defaults
+          .map((t) => t.content.trim())
+          .filter(Boolean)
+          .filter((val, idx, arr) => arr.indexOf(val) === idx)
+          .join('\n\n')
+        setTermsAndConditions(combined)
+      }
+
+      if (termsTemplates.length > 0) {
+        setAvailableTemplates(termsTemplates)
+        applyDefaults(termsTemplates)
+      }
+
+      getTermsTemplatesAction({ activeOnly: true })
+        .then((res) => {
+          if (res.success && res.data) {
+            setAvailableTemplates(res.data)
+            applyDefaults(res.data)
+          }
+        })
+        .catch(() => {})
     }
-  }, [isOpen, companyState, bankAccounts])
+  }, [isOpen, companyState, bankAccounts, termsTemplates])
 
   // Load projects
   useEffect(() => {
@@ -300,16 +328,6 @@ export function CreateInvoiceModal({
         supply_type: supplyType,
         is_reverse_charge: reverseCharge,
         billing_address: billingAddress.trim() || undefined,
-        client_gstin: clientGstin.trim() || undefined,
-        company_bank_details: selectedBank
-          ? {
-              bank_name: selectedBank.bank_name,
-              account_name: selectedBank.account_name,
-              account_number: selectedBank.account_number,
-              ifsc_code: selectedBank.ifsc_code || '',
-              upi_id: (selectedBank as any).upi_id || '',
-            }
-          : undefined,
         items: formattedItems,
         terms_and_conditions: termsAndConditions,
         notes: notes,
@@ -396,6 +414,37 @@ export function CreateInvoiceModal({
       </div>
     )
 
+  const handleToggleTemplate = (tpl: AccountingTermsTemplate) => {
+    const isChecked = selectedTemplateIds.includes(tpl.id)
+    const block = tpl.content.trim()
+
+    if (isChecked) {
+      setSelectedTemplateIds((prev) => prev.filter((id) => id !== tpl.id))
+      if (!block) return
+      setTermsAndConditions((prev) => {
+        const normalized = prev.replace(/\r\n/g, '\n')
+        const normBlock = block.replace(/\r\n/g, '\n')
+        if (!normalized.includes(normBlock)) return prev
+        const next = normalized
+          .replace(normBlock, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+        return next
+      })
+    } else {
+      setSelectedTemplateIds((prev) => [...prev, tpl.id])
+      if (!block) return
+      setTermsAndConditions((prev) => {
+        const current = prev.trim()
+        if (!current) return block
+        if (current.replace(/\r\n/g, '\n').includes(block.replace(/\r\n/g, '\n'))) {
+          return prev
+        }
+        return `${current}\n\n${block}`
+      })
+    }
+  }
+
   return (
     <AccountingWizardShell
       isOpen={isOpen}
@@ -415,13 +464,13 @@ export function CreateInvoiceModal({
       footer={footer}
     >
       {step === 1 ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Section A — Client & Billing */}
-          <div className="rounded-xl border border-border/60 bg-muted/15 p-3.5 sm:p-4 space-y-3">
+          <div className="rounded-xl border border-border/60 bg-muted/15 p-3 sm:p-3.5 space-y-2.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Client &amp; Billing
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <div className="min-h-[22px] flex items-center">
                   <Label className="text-xs font-medium text-muted-foreground">Invoice Type</Label>
@@ -500,34 +549,15 @@ export function CreateInvoiceModal({
                   buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg"
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <div className="min-h-[22px] flex items-center">
-                  <Label className="text-xs font-medium text-muted-foreground">
-                    Remit Bank Account
-                  </Label>
-                </div>
-                <Dropdown
-                  value={selectedBankId}
-                  onChange={(val) => setSelectedBankId(val)}
-                  options={bankAccounts.map((b) => ({
-                    value: b.id,
-                    label: `${b.bank_name} - ${b.account_number.slice(-4)}`,
-                  }))}
-                  placeholder="Select bank..."
-                  className="space-y-0"
-                  buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg"
-                />
-              </div>
             </div>
           </div>
 
           {/* Section B — Schedule & Tax Jurisdiction */}
-          <div className="rounded-xl border border-border/60 bg-muted/15 p-3.5 sm:p-4 space-y-3">
+          <div className="rounded-xl border border-border/60 bg-muted/15 p-3 sm:p-3.5 space-y-2.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Dates &amp; Tax
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
               <div className="space-y-1.5">
                 <div className="min-h-[22px] flex items-center">
                   <Label className="text-xs font-medium text-muted-foreground">Invoice Date</Label>
@@ -536,6 +566,8 @@ export function CreateInvoiceModal({
                   value={invoiceDate}
                   onChange={(d) => setInvoiceDate(d || getTodayIST())}
                   placeholder="Invoice Date"
+                  popoverSide="bottom"
+                  contentClassName="z-[220]"
                   className="w-full h-10 text-sm rounded-lg bg-background border-border justify-start"
                 />
               </div>
@@ -548,57 +580,16 @@ export function CreateInvoiceModal({
                   value={dueDate}
                   onChange={(d) => setDueDate(d || getTodayIST())}
                   placeholder="Due Date"
+                  popoverSide="bottom"
+                  contentClassName="z-[220]"
                   className="w-full h-10 text-sm rounded-lg bg-background border-border justify-start"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <div className="min-h-[22px] flex items-center justify-between gap-2">
-                  <Label className="text-xs font-medium text-muted-foreground">
-                    Place of Supply
-                  </Label>
-                  <span className="rounded-md px-2 py-0.5 text-[10px] font-semibold bg-primary/10 text-primary border border-primary/25 whitespace-nowrap">
-                    {supplyType === 'INTRA_STATE' ? 'Intra (CGST+SGST)' : 'Inter (IGST)'}
-                  </span>
+                <div className="min-h-[22px] hidden sm:flex items-center">
+                  <Label className="text-xs font-medium text-muted-foreground">Tax Mode</Label>
                 </div>
-                <Dropdown
-                  value={placeOfSupply}
-                  onChange={(val) => setPlaceOfSupply(val)}
-                  options={stateOptions}
-                  placeholder="Select state..."
-                  className="space-y-0"
-                  buttonClassName="w-full !h-10 !py-0 text-sm bg-background border-border justify-between rounded-lg"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label className="text-xs font-medium text-muted-foreground">
-                    Client GSTIN (Optional)
-                  </Label>
-                  {gstinValidation && (
-                    <span
-                      className={cn(
-                        'text-[10px] font-semibold',
-                        gstinValidation.isValid ? 'text-primary' : 'text-destructive'
-                      )}
-                    >
-                      {gstinValidation.isValid ? `✓ ${gstinValidation.stateName}` : '✕ Invalid'}
-                    </span>
-                  )}
-                </div>
-                <Input
-                  type="text"
-                  placeholder="e.g. 07AAAAA0000A1Z5"
-                  value={clientGstin}
-                  onChange={(e) => setClientGstin(e.target.value.toUpperCase())}
-                  className="h-10 text-xs font-mono rounded-lg"
-                />
-              </div>
-
-              <div className="flex items-end">
                 <label className="w-full h-10 flex items-center gap-2 px-3 bg-background/60 border border-border rounded-lg cursor-pointer">
                   <input
                     type="checkbox"
@@ -607,55 +598,73 @@ export function CreateInvoiceModal({
                     className="w-4 h-4 rounded accent-primary cursor-pointer shrink-0"
                   />
                   <span className="text-xs text-muted-foreground truncate">
-                    Reverse Charge Applicable (Tax payable by recipient)
+                    Reverse Charge Applicable
                   </span>
                 </label>
               </div>
             </div>
-
-            {stateMismatchWarning && (
-              <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-700 dark:text-amber-400 flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-500" />
-                <span>{stateMismatchWarning}</span>
-              </div>
-            )}
           </div>
 
-          {/* Section C — Terms & Notes */}
-          <div className="rounded-xl border border-border/60 bg-muted/15 p-3.5 sm:p-4 space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Terms &amp; Notes
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
+          {/* Section C — Terms & Conditions */}
+          <div className="rounded-xl border border-border/60 bg-muted/15 p-3 sm:p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border/50">
+              <div className="flex items-center gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Terms &amp; Conditions
-                </Label>
-                <Textarea
-                  rows={3}
-                  value={termsAndConditions}
-                  onChange={(e) => setTermsAndConditions(e.target.value)}
-                  className="text-xs rounded-lg min-h-[78px]"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Printed on the invoice PDF footer.
                 </p>
+                {availableTemplates.length > 0 && (
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    {selectedTemplateIds.length} selected
+                  </span>
+                )}
               </div>
+              <Link
+                href="/accounting/settings?tab=terms"
+                className="text-[11px] font-medium text-primary hover:underline"
+              >
+                Manage Templates →
+              </Link>
+            </div>
+
+            {availableTemplates.length > 0 ? (
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">
-                  Notes / Client Remarks
+                  Select Terms Templates
                 </Label>
-                <Textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="text-xs rounded-lg min-h-[78px]"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Optional payment remarks or thank-you note.
-                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[120px] overflow-y-auto custom-scrollbar pr-1">
+                  {availableTemplates.map((tpl) => {
+                    const checked = selectedTemplateIds.includes(tpl.id)
+                    return (
+                      <label
+                        key={tpl.id}
+                        title={tpl.content}
+                        className={cn(
+                          'flex items-center justify-between gap-2 h-9 px-3 rounded-lg border text-xs font-medium cursor-pointer select-none transition-all',
+                          checked
+                            ? 'bg-primary/10 border-primary/50 text-foreground shadow-2xs'
+                            : 'bg-background/60 border-border/70 text-muted-foreground hover:text-foreground hover:border-border'
+                        )}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={() => handleToggleTemplate(tpl)}
+                          />
+                          <span className="truncate">{tpl.name}</span>
+                        </span>
+                        <span className="text-[10px] font-normal text-muted-foreground shrink-0 capitalize">
+                          {tpl.type.toLowerCase()}
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                No active terms templates found. Create templates in Accounting Settings.
+              </p>
+            )}
           </div>
         </div>
       ) : (

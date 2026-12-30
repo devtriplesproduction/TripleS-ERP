@@ -24,6 +24,7 @@ export interface DatePickerProps {
   iconLeft?: boolean
   showChevron?: boolean
   popoverAlign?: "start" | "center" | "end"
+  popoverSide?: "top" | "bottom" | "left" | "right"
   isClearable?: boolean
   disabled?: boolean
 }
@@ -41,6 +42,7 @@ export function DatePicker({
   iconLeft = false,
   showChevron = false,
   popoverAlign = "start",
+  popoverSide = "bottom",
   isClearable = false,
   disabled = false,
 }: DatePickerProps) {
@@ -103,7 +105,11 @@ export function DatePicker({
           <CalendarIcon className="h-4 w-4 text-muted-foreground opacity-70 shrink-0 ml-2" />
         ) : null}
       </PopoverTrigger>
-      <PopoverContent className={cn("w-auto p-0 z-[130]", contentClassName)} align={popoverAlign}>
+      <PopoverContent
+        side={popoverSide}
+        align={popoverAlign}
+        className={cn("w-auto p-0 z-[130] !bg-popover border border-border shadow-2xl", contentClassName)}
+      >
         <Calendar
           mode="single"
           captionLayout="dropdown"

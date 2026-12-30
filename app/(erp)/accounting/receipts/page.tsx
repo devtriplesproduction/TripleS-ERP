@@ -46,6 +46,8 @@ export default async function ReceiptsPage() {
     id: c.id,
     name: c.name,
     email: c.email || undefined,
+    location: c.location || undefined,
+    phone: c.contact_number || c.whatsapp_number || undefined,
   }))
 
   return (

@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { requireRole } from '@/lib/auth'
 import { getInvoices, getPaymentReceipts } from '@/lib/actions/accounting-documents'
 import { getCompanySettings, getBankAccounts } from '@/lib/actions/accounting'
+import { getTermsTemplatesAction } from '@/lib/actions/accounting-terms'
 import { getClients } from '@/lib/actions/clients'
 import { InvoicesView } from '@/components/accounting/InvoicesView'
 import type { AccountingCompanySettings } from '@/types/accounting'
@@ -27,12 +28,13 @@ const DEFAULT_COMPANY_SETTINGS: AccountingCompanySettings = {
 export default async function InvoicesPage() {
   await requireRole('/accounting')
 
-  const [invoicesRes, receiptsRes, companySettingsRes, banksRes, clientsRes] = await Promise.all([
+  const [invoicesRes, receiptsRes, companySettingsRes, banksRes, clientsRes, termsRes] = await Promise.all([
     getInvoices(),
     getPaymentReceipts(),
     getCompanySettings(),
     getBankAccounts(),
     getClients(),
+    getTermsTemplatesAction({ activeOnly: true }).catch(() => ({ success: false, data: [] })),
   ])
 
   const initialInvoices = invoicesRes.data || []
@@ -44,6 +46,7 @@ export default async function InvoicesPage() {
     name: c.name,
     email: c.email || undefined,
     location: c.location || undefined,
+    phone: c.contact_number || c.whatsapp_number || undefined,
   }))
 
   return (
@@ -53,6 +56,7 @@ export default async function InvoicesPage() {
       companySettings={companySettings}
       bankAccounts={bankAccounts}
       existingClients={existingClients}
+      termsTemplates={termsRes.data || []}
     />
   )
 }
