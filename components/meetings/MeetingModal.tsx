@@ -339,13 +339,13 @@ export function MeetingModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[640px] max-h-[90vh] flex flex-col overflow-hidden glass-popover border-border/70 p-0 gap-0">
+      <DialogContent className="sm:max-w-[640px] max-h-[90vh] flex flex-col overflow-hidden glass-popover border-border/70 max-sm:p-0 sm:p-0 p-0 gap-0">
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           {/* Fixed Header */}
           <div className="shrink-0 px-5 pt-4 pb-3 border-b border-border/60">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 pr-9">
-              <DialogHeader className="gap-0.5 text-left">
-                <DialogTitle className="text-base sm:text-lg font-bold leading-tight">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pr-9">
+              <DialogHeader className="static bg-transparent pb-0 sm:pb-0 pr-0 gap-0.5 text-left">
+                <DialogTitle className="text-lg sm:text-xl font-semibold tracking-tight leading-tight">
                   {isShooting
                     ? isEditing
                       ? 'Edit Shoot'
@@ -354,20 +354,20 @@ export function MeetingModal({
                       ? 'Edit Meeting'
                       : 'Schedule Meeting'}
                 </DialogTitle>
-                <DialogDescription className="text-xs">
+                <DialogDescription className="text-xs text-muted-foreground">
                   {isShooting
-                    ? 'Plan a content shoot with location, schedule, and crew (IST).'
-                    : 'Online Google Meet or in-person meeting (IST).'}
+                    ? 'Content shoot location, schedule & crew (IST).'
+                    : 'Online Google Meet or in-person (IST).'}
                 </DialogDescription>
               </DialogHeader>
 
               {/* Compact 3-Way Mode Toggle near X button */}
-              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/60 shrink-0 self-start">
+              <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-muted/40 border border-border/60 shrink-0 self-start sm:self-center">
                 <button
                   type="button"
                   onClick={() => handleModeChange('ONLINE')}
                   className={cn(
-                    'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    'flex items-center gap-1.5 py-1.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'ONLINE'
                       ? 'bg-background text-foreground border border-border/80 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -380,7 +380,7 @@ export function MeetingModal({
                   type="button"
                   onClick={() => handleModeChange('OFFLINE')}
                   className={cn(
-                    'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    'flex items-center gap-1.5 py-1.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'OFFLINE'
                       ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -393,7 +393,7 @@ export function MeetingModal({
                   type="button"
                   onClick={() => handleModeChange('SHOOTING')}
                   className={cn(
-                    'flex items-center gap-1 py-1 px-2 rounded-md text-xs font-medium transition-all cursor-pointer',
+                    'flex items-center gap-1.5 py-1.5 px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer',
                     mode === 'SHOOTING'
                       ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/35 shadow-xs'
                       : 'text-muted-foreground hover:text-foreground border border-transparent'
@@ -407,11 +407,11 @@ export function MeetingModal({
           </div>
 
           {/* Scrollable Form Body */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3.5">
 
             {/* Title / Shoot Name */}
             <div className="space-y-1.5">
-              <Label htmlFor="meeting-title">
+              <Label htmlFor="meeting-title" className="text-xs sm:text-sm font-medium text-foreground/90">
                 {isShooting ? 'Shoot Name *' : 'Meeting Title *'}
               </Label>
               <Input
@@ -423,6 +423,7 @@ export function MeetingModal({
                     ? 'e.g., Brand Reel Shoot or Property Walkthrough'
                     : 'e.g., Weekly Sprint Sync or Client Review'
                 }
+                className="h-10 text-sm placeholder:text-xs"
                 required
               />
             </div>
@@ -430,12 +431,15 @@ export function MeetingModal({
             {/* Shoot Location (Shooting mode) */}
             {isShooting && (
               <div className="space-y-1.5">
-                <Label htmlFor="shoot-location">Shoot Location *</Label>
+                <Label htmlFor="shoot-location" className="text-xs sm:text-sm font-medium text-foreground/90">
+                  Shoot Location *
+                </Label>
                 <Input
                   id="shoot-location"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g., Studio, Client Site, Koregaon Park"
+                  className="h-10 text-sm placeholder:text-xs"
                   required
                 />
               </div>
@@ -444,23 +448,27 @@ export function MeetingModal({
             {/* Date & Time (IST) */}
             <div
               className={cn(
-                'grid grid-cols-1 gap-3',
-                isShooting ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                'grid gap-2.5 sm:gap-3',
+                isShooting ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'
               )}
             >
-              <div className="space-y-1.5">
-                <Label htmlFor="meeting-date">Date (IST) *</Label>
+              <div className={cn('space-y-1.5', isShooting && 'col-span-2 sm:col-span-1')}>
+                <Label htmlFor="meeting-date" className="text-xs sm:text-sm font-medium text-foreground/90">
+                  Date (IST) *
+                </Label>
                 <DatePicker
                   value={date}
                   onChange={(next) => {
                     if (next) setDate(next)
                   }}
                   displayFormat="DD MMM YYYY"
-                  className="h-10 rounded-lg"
+                  className="h-9 text-xs rounded-lg"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>{isShooting ? 'From Time *' : 'Time *'}</Label>
+                <Label className="text-xs sm:text-sm font-medium text-foreground/90">
+                  {isShooting ? 'From Time *' : 'Time *'}
+                </Label>
                 <Select
                   value={startTime}
                   onValueChange={(v) => {
@@ -471,14 +479,14 @@ export function MeetingModal({
                     }
                   }}
                 >
-                  <SelectTrigger className="!h-10 py-0 text-xs w-full rounded-lg">
+                  <SelectTrigger className="!h-9 py-0 text-xs w-full rounded-lg">
                     <SelectValue placeholder="Select time">
                       {formatTimeOptionLabel(startTime)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
                     {TIME_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
+                      <SelectItem key={opt.value} value={opt.value} className="text-xs">
                         {opt.label}
                       </SelectItem>
                     ))}
@@ -487,16 +495,16 @@ export function MeetingModal({
               </div>
               {isShooting && (
                 <div className="space-y-1.5">
-                  <Label>To Time *</Label>
+                  <Label className="text-xs sm:text-sm font-medium text-foreground/90">To Time *</Label>
                   <Select value={endTime} onValueChange={(v) => v && setEndTime(v)}>
-                    <SelectTrigger className="!h-10 py-0 text-xs w-full rounded-lg">
+                    <SelectTrigger className="!h-9 py-0 text-xs w-full rounded-lg">
                       <SelectValue placeholder="Select end time">
                         {formatTimeOptionLabel(endTime)}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent className="max-h-60">
                       {TIME_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
+                        <SelectItem key={opt.value} value={opt.value} className="text-xs">
                           {opt.label}
                         </SelectItem>
                       ))}
@@ -508,15 +516,14 @@ export function MeetingModal({
 
             {/* Dynamic Online field */}
             {mode === 'ONLINE' && (
-              <div className="rounded-xl border border-border/60 bg-muted/25 p-3.5 space-y-3">
+              <div className="rounded-xl border border-border/60 bg-muted/25 p-3 space-y-2.5">
                 {canAutoMeet ? (
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <Sparkles className="h-4 w-4 text-foreground shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-foreground">Auto-create Google Meet link</p>
-                        <p className="text-[11px] text-muted-foreground truncate">
-                          Generates a live link via {googleStatus.googleEmail}
+                        <p className="text-sm font-medium text-foreground leading-snug">
+                          Auto-create Google Meet link
                         </p>
                       </div>
                     </div>
@@ -527,20 +534,23 @@ export function MeetingModal({
                     />
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
                     Google Calendar is not connected. Paste an existing Meet / Zoom link below, or connect Google Calendar in Settings to auto-generate links.
                   </p>
                 )}
 
                 {(!canAutoMeet || !autoCreateMeet) && (
                   <div className="space-y-1.5">
-                    <Label htmlFor="meeting-link">Meeting URL (optional)</Label>
+                    <Label htmlFor="meeting-link" className="text-xs sm:text-sm font-medium text-foreground/90">
+                      Meeting URL (optional)
+                    </Label>
                     <Input
                       id="meeting-link"
                       type="url"
                       value={meetLink}
                       onChange={(e) => setMeetLink(e.target.value)}
                       placeholder="https://meet.google.com/abc-defg-hij"
+                      className="h-10 text-sm placeholder:text-xs"
                     />
                   </div>
                 )}
@@ -548,10 +558,10 @@ export function MeetingModal({
             )}
 
             {/* Participants Type Radio + List */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                <Label className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-foreground/90">
+                  <Users className="h-4 w-4 text-muted-foreground" />
                   <span>
                     {isShooting
                       ? `Add Shoot Members (Content Department) (${selectedParticipantIds.length})`
@@ -561,7 +571,7 @@ export function MeetingModal({
 
                 {!isShooting && (
                   <div className="flex items-center gap-4">
-                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-foreground cursor-pointer">
                       <input
                         type="radio"
                         name="participant-type"
@@ -571,7 +581,7 @@ export function MeetingModal({
                       />
                       <span>Team Members</span>
                     </label>
-                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-foreground cursor-pointer">
                       <input
                         type="radio"
                         name="participant-type"
@@ -690,7 +700,9 @@ export function MeetingModal({
             {/* External Attendees (Online meetings only) */}
             {mode === 'ONLINE' && (
               <div className="space-y-1.5">
-                <Label htmlFor="external-email">External Attendee Emails (optional)</Label>
+                <Label htmlFor="external-email" className="text-xs sm:text-sm font-medium text-foreground/90">
+                  External Attendee Emails (optional)
+                </Label>
                 <div className="flex gap-2">
                   <Input
                     id="external-email"
@@ -703,7 +715,7 @@ export function MeetingModal({
                       }
                     }}
                     placeholder="client@example.com"
-                    className="h-10 text-sm"
+                    className="h-10 text-sm placeholder:text-xs"
                   />
                   <Button
                     type="button"
@@ -721,7 +733,7 @@ export function MeetingModal({
                     {externalEmails.map((email) => (
                       <span
                         key={email}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-muted/60 border border-border/60"
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs bg-muted/60 border border-border/60"
                       >
                         <span>{email}</span>
                         <button
@@ -741,20 +753,23 @@ export function MeetingModal({
 
             {/* Description & Agenda */}
             <div className="space-y-1.5">
-              <Label htmlFor="meeting-desc">Agenda / Notes (optional)</Label>
+              <Label htmlFor="meeting-desc" className="text-xs sm:text-sm font-medium text-foreground/90">
+                Agenda / Notes (optional)
+              </Label>
               <Textarea
                 id="meeting-desc"
                 value={agendaNotes}
                 onChange={(e) => setAgendaNotes(e.target.value)}
                 placeholder="Key talking points, links, or preparation notes..."
-                rows={3}
+                rows={2}
+                className="min-h-[72px] text-sm placeholder:text-xs"
               />
             </div>
 
           </div>
 
           {/* Fixed Centered Footer Actions */}
-          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 flex items-center justify-center gap-3">
+          <div className="shrink-0 px-5 py-3 border-t border-border/60 flex items-center justify-center gap-3">
             <Button
               type="button"
               variant="outline"

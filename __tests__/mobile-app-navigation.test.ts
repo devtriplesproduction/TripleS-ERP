@@ -196,17 +196,17 @@ describe('Mobile Navigation Allowlist & Deadlines', () => {
     expect(adminTabs.length).toBeLessThanOrEqual(4)
     expect(adminTabs.map((t) => t.href)).toEqual([
       '/dashboard',
-      '/tasks',
+      '/quick-tasks',
       '/projects',
-      '/attendance',
+      '/meetings',
     ])
 
     const basicEmployeeTabs = getMobileBottomTabs('Employee', false, false, false)
     expect(basicEmployeeTabs.length).toBeLessThanOrEqual(4)
     expect(basicEmployeeTabs.map((t) => t.href)).toEqual([
       '/dashboard',
-      '/deadlines',
-      '/attendance',
+      '/quick-tasks',
+      '/meetings',
       '/leave',
     ])
   })

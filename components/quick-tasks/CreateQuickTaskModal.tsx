@@ -211,14 +211,14 @@ export function CreateQuickTaskModal({
             </div>
           )}
 
-          <DialogFooter className="p-0 pt-3 border-t border-border/40 flex flex-row items-center justify-center sm:justify-center gap-2">
+          <DialogFooter className="p-0 pt-3 border-t border-border/40 grid grid-cols-2 sm:flex sm:flex-row sm:items-center sm:justify-center gap-2 w-full">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="text-xs h-8 rounded-lg cursor-pointer border-border"
+              className="w-full sm:w-auto text-xs h-11 sm:h-8 rounded-xl sm:rounded-lg cursor-pointer border-border"
             >
               Cancel
             </Button>
@@ -226,7 +226,7 @@ export function CreateQuickTaskModal({
               type="submit"
               size="sm"
               disabled={isSubmitting || !description.trim()}
-              className="text-xs h-8 font-medium rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer shadow-xs"
+              className="w-full sm:w-auto text-xs h-11 sm:h-8 font-medium rounded-xl sm:rounded-lg bg-foreground text-background hover:bg-foreground/90 cursor-pointer shadow-xs"
             >
               {isSubmitting ? (
                 <>

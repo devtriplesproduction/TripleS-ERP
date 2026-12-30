@@ -564,12 +564,12 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
         </div>
 
         {/* Right: Tabs & Filters */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap w-full lg:w-auto min-w-0">
           {/* Status Tabs */}
           <div
             role="radiogroup"
             aria-label="Filter by status"
-            className="flex items-center h-9 p-0.5 rounded-lg glass shrink-0"
+            className="flex items-center h-9 p-0.5 rounded-lg glass max-w-full overflow-x-auto no-scrollbar shrink-0"
           >
             {(isAdmin
               ? (['Pending', 'Completed', 'All', 'Recurring'] as const)
@@ -591,7 +591,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
                   role="radio"
                   aria-checked={isSelected}
                   onClick={() => setActiveTab(tab)}
-                  className={`h-7.5 px-3 flex items-center justify-center gap-1 rounded-md text-xs transition-colors cursor-pointer ${
+                  className={`h-7.5 px-2.5 sm:px-3 flex items-center justify-center gap-1 rounded-md text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isSelected
                       ? 'glass-active font-semibold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 font-medium'
@@ -608,7 +608,7 @@ export function FullQuickTasksView({ user }: FullQuickTasksViewProps) {
           <div
             role="radiogroup"
             aria-label="Filter by ownership"
-            className="flex items-center h-9 p-0.5 rounded-lg glass shrink-0"
+            className="flex items-center h-9 p-0.5 rounded-lg glass max-w-full overflow-x-auto no-scrollbar shrink-0"
           >
             <button
               type="button"

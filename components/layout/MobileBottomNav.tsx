@@ -7,19 +7,19 @@ import {
   CheckSquare,
   FolderKanban,
   Calendar,
-  ClipboardList,
+  CalendarClock,
   Clock,
   MoreHorizontal,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { type AppRole } from '@/config/rbac'
+import { hasRouteAccess, type AppRole } from '@/config/rbac'
 import { getMobileNavItems } from './sidebar'
 import { useSidebar } from './sidebar-context'
 
 export interface MobileBottomTab {
   label: string
   href: string
-  iconKey: 'home' | 'tasks' | 'projects' | 'deadlines' | 'leave' | 'attendance'
+  iconKey: 'home' | 'quick-tasks' | 'projects' | 'deadlines' | 'leave' | 'meetings'
 }
 
 interface MobileBottomNavProps {
@@ -46,9 +46,8 @@ export function getMobileBottomTabs(
     { label: 'Home', href: '/dashboard', iconKey: 'home' },
   ]
 
-  const taskItem = allowedByHref.get('/tasks') ?? allowedByHref.get('/my-tasks')
-  if (taskItem) {
-    tabs.push({ label: 'Tasks', href: taskItem.href, iconKey: 'tasks' })
+  if (hasRouteAccess(userRole, '/quick-tasks')) {
+    tabs.push({ label: 'Quick Tasks', href: '/quick-tasks', iconKey: 'quick-tasks' })
   } else if (allowedByHref.has('/deadlines')) {
     tabs.push({ label: 'Deadlines', href: '/deadlines', iconKey: 'deadlines' })
   }
@@ -57,8 +56,10 @@ export function getMobileBottomTabs(
     tabs.push({ label: 'Projects', href: '/projects', iconKey: 'projects' })
   }
 
-  if (allowedByHref.has('/attendance')) {
-    tabs.push({ label: 'Attendance', href: '/attendance', iconKey: 'attendance' })
+  if (allowedByHref.has('/meetings') || hasRouteAccess(userRole, '/meetings')) {
+    tabs.push({ label: 'Meetings', href: '/meetings', iconKey: 'meetings' })
+  } else if (allowedByHref.has('/attendance')) {
+    tabs.push({ label: 'Attendance', href: '/attendance', iconKey: 'deadlines' })
   }
 
   if (tabs.length < 4 && allowedByHref.has('/leave')) {
@@ -74,7 +75,7 @@ function renderTabIcon(iconKey: MobileBottomTab['iconKey'], active: boolean) {
   switch (iconKey) {
     case 'home':
       return <LayoutDashboard className={cls} />
-    case 'tasks':
+    case 'quick-tasks':
       return <CheckSquare className={cls} />
     case 'projects':
       return <FolderKanban className={cls} />
@@ -82,8 +83,8 @@ function renderTabIcon(iconKey: MobileBottomTab['iconKey'], active: boolean) {
       return <Clock className={cls} />
     case 'leave':
       return <Calendar className={cls} />
-    case 'attendance':
-      return <ClipboardList className={cls} />
+    case 'meetings':
+      return <CalendarClock className={cls} />
   }
 }
 

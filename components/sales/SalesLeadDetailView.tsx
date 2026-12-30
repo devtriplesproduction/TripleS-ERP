@@ -228,6 +228,16 @@ export function SalesLeadDetailView({
     openQuickActivity('LINKEDIN', 'LinkedIn message sent')
   }
 
+  const handleSendEmailClick = () => {
+    if (!lead.email) {
+      toast.error('No email address saved for this lead.')
+      return
+    }
+    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(lead.email)}`
+    window.open(gmailComposeUrl, '_blank', 'noopener,noreferrer')
+    openQuickActivity('EMAIL_SENT', 'Email sent via Gmail')
+  }
+
   const handleSaveActivity = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingActivity(true)
@@ -618,7 +628,7 @@ export function SalesLeadDetailView({
                 variant="outline"
                 size="sm"
                 className="justify-start text-xs h-9 px-3"
-                onClick={() => setComposeOpen(true)}
+                onClick={handleSendEmailClick}
                 disabled={!lead.email}
               >
                 <Mail className="h-3.5 w-3.5 mr-2 shrink-0 text-sky-500" />
@@ -917,23 +927,21 @@ export function SalesLeadDetailView({
                       : 'Connect your Google account to sync Gmail threads and send emails directly.'}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {smtpFromEmail && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="default"
-                        className="h-7 text-xs"
-                        onClick={() => setComposeOpen(true)}
-                      >
-                        <Send className="h-3 w-3 mr-1" />
-                        Send Email
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      className="h-7 text-xs"
+                      onClick={handleSendEmailClick}
+                    >
+                      <Send className="h-3 w-3 mr-1" />
+                      Send Email
+                    </Button>
                     <a href={`/api/integrations/google/connect?gmail=1&next=/sales/${lead.id}`}>
                       <Button
                         type="button"
                         size="sm"
-                        variant={smtpFromEmail ? 'outline' : 'default'}
+                        variant="outline"
                         className="h-7 text-xs"
                       >
                         {googleStatus.connected ? 'Reconnect Google for Gmail' : 'Connect Google'}

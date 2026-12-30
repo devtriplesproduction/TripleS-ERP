@@ -121,10 +121,10 @@ export function MeetingDetailDrawer({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden glass-popover border-border/70 p-0 gap-0">
+      <DialogContent className="sm:max-w-[540px] max-h-[90vh] flex flex-col overflow-hidden glass-popover border-border/70 max-sm:p-0 sm:p-0 p-0 gap-0">
         {/* Fixed Header */}
         <div className="shrink-0 px-5 pt-4 pb-3 border-b border-border/60">
-          <DialogHeader className="space-y-2 pr-8">
+          <DialogHeader className="static bg-transparent pb-0 sm:pb-0 space-y-2 pr-9">
             <div className="flex flex-wrap items-center gap-2">
               <Badge
                 variant="outline"
