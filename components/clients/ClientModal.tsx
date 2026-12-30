@@ -134,22 +134,22 @@ export function ClientModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         overlayClassName={overlayClassName}
-        className={`max-w-md sm:max-w-lg w-full bg-card border-border text-foreground p-5 sm:p-6 ${contentClassName || ''}`}
+        className={`max-w-md sm:max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden p-0 sm:p-0 gap-0 bg-card border-border text-foreground ${contentClassName || ''}`}
       >
-        <DialogHeader className="bg-transparent pr-0">
-          <DialogTitle className="text-xl font-bold">
+        <DialogHeader className="static shrink-0 bg-card px-4 sm:px-6 pt-4 pb-3 pr-12 border-b border-border/60">
+          <DialogTitle className="text-lg sm:text-xl font-bold">
             {isEditing ? 'Edit Client' : 'Create New Client'}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+        <form id="client-modal-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3.5 sm:space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="client-name" className="text-sm font-medium">
               Client Name <span className="text-destructive">*</span>
             </Label>
             <Input
               id="client-name"
-              placeholder="e.g. Acme Corporation"
+              placeholder="Client name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="bg-secondary/40 border-border"
@@ -163,7 +163,7 @@ export function ClientModal({
             </Label>
             <Input
               id="client-location"
-              placeholder="e.g. Mumbai, Maharashtra"
+              placeholder="City, State"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               className="bg-secondary/40 border-border"
@@ -184,7 +184,7 @@ export function ClientModal({
               <Input
                 id="client-phone"
                 type="tel"
-                placeholder="+91 1234567891 or 1234567891"
+                placeholder="+91 9876543210"
                 value={contactNumber}
                 onChange={(e) => {
                   setContactError(false)
@@ -212,7 +212,7 @@ export function ClientModal({
               <Input
                 id="client-whatsapp"
                 type="tel"
-                placeholder="+91 1234567891 or 1234567891"
+                placeholder="+91 9876543210"
                 value={whatsappNumber}
                 onChange={(e) => {
                   setWhatsappError(false)
@@ -256,27 +256,28 @@ export function ClientModal({
               buttonClassName="bg-secondary/40 border-border w-full"
             />
           </div>
-
-          <DialogFooter className="flex flex-row items-center justify-center sm:justify-center gap-3 pt-4 border-t-0 border-none bg-transparent">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={loading}
-              className="w-auto min-w-[100px]"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={loading}
-              className="w-auto min-w-[120px] bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? 'Save Changes' : 'Create Client'}
-            </Button>
-          </DialogFooter>
         </form>
+
+        <DialogFooter className="static shrink-0 mx-0 mb-0 px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/60 bg-muted/20 grid grid-cols-2 sm:flex sm:flex-row sm:items-center sm:justify-center gap-2.5 sm:gap-3 w-full">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={loading}
+            className="w-full sm:w-auto sm:min-w-[100px] h-11 sm:h-9 rounded-xl sm:rounded-lg"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="client-modal-form"
+            disabled={loading}
+            className="w-full sm:w-auto sm:min-w-[120px] h-11 sm:h-9 rounded-xl sm:rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isEditing ? 'Save Changes' : 'Create Client'}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

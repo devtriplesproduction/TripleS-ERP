@@ -92,13 +92,13 @@ export function UpscalingAuditModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg border-border/60">
-        <DialogHeader className="static bg-transparent pb-2 pr-8">
-          <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-primary" />
+      <DialogContent className="sm:max-w-lg max-h-[90dvh] flex flex-col overflow-hidden p-0 sm:p-0 gap-0 border-border/60">
+        <DialogHeader className="static shrink-0 bg-popover/95 px-4 sm:px-6 pt-4 pb-3 pr-12 border-b border-border/60">
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+            <ShieldCheck className="h-5 w-5 text-primary shrink-0" />
             {viewerRole} Upscaling Audit
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="hidden sm:block text-xs">
             Reviewing{' '}
             <span className="font-medium text-foreground">{item.employee_name}</span> (
             {item.employee_role}
@@ -106,7 +106,8 @@ export function UpscalingAuditModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-3.5 text-xs">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+          <div className="space-y-3 rounded-lg border border-border/60 bg-muted/30 p-3.5 text-xs">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-foreground">{item.title}</p>
@@ -234,44 +235,58 @@ export function UpscalingAuditModal({
           )}
         </div>
 
-        {!readOnlyAudit ? (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Dropdown
-              label="Audit Status"
-              options={statusOptions}
-              value={auditStatus}
-              onChange={setAuditStatus}
-            />
-
-            <div className="space-y-1.5">
-              <Label htmlFor="audit-note">Audit Remarks</Label>
-              <Textarea
-                id="audit-note"
-                rows={3}
-                placeholder="Add verification feedback, coaching notes, or follow-up items..."
-                value={auditNote}
-                onChange={(e) => setAuditNote(e.target.value)}
+          {!readOnlyAudit && (
+            <form id="upscaling-audit-form" onSubmit={handleSubmit} className="space-y-4">
+              <Dropdown
+                label="Audit Status"
+                options={statusOptions}
+                value={auditStatus}
+                onChange={setAuditStatus}
               />
-            </div>
 
-            <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                disabled={submitting}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting} className="gap-1.5">
-                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                Save {viewerRole} Audit
-              </Button>
-            </DialogFooter>
-          </form>
+              <div className="space-y-1.5">
+                <Label htmlFor="audit-note">Audit Remarks</Label>
+                <Textarea
+                  id="audit-note"
+                  rows={3}
+                  placeholder="Add audit remarks..."
+                  value={auditNote}
+                  onChange={(e) => setAuditNote(e.target.value)}
+                />
+              </div>
+            </form>
+          )}
+        </div>
+
+        {!readOnlyAudit ? (
+          <DialogFooter className="static shrink-0 mx-0 mb-0 px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-muted/20 border-t border-border/60 grid grid-cols-2 sm:flex sm:flex-row sm:justify-center gap-2.5 w-full">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+              className="w-full sm:w-auto h-11 sm:h-9 rounded-xl sm:rounded-lg"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="upscaling-audit-form"
+              disabled={submitting}
+              className="w-full sm:w-auto h-11 sm:h-9 rounded-xl sm:rounded-lg gap-1.5"
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              Save {viewerRole} Audit
+            </Button>
+          </DialogFooter>
         ) : (
-          <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="static shrink-0 mx-0 mb-0 px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-muted/20 border-t border-border/60 sm:justify-center w-full">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="w-full sm:w-auto h-11 sm:h-9 rounded-xl sm:rounded-lg"
+            >
               Close
             </Button>
           </DialogFooter>

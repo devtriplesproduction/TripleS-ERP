@@ -120,11 +120,8 @@ export function Header({ user }: HeaderProps) {
         </div>
       </div>
 
-      {/* Right side: Mobile = Search, Notifications, Profile Menu | Desktop = Full toolbar */}
+      {/* Right side: Mobile = Notifications, Profile Menu | Desktop = Full toolbar */}
       <div className="flex items-center gap-1 sm:gap-2 lg:gap-3 shrink-0">
-        <div className="md:hidden">
-          <GlobalSearch />
-        </div>
 
         <span className="hidden md:inline-flex">
           <MeetingsNavbarWidget />

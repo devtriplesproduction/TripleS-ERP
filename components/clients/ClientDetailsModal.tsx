@@ -364,35 +364,29 @@ export function ClientDetailsModal({
                 </DialogTitle>
 
                 {!isEditing && (
-                  <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs text-muted-foreground">
+                  <div className="flex items-center gap-x-2.5 gap-y-1 mt-1.5 flex-wrap text-xs text-muted-foreground">
                     {currentClient?.location && (
-                      <span className="flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
                         <MapPin className="h-3.5 w-3.5 shrink-0" />
                         <span>{currentClient.location}</span>
                       </span>
                     )}
                     {currentClient?.status && (
-                      <>
-                        <span className="text-muted-foreground/40">•</span>
-                        <Badge
-                          variant="outline"
-                          className={
-                            currentClient.status === 'Active'
-                              ? 'border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 text-[10px] py-0'
-                              : 'border-muted-foreground/30 text-muted-foreground text-[10px] py-0'
-                          }
-                        >
-                          {currentClient.status}
-                        </Badge>
-                      </>
+                      <Badge
+                        variant="outline"
+                        className={
+                          currentClient.status === 'Active'
+                            ? 'border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 text-[10px] py-0'
+                            : 'border-muted-foreground/30 text-muted-foreground text-[10px] py-0'
+                        }
+                      >
+                        {currentClient.status}
+                      </Badge>
                     )}
                     {!loading && (
-                      <>
-                        <span className="text-muted-foreground/40">•</span>
-                        <span className="text-foreground font-medium">
-                          {projects.length} {projects.length === 1 ? 'Project' : 'Projects'}
-                        </span>
-                      </>
+                      <span className="text-foreground font-medium whitespace-nowrap">
+                        {projects.length} {projects.length === 1 ? 'Project' : 'Projects'}
+                      </span>
                     )}
                   </div>
                 )}
@@ -546,7 +540,7 @@ export function ClientDetailsModal({
           <>
             {/* Client Information Grid */}
             <div className="pt-3 pb-2 shrink-0">
-              <div className="p-3.5 rounded-lg bg-secondary/20 border border-border/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
+              <div className="p-3 sm:p-3.5 rounded-lg bg-secondary/20 border border-border/60 grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
                 {/* Location */}
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="h-7 w-7 rounded-md bg-secondary/80 border border-border/50 flex items-center justify-center shrink-0 text-muted-foreground">
@@ -619,7 +613,7 @@ export function ClientDetailsModal({
 
                 {/* Email */}
                 {canViewContact && (
-                  <div className="flex items-center gap-2.5 min-w-0 sm:col-span-2 md:col-span-1">
+                  <div className="flex items-center gap-2.5 min-w-0 col-span-2 md:col-span-1">
                     <div className="h-7 w-7 rounded-md bg-secondary/80 border border-border/50 flex items-center justify-center shrink-0 text-muted-foreground">
                       <Mail className="h-3.5 w-3.5" />
                     </div>
@@ -728,21 +722,21 @@ export function ClientDetailsModal({
                       className="p-3.5 rounded-xl border border-border/80 bg-secondary/20 hover:bg-secondary/40 hover:border-border transition-all duration-150 flex flex-col gap-2.5 group relative shadow-2xs"
                     >
                       {/* Top Header Row */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded">
+                      <div className="flex items-start justify-between gap-2.5 sm:gap-3">
+                        <div className="space-y-1.5 min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                            <span className="font-mono text-[11px] sm:text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-1.5 sm:px-2 py-0.5 rounded">
                               {p.project_id_display}
                             </span>
                             {getStatusBadge(p.status)}
                             {getPriorityBadge(p.priority)}
                             {p.department && (
-                              <span className="text-[11px] text-muted-foreground bg-muted/50 px-2 py-0.5 rounded border border-border/60">
+                              <span className="hidden sm:inline-flex text-[11px] text-muted-foreground bg-muted/50 px-2 py-0.5 rounded border border-border/60">
                                 {p.department}
                               </span>
                             )}
                             {isOverdue && (
-                              <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
+                              <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-400 bg-rose-500/10 px-1.5 sm:px-2 py-0.5 rounded border border-rose-500/20">
                                 Overdue
                               </span>
                             )}
@@ -814,8 +808,8 @@ export function ClientDetailsModal({
                         </div>
 
                         {/* Progress Bar & Tasks */}
-                        <div className="flex items-center gap-2 sm:justify-end min-w-[150px]">
-                          <div className="w-20 bg-muted/60 rounded-full h-1.5 overflow-hidden border border-border/50 shrink-0">
+                        <div className="flex items-center gap-2 sm:justify-end w-full sm:w-auto sm:min-w-[150px]">
+                          <div className="flex-1 sm:flex-initial sm:w-20 bg-muted/60 rounded-full h-1.5 overflow-hidden border border-border/50">
                             <div
                               className={cn(
                                 'h-full rounded-full transition-all duration-300',
@@ -870,9 +864,9 @@ export function ClientDetailsModal({
               </Button>
             </div>
           ) : (
-            <>
+            <div className="flex items-center justify-between gap-2 w-full pb-[env(safe-area-inset-bottom)]">
               <Link href="/projects" onClick={onClose}>
-                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground gap-1.5">
+                <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground gap-1.5 h-9 px-2.5">
                   <FolderKanban className="h-3.5 w-3.5" />
                   <span>All Projects</span>
                 </Button>
@@ -883,11 +877,11 @@ export function ClientDetailsModal({
                 variant="outline"
                 size="sm"
                 onClick={onClose}
-                className="text-xs min-w-[80px]"
+                className="text-xs min-w-[88px] h-9"
               >
                 Close
               </Button>
-            </>
+            </div>
           )}
         </DialogFooter>
       </DialogContent>

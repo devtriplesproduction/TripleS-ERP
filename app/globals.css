@@ -728,6 +728,26 @@
     overflow-y: auto;
   }
 
+  /* Compact, mobile-friendly typography & placeholder sizing inside all popups */
+  [data-slot="dialog-content"] input,
+  [data-slot="dialog-content"] textarea,
+  [data-slot="dialog-content"] [data-slot="select-trigger"],
+  [data-slot="dialog-content"] button[role="combobox"] {
+    font-size: 0.8125rem !important;
+  }
+
+  [data-slot="dialog-content"] input::placeholder,
+  [data-slot="dialog-content"] textarea::placeholder,
+  [data-slot="dialog-content"] [data-slot="select-value"][data-placeholder],
+  [data-slot="dialog-content"] [data-placeholder] {
+    font-size: 0.75rem !important;
+    line-height: 1.25 !important;
+  }
+
+  [data-slot="dialog-content"] label {
+    font-size: 0.75rem;
+  }
+
   /* Keep Sonner toasts above MobileBottomNav on mobile */
   [data-sonner-toaster] {
     bottom: calc(4.5rem + env(safe-area-inset-bottom)) !important;

@@ -332,7 +332,7 @@ export function ProjectOverviewTab({
                   <TruncatedText text={project.notes} maxLines={3} />
                 </div>
               )}
-              <div className="mt-4 pt-3 border-t border-border/50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="mt-4 pt-3 border-t border-border/50 grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <span className="font-semibold text-muted-foreground uppercase tracking-wider block mb-1">Services</span>
                   <span className="text-foreground font-medium">{formatProjectServices(project.services)}</span>

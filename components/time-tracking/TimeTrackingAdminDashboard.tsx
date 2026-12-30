@@ -767,7 +767,7 @@ export function TimeTrackingAdminDashboard() {
   return (
     <div className="space-y-3.5 max-w-7xl mx-auto pb-8 animate-in fade-in duration-200">
       {/* Top Header Row: Title on Left, Controls on Right */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 w-full select-none mb-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 w-full select-none mb-4 md:mb-6">
         {/* Left: Icon & Title */}
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-card border border-border flex items-center justify-center shrink-0 shadow-xs">
@@ -779,11 +779,11 @@ export function TimeTrackingAdminDashboard() {
         </div>
 
         {/* Right: View Mode Dropdown, Date Selector, Refresh, Export CSV (In one vertically centered row) */}
-        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-start md:justify-end shrink-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap justify-between sm:justify-start md:justify-end w-full md:w-auto shrink-0">
           {/* View Mode Dropdown */}
           <Popover open={viewDropdownOpen} onOpenChange={setViewDropdownOpen}>
             <PopoverTrigger
-              className="h-9 flex items-center gap-2 px-3 rounded-xl border border-border bg-card hover:bg-muted/50 text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer select-none outline-none"
+              className="h-9 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 rounded-xl border border-border bg-card hover:bg-muted/50 text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer select-none outline-none whitespace-nowrap"
             >
               {viewMode === 'daily' && <Clock size={14} className="text-muted-foreground" />}
               {viewMode === 'screenshots' && <Camera size={14} className="text-muted-foreground" />}
@@ -877,7 +877,7 @@ export function TimeTrackingAdminDashboard() {
               >
                 <ChevronLeft size={14} />
               </button>
-              <div className="w-[140px] h-7 flex items-center">
+              <div className="w-[120px] sm:w-[140px] h-7 flex items-center">
                 <DatePicker
                   value={selectedDate}
                   onChange={(date) => {
@@ -998,15 +998,15 @@ export function TimeTrackingAdminDashboard() {
             </>
           ) : null}
 
-          {/* Export CSV Button (Daily & Monthly views only) */}
+          {/* Export CSV Button (Daily & Monthly views only, hidden on mobile) */}
           {viewMode !== 'screenshots' && (
             <button
               onClick={viewMode === 'monthly' ? exportMonthlyCSV : exportDailyCSV}
-              className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-border bg-card hover:bg-muted/50 text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer"
+              className="hidden sm:flex h-9 items-center gap-1.5 px-3 rounded-xl border border-border bg-card hover:bg-muted/50 text-xs font-semibold text-foreground transition-all shadow-xs cursor-pointer"
               title="Export Timesheet CSV"
             >
               <Download size={13} />
-              <span className="hidden sm:inline">Export CSV</span>
+              <span>Export CSV</span>
             </button>
           )}
         </div>

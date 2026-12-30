@@ -775,19 +775,22 @@ export function UpscalingClientPage({
                                   </div>
 
                                   {item.description && (
-                                    <p className="text-xs text-muted-foreground line-clamp-2">
+                                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
                                       {item.description}
                                     </p>
                                   )}
 
                                   {(item.resource_url || item.added_by_reason) && (
-                                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                                    <div className={cn(
+                                      'flex-wrap items-center gap-3 text-xs text-muted-foreground',
+                                      item.added_by_reason ? 'flex' : 'hidden sm:flex'
+                                    )}>
                                       {item.resource_url && (
                                         <a
                                           href={item.resource_url}
                                           target="_blank"
                                           rel="noreferrer"
-                                          className="inline-flex items-center gap-1 text-primary hover:underline"
+                                          className="hidden sm:inline-flex items-center gap-1 text-primary hover:underline"
                                         >
                                           <ExternalLink className="h-3 w-3" />
                                           Proof
@@ -802,39 +805,53 @@ export function UpscalingClientPage({
                                   )}
 
                                   {item.learning_notes && (
-                                    <p className="text-xs text-foreground/80 line-clamp-2">
+                                    <p className="hidden sm:line-clamp-2 text-xs text-foreground/80">
                                       {item.learning_notes}
                                     </p>
                                   )}
 
-                                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                                    <Badge
-                                      variant="outline"
-                                      className={cn(
-                                        'text-[10px]',
-                                        getAuditBadgeClass(item.hr_audit_status)
+                                  <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 pt-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          'text-[10px]',
+                                          getAuditBadgeClass(item.hr_audit_status)
+                                        )}
+                                      >
+                                        HR: {item.hr_audit_status}
+                                      </Badge>
+                                      {item.hr_audit_note && (
+                                        <span className="text-xs text-muted-foreground">
+                                          “{item.hr_audit_note}”
+                                        </span>
                                       )}
-                                    >
-                                      HR: {item.hr_audit_status}
-                                    </Badge>
-                                    {item.hr_audit_note && (
-                                      <span className="text-xs text-muted-foreground">
-                                        “{item.hr_audit_note}”
-                                      </span>
-                                    )}
-                                    <Badge
-                                      variant="outline"
-                                      className={cn(
-                                        'text-[10px]',
-                                        getAuditBadgeClass(item.admin_audit_status)
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          'text-[10px]',
+                                          getAuditBadgeClass(item.admin_audit_status)
+                                        )}
+                                      >
+                                        Admin: {item.admin_audit_status}
+                                      </Badge>
+                                      {item.admin_audit_note && (
+                                        <span className="text-xs text-muted-foreground">
+                                          “{item.admin_audit_note}”
+                                        </span>
                                       )}
-                                    >
-                                      Admin: {item.admin_audit_status}
-                                    </Badge>
-                                    {item.admin_audit_note && (
-                                      <span className="text-xs text-muted-foreground">
-                                        “{item.admin_audit_note}”
-                                      </span>
+                                    </div>
+
+                                    {item.resource_url && (
+                                      <a
+                                        href={item.resource_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="sm:hidden inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
+                                      >
+                                        <ExternalLink className="h-3 w-3" />
+                                        Proof
+                                      </a>
                                     )}
                                   </div>
                                 </div>

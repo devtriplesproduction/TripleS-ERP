@@ -132,7 +132,7 @@ export function CreateQuickTaskModal({
               <DialogTitle className="text-base font-bold text-foreground leading-tight">
                 {isAdmin && selectedUserIds.length > 0 ? 'Assign Quick Task' : 'New Quick Task'}
               </DialogTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="hidden sm:block text-xs text-muted-foreground mt-0.5">
                 {isAdmin
                   ? 'Add a quick personal task, or select team members to assign it.'
                   : 'Add a personal quick task for yourself.'}

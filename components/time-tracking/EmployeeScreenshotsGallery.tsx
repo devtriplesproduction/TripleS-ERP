@@ -833,21 +833,21 @@ export function EmployeeScreenshotsGallery({
   return (
     <div className="space-y-3.5 animate-in fade-in duration-200">
       {/* Single Horizontal Toolbar: Search, DatePicker, User Filter, Select All, Sort, Download PDF, Delete */}
-      <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap xl:flex-nowrap sm:items-center justify-between gap-2">
         {/* Left: Search, DatePicker, User Filter, Clear */}
-        <div className="flex flex-1 min-w-0 items-center gap-2 flex-wrap lg:flex-nowrap">
+        <div className="flex flex-col sm:flex-row sm:flex-1 min-w-0 sm:items-center gap-2 w-full sm:w-auto sm:flex-wrap lg:flex-nowrap">
           {/* Search by app or site name */}
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
+          <div className="relative w-full sm:flex-1 sm:min-w-[180px] sm:max-w-xs">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
             <input
               type="text"
-              placeholder="Search by app or site name"
+              placeholder="Search app or site..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value)
                 setCurrentPage(1)
               }}
-              className="w-full h-8 pl-8 pr-3 rounded-lg border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground transition-all shadow-2xs"
+              className="w-full h-9 sm:h-8 pl-8 pr-3 rounded-lg border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-foreground focus:ring-1 focus:ring-foreground transition-all shadow-2xs"
             />
           </div>
 
@@ -971,7 +971,7 @@ export function EmployeeScreenshotsGallery({
         </div>
 
         {/* Right: Select All, Sort, Download PDF, Delete */}
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto shrink-0 flex-wrap">
           <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-foreground select-none px-1 whitespace-nowrap">
             <input
               type="checkbox"

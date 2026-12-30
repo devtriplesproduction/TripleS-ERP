@@ -62,7 +62,8 @@ export default async function EmployeesPage() {
           </div>
           <div className="min-w-0">
             <p className="text-[10px] md:text-xs font-semibold text-muted-foreground uppercase tracking-wider truncate">
-              Active / In Service
+              <span className="md:hidden">Active Staff</span>
+              <span className="hidden md:inline">Active / In Service</span>
             </p>
             <h3 className="text-xl md:text-2xl font-bold tracking-tight text-foreground">{activeAccounts}</h3>
           </div>

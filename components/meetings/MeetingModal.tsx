@@ -354,7 +354,7 @@ export function MeetingModal({
                       ? 'Edit Meeting'
                       : 'Schedule Meeting'}
                 </DialogTitle>
-                <DialogDescription className="text-xs text-muted-foreground">
+                <DialogDescription className="hidden sm:block text-xs text-muted-foreground">
                   {isShooting
                     ? 'Content shoot location, schedule & crew (IST).'
                     : 'Online Google Meet or in-person (IST).'}
@@ -420,8 +420,8 @@ export function MeetingModal({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={
                   isShooting
-                    ? 'e.g., Brand Reel Shoot or Property Walkthrough'
-                    : 'e.g., Weekly Sprint Sync or Client Review'
+                    ? 'e.g., Brand Reel Shoot'
+                    : 'e.g., Weekly Sprint Sync'
                 }
                 className="h-10 text-sm placeholder:text-xs"
                 required
@@ -438,7 +438,7 @@ export function MeetingModal({
                   id="shoot-location"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder="e.g., Studio, Client Site, Koregaon Park"
+                  placeholder="e.g., Studio or Client Site"
                   className="h-10 text-sm placeholder:text-xs"
                   required
                 />
@@ -626,8 +626,8 @@ export function MeetingModal({
                         onChange={(e) => setParticipantSearch(e.target.value)}
                         placeholder={
                           isShooting
-                            ? 'Search Content department members...'
-                            : 'Search team members by name, email, or department...'
+                            ? 'Search Content members...'
+                            : 'Search team members...'
                         }
                         className="pl-8 h-8 text-xs"
                       />
@@ -760,7 +760,7 @@ export function MeetingModal({
                 id="meeting-desc"
                 value={agendaNotes}
                 onChange={(e) => setAgendaNotes(e.target.value)}
-                placeholder="Key talking points, links, or preparation notes..."
+                placeholder="Agenda or notes..."
                 rows={2}
                 className="min-h-[72px] text-sm placeholder:text-xs"
               />
@@ -769,17 +769,17 @@ export function MeetingModal({
           </div>
 
           {/* Fixed Centered Footer Actions */}
-          <div className="shrink-0 px-5 py-3 border-t border-border/60 flex items-center justify-center gap-3">
+          <div className="shrink-0 px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/60 grid grid-cols-2 sm:flex items-center justify-center gap-2.5 sm:gap-3">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={submitting}
-              className="min-w-[120px]"
+              className="w-full sm:w-auto sm:min-w-[120px] h-11 sm:h-9 rounded-xl sm:rounded-lg"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting} className="gap-2 min-w-[160px]">
+            <Button type="submit" disabled={submitting} className="w-full sm:w-auto sm:min-w-[160px] h-11 sm:h-9 rounded-xl sm:rounded-lg gap-2">
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {isShooting
                 ? isEditing

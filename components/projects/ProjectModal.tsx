@@ -530,9 +530,9 @@ export function ProjectModal({
           className="!max-w-[960px] w-[92vw] max-h-[92dvh] flex flex-col gap-0 bg-card border-border text-foreground p-0 sm:p-0 overflow-hidden shadow-2xl"
         >
           {/* Modal Header */}
-          <DialogHeader className="px-5 sm:px-6 py-3 flex flex-row items-center justify-between space-y-0 border-b border-border/40 shrink-0 bg-card pr-5 sm:pr-6">
-            <div className="flex items-center gap-2.5">
-              <DialogTitle className="text-base sm:text-lg font-bold tracking-tight">
+          <DialogHeader className="px-4 sm:px-6 py-3 flex flex-row items-center justify-between space-y-0 border-b border-border/40 shrink-0 bg-card pr-4 sm:pr-6">
+            <div className="flex items-center gap-2 min-w-0">
+              <DialogTitle className="text-base sm:text-lg font-bold tracking-tight truncate">
                 {isEditing ? 'Edit Project' : 'Create New Project'}
               </DialogTitle>
               {hasRestoredDraft && (
@@ -555,7 +555,7 @@ export function ProjectModal({
                   type="button"
                   variant="outline"
                   onClick={() => setIsClientModalOpen(true)}
-                  className="h-9 px-3 text-xs font-medium rounded-md flex items-center gap-1.5 cursor-pointer"
+                  className="h-8 sm:h-9 px-2.5 sm:px-3 text-xs font-medium rounded-md flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>New Client</span>
@@ -601,7 +601,7 @@ export function ProjectModal({
                     </Label>
                     <Input
                       id="proj-name"
-                      placeholder="e.g. ERP Redesign & Migration"
+                      placeholder="Project name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className="bg-background border-border h-10"
@@ -614,7 +614,7 @@ export function ProjectModal({
                     id="proj-client"
                     label="Client"
                     required
-                    placeholder="Select existing client"
+                    placeholder="Select client"
                     value={clientId}
                     onChange={setClientId}
                     options={(clientList || []).map((c) => ({
@@ -683,7 +683,7 @@ export function ProjectModal({
                       searchable
                       searchPlaceholder="Search content services..."
                       listMaxHeightClass="max-h-[144px]"
-                      placeholder="Select content services"
+                      placeholder="Content services"
                       values={contentServices}
                       onMultiChange={(vals) => handleServiceSelectionChange(vals, developmentServices)}
                       options={CONTENT_SERVICES.map((s) => ({ value: s, label: s }))}
@@ -700,7 +700,7 @@ export function ProjectModal({
                       searchable
                       searchPlaceholder="Search development services..."
                       listMaxHeightClass="max-h-[144px]"
-                      placeholder="Select development services"
+                      placeholder="Dev services"
                       values={developmentServices}
                       onMultiChange={(vals) => handleServiceSelectionChange(contentServices, vals)}
                       groups={DEVELOPMENT_SERVICE_GROUPS.map((g) => ({
@@ -716,7 +716,7 @@ export function ProjectModal({
                 )}
 
                 {/* Row 2: Start Date, Deadline & Priority */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 items-start">
                   <div className="space-y-1.5">
                     <Label htmlFor="proj-start" className="text-sm font-medium">
                       Start Date
@@ -725,7 +725,7 @@ export function ProjectModal({
                       value={startDate}
                       onChange={setStartDate}
                       displayFormat="DD MMM YYYY"
-                      placeholder="Select start date"
+                      placeholder="Start date"
                       className="h-10 text-xs sm:text-sm bg-background border-border"
                     />
                   </div>
@@ -737,22 +737,24 @@ export function ProjectModal({
                     <DatePicker
                       value={deadline}
                       onChange={setDeadline}
-                      placeholder="Select target deadline"
+                      placeholder="Deadline"
                       className="h-10 text-xs sm:text-sm bg-background border-border"
                     />
                   </div>
 
-                  <Dropdown
-                    id="proj-priority"
-                    label="Priority"
-                    value={priority}
-                    onChange={(val) => setPriority(val as ProjectPriority)}
-                    options={PRIORITY_OPTIONS.map((pr) => ({
-                      value: pr,
-                      label: pr,
-                    }))}
-                    buttonClassName="bg-background border-border w-full"
-                  />
+                  <div className="col-span-2 sm:col-span-1">
+                    <Dropdown
+                      id="proj-priority"
+                      label="Priority"
+                      value={priority}
+                      onChange={(val) => setPriority(val as ProjectPriority)}
+                      options={PRIORITY_OPTIONS.map((pr) => ({
+                        value: pr,
+                        label: pr,
+                      }))}
+                      buttonClassName="bg-background border-border w-full"
+                    />
+                  </div>
                 </div>
 
                 {/* Row 3: Project Members & Project Manager */}
@@ -774,8 +776,8 @@ export function ProjectModal({
                       selectedAssignees={selectedMembers}
                       onChange={handleMembersChange}
                       managerId={projectManagerId}
-                      placeholder={isAdminMissingServices ? 'Select a service first' : 'No project members assigned'}
-                      searchPlaceholder="Search project members..."
+                      placeholder={isAdminMissingServices ? 'Select service' : 'Add members'}
+                      searchPlaceholder="Search members..."
                       emptyMessage={isAdminMissingServices ? 'Select a service first' : 'No team members found.'}
                       membersFallback={projectToEdit?.members}
                       disabled={loading}
@@ -787,7 +789,7 @@ export function ProjectModal({
                     id="proj-manager"
                     label="Project Manager"
                     required
-                    placeholder={selectedMembers.length === 0 ? 'Select project members first' : 'Select project manager'}
+                    placeholder={selectedMembers.length === 0 ? 'Select members' : 'Select manager'}
                     value={projectManagerId}
                     onChange={(val) => {
                       setProjectManagerId(val)
@@ -811,7 +813,7 @@ export function ProjectModal({
                     <Textarea
                       id="proj-objective"
                       rows={3}
-                      placeholder="Primary milestone or deliverable objective..."
+                      placeholder="Project objective..."
                       value={objective}
                       onChange={(e) => setObjective(e.target.value)}
                       className="w-full h-[72px] text-sm bg-background border border-border rounded-md p-2.5 resize-none"
@@ -825,7 +827,7 @@ export function ProjectModal({
                     <Textarea
                       id="proj-desc"
                       rows={3}
-                      placeholder="Key scope details, architectural constraints, dependencies..."
+                      placeholder="Scope & notes..."
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       className="w-full h-[72px] text-sm bg-background border border-border rounded-md p-2.5 resize-none"
@@ -836,16 +838,16 @@ export function ProjectModal({
             </div>
 
             {/* Modal Footer Controls */}
-            <div className="flex flex-row justify-between items-center px-5 sm:px-6 py-3 border-t border-border/40 bg-card shrink-0">
-              <div>
-                {isEditing && isAdmin && (
+            <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/40 bg-card shrink-0">
+              {isEditing && isAdmin && (
+                <div>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => setIsFreezeConfirmOpen(true)}
                     disabled={loading || isFreezing}
                     className={cn(
-                      'h-9 px-3.5 text-xs sm:text-sm rounded-md cursor-pointer flex items-center gap-1.5',
+                      'w-full sm:w-auto h-10 sm:h-9 px-3.5 text-xs sm:text-sm rounded-xl sm:rounded-md cursor-pointer flex items-center justify-center gap-1.5',
                       projectToEdit?.is_frozen
                         ? 'border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10'
                         : 'border-amber-500/40 text-amber-500 hover:bg-amber-500/10'
@@ -863,16 +865,16 @@ export function ProjectModal({
                       </>
                     )}
                   </Button>
-                )}
-              </div>
+                </div>
+              )}
 
-              <div className="flex items-center gap-2.5">
+              <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:ml-auto w-full sm:w-auto">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={onClose}
                   disabled={loading}
-                  className="h-9 px-4 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-md cursor-pointer"
+                  className="w-full sm:w-auto h-11 sm:h-9 px-4 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-xl sm:rounded-md cursor-pointer"
                 >
                   Cancel
                 </Button>
@@ -880,7 +882,7 @@ export function ProjectModal({
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="h-9 px-6 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 rounded-md font-medium cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                  className="w-full sm:w-auto h-11 sm:h-9 px-6 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 rounded-xl sm:rounded-md font-medium cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   {loading && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />}
                   <span>{isEditing ? 'Save Changes' : 'Create Project'}</span>

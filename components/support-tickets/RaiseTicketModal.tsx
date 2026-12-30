@@ -166,7 +166,7 @@ export function RaiseTicketModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3.5 sm:space-y-4">
             {/* Ticket Title Input */}
             <Input
               id="ticket-title"
@@ -179,7 +179,7 @@ export function RaiseTicketModal({
             />
 
             {/* Simple 2-Column Row: Type & Module (+ Severity for Bugs) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Type*</Label>
                 <Select value={type} onValueChange={(v) => v && setType(v as ErpTicketType)}>
@@ -212,7 +212,7 @@ export function RaiseTicketModal({
               </div>
 
               {type === 'BUG_REPORT' && (
-                <div className="space-y-1.5 sm:col-span-2">
+                <div className="space-y-1.5 col-span-2">
                   <Label className="text-xs font-medium text-muted-foreground">Severity</Label>
                   <Select value={severity} onValueChange={(v) => v && setSeverity(v as ErpTicketSeverity)}>
                     <SelectTrigger className="w-full sm:w-1/2 h-10 bg-input-bg border-input">
@@ -235,7 +235,7 @@ export function RaiseTicketModal({
             {/* Inline Radio Priority Row with Flags */}
             <div className="space-y-2">
               <Label className="text-xs font-medium text-muted-foreground">Priority*</Label>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-x-5 sm:gap-y-2.5">
                 {PRIORITY_OPTIONS.map((opt) => {
                   const active = priority === opt.value
                   return (
@@ -243,7 +243,12 @@ export function RaiseTicketModal({
                       key={opt.value}
                       type="button"
                       onClick={() => setPriority(opt.value)}
-                      className="inline-flex items-center gap-1.5 text-sm text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      className={cn(
+                        'inline-flex items-center gap-1.5 text-sm text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg sm:rounded-sm px-2.5 py-2 sm:p-0 border sm:border-0 transition-colors',
+                        active
+                          ? 'border-primary/50 bg-primary/10 sm:bg-transparent'
+                          : 'border-border/60 bg-muted/20 sm:bg-transparent'
+                      )}
                       aria-pressed={active}
                     >
                       <span
@@ -295,7 +300,7 @@ export function RaiseTicketModal({
 
               <Textarea
                 id="ticket-description"
-                placeholder="Enter details of ticket..."
+                placeholder="Ticket details..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
@@ -326,20 +331,20 @@ export function RaiseTicketModal({
           </div>
 
           {/* Footer Buttons */}
-          <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-center items-stretch sm:items-center gap-2.5 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20">
+          <div className="shrink-0 grid grid-cols-2 sm:flex sm:flex-row sm:justify-center items-center gap-2.5 px-4 sm:px-6 py-3 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/60 bg-muted/20">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
-              className="min-w-[100px]"
+              className="w-full sm:w-auto sm:min-w-[100px] h-11 sm:h-9 rounded-xl sm:rounded-lg"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSubmitting || isUploading}
-              className="min-w-[110px] gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
+              className="w-full sm:w-auto sm:min-w-[110px] h-11 sm:h-9 rounded-xl sm:rounded-lg gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               Submit

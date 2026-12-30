@@ -631,8 +631,8 @@ export function TaskFormModal({
         </DialogHeader>
 
         {/* Wizard Stepper Navigation */}
-        <div className="flex items-center justify-between border-b border-border/40 px-5 sm:px-6 py-2 bg-secondary/20 shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between border-b border-border/40 px-4 sm:px-6 py-2 bg-secondary/20 shrink-0 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -640,7 +640,7 @@ export function TaskFormModal({
                 setCurrentStep(1)
               }}
               className={cn(
-                "flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                "flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0",
                 currentStep === 1
                   ? "bg-foreground text-background font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground bg-secondary/50 hover:bg-secondary"
@@ -648,7 +648,7 @@ export function TaskFormModal({
             >
               <span
                 className={cn(
-                  "flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold",
+                  "flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold shrink-0",
                   currentStep === 1 ? "bg-background text-foreground" : "bg-muted-foreground/30 text-foreground"
                 )}
               >
@@ -667,7 +667,7 @@ export function TaskFormModal({
                 }
               }}
               className={cn(
-                "flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-md transition-all cursor-pointer",
+                "flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-md transition-all cursor-pointer whitespace-nowrap shrink-0",
                 currentStep === 2
                   ? "bg-foreground text-background font-semibold shadow-xs"
                   : "text-muted-foreground hover:text-foreground bg-secondary/50 hover:bg-secondary"
@@ -675,7 +675,7 @@ export function TaskFormModal({
             >
               <span
                 className={cn(
-                  "flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold",
+                  "flex items-center justify-center w-4 h-4 rounded-full text-[10px] font-bold shrink-0",
                   currentStep === 2 ? "bg-background text-foreground" : "bg-muted-foreground/30 text-foreground"
                 )}
               >
@@ -702,7 +702,7 @@ export function TaskFormModal({
                 </Label>
                 <Input
                   id="task-title"
-                  placeholder="e.g. Implement Authentication and RBAC"
+                  placeholder="Task title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   readOnly={isReadOnly}
@@ -717,7 +717,10 @@ export function TaskFormModal({
               {/* Project & Priority on Left Side, Description & Specifications on Right Side */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 items-stretch">
                 {/* Left Side: Project & Priority (and Status when editing) */}
-                <div className="space-y-2.5 flex flex-col justify-between">
+                <div className={cn(
+                  'gap-2.5',
+                  taskToEdit ? 'space-y-2.5 flex flex-col justify-between' : 'grid grid-cols-2 md:flex md:flex-col md:justify-between'
+                )}>
                   <Dropdown
                     id="task-project"
                     label="Project"
@@ -774,7 +777,7 @@ export function TaskFormModal({
                   </Label>
                   <Textarea
                     id="task-desc"
-                    placeholder="Task details, requirements, acceptance criteria..."
+                    placeholder="Task details & requirements..."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     readOnly={isReadOnly}
@@ -909,7 +912,7 @@ export function TaskFormModal({
                     <span>Execution Checklist</span>
                     {!isReadOnly && <span className="text-destructive font-bold">*</span>}
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="hidden sm:block text-xs text-muted-foreground">
                     {isReadOnly
                       ? "Review execution milestones and checklist status for this task."
                       : "Define required execution milestones and steps. At least one checklist item is required."}
@@ -941,7 +944,7 @@ export function TaskFormModal({
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                   <Input
                     type="text"
-                    placeholder="Add a required checklist item + Enter..."
+                    placeholder="Add checklist item..."
                     value={newChecklistText}
                     onChange={(e) => setNewChecklistText(e.target.value)}
                     onKeyDown={(e) => {
@@ -984,7 +987,7 @@ export function TaskFormModal({
                 <div className="flex flex-col items-center justify-center flex-1 min-h-0 py-6 px-4 text-center border border-dashed border-border/70 rounded-lg bg-muted/10">
                   <CheckSquare className="h-8 w-8 text-muted-foreground/40 mb-2" />
                   <p className="text-sm font-medium text-foreground">No execution checklist items yet</p>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                  <p className="hidden sm:block text-xs text-muted-foreground mt-1 max-w-sm">
                     {isReadOnly
                       ? "No checklist items have been configured for this task."
                       : "Execution checklist is required. Add at least one milestone or action item using the field above to continue."}
@@ -1129,31 +1132,31 @@ export function TaskFormModal({
           {/* Modal Footer Controls */}
           {isReadOnly ? (
             currentStep === 1 ? (
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 px-5 sm:px-6 py-2.5 sm:py-3 border-t border-border/40 bg-card shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-row justify-between items-center gap-2.5 px-4 sm:px-6 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-border/40 bg-card shrink-0">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={onClose}
-                  className="w-full sm:w-auto px-5 h-9 text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-md cursor-pointer"
+                  className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-xl sm:rounded-md cursor-pointer"
                 >
                   Close
                 </Button>
                 <Button
                   type="button"
                   onClick={handleNextStep}
-                  className="w-full sm:w-auto px-5 h-9 text-sm bg-foreground text-background hover:bg-foreground/90 rounded-md font-medium cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 rounded-xl sm:rounded-md font-medium cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <span>Next</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
             ) : (
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-3 px-5 sm:px-6 py-2.5 sm:py-3 border-t border-border/40 bg-card shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-row justify-between items-center gap-2.5 px-4 sm:px-6 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-border/40 bg-card shrink-0">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={handlePrevStep}
-                  className="w-full sm:w-auto px-5 h-9 text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-md cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-xl sm:rounded-md cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   <span>Back</span>
@@ -1161,20 +1164,20 @@ export function TaskFormModal({
                 <Button
                   type="button"
                   onClick={onClose}
-                  className="w-full sm:w-auto px-5 h-9 text-sm bg-foreground text-background hover:bg-foreground/90 rounded-md font-medium cursor-pointer flex items-center justify-center"
+                  className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 rounded-xl sm:rounded-md font-medium cursor-pointer flex items-center justify-center"
                 >
                   Close
                 </Button>
               </div>
             )
           ) : currentStep === 1 ? (
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 px-5 sm:px-6 py-2.5 sm:py-3 border-t border-border/40 bg-card shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-row justify-between items-center gap-2.5 px-4 sm:px-6 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-border/40 bg-card shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleCancelEdit}
                 disabled={loading}
-                className="w-full sm:w-auto px-5 h-9 text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-md cursor-pointer"
+                className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-xl sm:rounded-md cursor-pointer"
               >
                 Cancel
               </Button>
@@ -1182,20 +1185,20 @@ export function TaskFormModal({
                 type="button"
                 onClick={handleNextStep}
                 disabled={loading}
-                className="w-full sm:w-auto px-5 h-9 text-sm bg-foreground text-background hover:bg-foreground/90 rounded-md font-medium cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 rounded-xl sm:rounded-md font-medium cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span>Next</span>
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
           ) : (
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 px-5 sm:px-6 py-2.5 sm:py-3 border-t border-border/40 bg-card shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-row justify-between items-center gap-2.5 px-4 sm:px-6 py-2.5 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-border/40 bg-card shrink-0">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handlePrevStep}
                 disabled={loading}
-                className="w-full sm:w-auto px-5 h-9 text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-md cursor-pointer flex items-center justify-center gap-1.5"
+                className="w-full sm:w-auto px-5 h-10 sm:h-9 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-xl sm:rounded-md cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <ArrowLeft className="h-4 w-4" />
                 <span>Back</span>
@@ -1206,14 +1209,14 @@ export function TaskFormModal({
                   variant="outline"
                   onClick={handleCancelEdit}
                   disabled={loading}
-                  className="w-full sm:w-auto px-4 h-9 text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-md cursor-pointer hidden sm:inline-flex"
+                  className="w-full sm:w-auto px-4 h-10 sm:h-9 text-xs sm:text-sm bg-transparent text-foreground border-border hover:bg-secondary/50 rounded-xl sm:rounded-md cursor-pointer hidden sm:inline-flex"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full sm:w-auto sm:min-w-[140px] px-5 h-9 text-sm bg-foreground text-background hover:bg-foreground/90 rounded-md font-medium cursor-pointer flex items-center justify-center"
+                  className="w-full sm:w-auto sm:min-w-[140px] px-5 h-10 sm:h-9 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 rounded-xl sm:rounded-md font-medium cursor-pointer flex items-center justify-center"
                 >
                   {loading && <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin" />}
                   <span>{isEditing ? 'Save Changes' : 'Create Task'}</span>

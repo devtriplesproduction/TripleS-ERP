@@ -669,31 +669,31 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                       </div>
 
                       {/* Right: Status Badge & Expand Chevron */}
-                      <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 w-full md:w-auto pt-2.5 md:pt-0 border-t border-border/50 md:border-t-0">
+                      <div className="flex items-center justify-between md:justify-end gap-2 sm:gap-3 shrink-0 w-full md:w-auto pt-2 md:pt-0 border-t border-border/50 md:border-t-0">
                         {/* Status Pill */}
                         {isDraft ? (
-                          <div className="h-9 px-3.5 sm:px-4 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-center gap-2 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-medium shrink-0">
-                            <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <div className="h-7 sm:h-9 px-2.5 sm:px-4 rounded-lg sm:rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-center gap-1.5 sm:gap-2 text-amber-600 dark:text-amber-400 text-[11px] sm:text-sm font-medium shrink-0">
+                            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                             <span>Pending</span>
                           </div>
                         ) : isAcked ? (
-                          <div className="h-9 px-3.5 sm:px-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex items-center gap-2 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-medium shrink-0">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <div className="h-7 sm:h-9 px-2.5 sm:px-4 rounded-lg sm:rounded-xl border border-emerald-500/40 bg-emerald-500/10 flex items-center gap-1.5 sm:gap-2 text-emerald-600 dark:text-emerald-400 text-[11px] sm:text-sm font-medium shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             <span>Acknowledged</span>
                           </div>
                         ) : (
-                          <div className="h-9 px-3.5 sm:px-4 rounded-xl border border-border bg-secondary/30 dark:bg-zinc-800/30 flex items-center gap-2 text-muted-foreground text-xs sm:text-sm font-medium shrink-0">
-                            <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                          <div className="h-7 sm:h-9 px-2.5 sm:px-4 rounded-lg sm:rounded-xl border border-border bg-secondary/30 dark:bg-zinc-800/30 flex items-center gap-1.5 sm:gap-2 text-muted-foreground text-[11px] sm:text-sm font-medium shrink-0">
+                            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted-foreground shrink-0" />
                             <span>Not Acknowledged</span>
                           </div>
                         )}
 
                         {/* Expand Chevron Button */}
                         <div
-                          className="p-1.5 sm:p-2 text-muted-foreground group-hover:text-foreground transition-colors rounded-lg shrink-0"
+                          className="p-1 sm:p-2 text-muted-foreground group-hover:text-foreground transition-colors rounded-lg shrink-0"
                           aria-label={isExpanded ? "Collapse policy description" : "Expand policy description"}
                         >
-                          <ChevronDown className={cn("w-5 h-5 transition-transform duration-200", isExpanded && "rotate-180")} />
+                          <ChevronDown className={cn("w-4 h-4 sm:w-5 sm:h-5 transition-transform duration-200", isExpanded && "rotate-180")} />
                         </div>
                       </div>
                     </div>
@@ -1372,7 +1372,7 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                             <BookOpen className="h-5 w-5 text-foreground shrink-0" />
                             {editingRuleId ? 'Edit Rule' : 'Add New Rule'}
                           </DialogTitle>
-                          <DialogDescription className="text-xs text-muted-foreground">
+                          <DialogDescription className="hidden sm:block text-xs text-muted-foreground">
                             {editingRuleId
                               ? 'Update rule details or create a new version.'
                               : 'Create a new company policy for employees to view and acknowledge.'}
@@ -1401,46 +1401,47 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                             className="col-span-1 sm:col-span-3 min-h-[40px] text-xs sm:text-sm"
                             value={newRule.title || ''}
                             onChange={e => setNewRule({ ...newRule, title: e.target.value })}
-                            placeholder="e.g. Leave & PTO Policy"
+                            placeholder="Rule title"
                           />
                         </div>
 
-                        {/* Category */}
-                        <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-1.5 sm:gap-4">
-                          <Label className="text-left sm:text-right text-xs sm:text-sm text-foreground">Category</Label>
-                          <div className="col-span-1 sm:col-span-3">
-                            <Select
-                              value={newRule.category}
-                              onValueChange={(val) => setNewRule({ ...newRule, category: val as any })}
-                            >
-                              <SelectTrigger className="min-h-[40px] w-full text-xs sm:text-sm">
-                                <SelectValue placeholder="Select Category" />
-                              </SelectTrigger>
-                              <SelectContent className="bg-popover border-border text-popover-foreground">
-                                {CATEGORIES.map(c => (
-                                  <SelectItem key={c} value={c}>{c}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                        {/* Category & Status (2-col on mobile, separate rows on sm+) */}
+                        <div className="grid grid-cols-2 sm:contents gap-2.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-1.5 sm:gap-4">
+                            <Label className="text-left sm:text-right text-xs sm:text-sm text-foreground">Category</Label>
+                            <div className="col-span-1 sm:col-span-3 w-full">
+                              <Select
+                                value={newRule.category}
+                                onValueChange={(val) => setNewRule({ ...newRule, category: val as any })}
+                              >
+                                <SelectTrigger className="min-h-[40px] w-full text-xs sm:text-sm">
+                                  <SelectValue placeholder="Select Category" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-popover border-border text-popover-foreground">
+                                  {CATEGORIES.map(c => (
+                                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
                           </div>
-                        </div>
 
-                        {/* Status */}
-                        <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-1.5 sm:gap-4">
-                          <Label className="text-left sm:text-right text-xs sm:text-sm text-foreground">Status</Label>
-                          <div className="col-span-1 sm:col-span-3">
-                            <Select
-                              value={newRule.status}
-                              onValueChange={(val) => setNewRule({ ...newRule, status: val as any })}
-                            >
-                              <SelectTrigger className="min-h-[40px] w-full text-xs sm:text-sm">
-                                <SelectValue placeholder="Select Status" />
-                              </SelectTrigger>
-                              <SelectContent className="bg-popover border-border text-popover-foreground">
-                                <SelectItem value="Draft">Draft</SelectItem>
-                                <SelectItem value="Published">Published</SelectItem>
-                              </SelectContent>
-                            </Select>
+                          <div className="grid grid-cols-1 sm:grid-cols-4 items-start sm:items-center gap-1.5 sm:gap-4">
+                            <Label className="text-left sm:text-right text-xs sm:text-sm text-foreground">Status</Label>
+                            <div className="col-span-1 sm:col-span-3 w-full">
+                              <Select
+                                value={newRule.status}
+                                onValueChange={(val) => setNewRule({ ...newRule, status: val as any })}
+                              >
+                                <SelectTrigger className="min-h-[40px] w-full text-xs sm:text-sm">
+                                  <SelectValue placeholder="Select Status" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-popover border-border text-popover-foreground">
+                                  <SelectItem value="Draft">Draft</SelectItem>
+                                  <SelectItem value="Published">Published</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
                           </div>
                         </div>
 
@@ -1486,23 +1487,23 @@ export function RulebookClient({ initialRules, userRole, employeeId, acknowledge
                             className="col-span-1 sm:col-span-3 min-h-[140px]"
                             value={newRule.description || ''}
                             onChange={e => setNewRule({ ...newRule, description: e.target.value })}
-                            placeholder="Rule details, conditions, eligibility, and procedures..."
+                            placeholder="Rule details & procedures..."
                           />
                         </div>
                       </div>
 
-                      <DialogFooter className="flex flex-row items-center justify-center sm:justify-center gap-3 border-t border-border pt-3">
+                      <DialogFooter className="grid grid-cols-2 sm:flex sm:flex-row sm:items-center sm:justify-center gap-2.5 sm:gap-3 border-t border-border pt-3 w-full">
                         <Button
                           variant="outline"
                           onClick={() => setIsAddOpen(false)}
-                          className="text-xs h-9 px-4"
+                          className="w-full sm:w-auto text-xs h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg"
                         >
                           Cancel
                         </Button>
                         <Button
                           disabled={isSubmitting}
                           onClick={handleCreateRule}
-                          className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-9 px-4 transition-colors"
+                          className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg transition-colors"
                         >
                           {isSubmitting ? "Saving..." : "Save Rule"}
                         </Button>

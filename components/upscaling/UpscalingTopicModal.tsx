@@ -152,7 +152,7 @@ export function UpscalingTopicModal({
             <Sparkles className="h-5 w-5 text-primary" />
             Add Monthly Learning Topic
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="hidden sm:block">
             Plan a skill or technology goal for{' '}
             {new Date(planYear, planMonth - 1, 1).toLocaleString('en-IN', {
               month: 'long',
@@ -184,7 +184,7 @@ export function UpscalingTopicModal({
             </Label>
             <Input
               id="upscaling-title"
-              placeholder="e.g. Next.js 16 Server Actions & Caching Patterns"
+              placeholder="e.g. Next.js Server Actions"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -206,7 +206,7 @@ export function UpscalingTopicModal({
             <Textarea
               id="upscaling-desc"
               rows={3}
-              placeholder="What specific outcome, project, or certification do you aim to complete?"
+              placeholder="Learning goal or outcome..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -253,8 +253,8 @@ export function UpscalingTopicModal({
                 </div>
               )}
 
-              <div className="flex flex-col sm:flex-row gap-2">
-                <div className="w-full sm:w-36 shrink-0">
+              <div className="grid grid-cols-[1fr_auto] sm:flex sm:flex-row gap-2">
+                <div className="col-span-2 sm:w-36 shrink-0">
                   <DatePicker
                     value={draftDate}
                     onChange={setDraftDate}
@@ -263,7 +263,7 @@ export function UpscalingTopicModal({
                   />
                 </div>
                 <Input
-                  placeholder="What will you learn on this date?"
+                  placeholder="Topic for this date"
                   value={draftTitle}
                   onChange={(e) => setDraftTitle(e.target.value)}
                   onKeyDown={(e) => {
@@ -272,7 +272,7 @@ export function UpscalingTopicModal({
                       handleAddDraftItem()
                     }
                   }}
-                  className="h-9 text-xs"
+                  className="h-9 text-xs min-w-0"
                 />
                 <Button
                   type="button"
@@ -288,16 +288,21 @@ export function UpscalingTopicModal({
             </div>
           )}
 
-          <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-4 mt-2 bg-transparent border-t border-border/50 sm:justify-center">
+          <DialogFooter className="static mx-0 mb-0 px-0 pb-0 pt-3 sm:pt-4 mt-2 bg-transparent border-t border-border/50 grid grid-cols-2 sm:flex sm:flex-row sm:justify-center gap-2.5 w-full">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={submitting}
+              className="w-full sm:w-auto h-11 sm:h-9 rounded-xl sm:rounded-lg"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting} className="gap-1.5">
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="w-full sm:w-auto h-11 sm:h-9 rounded-xl sm:rounded-lg gap-1.5"
+            >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (

@@ -364,8 +364,8 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
           ) : (
             currentEmployees.map((emp, index) => (
               <div key={emp.id} className="p-4 space-y-3 hover:bg-muted/30 transition-colors">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <div className="w-10 h-10 rounded-full bg-input text-foreground flex items-center justify-center text-xs font-bold border border-border overflow-hidden shrink-0">
                       {emp.profile_photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -378,7 +378,7 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
                         <>{emp.first_name[0]}{emp.last_name[0]}</>
                       )}
                     </div>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <Link href={`/hr/onboarding/${emp.id}`} className="font-semibold text-foreground text-sm truncate">
                           {emp.first_name} {emp.last_name}
@@ -395,21 +395,19 @@ export function OnboardingTable({ employees }: { employees: Employee[] }) {
                           </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <p className="text-xs text-muted-foreground truncate">{emp.email}</p>
-                        <Badge className={cn(
-                          "text-[9px] px-1.5 py-0 h-4 font-semibold",
-                          (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated')
-                            ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25"
-                            : emp.employment_status === 'Probation'
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25"
-                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
-                        )}>
-                          {emp.employment_status || 'Active'}
-                        </Badge>
-                      </div>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">{emp.email}</p>
                     </div>
                   </div>
+                  <Badge className={cn(
+                    "text-[9px] px-1.5 py-0 h-4 font-semibold shrink-0",
+                    (emp.employment_status === 'Inactive' || emp.employment_status === 'Terminated')
+                      ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/25"
+                      : emp.employment_status === 'Probation'
+                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/25"
+                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
+                  )}>
+                    {emp.employment_status || 'Active'}
+                  </Badge>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs bg-muted/20 p-2.5 rounded-lg border border-border/50">

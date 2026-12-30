@@ -15,7 +15,7 @@ export function AddEmployeeModal() {
 
   return (
     <Dialog open={open} onOpenChange={(newOpen) => { if (newOpen) setOpen(true) }}>
-      <DialogTrigger render={<Button className="btn-primary-glow min-h-[44px] sm:min-h-9" />}>
+      <DialogTrigger render={<Button className="btn-primary-glow w-full sm:w-auto justify-center min-h-[44px] sm:min-h-9" />}>
         <Plus className="mr-2 h-4 w-4" /> Onboard Employee
       </DialogTrigger>
       <DialogContent showCloseButton={false} className="w-[calc(100vw-1rem)] sm:max-w-[90vw] lg:max-w-[1000px] h-[92vh] max-h-[calc(100dvh-1rem)] overflow-hidden p-0 border-border bg-background">
