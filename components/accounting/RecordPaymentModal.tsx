@@ -540,7 +540,7 @@ export function RecordPaymentModal({
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-6 shadow-sm"
+              className="h-9 btn-primary-glow px-6"
             >
               {isSubmitting ? 'Recording Payment...' : 'Record Payment'}
             </Button>

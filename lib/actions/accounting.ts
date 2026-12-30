@@ -6325,14 +6325,15 @@ export async function createRetainerContractAction(
       'July', 'August', 'September', 'October', 'November', 'December',
     ]
     const nextMonthLabel = `${monthNames[nextMonthDate.getMonth()]} ${nextMonthDate.getFullYear()}`
-    const invSeq = String((store.invoices.length || 0) + 1).padStart(4, '0')
+    const { generateDocumentNumber } = await import('./accounting-documents')
+    const generatedInvNumber = await generateDocumentNumber('INVOICE', nextMonthStart)
     const invId = `inv-ret-${Date.now()}`
     const invAmount = Math.round(Number(populatedContract.monthly_price || 0) * 100) / 100
     const comp = store.companySettings || { company_name: 'Triple S Production', state: 'Maharashtra' }
 
     store.invoices.unshift({
       id: invId,
-      invoice_number: `INV-RET-${nextMonthDate.getFullYear()}-${invSeq}`,
+      invoice_number: generatedInvNumber,
       invoice_type: 'TAX_INVOICE',
       client_id: populatedContract.client_id || null,
       client_name: populatedContract.client_name,

@@ -173,7 +173,7 @@ export function ReceiptsView({
         actions={
           <Button
             onClick={() => setIsRecordModalOpen(true)}
-            className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 shadow-xs"
+            className="h-9 btn-primary-glow gap-2"
           >
             <Plus className="w-4 h-4" />
             Record Payment Receipt

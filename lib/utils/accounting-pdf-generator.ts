@@ -176,6 +176,14 @@ export function generateInvoicePDF(
   const DARK: [number, number, number] = [23, 23, 23]
   const MUTED: [number, number, number] = [64, 64, 64]
   const GRID: [number, number, number] = [100, 100, 100]
+
+  // 0. Subtle centered company logo watermark
+  doc.saveGraphicsState()
+  doc.setGState(new GState({ opacity: 0.06 }))
+  const wmSize = 95
+  doc.addImage(TSP_LOGO_DATA_URL, 'PNG', (210 - wmSize) / 2, (297 - wmSize) / 2, wmSize, wmSize)
+  doc.restoreGraphicsState()
+
   const companyMeta = company as Partial<AccountingCompanySettings> & {
     address?: string
     phone?: string
@@ -381,6 +389,14 @@ export function generateQuotationPDF(
   const DARK: [number, number, number] = [23, 23, 23]
   const MUTED: [number, number, number] = [64, 64, 64]
   const GRID: [number, number, number] = [100, 100, 100]
+
+  // 0. Subtle centered company logo watermark
+  doc.saveGraphicsState()
+  doc.setGState(new GState({ opacity: 0.06 }))
+  const wmSize = 95
+  doc.addImage(TSP_LOGO_DATA_URL, 'PNG', (210 - wmSize) / 2, (297 - wmSize) / 2, wmSize, wmSize)
+  doc.restoreGraphicsState()
+
   const companyMeta = company as Partial<AccountingCompanySettings> & {
     address?: string
     phone?: string

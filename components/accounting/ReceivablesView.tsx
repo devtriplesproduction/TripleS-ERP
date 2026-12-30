@@ -533,7 +533,7 @@ export function ReceivablesView({
                         </td>
                         <td className="py-3 px-4 text-right">
                           <Link href={`/accounting/invoices`}>
-                            <Button size="sm" className="h-8 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+                            <Button size="sm" className="h-8 text-xs btn-primary-glow gap-1.5">
                               <CreditCard className="w-3.5 h-3.5" />
                               Record Payment
                             </Button>

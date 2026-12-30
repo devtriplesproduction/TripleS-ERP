@@ -52,10 +52,8 @@ const GST_RATE_OPTIONS = [
 ]
 
 const UNIT_OPTIONS = [
-  { value: 'Nos', label: 'Nos / Units' },
-  { value: 'Hours', label: 'Hours' },
-  { value: 'Days', label: 'Days' },
   { value: 'Month', label: 'Month' },
+  { value: 'Days', label: 'Days' },
   { value: 'Project', label: 'Project' },
   { value: 'Milestone', label: 'Milestone' },
 ]
