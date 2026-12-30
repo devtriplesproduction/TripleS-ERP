@@ -10,6 +10,7 @@ import {
   getDashboardDailyQuickTasksAction,
   completeAndMoveQuickTaskToEODAction,
   getQuickTasksAction,
+  deleteQuickTaskAction,
 } from '@/lib/actions/quick-tasks'
 import { getTodayISTDateString } from '@/lib/utils/eod-quick-tasks'
 
@@ -267,5 +268,50 @@ describe('Daily Recurring Quick Tasks', () => {
     const crossRead = await getDashboardDailyQuickTasksAction(employeeA.id)
     expect(crossRead.success).toBe(false)
     expect(crossRead.error).toContain('Unauthorized')
+  })
+
+  it('4. Deleting today recurring task keeps it deleted on refresh, and uncompleted previous-day tasks do not stack as duplicates', async () => {
+    const todayIST = getTodayISTDateString()
+
+    // Admin creates a recurring task for Employee A
+    mockCurrentUser.mockResolvedValue(adminUser)
+    const created = await createQuickTasksAction({
+      description: 'Updating Google Sheets for all clients',
+      assigned_to: [employeeA.id],
+      is_recurring: true,
+      schedule_type: 'mon_sat',
+    })
+    expect(created.success).toBe(true)
+    const taskId = created.data![0].id
+
+    // Delete today's task
+    const delRes = await deleteQuickTaskAction(taskId)
+    expect(delRes.success).toBe(true)
+
+    // Refreshing / re-running ensureTodayRecurringQuickTasks today must NOT recreate the deleted task
+    await ensureTodayRecurringQuickTasks(employeeA.id, { dateOverride: todayIST, force: true })
+    const afterDeleteList = await getQuickTasksAction({ status: 'Pending' })
+    expect(afterDeleteList.data?.some((t) => t.id === taskId)).toBe(false)
+    expect(afterDeleteList.data?.filter((t) => t.description === 'Updating Google Sheets for all clients').length).toBe(0)
+
+    // Simulate next day materialization when an uncompleted previous-day Pending task exists
+    const day1 = '2026-12-31'
+    const day2 = '2027-01-01'
+    // Reset last_generated_date via a fresh rule
+    const created2 = await createQuickTasksAction({
+      description: 'Daily sheet check',
+      assigned_to: [employeeA.id],
+      is_recurring: true,
+      schedule_type: 'mon_sat',
+    })
+    const rule2Id = created2.data![0].recurring_rule_id!
+
+    // Materialize day1, then day2 without completing day1 -> only 1 Pending card should remain
+    await ensureTodayRecurringQuickTasks(employeeA.id, { dateOverride: day1, force: true })
+    await ensureTodayRecurringQuickTasks(employeeA.id, { dateOverride: day2, force: true })
+
+    const pendingAll = await getQuickTasksAction({ status: 'Pending' })
+    const rule2Pending = pendingAll.data?.filter((t) => t.recurring_rule_id === rule2Id) || []
+    expect(rule2Pending.length).toBe(1)
   })
 })

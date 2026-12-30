@@ -370,6 +370,7 @@ export function QuickTasksPopoverPanel({
 
   // Delete Task (Owners can delete personal tasks; Admin can delete assigned tasks)
   const handleDeleteTask = async (task: QuickTask) => {
+    pendingRemovedIdsRef.current.add(task.id)
     setTasks((prev) => {
       const next = prev.filter((t) => t.id !== task.id)
       writeCachedQuickTasks(user.id, next)
@@ -382,10 +383,12 @@ export function QuickTasksPopoverPanel({
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
         window.dispatchEvent(new CustomEvent('erp-notification-update'))
       } else {
+        pendingRemovedIdsRef.current.delete(task.id)
         toast.error(res.error || 'Failed to delete task')
         loadTasks(true)
       }
     } catch {
+      pendingRemovedIdsRef.current.delete(task.id)
       toast.error('Error deleting task')
       loadTasks(true)
     }

@@ -294,7 +294,19 @@ function getFallbackScopedTasks(user: any, isAdmin: boolean, options?: QuickTask
     )
   }
 
-  return sortQuickTasks(scoped)
+  const seenPendingRecurring = new Set<string>()
+  const deduped = scoped.filter((t) => {
+    if (t.status === 'Pending' && (t.is_recurring || t.recurring_rule_id)) {
+      const key = t.recurring_rule_id
+        ? `rule:${t.recurring_rule_id}:${t.assigned_to}`
+        : `text:${t.assigned_to}:${(t.description || t.title || '').trim().toLowerCase()}`
+      if (seenPendingRecurring.has(key)) return false
+      seenPendingRecurring.add(key)
+    }
+    return true
+  })
+
+  return sortQuickTasks(deduped)
 }
 
 function getFallbackBadgeState(user: any): QuickTasksBadgeState {
@@ -464,6 +476,7 @@ export async function getAssignableUsersAction(): Promise<QuickTasksActionRespon
  * - Admin CANNOT see other users' private personal tasks.
  */
 const recurringMaterializeMemo = new Map<string, number>()
+const inFlightRecurringMaterialize = new Map<string, Promise<{ createdCount: number; reportDate: string }>>()
 const RECURRING_MATERIALIZE_TTL_MS = 60_000
 
 function ensureTodayRecurringFallback(
@@ -474,15 +487,18 @@ function ensureTodayRecurringFallback(
   const rules = readFallbackRecurringRules()
   if (rules.length === 0) return []
 
-  const existingTasks = readFallbackTasks()
+  let existingTasks = readFallbackTasks()
   const created: QuickTask[] = []
   const nowIso = new Date().toISOString()
   let rulesChanged = false
+  let tasksChanged = false
 
   const updatedRules = rules.map((rule) => {
     if (!rule.is_active) return rule
     if (userId && rule.assigned_to !== userId) return rule
     if (rule.schedule_type === 'mon_sat' && isSunday) return rule
+    // If today's occurrence was already generated (even if user subsequently deleted it), do not regenerate
+    if (rule.last_generated_date === todayIST) return rule
 
     const alreadyExists = existingTasks.some(
       (t) =>
@@ -497,6 +513,22 @@ function ensureTodayRecurringFallback(
         return { ...rule, last_generated_date: todayIST }
       }
       return rule
+    }
+
+    // Remove stale uncompleted previous-day Pending occurrences for this rule so cards never stack/duplicate
+    const filteredTasks = existingTasks.filter(
+      (t) =>
+        !(
+          t.recurring_rule_id === rule.id &&
+          t.assigned_to === rule.assigned_to &&
+          t.status === 'Pending' &&
+          t.occurrence_date &&
+          t.occurrence_date < todayIST
+        )
+    )
+    if (filteredTasks.length !== existingTasks.length) {
+      existingTasks = filteredTasks
+      tasksChanged = true
     }
 
     const newTask: QuickTask = {
@@ -523,7 +555,7 @@ function ensureTodayRecurringFallback(
     return { ...rule, last_generated_date: todayIST }
   })
 
-  if (created.length > 0) {
+  if (created.length > 0 || tasksChanged) {
     writeFallbackTasks([...created, ...existingTasks])
   }
   if (rulesChanged) {
@@ -552,140 +584,162 @@ export async function ensureTodayRecurringQuickTasks(
     }
   }
 
-  const isSunday = getISTWeekdayFromDateString(todayIST) === 0
-
-  if (!shouldProbeQuickTasksTable()) {
-    const created = ensureTodayRecurringFallback(userId, todayIST, isSunday)
-    if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
-    return { createdCount: created.length, reportDate: todayIST }
+  const existingFlight = inFlightRecurringMaterialize.get(memoKey)
+  if (existingFlight && !options?.force) {
+    return existingFlight
   }
 
-  try {
-    const adminSupa = await createAdminClient()
-    let rulesQuery = adminSupa
-      .from('quick_task_recurring_rules')
-      .select(QUICK_TASK_RECURRING_RULE_COLUMNS)
-      .eq('is_active', true)
+  const execution = (async (): Promise<{ createdCount: number; reportDate: string }> => {
+    const isSunday = getISTWeekdayFromDateString(todayIST) === 0
 
-    if (userId) {
-      rulesQuery = rulesQuery.eq('assigned_to', userId)
-    }
-
-    const { data: rules, error: rulesError } = await rulesQuery
-
-    if (rulesError) {
-      if (rulesError.code === 'PGRST205' || rulesError.code === '42703' || rulesError.code === 'PGRST204') {
-        console.warn(
-          '[QuickTasks] Recurring rules table/columns missing (migration 20261209150000_quick_tasks_daily_recurring.sql):',
-          { code: rulesError.code, message: rulesError.message, details: (rulesError as any).details }
-        )
-        if (shouldAllowLocalFallback()) {
-          const created = ensureTodayRecurringFallback(userId, todayIST, isSunday)
-          if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
-          return { createdCount: created.length, reportDate: todayIST }
-        }
-      } else {
-        console.error('[QuickTasks] ensureTodayRecurringQuickTasks rulesError:', {
-          code: rulesError.code,
-          message: rulesError.message,
-          details: (rulesError as any).details,
-        })
-      }
-      return { createdCount: 0, reportDate: todayIST }
-    }
-
-    const eligibleRules = ((rules || []) as QuickTaskRecurringRule[]).filter((rule) => {
-      if (rule.schedule_type === 'mon_sat' && isSunday) return false
-      return true
-    })
-
-    if (eligibleRules.length === 0) {
+    if (!shouldProbeQuickTasksTable()) {
+      const created = ensureTodayRecurringFallback(userId, todayIST, isSunday)
       if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
-      return { createdCount: 0, reportDate: todayIST }
+      return { createdCount: created.length, reportDate: todayIST }
     }
 
-    // Filter out deactivated employees
-    const assigneeIds = Array.from(new Set(eligibleRules.map((r) => r.assigned_to).filter(Boolean)))
-    const { data: activeProfiles } = await adminSupa
-      .from('profiles')
-      .select('id, is_active, deactivated_at')
-      .in('id', assigneeIds)
-
-    const activeUserSet = new Set(
-      (activeProfiles || [])
-        .filter((p: any) => p.is_active !== false && p.deactivated_at == null)
-        .map((p: any) => p.id)
-    )
-
-    const activeRules = eligibleRules.filter((r) => activeUserSet.has(r.assigned_to))
-    if (activeRules.length === 0) {
-      if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
-      return { createdCount: 0, reportDate: todayIST }
-    }
-
-    const ruleIds = activeRules.map((r) => r.id)
-    const { data: existingToday } = await adminSupa
-      .from('quick_tasks')
-      .select('recurring_rule_id, assigned_to')
-      .eq('occurrence_date', todayIST)
-      .in('recurring_rule_id', ruleIds)
-
-    const existingKeys = new Set(
-      (existingToday || []).map((row: any) => `${row.recurring_rule_id}:${row.assigned_to}`)
-    )
-
-    const nowIso = new Date().toISOString()
-    const rowsToInsert = activeRules
-      .filter((rule) => !existingKeys.has(`${rule.id}:${rule.assigned_to}`))
-      .map((rule) => ({
-        title: rule.title,
-        description: rule.description,
-        assigned_by: rule.created_by,
-        assigned_to: rule.assigned_to,
-        is_personal: false,
-        is_read: rule.assigned_to === rule.created_by,
-        seen_at: rule.assigned_to === rule.created_by ? nowIso : null,
-        due_date: todayIST,
-        priority: rule.priority || 'Medium',
-        status: 'Pending',
-        recurring_rule_id: rule.id,
-        occurrence_date: todayIST,
-        is_recurring: true,
-        created_at: nowIso,
-        updated_at: nowIso,
-      }))
-
-    let createdCount = 0
-    if (rowsToInsert.length > 0) {
-      const { data: inserted, error: insertError } = await adminSupa
-        .from('quick_tasks')
-        .insert(rowsToInsert)
-        .select('id')
-
-      if (!insertError) {
-        createdCount = inserted?.length || rowsToInsert.length
-      } else if (insertError.code !== '23505') {
-        console.error('[QuickTasks] ensureTodayRecurringQuickTasks insert error:', insertError)
-      }
-    }
-
-    const rulesNeedingDateUpdate = activeRules
-      .filter((r) => r.last_generated_date !== todayIST)
-      .map((r) => r.id)
-
-    if (rulesNeedingDateUpdate.length > 0) {
-      await adminSupa
+    try {
+      const adminSupa = await createAdminClient()
+      let rulesQuery = adminSupa
         .from('quick_task_recurring_rules')
-        .update({ last_generated_date: todayIST })
-        .in('id', rulesNeedingDateUpdate)
-    }
+        .select(QUICK_TASK_RECURRING_RULE_COLUMNS)
+        .eq('is_active', true)
 
-    if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
-    return { createdCount, reportDate: todayIST }
-  } catch (err) {
-    console.error('[QuickTasks] ensureTodayRecurringQuickTasks error:', err)
-    return { createdCount: 0, reportDate: todayIST }
-  }
+      if (userId) {
+        rulesQuery = rulesQuery.eq('assigned_to', userId)
+      }
+
+      const { data: rules, error: rulesError } = await rulesQuery
+
+      if (rulesError) {
+        if (rulesError.code === 'PGRST205' || rulesError.code === '42703' || rulesError.code === 'PGRST204') {
+          console.warn(
+            '[QuickTasks] Recurring rules table/columns missing (migration 20261209150000_quick_tasks_daily_recurring.sql):',
+            { code: rulesError.code, message: rulesError.message, details: (rulesError as any).details }
+          )
+          if (shouldAllowLocalFallback()) {
+            const created = ensureTodayRecurringFallback(userId, todayIST, isSunday)
+            if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
+            return { createdCount: created.length, reportDate: todayIST }
+          }
+        } else {
+          console.error('[QuickTasks] ensureTodayRecurringQuickTasks rulesError:', {
+            code: rulesError.code,
+            message: rulesError.message,
+            details: (rulesError as any).details,
+          })
+        }
+        return { createdCount: 0, reportDate: todayIST }
+      }
+
+      const eligibleRules = ((rules || []) as QuickTaskRecurringRule[]).filter((rule) => {
+        if (rule.schedule_type === 'mon_sat' && isSunday) return false
+        // If today's occurrence was already generated (even if user deleted it today), do not regenerate
+        if (rule.last_generated_date === todayIST) return false
+        return true
+      })
+
+      if (eligibleRules.length === 0) {
+        if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
+        return { createdCount: 0, reportDate: todayIST }
+      }
+
+      // Filter out deactivated employees
+      const assigneeIds = Array.from(new Set(eligibleRules.map((r) => r.assigned_to).filter(Boolean)))
+      const { data: activeProfiles } = await adminSupa
+        .from('profiles')
+        .select('id, is_active, deactivated_at')
+        .in('id', assigneeIds)
+
+      const activeUserSet = new Set(
+        (activeProfiles || [])
+          .filter((p: any) => p.is_active !== false && p.deactivated_at == null)
+          .map((p: any) => p.id)
+      )
+
+      const activeRules = eligibleRules.filter((r) => activeUserSet.has(r.assigned_to))
+      if (activeRules.length === 0) {
+        if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
+        return { createdCount: 0, reportDate: todayIST }
+      }
+
+      const ruleIds = activeRules.map((r) => r.id)
+      const { data: existingToday } = await adminSupa
+        .from('quick_tasks')
+        .select('recurring_rule_id, assigned_to')
+        .eq('occurrence_date', todayIST)
+        .in('recurring_rule_id', ruleIds)
+
+      const existingKeys = new Set(
+        (existingToday || []).map((row: any) => `${row.recurring_rule_id}:${row.assigned_to}`)
+      )
+
+      // Clean up stale uncompleted previous-day Pending occurrences so uncompleted recurring cards don't stack
+      await adminSupa
+        .from('quick_tasks')
+        .delete()
+        .in('recurring_rule_id', ruleIds)
+        .eq('status', 'Pending')
+        .lt('occurrence_date', todayIST)
+
+      const nowIso = new Date().toISOString()
+      const rowsToInsert = activeRules
+        .filter((rule) => !existingKeys.has(`${rule.id}:${rule.assigned_to}`))
+        .map((rule) => ({
+          title: rule.title,
+          description: rule.description,
+          assigned_by: rule.created_by,
+          assigned_to: rule.assigned_to,
+          is_personal: false,
+          is_read: rule.assigned_to === rule.created_by,
+          seen_at: rule.assigned_to === rule.created_by ? nowIso : null,
+          due_date: todayIST,
+          priority: rule.priority || 'Medium',
+          status: 'Pending',
+          recurring_rule_id: rule.id,
+          occurrence_date: todayIST,
+          is_recurring: true,
+          created_at: nowIso,
+          updated_at: nowIso,
+        }))
+
+      let createdCount = 0
+      if (rowsToInsert.length > 0) {
+        const { data: inserted, error: insertError } = await adminSupa
+          .from('quick_tasks')
+          .insert(rowsToInsert)
+          .select('id')
+
+        if (!insertError) {
+          createdCount = inserted?.length || rowsToInsert.length
+        } else if (insertError.code !== '23505') {
+          console.error('[QuickTasks] ensureTodayRecurringQuickTasks insert error:', insertError)
+        }
+      }
+
+      const rulesNeedingDateUpdate = activeRules
+        .filter((r) => r.last_generated_date !== todayIST)
+        .map((r) => r.id)
+
+      if (rulesNeedingDateUpdate.length > 0) {
+        await adminSupa
+          .from('quick_task_recurring_rules')
+          .update({ last_generated_date: todayIST })
+          .in('id', rulesNeedingDateUpdate)
+      }
+
+      if (!isTestEnv) recurringMaterializeMemo.set(memoKey, Date.now())
+      return { createdCount, reportDate: todayIST }
+    } catch (err) {
+      console.error('[QuickTasks] ensureTodayRecurringQuickTasks error:', err)
+      return { createdCount: 0, reportDate: todayIST }
+    } finally {
+      inFlightRecurringMaterialize.delete(memoKey)
+    }
+  })()
+
+  inFlightRecurringMaterialize.set(memoKey, execution)
+  return execution
 }
 
 export async function getQuickTasksAction(
@@ -859,6 +913,19 @@ export async function getQuickTasksAction(
             : t
       )
     }
+
+    // Deduplicate any pre-existing duplicate Pending recurring tasks for the same rule & assignee
+    const seenPendingRecurring = new Set<string>()
+    enrichedTasks = enrichedTasks.filter((t) => {
+      if (t.status === 'Pending' && (t.is_recurring || t.recurring_rule_id)) {
+        const key = t.recurring_rule_id
+          ? `rule:${t.recurring_rule_id}:${t.assigned_to}`
+          : `text:${t.assigned_to}:${(t.description || t.title || '').trim().toLowerCase()}`
+        if (seenPendingRecurring.has(key)) return false
+        seenPendingRecurring.add(key)
+      }
+      return true
+    })
 
     return { success: true, data: sortQuickTasks(enrichedTasks) }
   } catch (err: any) {
@@ -1140,7 +1207,7 @@ export async function markQuickTaskCompleteAction(
     // Verify ownership/RBAC before mutating via admin client
     const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .select('id, assigned_to, assigned_by, is_personal')
+      .select('id, assigned_to, assigned_by, is_personal, recurring_rule_id, occurrence_date')
       .eq('id', taskId)
       .single()
 
@@ -1290,7 +1357,7 @@ export async function updateQuickTaskAction(
 
     const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .select('id, assigned_to, assigned_by, is_personal')
+      .select('id, assigned_to, assigned_by, is_personal, recurring_rule_id, occurrence_date')
       .eq('id', taskId)
       .single()
 
@@ -1414,7 +1481,7 @@ export async function deleteQuickTaskAction(
 
     const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .select('id, assigned_to, assigned_by, is_personal')
+      .select('id, assigned_to, assigned_by, is_personal, recurring_rule_id, occurrence_date')
       .eq('id', taskId)
       .single()
 
@@ -1448,6 +1515,17 @@ export async function deleteQuickTaskAction(
         allTasks.splice(idx, 1)
         writeFallbackTasks(allTasks)
 
+        if (task.recurring_rule_id) {
+          const rules = readFallbackRecurringRules()
+          const targetDate = task.occurrence_date || getTodayISTDateString()
+          const nextRules = rules.map((r) =>
+            r.id === task.recurring_rule_id && (!r.last_generated_date || r.last_generated_date < targetDate)
+              ? { ...r, last_generated_date: targetDate }
+              : r
+          )
+          writeFallbackRecurringRules(nextRules)
+        }
+
         safeRevalidatePath('/quick-tasks')
         safeRevalidatePath('/')
 
@@ -1480,6 +1558,15 @@ export async function deleteQuickTaskAction(
         payloadShape: { hasTaskId: Boolean(taskId) },
       })
       return { success: false, error: error.message }
+    }
+
+    if (existingTask.recurring_rule_id) {
+      const targetDate = existingTask.occurrence_date || getTodayISTDateString()
+      await supabase
+        .from('quick_task_recurring_rules')
+        .update({ last_generated_date: targetDate })
+        .eq('id', existingTask.recurring_rule_id)
+        .or(`last_generated_date.is.null,last_generated_date.lt.${targetDate}`)
     }
 
     safeRevalidatePath('/quick-tasks')
