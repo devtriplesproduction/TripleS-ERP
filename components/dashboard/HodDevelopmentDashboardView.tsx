@@ -412,51 +412,51 @@ export function HodDevelopmentDashboardView({
       )}
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
         <Link
           href="/projects"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-border bg-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             ONGOING PROJECTS
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {ongoingProjectsCount}
           </p>
         </Link>
 
         <Link
           href="/projects"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-border bg-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             COMPLETED THIS MONTH
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {completedThisMonthCount}
           </p>
         </Link>
 
         <Link
           href="/projects"
-          className="rounded-2xl border border-border bg-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-border bg-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             OVERDUE PROJECTS
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {overdueProjectsCount}
           </p>
         </Link>
 
         <Link
           href="/tasks"
-          className="rounded-2xl border border-foreground/20 bg-gradient-to-br from-secondary/80 via-card to-card p-5 shadow-xs hover:border-border-strong transition-colors block"
+          className="rounded-2xl border border-foreground/20 bg-gradient-to-br from-secondary/80 via-card to-card p-3.5 sm:p-5 shadow-xs hover:border-border-strong transition-colors block min-w-0"
         >
-          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <p className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase truncate">
             OVERDUE TASKS
           </p>
-          <p className="text-3xl font-bold text-foreground mt-2 tabular-nums">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground mt-1.5 sm:mt-2 tabular-nums">
             {overdueTasksCount}
           </p>
         </Link>

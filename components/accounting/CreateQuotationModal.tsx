@@ -385,8 +385,8 @@ export function CreateQuotationModal({
 
   const footer =
     step === 1 ? (
-      <div className="flex items-center justify-end gap-2.5">
-        <Button type="button" variant="outline" onClick={onClose}>
+      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:justify-end">
+        <Button type="button" variant="outline" onClick={onClose} className="w-full sm:w-auto">
           Cancel
         </Button>
         <Button
@@ -396,30 +396,41 @@ export function CreateQuotationModal({
             e.preventDefault()
             handleNextStep()
           }}
-          className="gap-1.5"
+          className="w-full sm:w-auto gap-1.5"
         >
           Next
           <ArrowRight className="w-4 h-4" />
         </Button>
       </div>
     ) : (
-      <div className="flex items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <Button
           type="button"
           variant="outline"
           onClick={handlePreviewDraft}
           disabled={isSubmitting}
-          className="gap-1.5"
+          className="w-full sm:w-auto gap-1.5"
         >
           <Eye className="w-4 h-4" />
           Preview
         </Button>
-        <div className="flex items-center gap-2.5">
-          <Button type="button" variant="outline" onClick={() => setStep(1)} disabled={isSubmitting}>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setStep(1)}
+            disabled={isSubmitting}
+            className="w-full sm:w-auto"
+          >
             <ArrowLeft className="w-4 h-4 mr-1" />
             Back
           </Button>
-          <Button key="btn-submit" type="submit" disabled={isSubmitting} className="px-5 font-semibold">
+          <Button
+            key="btn-submit"
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full sm:w-auto px-5 font-semibold"
+          >
             {isSubmitting
               ? 'Saving Estimate...'
               : editingQuotation
@@ -441,7 +452,7 @@ export function CreateQuotationModal({
       step={step}
       steps={[
         { num: 1, label: 'Client & Dates' },
-        { num: 2, label: 'Line Items & Review' },
+        { num: 2, label: 'Line Items' },
       ]}
       onStepClick={(target) => {
         if (target === 1) setStep(1)
@@ -526,8 +537,8 @@ export function CreateQuotationModal({
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Dates &amp; Tax
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+              <div className="space-y-1.5 min-w-0">
                 <div className="min-h-[22px] flex items-center">
                   <Label className="text-xs font-medium text-muted-foreground">
                     Quotation Date
@@ -541,7 +552,7 @@ export function CreateQuotationModal({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <div className="min-h-[22px] flex items-center">
                   <Label className="text-xs font-medium text-muted-foreground">Valid Until</Label>
                 </div>
@@ -553,7 +564,7 @@ export function CreateQuotationModal({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="col-span-2 sm:col-span-1 space-y-1.5">
                 <div className="min-h-[22px] flex items-center justify-between gap-2">
                   <Label className="text-xs font-medium text-muted-foreground">
                     Place of Supply

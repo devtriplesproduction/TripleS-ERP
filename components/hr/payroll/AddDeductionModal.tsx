@@ -294,7 +294,7 @@ export function AddDeductionModal({
               </Label>
               <Input
                 id="deduction-reason"
-                placeholder="e.g. Asset damage recovery, Salary advance tranche"
+                placeholder="e.g. Asset recovery or advance"
                 value={reason}
                 onChange={e => setReason(e.target.value)}
                 disabled={loading}
@@ -310,7 +310,7 @@ export function AddDeductionModal({
               </Label>
               <Textarea
                 id="deduction-notes"
-                placeholder="Add any internal remarks, voucher number, or approval references..."
+                placeholder="Internal remarks or reference..."
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
                 disabled={loading}
@@ -320,20 +320,20 @@ export function AddDeductionModal({
             </div>
 
             {/* Action Buttons - Clean bottom footer with border separator */}
-            <div className="flex items-center justify-center gap-3 pt-4 border-t border-border mt-5">
+            <div className="grid grid-cols-2 sm:flex items-center justify-center gap-2.5 sm:gap-3 pt-4 pb-[env(safe-area-inset-bottom)] border-t border-border mt-4 sm:mt-5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
                 disabled={loading}
-                className="text-xs sm:text-sm h-9 px-4 rounded-lg cursor-pointer"
+                className="w-full sm:w-auto text-xs sm:text-sm h-11 sm:h-9 px-4 rounded-xl sm:rounded-lg cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={loading}
-                className="bg-foreground text-background hover:bg-foreground/90 font-medium text-xs sm:text-sm h-9 px-5 rounded-lg cursor-pointer shadow-xs transition-all"
+                className="w-full sm:w-auto bg-foreground text-background hover:bg-foreground/90 font-medium text-xs sm:text-sm h-11 sm:h-9 px-5 rounded-xl sm:rounded-lg cursor-pointer shadow-xs transition-all"
               >
                 {loading ? (
                   <>

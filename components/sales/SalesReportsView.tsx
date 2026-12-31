@@ -190,11 +190,11 @@ export function SalesReportsView({
         title="Sales Reports"
         icon={BarChart3}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/sales">
-              <Button type="button" variant="outline" size="sm" className="h-9">
-                <ArrowLeft className="h-4 w-4 mr-1.5" />
-                Back to Sales CRM
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+            <Link href="/sales" className="w-full sm:w-auto">
+              <Button type="button" variant="outline" size="sm" className="h-9 w-full sm:w-auto justify-center text-xs sm:text-sm">
+                <ArrowLeft className="h-4 w-4 mr-1.5 shrink-0" />
+                <span className="truncate">Sales CRM</span>
               </Button>
             </Link>
             <Select
@@ -205,7 +205,7 @@ export function SalesReportsView({
                 applyFilter(preset, fromDate, toDate, nextOwner)
               }}
             >
-              <SelectTrigger className="h-9 text-xs w-40 rounded-lg" aria-label="Filter by Salesperson">
+              <SelectTrigger className="h-9 text-xs w-full sm:w-40 rounded-lg" aria-label="Filter by Salesperson">
                 <SelectValue>
                   {ownerId === 'all'
                     ? 'All Owners'
@@ -221,7 +221,7 @@ export function SalesReportsView({
                 ))}
               </SelectContent>
             </Select>
-            <Button type="button" size="sm" className="h-9" onClick={handleDownloadExcel}>
+            <Button type="button" size="sm" className="hidden sm:inline-flex h-9" onClick={handleDownloadExcel}>
               <Download className="h-4 w-4 mr-1.5" />
               Download Excel (.xlsx)
             </Button>
@@ -232,8 +232,8 @@ export function SalesReportsView({
       {/* Filter Bar */}
       <Card className="border-border/60 bg-card rounded-xl shadow-xs py-0">
         <CardContent className="p-3 sm:p-3.5">
-          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-0.5 p-1 rounded-lg bg-muted/40 border border-border/60 shrink-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-muted/40 border border-border/60 max-w-full overflow-x-auto no-scrollbar shrink-0">
               {(
                 [
                   { key: 'all', label: 'All Time' },
@@ -363,28 +363,28 @@ export function SalesReportsView({
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Deals Won &amp; Lost (INR)</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+        <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 sm:p-4 min-w-0">
             <div className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
               Won ({report.dealsByCurrency.INR.wonCount})
             </div>
-            <div className="text-2xl font-semibold text-emerald-700 dark:text-emerald-300 mt-1">
+            <div className="text-xl sm:text-2xl font-semibold text-emerald-700 dark:text-emerald-300 mt-1 truncate">
               {formatCurrencyAmount(report.dealsByCurrency.INR.wonValue, 'INR')}
             </div>
           </div>
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4">
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 sm:p-4 min-w-0">
             <div className="text-xs font-medium text-rose-700 dark:text-rose-300">
               Lost ({report.dealsByCurrency.INR.lostCount})
             </div>
-            <div className="text-2xl font-semibold text-rose-700 dark:text-rose-300 mt-1">
+            <div className="text-xl sm:text-2xl font-semibold text-rose-700 dark:text-rose-300 mt-1 truncate">
               {formatCurrencyAmount(report.dealsByCurrency.INR.lostValue, 'INR')}
             </div>
           </div>
-          <div className="rounded-xl border border-border/60 bg-background/50 p-4">
+          <div className="col-span-2 md:col-span-1 rounded-xl border border-border/60 bg-background/50 p-3.5 sm:p-4 min-w-0 flex items-center justify-between md:block">
             <div className="text-xs font-medium text-muted-foreground">
               Open Pipeline ({report.dealsByCurrency.INR.pipelineCount})
             </div>
-            <div className="text-2xl font-semibold mt-1">
+            <div className="text-xl sm:text-2xl font-semibold md:mt-1 truncate">
               {formatCurrencyAmount(report.dealsByCurrency.INR.pipelineValue, 'INR')}
             </div>
           </div>

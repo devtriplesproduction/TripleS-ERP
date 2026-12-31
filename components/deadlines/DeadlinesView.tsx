@@ -154,7 +154,7 @@ export function DeadlinesView({ items }: DeadlinesViewProps) {
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+        <div className="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto">
           {(
             [
               { id: 'all', label: 'All' },
@@ -167,7 +167,7 @@ export function DeadlinesView({ items }: DeadlinesViewProps) {
               type="button"
               onClick={() => setTypeFilter(opt.id)}
               className={cn(
-                'px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 border',
+                'px-3.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px] rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 border flex items-center justify-center',
                 typeFilter === opt.id
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'glass-card text-muted-foreground hover:text-foreground border-border/70'

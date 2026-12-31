@@ -258,7 +258,7 @@ export function TermsTemplatesSettingsCard({
             <Button
               type="button"
               onClick={openNewModal}
-              className="h-9 btn-primary-glow self-start sm:self-auto"
+              className="w-full sm:w-auto h-9 btn-primary-glow"
             >
               <Plus className="h-4 w-4 mr-1.5" />
               New Template
@@ -279,7 +279,7 @@ export function TermsTemplatesSettingsCard({
               />
             </div>
 
-            <div className="inline-flex flex-wrap items-center h-auto min-h-9 p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
+            <div className="flex w-full lg:w-auto overflow-x-auto no-scrollbar items-center min-h-9 p-1 rounded-xl bg-muted/40 border border-border/60 gap-1">
               {filterPills.map((pill) => {
                 const count =
                   pill.key === 'ALL'
@@ -291,7 +291,7 @@ export function TermsTemplatesSettingsCard({
                     type="button"
                     onClick={() => setTypeFilter(pill.key)}
                     className={cn(
-                      'inline-flex items-center gap-1.5 h-7 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                      'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 h-7 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer',
                       typeFilter === pill.key
                         ? 'bg-background text-foreground shadow-xs'
                         : 'text-muted-foreground hover:text-foreground'
@@ -503,11 +503,11 @@ export function TermsTemplatesSettingsCard({
               </span>
             </label>
 
-            <div className="flex items-center justify-center gap-2.5 pt-4 border-t border-border">
+            <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-center gap-2.5 pt-4 border-t border-border">
               <Button
                 type="button"
                 variant="outline"
-                className="h-9"
+                className="w-full sm:w-auto h-9"
                 onClick={() => setIsModalOpen(false)}
                 disabled={isSaving}
               >
@@ -515,7 +515,7 @@ export function TermsTemplatesSettingsCard({
               </Button>
               <Button
                 type="submit"
-                className="h-9 btn-primary-glow"
+                className="w-full sm:w-auto h-9 btn-primary-glow"
                 disabled={isSaving}
               >
                 {isSaving ? 'Saving...' : 'Save Template'}

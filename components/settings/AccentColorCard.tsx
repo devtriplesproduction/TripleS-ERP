@@ -156,7 +156,7 @@ export function AccentColorCard({ initialAccent }: AccentColorCardProps) {
   const hasUnsavedChanges = selectedAccent !== normalizeAccentPreference(accent)
 
   return (
-    <Card size="sm" className="shadow-sm border border-border/60">
+    <Card size="sm" className="!bg-card shadow-xs border border-border">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-lg sm:text-xl flex items-center gap-2 min-w-0">

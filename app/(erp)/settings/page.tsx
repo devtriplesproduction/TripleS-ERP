@@ -67,7 +67,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const profileContent = (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch min-w-0">
       {/* Left: User Profile */}
-      <Card size="sm" className="lg:col-span-2 h-full flex flex-col justify-between shadow-sm border border-border/60 min-w-0">
+      <Card size="sm" className="lg:col-span-2 h-full flex flex-col justify-between !bg-card shadow-xs border border-border min-w-0">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
@@ -157,7 +157,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       </Card>
 
       {/* Right: Security & Password */}
-      <Card size="sm" className="lg:col-span-1 h-full flex flex-col justify-between shadow-sm border border-border/60 min-w-0">
+      <Card size="sm" className="lg:col-span-1 h-full flex flex-col justify-between !bg-card shadow-xs border border-border min-w-0">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <Key className="h-4 w-4 text-primary" />
@@ -206,7 +206,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const appsContent = (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch min-w-0">
       {/* Time Tracker (Desktop) — second on mobile, first on desktop */}
-      <Card size="sm" className="h-full flex flex-col shadow-sm border border-border/60 order-2 md:order-1 min-w-0">
+      <Card size="sm" className="h-full flex flex-col !bg-card shadow-xs border border-border order-2 md:order-1 min-w-0">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" />
@@ -222,7 +222,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
       </Card>
 
       {/* TripleS ERP Mobile App — first on mobile, second on desktop */}
-      <Card size="sm" className="h-full flex flex-col shadow-sm border border-border/60 order-first md:order-2 min-w-0">
+      <Card size="sm" className="h-full flex flex-col !bg-card shadow-xs border border-border order-first md:order-2 min-w-0">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <Smartphone className="h-4 w-4 text-primary" />
@@ -246,7 +246,7 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
   const integrationsContent = (
     <Suspense
       fallback={
-        <Card size="sm" className="shadow-sm border border-border/60 animate-pulse">
+        <Card size="sm" className="!bg-card shadow-xs border border-border animate-pulse">
           <CardHeader className="pb-2">
             <div className="h-5 w-44 rounded bg-muted/60" />
             <div className="h-3.5 w-64 rounded bg-muted/40 mt-1.5" />

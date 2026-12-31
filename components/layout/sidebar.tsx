@@ -247,15 +247,7 @@ export function getMobileNavItems(
     icon: <Clock className="h-5 w-5 shrink-0" />,
   })
 
-  // 4. Notifications
-  items.push({
-    label: 'Notifications',
-    href: '/announcements',
-    icon: <Bell className="h-5 w-5 shrink-0" />,
-    action: 'open-notifications',
-  })
-
-  // 5. Meeting Schedule Reminder
+  // 4. Meeting Schedule Reminder
   items.push({
     label: 'Meetings & Reminders',
     href: '/meetings',

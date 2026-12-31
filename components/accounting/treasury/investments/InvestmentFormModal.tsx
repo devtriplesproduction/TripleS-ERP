@@ -160,9 +160,9 @@ export function InvestmentFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
+                <Label className="text-xs font-medium text-muted-foreground truncate block">
                   Invested Amount (₹) *
                 </Label>
                 <Input
@@ -175,7 +175,7 @@ export function InvestmentFormModal({
                   required
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Start Date *</Label>
                 <DatePicker
                   value={startDate}
@@ -203,17 +203,17 @@ export function InvestmentFormModal({
             )}
           </div>
 
-          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-center gap-2.5">
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 grid grid-cols-2 sm:flex sm:items-center sm:justify-center gap-2.5">
             <Button
               type="button"
               variant="outline"
-              className="h-9"
+              className="w-full sm:w-auto h-9"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
               Cancel
             </Button>
-            <Button type="submit" className="h-9 btn-primary-glow" disabled={isSubmitting}>
+            <Button type="submit" className="w-full sm:w-auto h-9 btn-primary-glow" disabled={isSubmitting}>
               {isSubmitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Add Investment'}
             </Button>
           </div>

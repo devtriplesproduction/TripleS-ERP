@@ -172,7 +172,79 @@ export function LedgerlyExpensesView({
         </Suspense>
       </div>
 
-      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+      {/* Mobile Expense Cards (< 768px) */}
+      <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+        {isLoading ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            Loading...
+          </div>
+        ) : paginatedExpenses.length === 0 ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            No records found.
+          </div>
+        ) : (
+          paginatedExpenses.map((item) => {
+            const bankName =
+              item.bank_name ||
+              (item.bank_account_id &&
+                bankAccounts.find((b) => b.id === item.bank_account_id)?.account_name)
+            const formattedDate = isNaN(new Date(item.date).getTime())
+              ? item.date
+              : format(new Date(item.date), 'MMM dd')
+
+            return (
+              <div key={item.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-foreground truncate">
+                      {item.vendor}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span>{formattedDate}</span>
+                      <span>•</span>
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-muted text-muted-foreground border border-border uppercase">
+                        {item.category}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-bold text-foreground font-mono">
+                      ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold ${
+                        item.status === 'PAID'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/60">
+                  <span className="text-[11px] text-muted-foreground truncate">
+                    {bankName || '—'}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setEditingExpense(item)}
+                    className="h-7 px-2.5 text-[11px] gap-1 shrink-0"
+                  >
+                    <Pencil size={12} />
+                    Edit
+                  </Button>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
  <TableHeader>
             <TableRow className="border-border">

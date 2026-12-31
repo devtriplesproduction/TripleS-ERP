@@ -159,7 +159,11 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
     <div className="space-y-6">
       {hideHeader ? (
         <div className="flex justify-end">
-          <Button type="button" onClick={() => setIsAddTransactionOpen(true)}>
+          <Button
+            type="button"
+            onClick={() => setIsAddTransactionOpen(true)}
+            className="w-full sm:w-auto"
+          >
             <Plus className="h-4 w-4" />
             Add Transaction
           </Button>
@@ -416,14 +420,14 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
           setKpiPeriod((prev) => (prev === 'lifetime' ? 'monthly' : 'lifetime'))
 
         return (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-4">
             <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                  <span>Total Revenue</span>
-                  <TrendingUp className="h-4 w-4 text-emerald-500" />
+              <CardContent className="p-3 sm:p-4">
+                <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider">
+                  <span className="truncate">Total Revenue</span>
+                  <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-500 shrink-0" />
                 </div>
-                <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                <div className="mt-1.5 sm:mt-2 text-xl sm:text-3xl font-extrabold text-foreground tracking-tight">
                   <Counter value={activeFinancials.revenue} prefix="₹" />
                 </div>
                 <button
@@ -431,7 +435,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
                   onClick={toggleKpiPeriod}
                   title="Click to switch between Monthly and Lifetime"
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border mt-2.5 transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border mt-2 sm:mt-2.5 transition-colors cursor-pointer',
                     kpiPeriod === 'monthly'
                       ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
                       : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
@@ -443,12 +447,12 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
             </Card>
 
             <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                  <span>Total Expenses</span>
-                  <Activity className="h-4 w-4 text-muted-foreground" />
+              <CardContent className="p-3 sm:p-4">
+                <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider">
+                  <span className="truncate">Total Expenses</span>
+                  <Activity className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground shrink-0" />
                 </div>
-                <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
+                <div className="mt-1.5 sm:mt-2 text-xl sm:text-3xl font-extrabold text-foreground tracking-tight">
                   <Counter value={activeFinancials.expenses} prefix="₹" />
                 </div>
                 <button
@@ -456,7 +460,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
                   onClick={toggleKpiPeriod}
                   title="Click to switch between Monthly and Lifetime"
                   className={cn(
-                    'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border mt-2.5 transition-colors cursor-pointer',
+                    'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border mt-2 sm:mt-2.5 transition-colors cursor-pointer',
                     kpiPeriod === 'monthly'
                       ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/20'
                       : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
@@ -467,23 +471,25 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
               </CardContent>
             </Card>
 
-            <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-                  <span>Net Profit</span>
-                  <Wallet className="h-4 w-4 text-primary" />
+            <Card className="col-span-2 md:col-span-1 bg-card border border-border rounded-xl shadow-xs py-0">
+              <CardContent className="p-3 sm:p-4 flex items-center justify-between md:block">
+                <div>
+                  <div className="flex items-center gap-1.5 md:justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider">
+                    <span>Net Profit</span>
+                    <Wallet className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary shrink-0" />
+                  </div>
+                  <div
+                    className={cn(
+                      'mt-1 sm:mt-2 text-xl sm:text-3xl font-extrabold tracking-tight',
+                      activeFinancials.netProfit >= 0
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
+                    )}
+                  >
+                    <Counter value={activeFinancials.netProfit} prefix="₹" />
+                  </div>
                 </div>
-                <div
-                  className={cn(
-                    'mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight',
-                    activeFinancials.netProfit >= 0
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
-                  )}
-                >
-                  <Counter value={activeFinancials.netProfit} prefix="₹" />
-                </div>
-                <div className="flex items-center gap-2 mt-2.5">
+                <div className="flex items-center gap-2 md:mt-2.5">
                   <span
                     className={cn(
                       'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',

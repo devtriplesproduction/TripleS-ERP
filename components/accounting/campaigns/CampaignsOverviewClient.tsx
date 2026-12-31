@@ -99,6 +99,7 @@ export function CampaignsOverviewClient({
         actions={
           <Button
             type="button"
+            className="w-full sm:w-auto"
             onClick={() => setIsCreateOpen(true)}
           >
             <Plus className="h-4 w-4" />
@@ -119,14 +120,14 @@ export function CampaignsOverviewClient({
           />
         </div>
 
-        <div className="inline-flex flex-wrap items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
+        <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {filterTabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setStatusFilter(tab.key)}
               className={cn(
-                'px-3 h-7 flex items-center rounded-md text-xs font-semibold transition-all cursor-pointer',
+                'shrink-0 px-2.5 sm:px-3 h-7 flex items-center rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
                 statusFilter === tab.key
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'

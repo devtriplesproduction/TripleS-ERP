@@ -83,7 +83,7 @@ export function AccountingWizardShell({
                   disabled={!isClickable}
                   onClick={() => isClickable && onStepClick?.(s.num)}
                   className={cn(
-                    'flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left transition-all text-xs font-medium',
+                    'flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border text-left transition-all text-[11px] sm:text-xs font-medium min-w-0',
                     isActive
                       ? 'bg-primary/10 border-primary/40 text-foreground shadow-xs'
                       : isCompleted

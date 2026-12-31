@@ -125,40 +125,40 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
   return (
     <div className="space-y-6">
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Invested Capital</span>
-            <Briefcase className="h-4 w-4 text-primary shrink-0" />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Invested Capital</span>
+            <Briefcase className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-foreground tabular-nums truncate">
             ₹{data.kpis.totalInvestedCapital.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Portfolio Value</span>
-            <TrendingUp className="h-4 w-4 text-primary shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Portfolio Value</span>
+            <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-foreground tabular-nums truncate">
             ₹{data.kpis.currentPortfolioValue.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Total Gain / Loss</span>
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Total Gain / Loss</span>
             <TrendingUp
               className={cn(
-                'h-4 w-4 shrink-0',
+                'h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0',
                 isPortfolioPositive ? 'text-emerald-500' : 'text-rose-500'
               )}
             />
           </div>
           <p
             className={cn(
-              'text-2xl font-extrabold font-mono tabular-nums',
+              'text-lg sm:text-2xl font-extrabold font-mono tabular-nums truncate',
               isPortfolioPositive
                 ? 'text-emerald-600 dark:text-emerald-400'
                 : 'text-rose-600 dark:text-rose-400'
@@ -166,34 +166,34 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
           >
             {isPortfolioPositive ? '+' : '-'}₹
             {Math.abs(data.kpis.totalGainLoss).toLocaleString('en-IN')}
-            <span className="text-xs font-semibold ml-1.5">
+            <span className="text-[10px] sm:text-xs font-semibold ml-1">
               ({isPortfolioPositive ? '+' : ''}
               {data.kpis.totalGainLossPercent}%)
             </span>
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Dividends & Interest</span>
-            <Coins className="h-4 w-4 text-emerald-500 shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Dividends &amp; Interest</span>
+            <Coins className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-500 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
             ₹{data.kpis.totalDividendsInterest.toLocaleString('en-IN')}
           </p>
         </div>
       </div>
 
       {/* Filter & Add Investment */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {(['ALL', 'ACTIVE', 'MATURED', 'REDEEMED'] as const).map((st) => (
             <button
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
               className={cn(
-                'inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer',
+                'shrink-0 inline-flex items-center h-7 px-2.5 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
                 statusFilter === st
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -212,7 +212,7 @@ export function InvestmentsTab({ initialData }: InvestmentsTabProps) {
 
         <Button
           type="button"
-          className="h-8 text-xs px-3 btn-primary-glow"
+          className="w-full sm:w-auto h-9 sm:h-8 text-xs px-3 btn-primary-glow"
           onClick={() => {
             setEditingInv(null)
             setIsFormOpen(true)

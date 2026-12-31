@@ -417,7 +417,7 @@ export function AdminDashboardView({
           <div className="relative min-w-0">
             <Link
               href="/meetings"
-              className="flex flex-col justify-between min-h-[82px] rounded-2xl glass-card p-3.5 pr-10 active:scale-[0.98] transition-all"
+              className="flex flex-col justify-between min-h-[82px] rounded-2xl border border-border bg-card shadow-xs hover:bg-accent/40 p-3.5 pr-10 active:scale-[0.98] transition-all"
             >
               <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
                 <CalendarClock className="w-4 h-4" />
@@ -434,7 +434,7 @@ export function AdminDashboardView({
             <Link
               href="/meetings?new=1"
               aria-label="Schedule new meeting"
-              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg border border-border/70 bg-background/80 flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-95 transition-all"
+              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg border border-border/80 bg-card-nested hover:bg-accent flex items-center justify-center text-muted-foreground hover:text-foreground active:scale-95 transition-all"
             >
               <Plus className="w-3.5 h-3.5" />
             </Link>
@@ -444,7 +444,7 @@ export function AdminDashboardView({
           <button
             type="button"
             onClick={() => setIsAddPaymentOpen(true)}
-            className="flex flex-col justify-between text-left min-h-[82px] rounded-2xl glass-card p-3.5 active:scale-[0.98] transition-all cursor-pointer min-w-0"
+            className="flex flex-col justify-between text-left min-h-[82px] rounded-2xl border border-border bg-card shadow-xs hover:bg-accent/40 p-3.5 active:scale-[0.98] transition-all cursor-pointer min-w-0"
           >
             <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <Wallet className="w-4 h-4" />
@@ -462,7 +462,7 @@ export function AdminDashboardView({
           {/* 3. New Lead */}
           <Link
             href="/sales?new=1"
-            className="flex flex-col justify-between min-h-[82px] rounded-2xl glass-card p-3.5 active:scale-[0.98] transition-all min-w-0"
+            className="flex flex-col justify-between min-h-[82px] rounded-2xl border border-border bg-card shadow-xs hover:bg-accent/40 p-3.5 active:scale-[0.98] transition-all min-w-0"
           >
             <div className="w-8 h-8 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-600 dark:text-sky-400">
               <TrendingUp className="w-4 h-4" />
@@ -480,7 +480,7 @@ export function AdminDashboardView({
           {/* 4. Review EOD */}
           <Link
             href="/eod"
-            className="flex flex-col justify-between min-h-[82px] rounded-2xl glass-card p-3.5 active:scale-[0.98] transition-all min-w-0"
+            className="flex flex-col justify-between min-h-[82px] rounded-2xl border border-border bg-card shadow-xs hover:bg-accent/40 p-3.5 active:scale-[0.98] transition-all min-w-0"
           >
             <div className="flex items-center justify-between gap-2 w-full">
               <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">

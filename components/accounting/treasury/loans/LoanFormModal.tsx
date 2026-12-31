@@ -181,7 +181,7 @@ export function LoanFormModal({
                 <Input
                   value={loanName}
                   onChange={(e) => setLoanName(e.target.value)}
-                  placeholder="e.g., Camera Equipment Loan"
+                  placeholder="e.g., Camera Equipment"
                   required
                 />
               </div>
@@ -192,14 +192,14 @@ export function LoanFormModal({
                 <Input
                   value={lenderOrParty}
                   onChange={(e) => setLenderOrParty(e.target.value)}
-                  placeholder="e.g., HDFC Bank, Janakalyan Bank"
+                  placeholder="e.g., HDFC Bank"
                   required
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Principal (₹) *</Label>
                 <Input
                   type="number"
@@ -214,7 +214,7 @@ export function LoanFormModal({
                   required
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">
                   Interest (% p.a.)
                 </Label>
@@ -229,7 +229,7 @@ export function LoanFormModal({
                   }}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="col-span-2 sm:col-span-1 space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Tenure (Months)</Label>
                 <Input
                   type="number"
@@ -243,8 +243,8 @@ export function LoanFormModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Interest Type</Label>
                 <Dropdown
                   searchable={false}
@@ -262,7 +262,7 @@ export function LoanFormModal({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">
                   Monthly EMI (₹)
                 </Label>
@@ -278,7 +278,7 @@ export function LoanFormModal({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="col-span-2 sm:col-span-1 space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Start Date *</Label>
                 <DatePicker
                   value={startDate}
@@ -315,17 +315,17 @@ export function LoanFormModal({
             </div>
           </div>
 
-          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-center gap-2.5">
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 grid grid-cols-2 sm:flex sm:items-center sm:justify-center gap-2.5">
             <Button
               type="button"
               variant="outline"
-              className="h-9"
+              className="w-full sm:w-auto h-9"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
               Cancel
             </Button>
-            <Button type="submit" className="h-9 btn-primary-glow" disabled={isSubmitting}>
+            <Button type="submit" className="w-full sm:w-auto h-9 btn-primary-glow" disabled={isSubmitting}>
               {isSubmitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Add Loan'}
             </Button>
           </div>

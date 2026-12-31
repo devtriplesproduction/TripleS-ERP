@@ -101,7 +101,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
   }, [dateRange])
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="Reports & Analytics"
         subtitle="Financial statements, P&L breakdown, and deep-dive insights."
@@ -111,7 +111,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
             value={dateRange}
             onValueChange={(val) => val && setDateRange(val as '12m' | '6m' | '3m' | 'ytd')}
           >
-            <SelectTrigger className="w-[175px] h-9 text-xs font-medium">
+            <SelectTrigger className="w-full sm:w-[175px] h-9 text-xs font-medium">
               <Calendar className="mr-2 h-3.5 w-3.5 text-primary" />
               <SelectValue>{RANGE_LABELS[dateRange]}</SelectValue>
             </SelectTrigger>
@@ -134,14 +134,14 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
       />
 
       {/* Core KPI Charts */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         <Card className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
-          <CardHeader className="px-5 py-4 border-b border-border">
+          <CardHeader className="px-4 py-3 sm:px-5 sm:py-4 border-b border-border">
             <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
               <PieChart size={16} className="text-primary" /> Expense Breakdown
             </CardTitle>
           </CardHeader>
-          <CardContent className="min-h-[300px] sm:h-[300px] w-full p-5">
+          <CardContent className="min-h-[280px] sm:h-[300px] w-full p-3.5 sm:p-5">
             {loading ? (
               <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
                 Loading data...
@@ -153,12 +153,12 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
         </Card>
 
         <Card className="bg-card border border-border rounded-xl shadow-xs overflow-hidden">
-          <CardHeader className="px-5 py-4 border-b border-border">
+          <CardHeader className="px-4 py-3 sm:px-5 sm:py-4 border-b border-border">
             <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
               <TrendingUp size={16} className="text-primary" /> Net Profit Trend
             </CardTitle>
           </CardHeader>
-          <CardContent className="min-h-[300px] sm:h-[300px] w-full p-5">
+          <CardContent className="min-h-[280px] sm:h-[300px] w-full p-3.5 sm:p-5">
             {loading ? (
               <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
                 Loading data...
@@ -204,7 +204,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
 
       {/* Download Financial Statements */}
       <Card className="bg-card border border-border rounded-xl shadow-xs py-0 gap-0">
-        <CardHeader className="px-6 py-5 border-b border-border">
+        <CardHeader className="px-4 py-4 sm:px-6 sm:py-5 border-b border-border">
           <CardTitle className="text-base font-semibold text-foreground">
             Download Financial Statements
           </CardTitle>
@@ -212,8 +212,8 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
             Generate and download monthly financial reports
           </p>
         </CardHeader>
-        <CardContent className="p-6 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <CardContent className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             <div className="space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">Select Year</span>
               <Select value={statementYear} onValueChange={(v) => v && setStatementYear(v)}>
@@ -248,7 +248,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
             {[
               {
                 key: 'pnl' as const,
@@ -282,7 +282,7 @@ export function LedgerlyReportsView({ initialData }: LedgerlyReportsViewProps) {
               return (
                 <div
                   key={item.key}
-                  className="flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-5 gap-4"
+                  className="flex flex-col justify-between rounded-xl border border-border bg-muted/20 p-4 sm:p-5 gap-3 sm:gap-4"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">

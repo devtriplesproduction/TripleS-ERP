@@ -154,7 +154,7 @@ export function BankAccountModal({
             </Label>
             <Input
               id="bank-acc-name"
-              placeholder="e.g. HDFC Main Operations Current"
+              placeholder="e.g. HDFC Main Current"
               value={accountName}
               onChange={(e) => setAccountName(e.target.value)}
               required
@@ -168,7 +168,7 @@ export function BankAccountModal({
               </Label>
               <Input
                 id="bank-name"
-                placeholder="e.g. HDFC Bank, ICICI, SBI, Petty Cash"
+                placeholder="e.g. HDFC Bank, ICICI"
                 value={bankName}
                 onChange={(e) => setBankName(e.target.value)}
                 required
@@ -196,14 +196,14 @@ export function BankAccountModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="bank-acc-num" className="text-sm font-medium">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <Label htmlFor="bank-acc-num" className="text-xs sm:text-sm font-medium truncate block">
                 Account Number <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="bank-acc-num"
-                placeholder="e.g. 50200012345678"
+                placeholder="e.g. 502000123456"
                 value={accountNumber}
                 onChange={(e) => setAccountNumber(e.target.value)}
                 className="font-mono"
@@ -211,8 +211,8 @@ export function BankAccountModal({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="bank-ifsc" className="text-sm font-medium">
+            <div className="space-y-1.5 min-w-0">
+              <Label htmlFor="bank-ifsc" className="text-xs sm:text-sm font-medium truncate block">
                 IFSC / SWIFT Code
               </Label>
               <Input
@@ -225,22 +225,22 @@ export function BankAccountModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="bank-branch" className="text-sm font-medium">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <Label htmlFor="bank-branch" className="text-xs sm:text-sm font-medium truncate block">
                 Branch Location
               </Label>
               <Input
                 id="bank-branch"
-                placeholder="e.g. Connaught Place, New Delhi"
+                placeholder="e.g. New Delhi"
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
               />
             </div>
 
             {!isEditing ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="bank-opening" className="text-sm font-medium">
+              <div className="space-y-1.5 min-w-0">
+                <Label htmlFor="bank-opening" className="text-xs sm:text-sm font-medium truncate block">
                   Opening Balance (₹) <span className="text-destructive">*</span>
                 </Label>
                 <Input
@@ -273,20 +273,20 @@ export function BankAccountModal({
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-3 pt-4 border-t border-border/50">
+          <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-center gap-2.5 sm:gap-3 pt-4 border-t border-border/50">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={loading}
-              className="w-auto min-w-[90px] rounded-md text-xs font-semibold"
+              className="w-full sm:w-auto sm:min-w-[90px] rounded-md text-xs font-semibold"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="w-auto min-w-[130px] rounded-md text-xs font-semibold bg-primary text-primary-foreground shadow-xs hover:bg-primary"
+              className="w-full sm:w-auto sm:min-w-[130px] rounded-md text-xs font-semibold bg-primary text-primary-foreground shadow-xs hover:bg-primary"
             >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isEditing ? 'Save Changes' : 'Create Bank'}

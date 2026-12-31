@@ -211,8 +211,8 @@ export function PettyCashTransactionModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Date *</Label>
                 <DatePicker
                   value={entryDate}
@@ -221,7 +221,7 @@ export function PettyCashTransactionModal({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Category *</Label>
                 <Dropdown
                   searchable
@@ -239,13 +239,13 @@ export function PettyCashTransactionModal({
               <Input
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g., Courier charges, Office tea & snacks"
+                placeholder="e.g., Courier, tea & snacks"
                 required
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Amount (₹) *</Label>
                 <Input
                   type="number"
@@ -273,7 +273,7 @@ export function PettyCashTransactionModal({
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="col-span-2 sm:col-span-1 space-y-1.5">
                 <Label className="text-xs font-medium text-muted-foreground">Voucher #</Label>
                 <Input
                   value={voucherNumber}
@@ -283,9 +283,9 @@ export function PettyCashTransactionModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-medium text-muted-foreground">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
+                <Label className="text-xs font-medium text-muted-foreground truncate block">
                   Recipient / Handed To
                 </Label>
                 <Input
@@ -294,7 +294,7 @@ export function PettyCashTransactionModal({
                   placeholder="Optional"
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Notes</Label>
                 <Input
                   value={notes}
@@ -321,17 +321,17 @@ export function PettyCashTransactionModal({
             )}
           </div>
 
-          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 flex items-center justify-center gap-2.5">
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-border/60 bg-muted/20 grid grid-cols-2 sm:flex sm:items-center sm:justify-center gap-2.5">
             <Button
               type="button"
               variant="outline"
-              className="h-9"
+              className="w-full sm:w-auto h-9"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
               Cancel
             </Button>
-            <Button type="submit" className="h-9 btn-primary-glow" disabled={isSubmitting}>
+            <Button type="submit" className="w-full sm:w-auto h-9 btn-primary-glow" disabled={isSubmitting}>
               {isSubmitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Save Entry'}
             </Button>
           </div>

@@ -76,11 +76,11 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
   const paginatedContributions = data?.items ?? data?.contributions ?? []
 
   return (
-    <div className="space-y-6 w-full min-w-0">
+    <div className="space-y-3.5 sm:space-y-6 w-full min-w-0">
       {/* 2. Four Summary KPI Cards matching WorkLedger Layout */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Card 1: TOTAL MONTH HOURS */}
-        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] relative overflow-hidden min-w-0">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[76px] sm:min-h-[110px] relative overflow-hidden min-w-0">
           <div className="space-y-1">
             <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               TOTAL MONTH HOURS
@@ -94,13 +94,13 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
               </span>
             </div>
           </div>
-          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
+          <span className="hidden sm:block text-[11px] text-muted-foreground/75 truncate mt-2">
             Approved EOD hours in {data?.monthName || "month"}
           </span>
         </div>
 
         {/* Card 2: THIS WEEK */}
-        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] min-w-0">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[76px] sm:min-h-[110px] min-w-0">
           <div className="space-y-1">
             <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               THIS WEEK
@@ -114,13 +114,13 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
               </span>
             </div>
           </div>
-          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
+          <span className="hidden sm:block text-[11px] text-muted-foreground/75 truncate mt-2">
             Monday–Sunday current week
           </span>
         </div>
 
         {/* Card 3: TODAY */}
-        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] min-w-0">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[76px] sm:min-h-[110px] min-w-0">
           <div className="space-y-1">
             <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               TODAY
@@ -134,13 +134,13 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
               </span>
             </div>
           </div>
-          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
+          <span className="hidden sm:block text-[11px] text-muted-foreground/75 truncate mt-2">
             Approved work today (IST)
           </span>
         </div>
 
         {/* Card 4: AVERAGE DAILY */}
-        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[92px] sm:min-h-[110px] min-w-0">
+        <div className="rounded-2xl border border-border/80 bg-card p-3 sm:p-5 shadow-xs transition-all flex flex-col justify-between min-h-[76px] sm:min-h-[110px] min-w-0">
           <div className="space-y-1">
             <span className="text-[10px] sm:text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block truncate">
               AVERAGE DAILY
@@ -154,7 +154,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
               </span>
             </div>
           </div>
-          <span className="text-[10px] sm:text-[11px] text-muted-foreground/75 truncate block mt-1.5 sm:mt-2">
+          <span className="hidden sm:block text-[11px] text-muted-foreground/75 truncate mt-2">
             {kpis.activeDaysCount > 0
               ? `Across ${kpis.activeDaysCount} active ${kpis.activeDaysCount === 1 ? 'day' : 'days'}`
               : "No active days recorded"}
@@ -163,7 +163,7 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
       </div>
 
       {/* 3. Contribution Breakdown Card matching WorkLedger Layout */}
-      <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="rounded-2xl border border-border/80 bg-card p-3.5 sm:p-6 shadow-xs space-y-3 sm:space-y-4">
         {/* Card Header */}
         <div className="flex items-center justify-between pb-1">
           <h3 className="text-sm font-bold text-foreground tracking-tight">
@@ -222,28 +222,61 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                           setExpandedEmpId((prev) => (prev === emp.id ? null : emp.id))
                         }
                       }}
-                      className="flex items-center gap-3 sm:gap-4 py-3 sm:py-3.5 hover:bg-muted/20 px-2 rounded-xl transition-colors group cursor-pointer select-none"
+                      className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 py-3 sm:py-3.5 hover:bg-muted/20 px-1.5 sm:px-2 rounded-xl transition-colors group cursor-pointer select-none"
                     >
-                      {/* Left: Avatar & Name */}
-                      <div className="flex items-center gap-3 w-44 sm:w-56 shrink-0 min-w-0">
-                        <Avatar className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 border border-border/80">
-                          <AvatarImage src={emp.profilePhoto || ""} alt={emp.name} />
-                          <AvatarFallback className="text-xs font-semibold bg-secondary text-foreground">
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                            {emp.name}
+                      {/* Top row on mobile / Left+Right on desktop */}
+                      <div className="flex items-center justify-between gap-2.5 sm:contents">
+                        {/* Left: Avatar & Name */}
+                        <div className="flex items-center gap-2.5 sm:gap-3 flex-1 sm:flex-initial sm:w-56 shrink-0 min-w-0">
+                          <Avatar className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 border border-border/80">
+                            <AvatarImage src={emp.profilePhoto || ""} alt={emp.name} />
+                            <AvatarFallback className="text-xs font-semibold bg-secondary text-foreground">
+                              {initials}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                              {emp.name}
+                            </div>
+                            <div className="text-[11px] text-muted-foreground truncate">
+                              {emp.department && emp.department !== '—' ? emp.department : emp.jobTitle}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-muted-foreground truncate">
-                            {emp.department && emp.department !== '—' ? emp.department : emp.jobTitle}
+                        </div>
+
+                        {/* Mobile Right: Approved Hours + Percentage + Chevron */}
+                        <div className="flex sm:hidden items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <div className="text-xs font-bold font-sans tabular-nums text-foreground">
+                              {emp.approvedHours.toFixed(1)} hrs
+                            </div>
+                            <div className="text-[10px] font-sans tabular-nums text-muted-foreground">
+                              {emp.percentage.toFixed(1)}%
+                            </div>
                           </div>
+                          <ChevronDown
+                            className={cn(
+                              "w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200",
+                              isExpanded && "rotate-180 text-foreground"
+                            )}
+                          />
                         </div>
                       </div>
 
-                      {/* Middle: Progress Bar */}
-                      <div className="flex-1 min-w-[70px] sm:min-w-[120px] h-2 bg-secondary/70 dark:bg-zinc-800/80 rounded-full overflow-hidden relative">
+                      {/* Mobile Progress Bar */}
+                      <div className="sm:hidden pl-[42px] pr-6">
+                        <div className="h-1.5 w-full bg-secondary/70 dark:bg-zinc-800/80 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-foreground rounded-full transition-all duration-500"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, emp.percentage))}%`
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Desktop Middle: Progress Bar */}
+                      <div className="hidden sm:block flex-1 min-w-[120px] h-2 bg-secondary/70 dark:bg-zinc-800/80 rounded-full overflow-hidden relative">
                         <div
                           className="h-full bg-foreground rounded-full transition-all duration-500"
                           style={{
@@ -252,20 +285,20 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                         />
                       </div>
 
-                      {/* Right: Percentage */}
-                      <div className="w-14 sm:w-16 text-right text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
+                      {/* Desktop Right: Percentage */}
+                      <div className="hidden sm:block w-16 text-right text-xs font-sans tabular-nums font-medium text-muted-foreground shrink-0">
                         {emp.percentage.toFixed(1)}%
                       </div>
 
-                      {/* Right: Total Approved Hours */}
-                      <div className="w-20 sm:w-24 text-right text-xs sm:text-sm font-sans tabular-nums font-bold text-foreground shrink-0">
+                      {/* Desktop Right: Total Approved Hours */}
+                      <div className="hidden sm:block w-24 text-right text-sm font-sans tabular-nums font-bold text-foreground shrink-0">
                         {emp.approvedHours.toFixed(1)} hrs
                       </div>
 
-                      {/* Expand Chevron */}
+                      {/* Desktop Expand Chevron */}
                       <ChevronDown
                         className={cn(
-                          "w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200",
+                          "hidden sm:block w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200",
                           isExpanded && "rotate-180 text-foreground"
                         )}
                       />
@@ -331,52 +364,52 @@ export function WorklogView({ selectedMonth, selectedYear }: WorklogViewProps) {
                           const dayLabel = avgMode === "company" ? "working" : "active"
 
                           return (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                              <div className="rounded-lg border border-border/50 bg-card/80 px-3.5 py-2.5">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+                              <div className="rounded-lg border border-border/50 bg-card/80 p-2.5 sm:px-3.5 sm:py-2.5">
                                 <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                                   Daily Average
                                 </span>
                                 <div className="flex items-baseline gap-1 mt-1">
-                                  <span className="text-lg font-bold text-foreground font-sans tabular-nums">
+                                  <span className="text-base sm:text-lg font-bold text-foreground font-sans tabular-nums">
                                     {dailyAvg.toFixed(1)}
                                   </span>
-                                  <span className="text-xs text-muted-foreground">hrs / day</span>
+                                  <span className="text-[11px] sm:text-xs text-muted-foreground">hrs / day</span>
                                 </div>
-                                <span className="text-[11px] text-muted-foreground/80 block mt-0.5">
+                                <span className="hidden sm:block text-[11px] text-muted-foreground/80 mt-0.5">
                                   {daysCount > 0
                                     ? `Across ${daysCount} ${dayLabel} ${daysCount === 1 ? "day" : "days"}`
                                     : `No ${dayLabel} days in month`}
                                 </span>
                               </div>
 
-                              <div className="rounded-lg border border-border/50 bg-card/80 px-3.5 py-2.5">
+                              <div className="rounded-lg border border-border/50 bg-card/80 p-2.5 sm:px-3.5 sm:py-2.5">
                                 <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                                   Weekly Average
                                 </span>
                                 <div className="flex items-baseline gap-1 mt-1">
-                                  <span className="text-lg font-bold text-foreground font-sans tabular-nums">
+                                  <span className="text-base sm:text-lg font-bold text-foreground font-sans tabular-nums">
                                     {weeklyAvg.toFixed(1)}
                                   </span>
-                                  <span className="text-xs text-muted-foreground">hrs / week</span>
+                                  <span className="text-[11px] sm:text-xs text-muted-foreground">hrs / week</span>
                                 </div>
-                                <span className="text-[11px] text-muted-foreground/80 block mt-0.5">
+                                <span className="hidden sm:block text-[11px] text-muted-foreground/80 mt-0.5">
                                   {weeksCount > 0
                                     ? `Across ${weeksCount} ${dayLabel} ${weeksCount === 1 ? "week" : "weeks"}`
                                     : `No ${dayLabel} weeks in month`}
                                 </span>
                               </div>
 
-                              <div className="rounded-lg border border-border/50 bg-card/80 px-3.5 py-2.5">
+                              <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:block rounded-lg border border-border/50 bg-card/80 px-3 py-2.5 sm:px-3.5 sm:py-2.5">
                                 <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                                   Monthly Average
                                 </span>
-                                <div className="flex items-baseline gap-1 mt-1">
-                                  <span className="text-lg font-bold text-foreground font-sans tabular-nums">
+                                <div className="flex items-baseline gap-1 sm:mt-1">
+                                  <span className="text-base sm:text-lg font-bold text-foreground font-sans tabular-nums">
                                     {monthlyAvg.toFixed(1)}
                                   </span>
-                                  <span className="text-xs text-muted-foreground">hrs / month</span>
+                                  <span className="text-[11px] sm:text-xs text-muted-foreground">hrs / month</span>
                                 </div>
-                                <span className="text-[11px] text-muted-foreground/80 block mt-0.5">
+                                <span className="hidden sm:block text-[11px] text-muted-foreground/80 mt-0.5">
                                   {monthsCount > 0
                                     ? `Across ${monthsCount} ${dayLabel} ${monthsCount === 1 ? "month" : "months"}`
                                     : `No ${dayLabel} months recorded`}

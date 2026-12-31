@@ -673,7 +673,96 @@ export function LedgerlyIncomeView({
         </Suspense>
       </div>
 
-      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+      {/* Mobile Income Cards (< 768px) */}
+      <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+        {isLoading ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            Loading...
+          </div>
+        ) : paginatedIncome.length === 0 ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            No records found.
+          </div>
+        ) : (
+          paginatedIncome.map((item) => {
+            const parentCategory = subCategoryParentMap.get(item.category.trim().toLowerCase())
+            const bankName = item.status === 'RECEIVED' ? resolveBankName(item) : null
+            const formattedDate = isNaN(new Date(item.date).getTime())
+              ? item.date
+              : format(new Date(item.date), 'MMM dd')
+
+            return (
+              <div key={item.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-foreground truncate">
+                      {item.client}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span>{formattedDate}</span>
+                      <span>•</span>
+                      <span className="truncate">
+                        {parentCategory ? `${parentCategory} / ${item.category}` : item.category}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-bold text-foreground font-mono">
+                      ₹{item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </div>
+                    <span
+                      className={
+                        item.status === 'RECEIVED'
+                          ? 'text-[10px] font-bold text-emerald-600 dark:text-emerald-400'
+                          : 'text-[10px] font-bold text-amber-600 dark:text-amber-400'
+                      }
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                </div>
+
+                {(item.description || bankName) && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground pt-0.5">
+                    <span className="truncate">{item.description || '—'}</span>
+                    {bankName && (
+                      <span className="shrink-0 truncate max-w-[130px]" title={bankName}>
+                        {bankName}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-border/60">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={item.isScheduled}
+                    onClick={() => handleShowReceipt(item)}
+                    className="h-7 px-2.5 text-[11px] gap-1"
+                  >
+                    <Receipt size={12} />
+                    Receipt
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => openEditModal(item)}
+                    className="h-7 px-2.5 text-[11px] gap-1"
+                  >
+                    <Pencil size={12} />
+                    Edit
+                  </Button>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
  <TableHeader>
             <TableRow className="border-border">
@@ -860,7 +949,7 @@ export function LedgerlyIncomeView({
               <Input
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="e.g. Website Redesign Milestone 1"
+                placeholder="e.g. Website Milestone 1"
               />
             </div>
 
@@ -926,20 +1015,31 @@ export function LedgerlyIncomeView({
             )}
           </div>
 
-          <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
+          <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:justify-center">
             {isEditing && currentId && (
               <Button
                 type="button"
                 variant="destructive"
+                className="col-span-2 sm:col-span-1 w-full sm:w-auto"
                 onClick={() => setConfirmDeleteOpen(true)}
               >
                 <Trash2 size={15} /> Delete
               </Button>
             )}
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setIsModalOpen(false)}
+            >
               Cancel
             </Button>
-            <Button type="button" onClick={handleSave} disabled={isSubmitting}>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              onClick={handleSave}
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Saving...' : 'Save'}
             </Button>
           </DialogFooter>

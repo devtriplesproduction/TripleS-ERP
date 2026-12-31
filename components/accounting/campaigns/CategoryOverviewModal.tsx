@@ -130,21 +130,21 @@ export function CategoryOverviewModal({
         </DialogHeader>
 
         {/* 3 Metric Boxes */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+          <div className="rounded-xl border border-border bg-muted/20 p-2.5 sm:p-3.5 space-y-1 min-w-0">
             <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
               Allocated
             </p>
-            <p className="text-lg font-bold font-mono text-foreground tabular-nums">
+            <p className="text-base sm:text-lg font-bold font-mono text-foreground tabular-nums truncate">
               {hasLimit ? `₹${breakdown.allocated.toLocaleString('en-IN')}` : 'No limit set'}
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1.5">
+          <div className="rounded-xl border border-border bg-muted/20 p-2.5 sm:p-3.5 space-y-1.5 min-w-0">
             <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
               Consumed
             </p>
-            <p className="text-lg font-bold font-mono text-primary tabular-nums">
+            <p className="text-base sm:text-lg font-bold font-mono text-primary tabular-nums truncate">
               ₹{breakdown.spent.toLocaleString('en-IN')}
             </p>
             {hasLimit && (
@@ -160,13 +160,13 @@ export function CategoryOverviewModal({
             )}
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+          <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:block rounded-xl border border-border bg-muted/20 px-3 py-2.5 sm:p-3.5 sm:space-y-1 min-w-0">
             <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
               Available
             </p>
             <p
               className={cn(
-                'text-lg font-bold font-mono tabular-nums',
+                'text-base sm:text-lg font-bold font-mono tabular-nums',
                 !hasLimit
                   ? 'text-muted-foreground'
                   : breakdown.remaining >= 0
@@ -197,7 +197,66 @@ export function CategoryOverviewModal({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto rounded-xl border border-border bg-background/40">
-          <Table>
+          {/* Mobile List (< 640px) */}
+          <div className="sm:hidden divide-y divide-border">
+            {filteredExpenses.length === 0 ? (
+              <div className="py-10 text-center text-xs text-muted-foreground">
+                No expenses recorded in this category yet.
+              </div>
+            ) : (
+              filteredExpenses.map((exp) => (
+                <div key={exp.id} className="p-3 space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground break-words min-w-0 flex-1">
+                      {exp.description}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-foreground whitespace-nowrap shrink-0">
+                      ₹{Number(exp.amount).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        {formatShortDate(exp.expense_date)}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[9px] font-semibold uppercase px-1.5 py-0',
+                          PAYMENT_BADGE_MAP[exp.payment_method] || 'bg-muted text-muted-foreground border-border'
+                        )}
+                      >
+                        {CAMPAIGN_PAYMENT_METHOD_LABELS[exp.payment_method] || exp.payment_method}
+                      </Badge>
+                    </div>
+                    <div className="inline-flex items-center gap-1 shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        title="Edit expense"
+                        onClick={() => onEditExpense(exp)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        title="Delete expense"
+                        className="hover:text-destructive"
+                        onClick={() => onDeleteExpense(exp)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <Table className="hidden sm:table">
             <TableHeader>
               <TableRow className="border-border">
                 <TableHead className="text-[11px] font-semibold text-muted-foreground pl-4">

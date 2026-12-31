@@ -502,7 +502,7 @@ export function InvoicesView({
         actions={
           <Button
             onClick={() => setIsCreateModalOpen(true)}
-            className="h-9 btn-primary-glow font-semibold gap-2"
+            className="w-full sm:w-auto h-9 btn-primary-glow font-semibold gap-2"
           >
             <Plus className="w-4 h-4" />
             Create Invoice
@@ -511,69 +511,69 @@ export function InvoicesView({
       />
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Total Invoiced</span>
-            <DollarSign className="w-4 h-4 text-emerald-500/85" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Total Invoiced</span>
+            <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500/85 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-foreground">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-foreground truncate">
             ₹{metrics.totalInvoiced.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             Issued revenue billings
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Received (Paid)</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500/85" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Received (Paid)</span>
+            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:w-4 text-emerald-500/85 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-emerald-600/90 dark:text-emerald-400/85">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-emerald-600/90 dark:text-emerald-400/85 truncate">
             ₹{metrics.totalReceived.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             Cleared cash/bank receipts
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Outstanding Due</span>
-            <Clock className="w-4 h-4 text-amber-500/85" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Outstanding Due</span>
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500/85 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-amber-600/90 dark:text-amber-400/85">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-amber-600/90 dark:text-amber-400/85 truncate">
             ₹{metrics.totalOutstanding.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             Accounts receivable pending
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Overdue Amount</span>
-            <AlertCircle className="w-4 h-4 text-rose-500/85" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Overdue Amount</span>
+            <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500/85 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-rose-600/90 dark:text-rose-400/85">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-rose-600/90 dark:text-rose-400/85 truncate">
             ₹{metrics.overdueAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             {metrics.overdueCount} invoices past due date
           </p>
         </div>
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-1 sm:pt-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.key}
               onClick={() => setActiveFilter(f.key)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer',
+                'px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors shrink-0 cursor-pointer whitespace-nowrap',
                 activeFilter === f.key
                   ? 'glass-active'
                   : 'glass text-muted-foreground hover:text-foreground'
@@ -610,7 +610,96 @@ export function InvoicesView({
         />
       ) : (
         <div className="space-y-4">
-        <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
+        {/* Mobile Invoice Cards (< 768px) */}
+        <div className="md:hidden space-y-2.5">
+          {filteredInvoices.length === 0 ? (
+            <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground shadow-xs">
+              <Receipt className="w-9 h-9 mx-auto opacity-30 mb-2" />
+              <p className="font-semibold text-sm text-foreground">No invoices found</p>
+              <p className="text-xs mt-0.5">Create an invoice or adjust your filters.</p>
+            </div>
+          ) : (
+            paginatedInvoices.map((inv) => {
+              const isOverdue =
+                inv.amount_due > 0 &&
+                inv.due_date < todayStr &&
+                inv.status !== 'CANCELLED' &&
+                inv.status !== 'DRAFT'
+
+              return (
+                <div
+                  key={inv.id}
+                  className="bg-card border border-border rounded-xl p-3.5 space-y-2.5 shadow-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs font-bold text-foreground">
+                          {inv.invoice_number}
+                        </span>
+                        {inv.invoice_type !== 'TAX_INVOICE' && (
+                          <span className="text-[10px] font-sans font-semibold bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                            {inv.invoice_type === 'PROFORMA' ? 'PI' : 'BOS'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold text-foreground truncate mt-0.5">
+                        {inv.client_name}
+                      </p>
+                    </div>
+                    <div className="shrink-0">{getStatusBadge(inv)}</div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-border/60 text-xs">
+                    <div>
+                      <span className="text-[10px] text-muted-foreground block">Grand Total</span>
+                      <span className="font-mono font-semibold text-foreground">
+                        ₹{inv.grand_total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-muted-foreground block">Amount Due</span>
+                      {inv.amount_due > 0 ? (
+                        <span
+                          className={cn(
+                            'font-mono font-bold',
+                            isOverdue
+                              ? 'text-rose-600/90 dark:text-rose-400/85'
+                              : 'text-amber-600/90 dark:text-amber-400/85'
+                          )}
+                        >
+                          ₹{inv.amount_due.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      ) : (
+                        <span className="font-mono font-bold text-emerald-600/90 dark:text-emerald-400/85">
+                          ₹0.00
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <span className="text-[11px] text-muted-foreground">
+                      {inv.invoice_date} • Due {inv.due_date}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => handlePreviewPDF(inv)}
+                      className="h-7 px-2.5 text-[11px] gap-1 shrink-0"
+                    >
+                      <Eye className="w-3 h-3" />
+                      Preview
+                    </Button>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block bg-card border border-border rounded-2xl overflow-visible shadow-xs">
         <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-left text-xs min-w-[850px]">
  <thead className="bg-muted/40 border-b border-border text-[11px] font-bold text-muted-foreground">
@@ -950,10 +1039,10 @@ export function InvoicesView({
 
       {/* Invoice / Receipt PDF Preview Modal */}
       {previewInvoice && previewPdfUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs">
-          <div className="w-[95vw] max-w-4xl h-[90dvh] flex flex-col overflow-hidden bg-card border border-border rounded-2xl shadow-2xl">
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border shrink-0">
-              <div className="min-w-0">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-2.5 sm:p-5 bg-black/70 backdrop-blur-xs">
+          <div className="w-[95vw] max-w-4xl h-[86dvh] sm:h-[90dvh] flex flex-col overflow-hidden bg-card border border-border rounded-2xl shadow-2xl">
+            <div className="flex items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-5 py-3 sm:py-3.5 border-b border-border shrink-0">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
                   {previewInvoice.status === 'PAID' ? 'Receipt Preview' : 'Invoice Preview'} ·{' '}
                   {previewInvoice.invoice_number}
@@ -970,7 +1059,7 @@ export function InvoicesView({
                   type="button"
                   size="sm"
                   onClick={() => handleDownloadPDF(previewInvoice)}
-                  className="gap-1.5 text-xs"
+                  className="hidden sm:inline-flex gap-1.5 text-xs"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {previewInvoice.status === 'PAID' ? 'Download Receipt' : 'Download PDF'}
@@ -991,6 +1080,26 @@ export function InvoicesView({
                 title={`Preview ${previewInvoice.invoice_number}`}
                 className="w-full h-full rounded-xl border border-border bg-white"
               />
+            </div>
+            <div className="sm:hidden grid grid-cols-2 gap-2.5 px-4 py-3 border-t border-border bg-card shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={closePreviewModal}
+                className="w-full h-9 text-xs"
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleDownloadPDF(previewInvoice)}
+                className="w-full h-9 gap-1.5 text-xs"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {previewInvoice.status === 'PAID' ? 'Download Receipt' : 'Download PDF'}
+              </Button>
             </div>
           </div>
         </div>

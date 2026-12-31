@@ -250,7 +250,7 @@ export function MeetingsBigCalendar({
   })()
 
   return (
-    <div className="glass-card border border-border/60 rounded-2xl overflow-hidden">
+    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
       {/* Calendar Header Toolbar */}
       <div className="px-3.5 sm:px-5 py-3 border-b border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/15">
         <div className="flex items-center gap-2 min-w-0">

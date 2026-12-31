@@ -595,7 +595,8 @@ export function LeaveClientPage({
         title={
           activeTab === 'worklog' ? (
             <span className="flex items-center justify-between gap-2 w-full">
-              <span className="truncate">{headerInfo.title}</span>
+              <span className="truncate sm:hidden">Worklog</span>
+              <span className="hidden sm:inline truncate">{headerInfo.title}</span>
               <span className="sm:hidden shrink-0 font-normal">
                 <MonthYearPicker
                   value={{ month: worklogMonth, year: worklogYear }}

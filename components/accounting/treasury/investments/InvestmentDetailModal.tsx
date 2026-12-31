@@ -68,30 +68,30 @@ export function InvestmentDetailModal({
         </DialogHeader>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4 custom-scrollbar">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-xl border border-border bg-muted/20 p-2.5 sm:p-3.5 space-y-1 min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
                 Invested Capital
               </p>
-              <p className="text-lg font-bold font-mono">
+              <p className="text-base sm:text-lg font-bold font-mono truncate">
                 ₹{investment.invested_amount.toLocaleString('en-IN')}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <div className="rounded-xl border border-border bg-muted/20 p-2.5 sm:p-3.5 space-y-1 min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
                 Current Value
               </p>
-              <p className="text-lg font-bold font-mono text-primary">
+              <p className="text-base sm:text-lg font-bold font-mono text-primary truncate">
                 ₹{investment.current_value.toLocaleString('en-IN')}
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-1">
+            <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:block rounded-xl border border-border bg-muted/20 px-3 py-2.5 sm:p-3.5 sm:space-y-1 min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 Gain / Loss
               </p>
               <p
                 className={cn(
-                  'text-lg font-bold font-mono',
+                  'text-base sm:text-lg font-bold font-mono',
                   investment.gain_loss >= 0
                     ? 'text-emerald-600 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
@@ -120,7 +120,33 @@ export function InvestmentDetailModal({
           </div>
 
           <div className="rounded-xl border border-border overflow-hidden">
-            <Table>
+            {/* Mobile Activity List (< 640px) */}
+            <div className="sm:hidden divide-y divide-border">
+              {paginated.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  No transactions recorded yet.
+                </div>
+              ) : (
+                paginated.map((tx) => (
+                  <div key={tx.id} className="p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="text-[10px] font-semibold">
+                        {INVESTMENT_TX_TYPE_LABELS[tx.tx_type]}
+                      </Badge>
+                      <span className="font-mono text-xs font-bold text-foreground">
+                        ₹{tx.amount.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <span className="truncate">{tx.notes || '—'}</span>
+                      <span className="shrink-0">{tx.tx_date}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <Table className="hidden sm:table">
               <TableHeader>
                 <TableRow className="border-border">
                   <TableHead className="text-xs text-muted-foreground pl-4">Date</TableHead>

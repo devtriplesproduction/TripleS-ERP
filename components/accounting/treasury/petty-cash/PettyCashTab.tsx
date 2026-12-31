@@ -168,43 +168,43 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
   return (
     <div className="space-y-6">
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Total Cash Balance</span>
-            <Wallet className="h-4 w-4 text-primary shrink-0" />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Total Cash Balance</span>
+            <Wallet className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-foreground tabular-nums truncate">
             ₹{data.kpis.totalCashBalance.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Monthly Top-Ups</span>
-            <ArrowDownLeft className="h-4 w-4 text-emerald-500 shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Monthly Top-Ups</span>
+            <ArrowDownLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-500 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
             ₹{data.kpis.monthlyTopUps.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Monthly Expenses</span>
-            <ArrowUpRight className="h-4 w-4 text-rose-500 shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Monthly Expenses</span>
+            <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-rose-500 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums truncate">
             ₹{data.kpis.monthlyExpenses.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Active Cash Boxes</span>
-            <Users className="h-4 w-4 text-muted-foreground shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Active Cash Boxes</span>
+            <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-foreground tabular-nums truncate">
             {data.kpis.activeFundsCount}
           </p>
         </div>
@@ -286,11 +286,11 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <Button
             type="button"
             variant="outline"
-            className="h-8 text-xs px-3"
+            className="w-full sm:w-auto h-8 text-xs px-3"
             disabled={data.funds.length === 0}
             onClick={() => {
               setEditingEntry(null)
@@ -303,7 +303,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
           </Button>
           <Button
             type="button"
-            className="h-8 text-xs px-3 btn-primary-glow"
+            className="w-full sm:w-auto h-8 text-xs px-3 btn-primary-glow"
             disabled={data.funds.length === 0}
             onClick={() => {
               setEditingEntry(null)
@@ -312,14 +312,15 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
             }}
           >
             <Plus className="h-4 w-4" />
-            Record Petty Expense
+            <span className="sm:hidden">Petty Expense</span>
+            <span className="hidden sm:inline">Record Petty Expense</span>
           </Button>
         </div>
       </div>
 
       {/* Filters Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-2.5 rounded-xl border border-border shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
@@ -328,7 +329,7 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              placeholder="Search description, voucher, recipient..."
+              placeholder="Search entries..."
               className="pl-9 h-9 text-xs"
             />
           </div>
@@ -383,8 +384,97 @@ export function PettyCashTab({ initialData }: PettyCashTabProps) {
         </div>
       </div>
 
-      {/* Ledger Table */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-xs">
+      {/* Mobile Ledger Cards (< 768px) */}
+      <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+        {paginatedEntries.length === 0 ? (
+          <div className="py-8 px-4 text-center text-xs text-muted-foreground leading-relaxed">
+            {data.funds.length === 0
+              ? 'Create a Petty Cash Box first to start recording cash movements.'
+              : 'No petty cash entries found.'}
+          </div>
+        ) : (
+          paginatedEntries.map((entry) => {
+            const isInflow = entry.entry_type === 'TOPUP' || entry.entry_type === 'ADJUSTMENT'
+            return (
+              <div key={entry.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-foreground truncate">
+                      {entry.description}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span>{formatDate(entry.entry_date)}</span>
+                      <span>•</span>
+                      <span>{entry.fund_name || 'Cash Box'}</span>
+                      {entry.recipient_name && (
+                        <>
+                          <span>•</span>
+                          <span className="truncate">To: {entry.recipient_name}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div
+                    className={cn(
+                      'text-right font-mono text-sm font-bold whitespace-nowrap shrink-0',
+                      isInflow
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-rose-600 dark:text-rose-400'
+                    )}
+                  >
+                    {isInflow ? '+' : '-'}₹
+                    {Number(entry.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    <div className="text-[10px] font-normal text-muted-foreground font-sans">
+                      {PETTY_CASH_ENTRY_TYPE_LABELS[entry.entry_type]}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                      {entry.category}
+                    </Badge>
+                    <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                      {PETTY_CASH_PAYMENT_LABELS[entry.payment_method] || entry.payment_method}
+                    </Badge>
+                    {entry.voucher_number && (
+                      <span className="text-[10px] font-mono text-muted-foreground">
+                        {entry.voucher_number}
+                      </span>
+                    )}
+                  </div>
+                  <div className="inline-flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => {
+                        setEditingEntry(entry)
+                        setIsTxModalOpen(true)
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="hover:text-destructive"
+                      onClick={() => setDeleteTarget(entry)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Ledger Table (Desktop >= 768px) */}
+      <div className="hidden md:block rounded-xl border border-border bg-card overflow-hidden shadow-xs">
         <Table>
           <TableHeader>
             <TableRow className="border-border">

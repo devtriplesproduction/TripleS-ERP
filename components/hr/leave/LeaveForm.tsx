@@ -180,8 +180,8 @@ export function LeaveForm({
 
       <div className="space-y-4 sm:space-y-5">
         {/* Request Type and Leave Type in one horizontal row */}
-        <div className={cn("grid gap-4 sm:gap-5", requestType === 'LEAVE' ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1")}>
-          <div className="space-y-2">
+        <div className={cn("grid gap-2.5 sm:gap-5", requestType === 'LEAVE' ? "grid-cols-2" : "grid-cols-1")}>
+          <div className="space-y-2 min-w-0">
             <Label className="flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground">
               <FileText className="w-4 h-4 text-muted-foreground shrink-0" /> Request Type
             </Label>
@@ -244,8 +244,8 @@ export function LeaveForm({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+          <div className="space-y-2 min-w-0">
             <Label className="flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground">
               <Calendar className="w-4 h-4 text-muted-foreground shrink-0" /> Start Date
             </Label>
@@ -259,7 +259,7 @@ export function LeaveForm({
               className="h-10 bg-background" 
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0">
             <Label className="flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground">
               <Calendar className="w-4 h-4 text-muted-foreground shrink-0" /> End Date
             </Label>
@@ -279,8 +279,8 @@ export function LeaveForm({
             <FileText className="w-4 h-4 text-muted-foreground shrink-0" /> Reason
           </Label>
           <Textarea 
-            className="w-full min-h-[90px] p-3 text-xs sm:text-sm rounded-lg bg-background border border-border text-foreground resize-y"
-            placeholder={requestType === 'WFH' ? 'Briefly explain your reason for work from home...' : 'Briefly explain your reason for leave...'}
+            className="w-full min-h-[84px] sm:min-h-[90px] p-3 text-xs sm:text-sm rounded-lg bg-background border border-border text-foreground resize-y"
+            placeholder={requestType === 'WFH' ? 'Reason for WFH...' : 'Reason for leave...'}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
@@ -332,12 +332,13 @@ export function LeaveForm({
         )}
       </div>
 
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 sm:gap-3 pt-4 border-t border-border mt-2">
+      <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5 sm:gap-3 pt-4 border-t border-border mt-2">
         <Button variant="outline" className="w-full sm:w-auto h-10 text-xs sm:text-sm bg-transparent border-border text-foreground hover:bg-muted" onClick={onCancel} disabled={loading}>
           Cancel
         </Button>
         <Button className="w-full sm:w-auto h-10 text-xs sm:text-sm bg-foreground text-background hover:bg-foreground/90 font-semibold" onClick={handleSubmit} disabled={loading} isLoading={loading}>
-          Submit Application
+          <span className="sm:hidden">Submit</span>
+          <span className="hidden sm:inline">Submit Application</span>
         </Button>
       </div>
     </div>

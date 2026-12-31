@@ -111,51 +111,51 @@ export function LoansTab({ initialData }: LoansTabProps) {
   return (
     <div className="space-y-6">
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Principal Balance</span>
-            <Landmark className="h-4 w-4 text-primary shrink-0" />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Principal Balance</span>
+            <Landmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-foreground tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-foreground tabular-nums truncate">
             ₹{data.kpis.totalOutstandingPrincipal.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Monthly EMI</span>
-            <Calendar className="h-4 w-4 text-amber-500 shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Monthly EMI</span>
+            <Calendar className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-500 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 tabular-nums truncate">
             ₹{data.kpis.monthlyEmiCommitment.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Principal Repaid</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Principal Repaid</span>
+            <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-500 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums truncate">
             ₹{data.kpis.totalPrincipalRepaid.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span className="whitespace-nowrap">Total Interest Paid</span>
-            <Percent className="h-4 w-4 text-rose-500 shrink-0" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="truncate">Total Interest Paid</span>
+            <Percent className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-rose-500 shrink-0" />
           </div>
-          <p className="text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums">
+          <p className="text-lg sm:text-2xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums truncate">
             ₹{data.kpis.totalInterestPaid.toLocaleString('en-IN')}
           </p>
         </div>
       </div>
 
       {/* Filter & Add Loan */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
+        <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar items-center min-h-9 p-1 rounded-lg bg-muted/40 border border-border/60 gap-1">
           {(
             [
               { key: 'ALL', label: `All Loans (${data.loans.length})` },
@@ -178,7 +178,7 @@ export function LoansTab({ initialData }: LoansTabProps) {
               type="button"
               onClick={() => setDirectionFilter(tab.key)}
               className={cn(
-                'inline-flex items-center h-7 px-2.5 rounded-md text-xs font-semibold transition-all cursor-pointer',
+                'shrink-0 inline-flex items-center h-7 px-2.5 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
                 directionFilter === tab.key
                   ? 'bg-background text-foreground shadow-xs'
                   : 'text-muted-foreground hover:text-foreground'
@@ -191,7 +191,7 @@ export function LoansTab({ initialData }: LoansTabProps) {
 
         <Button
           type="button"
-          className="h-8 text-xs px-3 btn-primary-glow"
+          className="w-full sm:w-auto h-9 sm:h-8 text-xs px-3 btn-primary-glow"
           onClick={() => {
             setEditingLoan(null)
             setIsLoanModalOpen(true)

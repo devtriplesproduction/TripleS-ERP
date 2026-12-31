@@ -188,17 +188,17 @@ export function CampaignExpenseModal({
             </div>
           </div>
 
-          <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border justify-center sm:justify-center">
+          <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:justify-center">
             <Button
               type="button"
               variant="outline"
-              className="h-9"
+              className="w-full sm:w-auto h-9"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
               Cancel
             </Button>
-            <Button type="submit" className="h-9" disabled={isSubmitting}>
+            <Button type="submit" className="w-full sm:w-auto h-9" disabled={isSubmitting}>
               {isSubmitting
                 ? 'Saving...'
                 : isEditing

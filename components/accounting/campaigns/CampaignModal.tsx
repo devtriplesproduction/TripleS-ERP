@@ -232,8 +232,8 @@ export function CampaignModal({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-3 sm:gap-3.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">Start Date *</Label>
                 <DatePicker
                   value={startDate}
@@ -241,7 +241,7 @@ export function CampaignModal({
                   onChange={(val) => val && setStartDate(val)}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <Label className="text-xs font-medium text-muted-foreground">End Date *</Label>
                 <DatePicker
                   value={endDate}
@@ -256,9 +256,9 @@ export function CampaignModal({
                 Allocate Budget (Optional)
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-muted-foreground">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                <div className="space-y-1 min-w-0">
+                  <Label className="text-xs font-medium text-muted-foreground truncate block">
                     Travel Budget
                   </Label>
                   <div className="relative">
@@ -276,9 +276,9 @@ export function CampaignModal({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-muted-foreground">
-                    Accommodation Budget
+                <div className="space-y-1 min-w-0">
+                  <Label className="text-xs font-medium text-muted-foreground truncate block">
+                    Accommodation
                   </Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
@@ -295,8 +295,8 @@ export function CampaignModal({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-muted-foreground">
+                <div className="space-y-1 min-w-0">
+                  <Label className="text-xs font-medium text-muted-foreground truncate block">
                     Food Budget
                   </Label>
                   <div className="relative">
@@ -314,9 +314,9 @@ export function CampaignModal({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <Label className="text-xs font-medium text-muted-foreground">
-                    Other Expense Budget
+                <div className="space-y-1 min-w-0">
+                  <Label className="text-xs font-medium text-muted-foreground truncate block">
+                    Other Expense
                   </Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
@@ -335,12 +335,12 @@ export function CampaignModal({
               </div>
             </div>
 
-            <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border justify-center sm:justify-center">
+            <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:justify-center">
               {isEditing && (
                 <Button
                   type="button"
                   variant="destructive"
-                  className="h-9"
+                  className="col-span-2 sm:col-span-1 w-full sm:w-auto h-9"
                   disabled={isSubmitting}
                   onClick={() => setConfirmDeleteOpen(true)}
                 >
@@ -351,13 +351,13 @@ export function CampaignModal({
               <Button
                 type="button"
                 variant="outline"
-                className="h-9"
+                className="w-full sm:w-auto h-9"
                 onClick={() => onOpenChange(false)}
                 disabled={isSubmitting}
               >
                 Cancel
               </Button>
-              <Button type="submit" className="h-9" disabled={isSubmitting}>
+              <Button type="submit" className="w-full sm:w-auto h-9" disabled={isSubmitting}>
                 {isSubmitting
                   ? 'Saving...'
                   : isEditing

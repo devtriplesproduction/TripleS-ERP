@@ -68,18 +68,18 @@ const STATUS_BADGE_MAP: Record<CampaignStatus, { label: string; className: strin
 }
 
 const CATEGORY_BADGE_MAP: Record<CampaignExpenseCategory, string> = {
-  TRAVEL: 'bg-sky-500/8 text-sky-600/85 dark:text-sky-300/80 border-sky-500/20',
-  ACCOMMODATION: 'bg-violet-500/8 text-violet-600/85 dark:text-violet-300/80 border-violet-500/20',
-  FOOD: 'bg-amber-500/8 text-amber-600/85 dark:text-amber-300/80 border-amber-500/20',
-  OTHER: 'bg-emerald-500/8 text-emerald-600/85 dark:text-emerald-300/80 border-emerald-500/20',
+  TRAVEL: 'bg-sky-500/12 text-sky-600 dark:text-sky-300 border-sky-500/25',
+  ACCOMMODATION: 'bg-violet-500/12 text-violet-600 dark:text-violet-300 border-violet-500/25',
+  FOOD: 'bg-amber-500/12 text-amber-600 dark:text-amber-300 border-amber-500/25',
+  OTHER: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border-emerald-500/25',
 }
 
 const PAYMENT_BADGE_MAP: Record<string, string> = {
-  ONLINE: 'bg-indigo-500/8 text-indigo-600/85 dark:text-indigo-300/80 border-indigo-500/20',
-  CASH: 'bg-emerald-500/8 text-emerald-600/85 dark:text-emerald-300/80 border-emerald-500/20',
-  UPI: 'bg-cyan-500/8 text-cyan-600/85 dark:text-cyan-300/80 border-cyan-500/20',
-  CARD: 'bg-purple-500/8 text-purple-600/85 dark:text-purple-300/80 border-purple-500/20',
-  BANK_TRANSFER: 'bg-blue-500/8 text-blue-600/85 dark:text-blue-300/80 border-blue-500/20',
+  ONLINE: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 border-indigo-500/25',
+  CASH: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-300 border-emerald-500/25',
+  UPI: 'bg-cyan-500/12 text-cyan-600 dark:text-cyan-300 border-cyan-500/25',
+  CARD: 'bg-purple-500/12 text-purple-600 dark:text-purple-300 border-purple-500/25',
+  BANK_TRANSFER: 'bg-blue-500/12 text-blue-600 dark:text-blue-300 border-blue-500/25',
 }
 
 const CATEGORY_CARDS: Array<{
@@ -233,10 +233,11 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto shrink-0">
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               onClick={() => setIsEditCampaignOpen(true)}
             >
               <Pencil className="h-4 w-4" />
@@ -244,6 +245,7 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
             </Button>
             <Button
               type="button"
+              className="w-full sm:w-auto"
               onClick={() => {
                 setEditingExpense(null)
                 setIsExpenseModalOpen(true)
@@ -256,24 +258,24 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
       </div>
 
       {/* 3 KPI Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-card border border-border rounded-xl p-5 space-y-2 shadow-xs">
-          <p className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 md:gap-4">
+        <div className="bg-card border border-border rounded-xl p-3.5 md:p-5 space-y-1.5 md:space-y-2 shadow-xs min-w-0">
+          <p className="text-[10px] md:text-[11px] font-bold tracking-wider text-muted-foreground uppercase truncate">
             Total Budget
           </p>
-          <p className="text-2xl sm:text-3xl font-bold font-mono text-foreground tabular-nums">
+          <p className="text-xl md:text-3xl font-bold font-mono text-foreground tabular-nums">
             ₹{campaign.total_budget.toLocaleString('en-IN')}
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-5 space-y-2.5 shadow-xs">
-          <p className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+        <div className="bg-card border border-border rounded-xl p-3.5 md:p-5 space-y-2 md:space-y-2.5 shadow-xs min-w-0">
+          <p className="text-[10px] md:text-[11px] font-bold tracking-wider text-muted-foreground uppercase truncate">
             Total Spent
           </p>
-          <p className="text-2xl sm:text-3xl font-bold font-mono text-rose-600 dark:text-rose-400 tabular-nums">
+          <p className="text-xl md:text-3xl font-bold font-mono text-rose-600 dark:text-rose-400 tabular-nums">
             ₹{campaign.spent.toLocaleString('en-IN')}
           </p>
-          <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+          <div className="h-1.5 md:h-2 w-full rounded-full bg-muted overflow-hidden">
             <div
               className={cn(
                 'h-full rounded-full transition-all',
@@ -284,13 +286,13 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
           </div>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-5 space-y-2 shadow-xs">
-          <p className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+        <div className="col-span-2 md:col-span-1 flex items-center justify-between md:block bg-card border border-border rounded-xl p-3.5 md:p-5 md:space-y-2 shadow-xs min-w-0">
+          <p className="text-[10px] md:text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
             Remaining Budget
           </p>
           <p
             className={cn(
-              'text-2xl sm:text-3xl font-bold font-mono tabular-nums',
+              'text-xl md:text-3xl font-bold font-mono tabular-nums',
               isOverBudget
                 ? 'text-rose-600 dark:text-rose-400'
                 : 'text-emerald-600 dark:text-emerald-400'
@@ -305,12 +307,12 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base sm:text-lg font-bold text-foreground">Budget Breakdown</h2>
-          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Click cards for details
+          <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Tap card for details
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {CATEGORY_CARDS.map((card) => {
             const b = campaign.breakdown[card.key]
             const Icon = card.icon
@@ -332,25 +334,25 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
                     setOverviewCategory(card.key)
                   }
                 }}
-                className="bg-card border border-border rounded-xl p-4 hover:border-border/80 transition-all cursor-pointer space-y-3 shadow-xs"
+                className="bg-card border border-border rounded-xl p-3 sm:p-4 hover:border-border/80 transition-all cursor-pointer space-y-2.5 sm:space-y-3 shadow-xs min-w-0"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
                   <div
                     className={cn(
-                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
+                      'flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg sm:rounded-xl border',
                       card.bgClass
                     )}
                   >
-                    <Icon className={cn('h-5 w-5', card.iconClass)} />
+                    <Icon className={cn('h-4 w-4 sm:h-5 sm:w-5', card.iconClass)} />
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[10px] sm:text-[11px] font-bold tracking-wider text-muted-foreground uppercase truncate">
                       {card.title}
                     </p>
-                    <p className="text-xl font-bold font-mono text-foreground tabular-nums">
+                    <p className="text-base sm:text-xl font-bold font-mono text-foreground tabular-nums truncate">
                       ₹{b.spent.toLocaleString('en-IN')}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[10px] sm:text-[11px] text-muted-foreground truncate">
                       {b.percentOfTotalSpent}% of total
                     </p>
                   </div>
@@ -555,12 +557,21 @@ export function CampaignDetailClient({ initialData }: CampaignDetailClientProps)
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-border/50">
                   <div className="flex items-center gap-1.5">
-                    <Badge variant="outline" className="text-[10px] font-semibold uppercase">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-semibold uppercase',
+                        CATEGORY_BADGE_MAP[exp.category] || 'bg-muted text-muted-foreground border-border'
+                      )}
+                    >
                       {CAMPAIGN_CATEGORY_LABELS[exp.category]}
                     </Badge>
                     <Badge
                       variant="outline"
-                      className="text-[10px] font-semibold uppercase bg-primary/10 text-primary border-primary/20"
+                      className={cn(
+                        'text-[10px] font-semibold uppercase',
+                        PAYMENT_BADGE_MAP[exp.payment_method] || 'bg-primary/10 text-primary border-primary/20'
+                      )}
                     >
                       {CAMPAIGN_PAYMENT_METHOD_LABELS[exp.payment_method] || exp.payment_method}
                     </Badge>

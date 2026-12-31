@@ -442,7 +442,7 @@ export function QuotationsView({
               setEditingQuotation(null)
               setIsCreateModalOpen(true)
             }}
-            className="h-9 btn-primary-glow font-semibold gap-2"
+            className="w-full sm:w-auto h-9 btn-primary-glow font-semibold gap-2"
           >
             <Plus className="w-4 h-4" />
             Create Quotation
@@ -451,63 +451,63 @@ export function QuotationsView({
       />
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Pipeline Value</span>
-            <DollarSign className="w-4 h-4 text-emerald-500" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Pipeline Value</span>
+            <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-foreground">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-foreground truncate">
             ₹{metrics.totalPipelineValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             Active & approved estimates
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Conversion Rate</span>
-            <Percent className="w-4 h-4 text-purple-500" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Conversion Rate</span>
+            <Percent className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-purple-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-foreground">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-foreground truncate">
             {metrics.conversionRate}%
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             {metrics.convertedCount} of {metrics.totalCount} converted to invoice
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Pending Approval</span>
-            <Clock className="w-4 h-4 text-blue-500" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Pending Approval</span>
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-foreground">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-foreground truncate">
             {metrics.pendingCount}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             Draft or awaiting client sign-off
           </p>
         </div>
 
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-          <div className="flex items-center justify-between text-muted-foreground text-xs font-semibold uppercase tracking-wider">
-            <span>Approved Ready</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+        <div className="bg-card border border-border rounded-xl p-3 sm:p-4 shadow-xs min-w-0">
+          <div className="flex items-center justify-between text-muted-foreground text-[10px] sm:text-xs font-semibold uppercase tracking-wider gap-1">
+            <span className="truncate">Approved Ready</span>
+            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
           </div>
-          <div className="mt-2 text-xl sm:text-2xl font-extrabold text-foreground">
+          <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-extrabold text-foreground truncate">
             {metrics.approvedCount}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
+          <p className="hidden sm:block text-[11px] text-muted-foreground mt-1">
             Ready to convert into Tax Invoice
           </p>
         </div>
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pt-1 sm:pt-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.key}
@@ -516,7 +516,7 @@ export function QuotationsView({
                 setPage(1)
               }}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer',
+                'px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-colors shrink-0 cursor-pointer whitespace-nowrap',
                 activeFilter === f.key
                   ? 'glass-active'
                   : 'glass text-muted-foreground hover:text-foreground'
@@ -542,8 +542,85 @@ export function QuotationsView({
         </div>
       </div>
 
-      {/* Quotations Table */}
-      <div className="bg-card border border-border rounded-2xl overflow-visible shadow-xs">
+      {/* Mobile Quotation Cards (< 768px) */}
+      <div className="md:hidden space-y-2.5">
+        {filteredQuotations.length === 0 ? (
+          <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground shadow-xs">
+            <FileEdit className="w-9 h-9 mx-auto opacity-30 mb-2" />
+            <p className="font-semibold text-sm text-foreground">No quotations found</p>
+            <p className="text-xs mt-0.5">Create an estimate or adjust your filters.</p>
+          </div>
+        ) : (
+          filteredQuotations
+            .slice(
+              (Math.min(page, Math.max(1, Math.ceil(filteredQuotations.length / ITEMS_PER_PAGE))) - 1) *
+                ITEMS_PER_PAGE,
+              Math.min(page, Math.max(1, Math.ceil(filteredQuotations.length / ITEMS_PER_PAGE))) *
+                ITEMS_PER_PAGE
+            )
+            .map((q) => (
+              <div
+                key={q.id}
+                onClick={() => router.push(`/accounting/quotations/${q.id}`)}
+                className="bg-card border border-border rounded-xl p-3.5 space-y-2.5 shadow-xs active:scale-[0.99] transition-all cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-foreground">
+                        {q.quotation_number}
+                      </span>
+                      {q.version > 1 && (
+                        <span className="text-[10px] font-sans font-semibold bg-muted px-1.5 py-0.5 rounded text-muted-foreground">
+                          v{q.version}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm font-semibold text-foreground truncate mt-0.5">
+                      {q.client_name}
+                    </p>
+                  </div>
+                  <div className="shrink-0">{getStatusBadge(q.status)}</div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-border/60 text-xs">
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block">Grand Total</span>
+                    <span className="font-mono font-bold text-foreground">
+                      ₹{q.grand_total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-muted-foreground block">Valid Until</span>
+                    <span className="font-mono font-medium text-foreground">{q.expiry_date}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                  <span className="text-[11px] text-muted-foreground">
+                    Issued {q.issue_date}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handlePreviewPDF(q)
+                    }}
+                    className="h-7 px-2.5 text-[11px] gap-1 shrink-0"
+                  >
+                    <Eye className="w-3 h-3" />
+                    Preview
+                  </Button>
+                </div>
+              </div>
+            ))
+        )}
+      </div>
+
+      {/* Quotations Table (Desktop >= 768px) */}
+      <div className="hidden md:block bg-card border border-border rounded-2xl overflow-visible shadow-xs">
         <div className="overflow-x-auto md:overflow-visible">
           <table className="w-full text-left text-xs min-w-[800px]">
  <thead className="bg-muted/40 border-b border-border text-[11px] font-bold text-muted-foreground">

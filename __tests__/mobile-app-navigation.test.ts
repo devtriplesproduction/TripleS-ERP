@@ -26,7 +26,7 @@ describe('Mobile Navigation Allowlist & Deadlines', () => {
     }
   })
 
-  it('returns only the 11 allowed mobile modules for Admin and hides desktop-heavy modules', () => {
+  it('returns only the 10 allowed mobile modules and hides desktop-heavy modules', () => {
     const mobileItems = getMobileNavItems('Admin', false, true, true)
     const labels = mobileItems.map((i) => i.label)
     const hrefs = mobileItems.map((i) => i.href)
@@ -35,7 +35,6 @@ describe('Mobile Navigation Allowlist & Deadlines', () => {
       'Taskboard',
       'Projectboard',
       'Deadlines',
-      'Notifications',
       'Meetings & Reminders',
       'Leave Apply',
       'Rulebook',

@@ -385,26 +385,39 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
   }
 
   return (
-    <div className="space-y-6 w-full min-w-0">
+    <div className="space-y-3.5 sm:space-y-6 w-full min-w-0">
       {/* Horizontal Filters Row matching 44px standard */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 w-full">
-        {/* Search */}
-        <div className="relative flex-1 min-w-0">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <Input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search employee by name, ID, or department..."
-            className="!h-9 w-full !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border dark:hover:!border-border focus-visible:!border-neutral-500 !rounded-xl !pl-10 !pr-4 !text-sm !text-foreground placeholder:!text-muted-foreground !shadow-none transition-colors"
-          />
+      <div className="grid grid-cols-2 lg:flex lg:flex-row items-center gap-2 lg:gap-3 w-full">
+        {/* Search + Refresh (paired on mobile, refresh moves to end on desktop) */}
+        <div className="col-span-2 flex items-center gap-2 lg:contents">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <Input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search employee..."
+              className="!h-9 w-full !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border dark:hover:!border-border focus-visible:!border-neutral-500 !rounded-xl !pl-9 sm:!pl-10 !pr-3 sm:!pr-4 !text-xs sm:!text-sm !text-foreground placeholder:!text-muted-foreground !shadow-none transition-colors"
+            />
+          </div>
+
+          {/* Refresh button */}
+          <Button
+            variant="outline"
+            onClick={() => startRefresh(() => loadOverview(true))}
+            disabled={isRefreshing}
+            className="lg:order-last h-9 w-9 p-0 shrink-0 rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] border border-border/80 text-muted-foreground hover:text-foreground transition-colors"
+            title="Refresh Credits"
+          >
+            <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin")} />
+          </Button>
         </div>
 
         {/* Department Filter */}
-        <div className="w-full sm:w-[170px] lg:w-[190px] shrink-0">
+        <div className="col-span-1 w-full lg:w-[190px] shrink-0">
           <Dropdown
             className="!space-y-0 !w-full"
-            buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
+            buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
             value={department}
             onChange={(val) => setDepartment(val as string)}
             placeholder="Department"
@@ -416,10 +429,10 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
         </div>
 
         {/* Eligibility Filter */}
-        <div className="w-full sm:w-[170px] lg:w-[190px] shrink-0">
+        <div className="col-span-1 w-full lg:w-[190px] shrink-0">
           <Dropdown
             className="!space-y-0 !w-full"
-            buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
+            buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
             value={eligibilityFilter}
             onChange={(val) => setEligibilityFilter(val as string)}
             placeholder="Eligibility"
@@ -433,10 +446,10 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
         </div>
 
         {/* Sort Filter */}
-        <div className="w-full sm:w-[190px] lg:w-[210px] shrink-0">
+        <div className="col-span-2 w-full lg:w-[210px] shrink-0">
           <Dropdown
             className="!space-y-0 !w-full"
-            buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-sm !text-foreground !px-3.5 !shadow-none !justify-between transition-colors"
+            buttonClassName="!h-9 !w-full !rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !shadow-none !justify-between transition-colors"
             value={sortBy}
             onChange={(val) => setSortBy(val as any)}
             placeholder="Sort by"
@@ -448,17 +461,6 @@ export function CompHoursView({ initialData }: CompHoursViewProps) {
             ]}
           />
         </div>
-
-        {/* Refresh button */}
-        <Button
-          variant="outline"
-          onClick={() => startRefresh(() => loadOverview(true))}
-          disabled={isRefreshing}
-          className="h-9 w-9 p-0 shrink-0 rounded-xl !bg-muted/40 dark:!bg-[#141416] hover:!bg-muted/60 dark:hover:!bg-[#1a1a1d] border border-border/80 text-muted-foreground hover:text-foreground transition-colors"
-          title="Refresh Credits"
-        >
-          <RefreshCw className={cn("w-4 h-4", isRefreshing && "animate-spin")} />
-        </Button>
       </div>
 
       {/* 3. Employee Comp-Off Table */}

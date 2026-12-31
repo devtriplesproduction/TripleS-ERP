@@ -117,8 +117,8 @@ export function AccountingCategoriesSettingsCard({
           <Input
             placeholder={
               activeType === 'expense'
-                ? 'Add expense category (e.g. Light Bill, Office Rent)...'
-                : 'Add income category (e.g. AMC Support, Audit Fee)...'
+                ? 'Add expense category...'
+                : 'Add income category...'
             }
             value={newCategoryName}
             onChange={(e) => setNewCategoryName(e.target.value)}

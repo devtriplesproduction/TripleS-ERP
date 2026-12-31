@@ -187,14 +187,6 @@ export function Header({ user }: HeaderProps) {
               </div>
               <div className="space-y-1">
                 <Link
-                  href="/meetings"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] rounded-lg text-sm text-foreground hover:bg-accent transition-colors"
-                >
-                  <CalendarClock className="h-4 w-4 text-primary shrink-0" />
-                  <span>Meetings &amp; Reminders</span>
-                </Link>
-                <Link
                   href="/settings"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex items-center gap-2.5 px-2.5 py-2.5 min-h-[44px] rounded-lg text-sm text-foreground hover:bg-accent transition-colors"

@@ -345,12 +345,21 @@ export function LedgerlyVendorPaymentsView({
         subtitle="Manage vendor directory, track payables, and record vendor payouts"
         icon={Building2}
         actions={
-          <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" onClick={() => setIsAddVendorOpen(true)}>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setIsAddVendorOpen(true)}
+            >
               <Plus className="h-4 w-4" />
               Add Vendor
             </Button>
-            <Button type="button" onClick={() => openRecordPayment()}>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              onClick={() => openRecordPayment()}
+            >
               <Plus className="h-4 w-4" />
               Record Payment
             </Button>
@@ -359,40 +368,40 @@ export function LedgerlyVendorPaymentsView({
       />
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
         <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
-          <CardContent className="p-4 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-              <span>Total Paid to Vendors</span>
-              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+          <CardContent className="p-3 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2">
+            <div className="flex items-center justify-between text-[10px] sm:text-xs text-muted-foreground font-semibold uppercase tracking-wider gap-1">
+              <span className="truncate">Total Paid</span>
+              <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-emerald-500 shrink-0" />
             </div>
-            <div className="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+            <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 truncate">
               ₹{kpis.totalPaid.toLocaleString('en-IN')}
             </div>
           </CardContent>
         </Card>
 
         <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
-          <CardContent className="p-4 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-              <span>Pending Payables</span>
-              <Clock className="h-4 w-4 text-amber-500" />
+          <CardContent className="p-3 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2">
+            <div className="flex items-center justify-between text-[10px] sm:text-xs text-muted-foreground font-semibold uppercase tracking-wider gap-1">
+              <span className="truncate">Pending Payables</span>
+              <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-amber-500 shrink-0" />
             </div>
-            <div className="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400">
+            <div className="text-xl sm:text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400 truncate">
               ₹{kpis.totalPending.toLocaleString('en-IN')}
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-card border border-border rounded-xl shadow-xs py-0">
-          <CardContent className="p-4 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold uppercase tracking-wider">
+        <Card className="col-span-2 sm:col-span-1 bg-card border border-border rounded-xl shadow-xs py-0">
+          <CardContent className="p-3 sm:p-4 flex items-center justify-between sm:flex-col sm:items-stretch sm:justify-between gap-2">
+            <div className="flex items-center gap-1.5 sm:justify-between text-[10px] sm:text-xs text-muted-foreground font-semibold uppercase tracking-wider">
               <span>Vendors &amp; Payouts</span>
-              <ArrowUpRight className="h-4 w-4 text-primary" />
+              <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary shrink-0" />
             </div>
-            <div className="text-2xl font-extrabold font-mono text-foreground">
+            <div className="text-lg sm:text-2xl font-extrabold font-mono text-foreground">
               {kpis.vendorCount}{' '}
-              <span className="text-xs font-medium text-muted-foreground font-sans">
+              <span className="text-[11px] sm:text-xs font-medium text-muted-foreground font-sans">
                 vendors ({kpis.paymentCount} entries)
               </span>
             </div>
@@ -420,8 +429,75 @@ export function LedgerlyVendorPaymentsView({
         </div>
       </div>
 
-      {/* Vendors Directory Table */}
-      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+      {/* Mobile Vendors Directory Cards (< 768px) */}
+      <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+        {filteredVendors.length === 0 ? (
+          <div className="py-8 px-4 text-center text-xs text-muted-foreground leading-relaxed">
+            No vendors added yet. Click &quot;+ Add Vendor&quot; to create one.
+          </div>
+        ) : (
+          filteredVendors.map((v) => {
+            const stats =
+              vendorStatsMap.get(v.id.toLowerCase()) ||
+              vendorStatsMap.get(v.name.trim().toLowerCase()) || {
+                paid: 0,
+                pending: 0,
+                count: 0,
+              }
+
+            return (
+              <div key={v.id} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-foreground truncate">{v.name}</div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                      {v.contact_phone || v.contact_email || 'No contact'}
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-muted text-muted-foreground border border-border shrink-0">
+                    {v.payment_terms || 'Net 30'}
+                  </span>
+                </div>
+
+                {(v.gstin || v.pan) && (
+                  <div className="text-[11px] text-muted-foreground font-mono truncate">
+                    GSTIN/PAN: {v.gstin || v.pan}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                  <div className="flex items-center gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] text-muted-foreground block">Paid</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        ₹{stats.paid.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-muted-foreground block">Pending</span>
+                      <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                        ₹{stats.pending.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openRecordPayment(v)}
+                    className="h-7 px-3 text-xs font-semibold shrink-0"
+                  >
+                    Pay
+                  </Button>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      {/* Vendors Directory Table (Desktop >= 768px) */}
+      <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
           <TableHeader>
             <TableRow className="border-border">

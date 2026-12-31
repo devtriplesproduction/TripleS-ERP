@@ -163,11 +163,11 @@ export function EmployeeAnnouncementsPage({ announcements: initialAnnouncements 
 
       {/* Dialog */}
       <Dialog open={!!selectedAnnouncement} onOpenChange={(open) => !open && setSelectedAnnouncement(null)}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px] max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           {selectedAnnouncement && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-xl flex flex-col gap-3">
+                <DialogTitle className="text-lg sm:text-xl flex flex-col gap-2.5 sm:gap-3">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-md border ${getPriorityStyle(selectedAnnouncement.priority)}`}>
                       {selectedAnnouncement.priority}
@@ -175,12 +175,21 @@ export function EmployeeAnnouncementsPage({ announcements: initialAnnouncements 
                   </div>
                   <span className="leading-tight">{selectedAnnouncement.title}</span>
                 </DialogTitle>
-                <div className="text-sm text-muted-foreground font-medium pt-1">
+                <div className="text-xs sm:text-sm text-muted-foreground font-medium pt-1">
                   By <span className="capitalize">{selectedAnnouncement.created_by_profile?.first_name || 'Admin'} {selectedAnnouncement.created_by_profile?.last_name || ''}</span> • {dayjs(selectedAnnouncement.published_at || selectedAnnouncement.created_at).format('DD MMM YYYY, h:mm A')}
                 </div>
               </DialogHeader>
-              <div className="py-4 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">
+              <div className="py-3 sm:py-4 whitespace-pre-wrap text-sm sm:text-[15px] leading-relaxed text-foreground">
                 {selectedAnnouncement.message}
+              </div>
+              <div className="sm:hidden pt-3 border-t border-border/60">
+                <button
+                  type="button"
+                  onClick={() => setSelectedAnnouncement(null)}
+                  className="w-full h-9 rounded-lg border border-border bg-muted/40 text-xs font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
               </div>
             </>
           )}

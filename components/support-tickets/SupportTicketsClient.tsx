@@ -208,27 +208,27 @@ export function SupportTicketsClient({
             <Tabs
               value={activeTab}
               onValueChange={(v) => setActiveTab(v as TicketTab)}
-              className="w-auto max-w-full"
+              className="w-full sm:w-auto max-w-full"
             >
-              <TabsList className="justify-start w-auto max-w-full overflow-x-auto no-scrollbar">
+              <TabsList className="justify-start w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar">
                 {viewer.canViewAll && (
                   <>
                     <TabsTrigger
                       value="all"
-                      className="gap-1.5 data-active:border-primary/40"
+                      className="shrink-0 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 data-active:border-primary/40"
                     >
                       All Tickets
                     </TabsTrigger>
                     <TabsTrigger
                       value="features"
-                      className="gap-1.5 data-active:border-primary/40"
+                      className="shrink-0 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 data-active:border-primary/40"
                     >
                       <Sparkles className="h-3.5 w-3.5 text-primary" />
                       Features
                     </TabsTrigger>
                     <TabsTrigger
                       value="bugs"
-                      className="gap-1.5 data-active:border-primary/40"
+                      className="shrink-0 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 data-active:border-primary/40"
                     >
                       <Bug className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
                       Bugs
@@ -237,14 +237,14 @@ export function SupportTicketsClient({
                 )}
                 <TabsTrigger
                   value="my_submissions"
-                  className="gap-1.5 data-active:border-primary/40"
+                  className="shrink-0 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 data-active:border-primary/40"
                 >
                   My Submissions
                 </TabsTrigger>
                 {(viewer.isDevMember || assignedToMeCount > 0) && (
                   <TabsTrigger
                     value="assigned_to_me"
-                    className="gap-1.5 data-active:border-primary/40"
+                    className="shrink-0 px-2.5 sm:px-3 text-[11px] sm:text-xs gap-1.5 data-active:border-primary/40"
                   >
                     Assigned to Me
                   </TabsTrigger>
@@ -354,13 +354,13 @@ export function SupportTicketsClient({
 
         {/* Filter Bar */}
         <Card size="sm" className="bg-card border-border/60 rounded-[14px] shadow-xs px-3 py-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          <div className="relative sm:col-span-2 lg:col-span-1 min-w-0">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5">
+          <div className="relative col-span-2 lg:col-span-1 min-w-0">
             <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search ERP-xxxx, title, reporter..."
+              placeholder="Search tickets..."
               className="h-9 pl-8 text-xs bg-input-bg border-input focus-visible:ring-ring"
             />
           </div>

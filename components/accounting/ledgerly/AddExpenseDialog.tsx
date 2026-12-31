@@ -223,11 +223,21 @@ export function AddExpenseDialog({
             )}
           </div>
 
-          <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <DialogFooter className="!bg-transparent !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={() => setOpen(false)}
+            >
               Cancel
             </Button>
-            <Button type="button" onClick={handleSave} disabled={isSubmitting}>
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              onClick={handleSave}
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Saving...' : 'Save Expense'}
             </Button>
           </DialogFooter>

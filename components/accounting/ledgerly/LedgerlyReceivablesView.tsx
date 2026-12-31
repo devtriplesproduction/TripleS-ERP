@@ -210,7 +210,58 @@ export function LedgerlyReceivablesView({
       />
 
       <TabsContent value="pending">
-        <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+        {/* Mobile Pending Cards (< 768px) */}
+        <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+          {pendingIncome.length === 0 ? (
+            <div className="py-8 text-center text-xs text-muted-foreground">
+              No pending income entries found.
+            </div>
+          ) : (
+            pendingIncome.map((entry) => (
+              <div key={entry.id} className="p-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-foreground truncate">
+                      {entry.customer_name || 'Client'}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                      {entry.description || entry.category || '—'}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono text-sm font-bold text-foreground shrink-0">
+                    ₹
+                    {Number(entry.total_amount ?? entry.amount ?? 0).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                    })}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-[11px] text-muted-foreground">{entry.income_date}</span>
+                    <Badge
+                      variant="outline"
+                      className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px]"
+                    >
+                      {entry.payment_method || 'Pending'}
+                    </Badge>
+                  </div>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    className="h-7 text-[11px] border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 shrink-0"
+                    onClick={() => setConfirmPendingIncome(entry)}
+                  >
+                    <CheckCircle size={12} className="mr-1" />
+                    Mark Received
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
           <Table>
             <TableHeader>
               <TableRow className="border-border">
@@ -287,7 +338,78 @@ export function LedgerlyReceivablesView({
       </TabsContent>
 
       <TabsContent value="overdue">
-          <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+          {/* Mobile Overdue Cards (< 768px) */}
+          <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+            {overdueItems.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                No overdue receivables found.
+              </div>
+            ) : (
+              overdueItems.map((item) => {
+                const days =
+                  item.overdue_days ||
+                  Math.max(0, differenceInDays(new Date(), new Date(item.expected_date)))
+                return (
+                  <div key={item.id} className="p-3.5 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-foreground truncate">
+                          {item.client_name}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                          {item.project_plan} • Due {item.expected_date}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold text-foreground font-mono">
+                          ₹{Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className="bg-rose-500/10 text-rose-500 border-rose-500/20 text-[10px]"
+                        >
+                          {days} days
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-border/60">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        onClick={() => {
+                          setSnoozeItem(item)
+                          setSnoozeDate(item.expected_date || format(new Date(), 'yyyy-MM-dd'))
+                        }}
+                      >
+                        <Calendar size={11} /> Snooze
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        onClick={() => setHoldItem(item)}
+                      >
+                        <PauseCircle size={11} /> Hold
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        className="h-7 text-[11px]"
+                        onClick={() => setConfirmReceivedItem(item)}
+                      >
+                        <CheckCircle size={11} /> Received
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
             <Table>
  <TableHeader>
                 <TableRow className="border-border">
@@ -378,7 +500,51 @@ export function LedgerlyReceivablesView({
         </TabsContent>
 
         <TabsContent value="hold">
-          <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+          {/* Mobile On Hold Cards (< 768px) */}
+          <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+            {onHoldItems.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                No items currently on hold.
+              </div>
+            ) : (
+              onHoldItems.map((item) => (
+                <div key={item.id} className="p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-foreground truncate">
+                        {item.client_name}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        {item.project_plan}
+                      </div>
+                    </div>
+                    <div className="text-sm font-bold text-foreground font-mono shrink-0">
+                      ₹{Number(item.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border/60">
+                    <span className="text-[11px] text-muted-foreground truncate">
+                      {item.notes || '—'}
+                    </span>
+                    <Button
+                      type="button"
+                      size="xs"
+                      className="h-7 text-[11px] shrink-0"
+                      onClick={() => {
+                        setResolveItem(item)
+                        setResolveAction('received')
+                        setResolveDate(format(new Date(), 'yyyy-MM-dd'))
+                      }}
+                    >
+                      Resolve
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
             <Table>
  <TableHeader>
                 <TableRow className="border-border">

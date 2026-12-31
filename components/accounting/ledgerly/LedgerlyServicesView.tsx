@@ -242,6 +242,7 @@ export function LedgerlyServicesView({
         actions={
           <Button
             type="button"
+            className="w-full sm:w-auto"
             onClick={() => {
               setIsEditing(false)
               setCurrentServiceId(null)
@@ -262,7 +263,7 @@ export function LedgerlyServicesView({
       />
 
       {/* Search & Filters Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-2.5 sm:p-3 rounded-xl border border-border shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 bg-card p-2.5 sm:p-3 rounded-xl border border-border shadow-xs">
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
@@ -289,7 +290,7 @@ export function LedgerlyServicesView({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <Select
             value={incomePeriod}
             onValueChange={(val) => {
@@ -299,7 +300,7 @@ export function LedgerlyServicesView({
               }
             }}
           >
-            <SelectTrigger className="w-[140px] !h-9 text-xs font-medium">
+            <SelectTrigger className="w-full sm:w-[140px] !h-9 text-xs font-medium">
               <SelectValue>
                 {incomePeriod === 'lifetime'
                   ? 'Lifetime'
@@ -321,7 +322,7 @@ export function LedgerlyServicesView({
               }
             }}
           >
-            <SelectTrigger className="w-[150px] !h-9 text-xs font-medium">
+            <SelectTrigger className="w-full sm:w-[150px] !h-9 text-xs font-medium">
               <SelectValue>
                 {sortOrder === 'name_asc'
                   ? 'Sort: A–Z'
@@ -346,7 +347,7 @@ export function LedgerlyServicesView({
               }
             }}
           >
-            <SelectTrigger className="w-[175px] !h-9 text-xs font-medium">
+            <SelectTrigger className="col-span-2 sm:col-span-1 w-full sm:w-[175px] !h-9 text-xs font-medium">
               <SelectValue>
                 {departmentFilter === 'all'
                   ? `All Categories (${contentCount + devCount})`
@@ -407,7 +408,7 @@ export function LedgerlyServicesView({
 
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
-                Parent Service (Optional — leave empty for main service)
+                Parent Service (Optional)
               </Label>
               <Dropdown
                 options={parentServiceOptions}
@@ -450,7 +451,7 @@ export function LedgerlyServicesView({
                   setNewService({ ...newService, name: e.target.value })
                   setValidationError('')
                 }}
-                placeholder="e.g., Social Media Management, E-commerce Website"
+                placeholder="e.g., Social Media, Website"
                 required
                 autoFocus
               />
@@ -485,10 +486,11 @@ export function LedgerlyServicesView({
               </div>
             )}
 
-            <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border sm:justify-center">
+            <DialogFooter className="!static !bg-transparent !backdrop-blur-none !mx-0 !mb-0 !px-0 !pb-0 !pt-4 !mt-2 border-t border-border grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:justify-center">
               <Button
                 type="button"
                 variant="outline"
+                className="w-full sm:w-auto"
                 onClick={() => {
                   setIsAddServiceOpen(false)
                   setNewService({ name: '', department: 'Content', parent_id: null, status: 'Active' })
@@ -497,7 +499,7 @@ export function LedgerlyServicesView({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
                 {isSubmitting
                   ? 'Saving...'
                   : isEditing
@@ -513,7 +515,162 @@ export function LedgerlyServicesView({
         </DialogContent>
       </Dialog>
 
-      <div className="rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
+      {/* Mobile Service Cards (< 768px) */}
+      <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border shadow-xs overflow-hidden">
+        {isLoading ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            Loading services...
+          </div>
+        ) : paginatedServices.length === 0 ? (
+          <div className="py-8 text-center text-xs text-muted-foreground">
+            No department services found.
+          </div>
+        ) : (
+          paginatedServices.map((service) => {
+            const isSub = Boolean(service.parent_id)
+            const hasKids = services.some((s) => s.parent_id === service.id)
+            const totalIncome =
+              incomePeriod === 'lifetime'
+                ? serviceStats[service.id]?.income || 0
+                : serviceStats[service.id]?.yearIncome || 0
+            const totalClients =
+              incomePeriod === 'lifetime'
+                ? serviceStats[service.id]?.clients || 0
+                : serviceStats[service.id]?.yearClients || 0
+            const isLinked = Boolean(hasKids || totalIncome > 0 || totalClients > 0)
+
+            return (
+              <div
+                key={service.id}
+                className={cn('p-3.5 space-y-2.5', isSub && 'bg-muted/10 pl-5')}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {isSub && (
+                        <CornerDownRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      )}
+                      <span
+                        className={cn(
+                          'text-sm font-semibold text-foreground truncate',
+                          isSub && 'text-muted-foreground font-medium text-[13px]'
+                        )}
+                      >
+                        {service.name}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      <Badge variant="outline" className="text-[10px] font-semibold">
+                        {service.department || 'Content'}
+                      </Badge>
+                      {isSub && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-medium px-1.5 py-0 text-muted-foreground border-border/70"
+                        >
+                          Sub-Service
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={cn(
+                      'inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border shrink-0',
+                      service.status === 'Active'
+                        ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                        : service.status === 'Inactive'
+                          ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                          : 'bg-muted text-muted-foreground border-border'
+                    )}
+                  >
+                    {service.status}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <div>
+                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
+                      {incomePeriod === 'lifetime' ? 'Lifetime Income' : 'This Year Income'}
+                    </span>
+                    <span className="font-mono text-sm text-emerald-600 dark:text-emerald-400 font-semibold">
+                      {new Intl.NumberFormat('en-IN', {
+                        style: 'currency',
+                        currency: 'INR',
+                      }).format(totalIncome)}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] text-muted-foreground uppercase tracking-wider block">
+                      Clients
+                    </span>
+                    <span className="text-xs font-semibold text-foreground">{totalClients}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-border/60">
+                  {!service.parent_id && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        setIsEditing(false)
+                        setCurrentServiceId(null)
+                        setNewService({
+                          name: '',
+                          department:
+                            service.department === 'Development' ? 'Development' : 'Content',
+                          parent_id: service.id,
+                          status: 'Active',
+                        })
+                        setValidationError('')
+                        setIsAddServiceOpen(true)
+                      }}
+                      className="h-7 px-2 text-[11px] gap-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Sub-service
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => {
+                      setNewService({
+                        name: service.name,
+                        department:
+                          service.department === 'Development' ? 'Development' : 'Content',
+                        parent_id: service.parent_id ?? null,
+                        status: service.status,
+                      })
+                      setCurrentServiceId(service.id)
+                      setIsEditing(true)
+                      setValidationError('')
+                      setIsAddServiceOpen(true)
+                    }}
+                    className="h-7 px-2.5 text-[11px]"
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={isLinked}
+                    onClick={() => setDeleteTarget(service)}
+                    className="h-7 px-2.5 text-[11px] text-rose-600 dark:text-rose-400 hover:text-rose-700 disabled:opacity-40"
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto shadow-xs">
         <Table>
  <TableHeader>
             <TableRow className="border-border">

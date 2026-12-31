@@ -204,7 +204,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
         actions={
           <Button
             onClick={handleOpenCreate}
-            className="rounded-md h-9 px-4 text-xs font-semibold"
+            className="w-full sm:w-auto rounded-md h-9 px-4 text-xs font-semibold"
           >
             <Plus className="mr-1.5 h-4 w-4" />
             Add Bank Account
@@ -213,18 +213,18 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
       />
 
       {/* Overview Cards - Compact small box size matching existing system */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full">
         {/* TOTAL RESERVES */}
         <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
-          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between">
+          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between gap-1.5">
             <div className="space-y-0.5 min-w-0">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">
-                Total Liquid Reserves
+                Total Reserves
               </span>
-              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono">
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono truncate">
                 {formatCurrency(totalBalance)}
               </h3>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="hidden sm:block text-[10px] text-muted-foreground">
                 Across all active accounts
               </p>
             </div>
@@ -236,15 +236,15 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
 
         {/* ACTIVE ACCOUNTS */}
         <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
-          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between">
+          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between gap-1.5">
             <div className="space-y-0.5 min-w-0">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">
                 Active Accounts
               </span>
-              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono">
+              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono truncate">
                 {activeAccountsCount} Accounts
               </h3>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="hidden sm:block text-[10px] text-muted-foreground">
                 Ready for posting
               </p>
             </div>
@@ -255,16 +255,16 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
         </Card>
 
         {/* SECURITY PROTECTION */}
-        <Card className="rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
-          <CardContent className="p-3 sm:p-3.5 flex items-start justify-between">
+        <Card className="col-span-2 sm:col-span-1 rounded-xl border border-border bg-card shadow-xs hover:border-foreground/30 transition-all py-0 gap-0 [--card-spacing:0px]">
+          <CardContent className="p-3 sm:p-3.5 flex items-center sm:items-start justify-between gap-2">
             <div className="space-y-0.5 min-w-0">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block truncate">
                 Security Protection
               </span>
-              <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground font-mono">
+              <h3 className="text-sm sm:text-lg font-bold tracking-tight text-foreground font-mono">
                 {isAllRevealed ? 'All Revealed' : `${maskedAccountsCount} / ${totalAccountsCount} Masked`}
               </h3>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="hidden sm:block text-[10px] text-muted-foreground">
                 {isAllRevealed ? 'Full numbers visible' : 'Click 👁 to reveal'}
               </p>
             </div>
@@ -287,7 +287,7 @@ export function BankAccountList({ initialAccounts }: BankAccountListProps) {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search bank, account name, IFSC..."
+            placeholder="Search banks..."
             className="pl-9 h-9 text-xs"
           />
         </div>

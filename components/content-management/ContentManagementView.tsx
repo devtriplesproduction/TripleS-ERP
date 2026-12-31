@@ -1849,7 +1849,7 @@ export function ContentManagementView({
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="text"
-                placeholder="Search deliverables, projects, assignees..."
+                placeholder="Search deliverables..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-9 text-xs bg-muted/30 border-border/80 shadow-xs rounded-xl"
