@@ -85,12 +85,52 @@ function writeCachedQuickTasks(userId: string, next: QuickTask[]) {
   }
 }
 
+interface QuickTaskDraft {
+  description: string
+  assignees: string[]
+  isRecurring: boolean
+}
+
+function getQuickTaskDraftKey(userId: string) {
+  return `erp_quick_task_popover_draft_${userId}`
+}
+
+function readQuickTaskDraft(userId: string): QuickTaskDraft | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(getQuickTaskDraftKey(userId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<QuickTaskDraft>
+    if (!parsed.description?.trim()) return null
+    return {
+      description: parsed.description,
+      assignees: Array.isArray(parsed.assignees) ? parsed.assignees : [],
+      isRecurring: Boolean(parsed.isRecurring),
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeQuickTaskDraft(userId: string, draft: QuickTaskDraft | null) {
+  if (typeof window === 'undefined') return
+  try {
+    const key = getQuickTaskDraftKey(userId)
+    if (!draft || !draft.description.trim()) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, JSON.stringify(draft))
+    }
+  } catch {}
+}
+
 export function QuickTasksPopoverPanel({
   onClose,
   user,
 }: QuickTasksPopoverPanelProps) {
   const router = useRouter()
   const isAdmin = user.role === 'Admin'
+  const initialDraft = useMemo(() => readQuickTaskDraft(user.id), [user.id])
 
   const [tasks, setTasks] = useState<QuickTask[]>(() => readCachedQuickTasks(user.id) || [])
   const [isLoading, setIsLoading] = useState(() => !readCachedQuickTasks(user.id))
@@ -107,12 +147,21 @@ export function QuickTasksPopoverPanel({
     () => cachedAssignableByUser.get(user.id) || []
   )
 
-  // Inline Creation State
-  const [isCreatingInline, setIsCreatingInline] = useState(false)
-  const [inlineDescription, setInlineDescription] = useState('')
-  const [inlineAssignees, setInlineAssignees] = useState<string[]>([])
-  const [inlineIsRecurring, setInlineIsRecurring] = useState(false)
+  // Inline Creation State (auto-restores unsaved draft if user previously clicked outside)
+  const [isCreatingInline, setIsCreatingInline] = useState(() => Boolean(initialDraft))
+  const [inlineDescription, setInlineDescription] = useState(() => initialDraft?.description || '')
+  const [inlineAssignees, setInlineAssignees] = useState<string[]>(() => initialDraft?.assignees || [])
+  const [inlineIsRecurring, setInlineIsRecurring] = useState(() => Boolean(initialDraft?.isRecurring))
   const [isSubmittingInline, setIsSubmittingInline] = useState(false)
+
+  useEffect(() => {
+    if (!isCreatingInline) return
+    writeQuickTaskDraft(user.id, {
+      description: inlineDescription,
+      assignees: inlineAssignees,
+      isRecurring: inlineIsRecurring,
+    })
+  }, [isCreatingInline, inlineDescription, inlineAssignees, inlineIsRecurring, user.id])
 
   // Edit Modal State
   const [editingTask, setEditingTask] = useState<QuickTask | null>(null)
@@ -491,6 +540,7 @@ export function QuickTasksPopoverPanel({
         setInlineAssignees([])
         setInlineIsRecurring(false)
         setIsCreatingInline(false)
+        writeQuickTaskDraft(user.id, null)
 
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
         window.dispatchEvent(new CustomEvent('erp-notification-update'))
@@ -517,6 +567,7 @@ export function QuickTasksPopoverPanel({
     setInlineAssignees([])
     setInlineIsRecurring(false)
     setIsCreatingInline(false)
+    writeQuickTaskDraft(user.id, null)
   }
 
   // Open Full Page

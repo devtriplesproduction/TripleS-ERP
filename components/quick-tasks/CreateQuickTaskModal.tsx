@@ -35,6 +35,10 @@ interface CreateQuickTaskModalProps {
   user?: AuthUser
 }
 
+function getCreateQuickTaskModalDraftKey(userId?: string) {
+  return `erp_quick_task_modal_draft_${userId || 'anon'}`
+}
+
 export function CreateQuickTaskModal({
   isOpen,
   onClose,
@@ -42,28 +46,59 @@ export function CreateQuickTaskModal({
   user,
 }: CreateQuickTaskModalProps) {
   const isAdmin = user?.role === 'Admin'
+  const draftKey = getCreateQuickTaskModalDraftKey(user?.id)
   const [description, setDescription] = useState('')
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
   const [isRecurring, setIsRecurring] = useState(false)
   const [employees, setEmployees] = useState<AssignableEmployee[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // Load assignable employees when opened (Admin only)
+  // Load assignable employees & restore draft when opened
   useEffect(() => {
-    if (isOpen && isAdmin) {
-      getAssignableEmployees().then((res) => {
-        if (res.success && res.data) {
-          setEmployees(res.data)
+    if (isOpen) {
+      if (isAdmin) {
+        getAssignableEmployees().then((res) => {
+          if (res.success && res.data) {
+            setEmployees(res.data)
+          }
+        })
+      }
+      try {
+        const raw = localStorage.getItem(draftKey)
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (typeof parsed.description === 'string' && parsed.description.trim()) {
+            setDescription(parsed.description)
+            setSelectedUserIds(Array.isArray(parsed.selectedUserIds) ? parsed.selectedUserIds : [])
+            setIsRecurring(Boolean(parsed.isRecurring))
+          }
         }
-      })
+      } catch {}
     }
-    if (!isOpen) {
-      // Reset form state on close
-      setDescription('')
-      setSelectedUserIds([])
-      setIsRecurring(false)
-    }
-  }, [isOpen, isAdmin])
+  }, [isOpen, isAdmin, draftKey])
+
+  // Persist draft while open
+  useEffect(() => {
+    if (!isOpen) return
+    try {
+      if (!description.trim()) {
+        localStorage.removeItem(draftKey)
+      } else {
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({ description, selectedUserIds, isRecurring })
+        )
+      }
+    } catch {}
+  }, [isOpen, description, selectedUserIds, isRecurring, draftKey])
+
+  const handleExplicitCancel = () => {
+    try { localStorage.removeItem(draftKey) } catch {}
+    setDescription('')
+    setSelectedUserIds([])
+    setIsRecurring(false)
+    onClose()
+  }
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault()
@@ -105,6 +140,10 @@ export function CreateQuickTaskModal({
         window.dispatchEvent(new CustomEvent('erp-quick-tasks-update'))
         window.dispatchEvent(new CustomEvent('erp-notification-update'))
 
+        try { localStorage.removeItem(draftKey) } catch {}
+        setDescription('')
+        setSelectedUserIds([])
+        setIsRecurring(false)
         onTaskCreated(res.data)
         onClose()
       } else {
@@ -216,7 +255,7 @@ export function CreateQuickTaskModal({
               type="button"
               variant="outline"
               size="sm"
-              onClick={onClose}
+              onClick={handleExplicitCancel}
               disabled={isSubmitting}
               className="w-full sm:w-auto text-xs h-11 sm:h-8 rounded-xl sm:rounded-lg cursor-pointer border-border"
             >

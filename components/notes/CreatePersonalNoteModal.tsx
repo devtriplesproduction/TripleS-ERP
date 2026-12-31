@@ -32,6 +32,8 @@ interface CreatePersonalNoteModalProps {
   shareableMembers?: AssignableEmployee[]
 }
 
+const NOTE_MODAL_DRAFT_KEY = 'erp_personal_note_modal_draft'
+
 export function CreatePersonalNoteModal({
   isOpen,
   onClose,
@@ -46,6 +48,41 @@ export function CreatePersonalNoteModal({
   const [members, setMembers] = useState<AssignableEmployee[]>(propMembers || [])
   const [isLoadingMembers, setIsLoadingMembers] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // Restore draft when opened
+  useEffect(() => {
+    if (!isOpen) return
+    try {
+      const raw = localStorage.getItem(NOTE_MODAL_DRAFT_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        const dTitle = typeof parsed.title === 'string' ? parsed.title : ''
+        const dContent = typeof parsed.content === 'string' ? parsed.content : ''
+        if (dTitle.trim() || !isNoteContentEmpty(dContent)) {
+          setTitle(dTitle)
+          setContent(dContent)
+          setIsPinned(Boolean(parsed.isPinned))
+          setIsShared(Boolean(parsed.isShared))
+          setSharedWith(Array.isArray(parsed.sharedWith) ? parsed.sharedWith : [])
+        }
+      }
+    } catch {}
+  }, [isOpen])
+
+  // Persist draft while open
+  useEffect(() => {
+    if (!isOpen) return
+    try {
+      if (!title.trim() && isNoteContentEmpty(content)) {
+        localStorage.removeItem(NOTE_MODAL_DRAFT_KEY)
+      } else {
+        localStorage.setItem(
+          NOTE_MODAL_DRAFT_KEY,
+          JSON.stringify({ title, content, isPinned, isShared, sharedWith })
+        )
+      }
+    } catch {}
+  }, [isOpen, title, content, isPinned, isShared, sharedWith])
 
   useEffect(() => {
     if (propMembers && propMembers.length > 0) {
@@ -73,11 +110,18 @@ export function CreatePersonalNoteModal({
 
   const handleClose = () => {
     if (isSubmitting) return
+    try { localStorage.removeItem(NOTE_MODAL_DRAFT_KEY) } catch {}
     setTitle('')
     setContent('')
     setIsPinned(false)
     setIsShared(false)
     setSharedWith([])
+    onClose()
+  }
+
+  // Clicking outside / Escape keeps the draft saved and closes the modal
+  const handleDismissKeepDraft = () => {
+    if (isSubmitting) return
     onClose()
   }
 
@@ -115,6 +159,7 @@ export function CreatePersonalNoteModal({
           window.dispatchEvent(new CustomEvent('erp-notification-update'))
         }
         onNoteCreated(res.data)
+        try { localStorage.removeItem(NOTE_MODAL_DRAFT_KEY) } catch {}
         setTitle('')
         setContent('')
         setIsPinned(false)
@@ -134,7 +179,7 @@ export function CreatePersonalNoteModal({
   const isEmpty = !title.trim() && isNoteContentEmpty(content)
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleDismissKeepDraft()}>
       <DialogContent
         showCloseButton={false}
         className="sm:max-w-[540px] p-5 gap-4 bg-card border-border shadow-2xl rounded-2xl select-none"

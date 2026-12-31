@@ -82,8 +82,54 @@ function writeCachedNotes(userId: string | undefined, next: PersonalNote[]) {
 
 type PopoverOwnershipFilter = 'all' | 'mine' | 'shared'
 
+interface NotePopoverDraft {
+  title: string
+  content: string
+  isPinned: boolean
+  isShared: boolean
+  sharedWith: string[]
+}
+
+function getNoteDraftKey(userId?: string) {
+  return `erp_note_popover_draft_${getNotesCacheKey(userId)}`
+}
+
+function readNoteDraft(userId?: string): NotePopoverDraft | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(getNoteDraftKey(userId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<NotePopoverDraft>
+    const title = typeof parsed.title === 'string' ? parsed.title : ''
+    const content = typeof parsed.content === 'string' ? parsed.content : ''
+    if (!title.trim() && isNoteContentEmpty(content)) return null
+    return {
+      title,
+      content,
+      isPinned: Boolean(parsed.isPinned),
+      isShared: Boolean(parsed.isShared),
+      sharedWith: Array.isArray(parsed.sharedWith) ? parsed.sharedWith : [],
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeNoteDraft(userId: string | undefined, draft: NotePopoverDraft | null) {
+  if (typeof window === 'undefined') return
+  try {
+    const key = getNoteDraftKey(userId)
+    if (!draft || (!draft.title.trim() && isNoteContentEmpty(draft.content))) {
+      localStorage.removeItem(key)
+    } else {
+      localStorage.setItem(key, JSON.stringify(draft))
+    }
+  } catch {}
+}
+
 export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   const router = useRouter()
+  const initialDraft = useMemo(() => readNoteDraft(userId), [userId])
   const [notes, setNotes] = useState<PersonalNote[]>(() => readCachedNotes(userId) || [])
   const [isLoading, setIsLoading] = useState(() => !readCachedNotes(userId))
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -97,14 +143,25 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
   )
   const [isLoadingMembers, setIsLoadingMembers] = useState(false)
 
-  // Creation State
-  const [isExpanded, setIsExpanded] = useState(false)
-  const [newTitle, setNewTitle] = useState('')
-  const [newContent, setNewContent] = useState('')
-  const [isNewPinned, setIsNewPinned] = useState(false)
-  const [isNewShared, setIsNewShared] = useState(false)
-  const [newSharedWith, setNewSharedWith] = useState<string[]>([])
+  // Creation State (auto-restores unsaved draft if user previously clicked outside)
+  const [isExpanded, setIsExpanded] = useState(() => Boolean(initialDraft))
+  const [newTitle, setNewTitle] = useState(() => initialDraft?.title || '')
+  const [newContent, setNewContent] = useState(() => initialDraft?.content || '')
+  const [isNewPinned, setIsNewPinned] = useState(() => Boolean(initialDraft?.isPinned))
+  const [isNewShared, setIsNewShared] = useState(() => Boolean(initialDraft?.isShared))
+  const [newSharedWith, setNewSharedWith] = useState<string[]>(() => initialDraft?.sharedWith || [])
   const [isCreating, setIsCreating] = useState(false)
+
+  useEffect(() => {
+    if (!isExpanded) return
+    writeNoteDraft(userId, {
+      title: newTitle,
+      content: newContent,
+      isPinned: isNewPinned,
+      isShared: isNewShared,
+      sharedWith: newSharedWith,
+    })
+  }, [isExpanded, newTitle, newContent, isNewPinned, isNewShared, newSharedWith, userId])
 
   // Focused Rich-Text Edit View State
   const [editingNote, setEditingNote] = useState<PersonalNote | null>(null)
@@ -223,6 +280,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
         setIsNewShared(false)
         setNewSharedWith([])
         setIsExpanded(false)
+        writeNoteDraft(userId, null)
         window.dispatchEvent(new CustomEvent('erp-notes-update'))
         if (sharedIds.length > 0) {
           window.dispatchEvent(new CustomEvent('erp-notification-update'))
@@ -249,9 +307,19 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
       const target = e.target as HTMLElement | null
       if (
         target?.closest('[data-rich-editor-popover="true"]') ||
-        target?.closest('[data-radix-popper-content-wrapper]') ||
-        target?.closest('[data-slot="popover-content"]')
+        target?.closest('[data-radix-popper-content-wrapper]')
       ) {
+        return
+      }
+      // If clicking outside the entire Notes popover, keep the draft saved instead of prematurely submitting
+      if (!target?.closest('[data-slot="popover-content"]')) {
+        writeNoteDraft(userId, {
+          title: newTitle,
+          content: newContent,
+          isPinned: isNewPinned,
+          isShared: isNewShared,
+          sharedWith: newSharedWith,
+        })
         return
       }
       if (creatorRef.current && !creatorRef.current.contains(e.target as Node)) {
@@ -262,7 +330,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
     }
-  }, [isExpanded, editingNote, handleSaveNewNote])
+  }, [isExpanded, editingNote, handleSaveNewNote, userId, newTitle, newContent, isNewPinned, isNewShared, newSharedWith])
 
   const handleSaveEditedNote = async () => {
     if (!editingNote || isSavingEdit) return
@@ -836,6 +904,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                   setIsNewShared(false)
                   setNewSharedWith([])
                   setIsExpanded(false)
+                  writeNoteDraft(userId, null)
                 }}
               />
 
@@ -859,6 +928,7 @@ export function NotesPopoverPanel({ onClose, userId }: NotesPopoverPanelProps) {
                     setIsNewShared(false)
                     setNewSharedWith([])
                     setIsExpanded(false)
+                    writeNoteDraft(userId, null)
                   }}
                   className="text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded transition-colors cursor-pointer"
                 >

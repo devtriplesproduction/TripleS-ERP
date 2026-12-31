@@ -53,6 +53,28 @@ import {
   updateSalesLeadAction,
 } from '@/lib/actions/sales'
 
+const LEAD_DRAFT_STORAGE_KEY = 'triples_sales_lead_draft_v1'
+
+interface LeadFormDraft {
+  step: 1 | 2
+  name: string
+  businessName: string
+  contactNo: string
+  email: string
+  whatsappSame: boolean
+  whatsappNo: string
+  location: string
+  requirements: SalesRequirement[]
+  extraDetails: string
+  source: SalesSource
+  status: SalesStatus
+  ownerId: string
+  nextFollowUpDate: string
+  finalDealValue: string
+  lostReason: SalesLostReason | ''
+  lostReasonNote: string
+}
+
 interface LeadFormModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -94,11 +116,54 @@ export function LeadFormModal({
   const [confirmDuplicate, setConfirmDuplicate] = useState(false)
   const [servicesOpen, setServicesOpen] = useState(false)
   const [serviceSearch, setServiceSearch] = useState('')
+  const [hasDraft, setHasDraft] = useState(false)
+
+  const clearDraftStorage = () => {
+    try {
+      localStorage.removeItem(LEAD_DRAFT_STORAGE_KEY)
+    } catch {
+      // ignore storage errors
+    }
+    setHasDraft(false)
+  }
+
+  const resetCreateForm = () => {
+    setStep(1)
+    setName('')
+    setBusinessName('')
+    setContactNo('')
+    setEmail('')
+    setWhatsappSame(true)
+    setWhatsappNo('')
+    setLocation('')
+    setRequirements(['Website Development'])
+    setExtraDetails('')
+    setSource('LinkedIn')
+    setStatus('New')
+    setOwnerId(owners[0]?.id || '')
+    setNextFollowUpDate(getTodayISTDateString())
+    setFinalDealValue('')
+    setLostReason('')
+    setLostReasonNote('')
+    setDuplicates([])
+    setConfirmDuplicate(false)
+  }
+
+  const hasEnteredDraftData = () =>
+    Boolean(
+      name.trim() ||
+        businessName.trim() ||
+        contactNo.trim() ||
+        email.trim() ||
+        whatsappNo.trim() ||
+        location.trim() ||
+        extraDetails.trim()
+    )
 
   useEffect(() => {
     if (!open) return
-    setStep(1)
     if (lead) {
+      setStep(1)
       setName(lead.name)
       setBusinessName(lead.business_name || '')
       setContactNo(lead.contact_no || '')
@@ -117,27 +182,111 @@ export function LeadFormModal({
       setLostReasonNote(lead.lost_reason_note || '')
       setDuplicates([])
       setConfirmDuplicate(false)
+      setHasDraft(false)
     } else {
-      setName('')
-      setBusinessName('')
-      setContactNo('')
-      setEmail('')
-      setWhatsappSame(true)
-      setWhatsappNo('')
-      setLocation('')
-      setRequirements(['Website Development'])
-      setExtraDetails('')
-      setSource('LinkedIn')
-      setStatus('New')
-      setOwnerId(owners[0]?.id || '')
-      setNextFollowUpDate(getTodayISTDateString())
-      setFinalDealValue('')
-      setLostReason('')
-      setLostReasonNote('')
-      setDuplicates([])
-      setConfirmDuplicate(false)
+      let restored = false
+      try {
+        const raw = localStorage.getItem(LEAD_DRAFT_STORAGE_KEY)
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<LeadFormDraft>
+          setStep(parsed.step === 2 ? 2 : 1)
+          setName(parsed.name || '')
+          setBusinessName(parsed.businessName || '')
+          setContactNo(parsed.contactNo || '')
+          setEmail(parsed.email || '')
+          setWhatsappSame(parsed.whatsappSame ?? true)
+          setWhatsappNo(parsed.whatsappNo || '')
+          setLocation(parsed.location || '')
+          setRequirements(
+            Array.isArray(parsed.requirements) && parsed.requirements.length > 0
+              ? parsed.requirements
+              : ['Website Development']
+          )
+          setExtraDetails(parsed.extraDetails || '')
+          setSource(parsed.source || 'LinkedIn')
+          setStatus(parsed.status || 'New')
+          setOwnerId(parsed.ownerId || owners[0]?.id || '')
+          setNextFollowUpDate(parsed.nextFollowUpDate || getTodayISTDateString())
+          setFinalDealValue(parsed.finalDealValue || '')
+          setLostReason(parsed.lostReason || '')
+          setLostReasonNote(parsed.lostReasonNote || '')
+          setDuplicates([])
+          setConfirmDuplicate(false)
+          setHasDraft(true)
+          restored = true
+        }
+      } catch {
+        // ignore invalid draft
+      }
+
+      if (!restored) {
+        resetCreateForm()
+        setHasDraft(false)
+      }
     }
   }, [open, lead, owners])
+
+  // Auto-save draft while creating a new lead
+  useEffect(() => {
+    if (!open || isEdit) return
+    const hasContent = Boolean(
+      name.trim() ||
+        businessName.trim() ||
+        contactNo.trim() ||
+        email.trim() ||
+        whatsappNo.trim() ||
+        location.trim() ||
+        extraDetails.trim()
+    )
+    try {
+      if (!hasContent) {
+        localStorage.removeItem(LEAD_DRAFT_STORAGE_KEY)
+        return
+      }
+      const draft: LeadFormDraft = {
+        step,
+        name,
+        businessName,
+        contactNo,
+        email,
+        whatsappSame,
+        whatsappNo,
+        location,
+        requirements,
+        extraDetails,
+        source,
+        status,
+        ownerId,
+        nextFollowUpDate,
+        finalDealValue,
+        lostReason,
+        lostReasonNote,
+      }
+      localStorage.setItem(LEAD_DRAFT_STORAGE_KEY, JSON.stringify(draft))
+    } catch {
+      // ignore storage errors
+    }
+  }, [
+    open,
+    isEdit,
+    step,
+    name,
+    businessName,
+    contactNo,
+    email,
+    whatsappSame,
+    whatsappNo,
+    location,
+    requirements,
+    extraDetails,
+    source,
+    status,
+    ownerId,
+    nextFollowUpDate,
+    finalDealValue,
+    lostReason,
+    lostReasonNote,
+  ])
 
   // Live debounced duplicate check
   useEffect(() => {
@@ -272,6 +421,9 @@ export function LeadFormModal({
       } else {
         toast.success(isEdit ? 'Lead updated' : `Lead ${res.data.lead_code} created`)
       }
+      if (!isEdit) {
+        clearDraftStorage()
+      }
       onOpenChange(false)
       onSuccess?.(res.data)
     } finally {
@@ -279,11 +431,33 @@ export function LeadFormModal({
     }
   }
 
+  const handleDialogOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && !isEdit && hasEnteredDraftData()) {
+      toast.info('Lead draft saved')
+    }
+    onOpenChange(nextOpen)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[90dvh] p-0 sm:p-0 overflow-hidden flex flex-col gap-0">
         <DialogHeader className="static px-5 sm:px-6 pt-5 pb-3.5 border-b border-border/60 bg-popover shrink-0 space-y-3">
-          <DialogTitle>{isEdit ? `Edit Lead ${lead?.lead_code}` : 'Add New Sales Lead'}</DialogTitle>
+          <div className="flex items-center justify-between gap-2 pr-8">
+            <DialogTitle>{isEdit ? `Edit Lead ${lead?.lead_code}` : 'Add New Sales Lead'}</DialogTitle>
+            {!isEdit && hasDraft && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearDraftStorage()
+                  resetCreateForm()
+                  toast.info('Draft cleared')
+                }}
+                className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 cursor-pointer"
+              >
+                Discard Draft
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -682,7 +856,13 @@ export function LeadFormModal({
                   key="btn-cancel"
                   type="button"
                   variant="outline"
-                  onClick={() => onOpenChange(false)}
+                  onClick={() => {
+                    if (!isEdit) {
+                      clearDraftStorage()
+                      resetCreateForm()
+                    }
+                    onOpenChange(false)
+                  }}
                   disabled={submitting}
                 >
                   Cancel
