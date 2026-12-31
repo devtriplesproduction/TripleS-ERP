@@ -8,6 +8,7 @@ import {
   ACCOUNTING_STORE_PATH,
   readAccountingStoreRaw,
   writeAccountingStoreRaw,
+  syncAccountingStoreFromCloud,
 } from '@/lib/utils/accounting-store'
 import { requireAccountingAdmin } from '@/lib/permissions/accounting'
 import {
@@ -645,20 +646,21 @@ function inferServiceDepartment(name: string): string {
   return ''
 }
 
-function readServicesStore(): LedgerlyServiceItem[] {
-  const parsed = readAccountingStoreRaw<LedgerlyServiceItem[]>(SERVICES_STORE_PATH)
-  if (Array.isArray(parsed)) {
-    return parsed
-      .map((item) => ({
-        ...item,
-        department: item.department || inferServiceDepartment(item.name),
-        parent_id: item.parent_id ?? null,
-      }))
-      .filter((item) => item.department === 'Content' || item.department === 'Development')
-  }
+let servicesTableMissing = false
 
+function normalizeServicesList(items: LedgerlyServiceItem[]): LedgerlyServiceItem[] {
+  return items
+    .map((item) => ({
+      ...item,
+      department: item.department || inferServiceDepartment(item.name),
+      parent_id: item.parent_id ?? null,
+    }))
+    .filter((item) => item.department === 'Content' || item.department === 'Development')
+}
+
+function buildSeededServices(): LedgerlyServiceItem[] {
   const now = new Date().toISOString()
-  const seeded: LedgerlyServiceItem[] = ALL_PROJECT_SERVICES.map((name, idx) => ({
+  return ALL_PROJECT_SERVICES.map((name, idx) => ({
     id: `svc-${idx + 1}`,
     name,
     department: inferServiceDepartment(name),
@@ -667,12 +669,98 @@ function readServicesStore(): LedgerlyServiceItem[] {
     created_at: now,
     updated_at: now,
   }))
-  writeServicesStore(seeded)
-  return seeded
+}
+
+function readServicesStore(): LedgerlyServiceItem[] {
+  const store = readAccountingStoreRaw<Record<string, any>>(ACCOUNTING_STORE_PATH) || {}
+  if (Array.isArray(store.services) && store.services.length > 0) {
+    return normalizeServicesList(store.services as LedgerlyServiceItem[])
+  }
+
+  // One-time migration from legacy scratch/accounting-services.json if present
+  const legacyParsed = readAccountingStoreRaw<LedgerlyServiceItem[]>(SERVICES_STORE_PATH)
+  const initial =
+    Array.isArray(legacyParsed) && legacyParsed.length > 0
+      ? normalizeServicesList(legacyParsed)
+      : buildSeededServices()
+
+  writeServicesStore(initial)
+  return initial
 }
 
 function writeServicesStore(items: LedgerlyServiceItem[]) {
-  writeAccountingStoreRaw(items, SERVICES_STORE_PATH, true)
+  const store = readAccountingStoreRaw<Record<string, any>>(ACCOUNTING_STORE_PATH) || {}
+  store.services = items
+  writeAccountingStoreRaw(store, ACCOUNTING_STORE_PATH, false)
+  try {
+    writeAccountingStoreRaw(items, SERVICES_STORE_PATH, true)
+  } catch {
+    // ignore if legacy local scratch path is read-only
+  }
+}
+
+async function readServicesPersistent(): Promise<LedgerlyServiceItem[]> {
+  if (!servicesTableMissing) {
+    try {
+      const admin = await createAdminClient()
+      const { data, error } = await admin
+        .from('accounting_services')
+        .select('*')
+        .order('name', { ascending: true })
+
+      if (!error && data) {
+        if (data.length > 0) {
+          const normalized = normalizeServicesList(data as LedgerlyServiceItem[])
+          writeServicesStore(normalized)
+          return normalized
+        }
+        // Seed Supabase table from cloud/local store on first access
+        await syncAccountingStoreFromCloud().catch(() => false)
+        const seedItems = readServicesStore()
+        if (seedItems.length > 0) {
+          await admin.from('accounting_services').upsert(seedItems, { onConflict: 'id' })
+        }
+        return seedItems
+      }
+      if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+        servicesTableMissing = true
+      }
+    } catch {
+      // Fallback to cloud-synced accounting_store.json
+    }
+  }
+
+  await syncAccountingStoreFromCloud().catch(() => false)
+  return readServicesStore()
+}
+
+async function writeServicesPersistent(
+  allItems: LedgerlyServiceItem[],
+  upsertedItems?: LedgerlyServiceItem[],
+  deletedId?: string
+): Promise<void> {
+  writeServicesStore(allItems)
+
+  if (!servicesTableMissing) {
+    try {
+      const admin = await createAdminClient()
+      if (deletedId) {
+        const { error } = await admin.from('accounting_services').delete().eq('id', deletedId)
+        if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+          servicesTableMissing = true
+        }
+      } else if (upsertedItems && upsertedItems.length > 0) {
+        const { error } = await admin
+          .from('accounting_services')
+          .upsert(upsertedItems, { onConflict: 'id' })
+        if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+          servicesTableMissing = true
+        }
+      }
+    } catch {
+      // Cloud-synced store already persisted
+    }
+  }
 }
 
 export async function getLedgerlyServicesAction(): Promise<{
@@ -689,7 +777,7 @@ export async function getLedgerlyServicesAction(): Promise<{
   }
 
   try {
-    const services = readServicesStore().sort((a, b) => a.name.localeCompare(b.name))
+    const services = (await readServicesPersistent()).sort((a, b) => a.name.localeCompare(b.name))
     const incomeRes = await getIncomeRecords()
     const incomeList = incomeRes.data || []
 
@@ -802,7 +890,7 @@ export async function upsertLedgerlyServiceAction(input: {
     return { success: false, error: 'Service name is required' }
   }
 
-  const services = readServicesStore()
+  const services = await readServicesPersistent()
   const resolvedParentId = input.parent_id ? String(input.parent_id).trim() || null : null
   let resolvedDepartment =
     input.department === 'Content' || input.department === 'Development'
@@ -849,6 +937,7 @@ export async function upsertLedgerlyServiceAction(input: {
 
   const now = new Date().toISOString()
   let saved: LedgerlyServiceItem
+  const changedItems: LedgerlyServiceItem[] = []
 
   if (input.id) {
     const idx = services.findIndex((s) => s.id === input.id)
@@ -864,12 +953,14 @@ export async function upsertLedgerlyServiceAction(input: {
       updated_at: now,
     }
     services[idx] = saved
+    changedItems.push(saved)
 
     // Keep child sub-services aligned if parent's department changed
     if (!resolvedParentId) {
       for (let i = 0; i < services.length; i++) {
         if (services[i].parent_id === saved.id && services[i].department !== resolvedDepartment) {
           services[i] = { ...services[i], department: resolvedDepartment, updated_at: now }
+          changedItems.push(services[i])
         }
       }
     }
@@ -884,9 +975,10 @@ export async function upsertLedgerlyServiceAction(input: {
       updated_at: now,
     }
     services.push(saved)
+    changedItems.push(saved)
   }
 
-  writeServicesStore(services)
+  await writeServicesPersistent(services, changedItems)
   revalidatePath('/accounting/services')
   revalidatePath('/accounting/dashboard')
   revalidatePath('/accounting/income')
@@ -903,7 +995,7 @@ export async function deleteLedgerlyServiceAction(id: string): Promise<{
     return { success: false, error: auth.response.error || 'Forbidden' }
   }
 
-  const services = readServicesStore()
+  const services = await readServicesPersistent()
   const target = services.find((s) => s.id === id)
   if (!target) {
     return { success: false, error: 'Service not found' }
@@ -1010,7 +1102,7 @@ export async function deleteLedgerlyServiceAction(id: string): Promise<{
   }
 
   const remaining = services.filter((s) => s.id !== id)
-  writeServicesStore(remaining)
+  await writeServicesPersistent(remaining, undefined, id)
   revalidatePath('/accounting/services')
   revalidatePath('/accounting/dashboard')
   revalidatePath('/accounting/income')

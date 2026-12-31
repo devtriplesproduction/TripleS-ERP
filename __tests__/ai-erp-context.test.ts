@@ -133,6 +133,7 @@ describe('buildErpAssistantSystemPrompt', () => {
 
     // Quick reference checks
     expect(prompt).toContain('HH.MM')
+    expect(prompt).toContain('desktop/laptop-only')
     expect(prompt).toContain('Full Time')
     expect(prompt).toContain('Part Time')
     expect(prompt).toContain('4h–6h')
@@ -150,6 +151,8 @@ describe('buildErpAssistantSystemPrompt', () => {
     expect(prompt).toContain('[Deadlines](/deadlines)')
     expect(prompt).toContain('Developer View (DEVELOPER)')
     expect(prompt).not.toContain('/accounting')
+    expect(prompt).not.toContain('/accounting/campaigns')
+    expect(prompt).not.toContain('/accounting/treasury')
     expect(prompt).not.toContain('/employees')
     expect(prompt).not.toContain('/time-tracking')
     expect(prompt).not.toContain('/sales')
@@ -163,6 +166,8 @@ describe('buildErpAssistantSystemPrompt', () => {
     expect(prompt).toContain('[Content Management](/content-management)')
     expect(prompt).toContain('[Tasks](/tasks)')
     expect(prompt).not.toContain('/accounting')
+    expect(prompt).not.toContain('/accounting/campaigns')
+    expect(prompt).not.toContain('/accounting/treasury')
     expect(prompt).not.toContain('/employees')
   })
 
@@ -170,6 +175,9 @@ describe('buildErpAssistantSystemPrompt', () => {
     const prompt = await buildErpAssistantSystemPrompt(adminUser)
 
     expect(prompt).toContain('[Accounting](/accounting)')
+    expect(prompt).toContain('/accounting/campaigns')
+    expect(prompt).toContain('/accounting/treasury')
+    expect(prompt).toContain('query_projects_and_services')
     expect(prompt).toContain('[Sales CRM](/sales)')
     expect(prompt).toContain('[Employees](/employees)')
     expect(prompt).toContain('[Time Tracking](/time-tracking)')

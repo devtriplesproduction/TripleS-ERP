@@ -22,11 +22,27 @@ const mockGetDashboardAnnouncements = vi.fn()
 const mockGetHolidaysAction = vi.fn()
 const mockGetTimeTrackingDashboardData = vi.fn()
 const mockGetLedgerlyDashboardPayloadAction = vi.fn()
+const mockGetLedgerlyServicesAction = vi.fn()
 const mockGetAccountingDashboardData = vi.fn()
 const mockGetRetainerContracts = vi.fn()
 const mockGetReceivables = vi.fn()
+const mockGetBankAccounts = vi.fn()
+const mockGetIncomeRecords = vi.fn()
+const mockGetExpenseRecords = vi.fn()
+const mockGetVendors = vi.fn()
 const mockGetQuotations = vi.fn()
 const mockGetInvoices = vi.fn()
+const mockGetPaymentReceipts = vi.fn()
+const mockGetCampaignsListAction = vi.fn()
+const mockGetPettyCashDataAction = vi.fn()
+const mockGetLoansDataAction = vi.fn()
+const mockGetInvestmentsDataAction = vi.fn()
+const mockGetTermsTemplatesAction = vi.fn()
+const mockGetClients = vi.fn()
+const mockGetContentItems = vi.fn()
+const mockGetPersonalNotesAction = vi.fn()
+const mockGetEmployeeAuditLogs = vi.fn()
+const mockGetCompOffSettlementSummaryAction = vi.fn()
 const mockGetNavbarUpcomingMeetingsAction = vi.fn()
 const mockGetMeetingsAction = vi.fn()
 const mockGetErpTicketsAction = vi.fn()
@@ -180,6 +196,15 @@ const mockAdminFrom = vi.fn((table: string) => {
       }),
     }
   }
+  if (table === 'payroll_payslip_dispatches') {
+    return {
+      select: () => ({
+        order: () => ({
+          limit: async () => ({ data: [], error: null }),
+        }),
+      }),
+    }
+  }
   if (table === 'profiles') {
     return {
       select: async () => ({
@@ -238,6 +263,7 @@ vi.mock('@/lib/actions/attendance', () => ({
 vi.mock('@/lib/actions/compoff', () => ({
   getCompOffBalance: (...args: any[]) => mockGetCompOffBalance(...args),
   getCompOffOverview: (...args: any[]) => mockGetCompOffOverview(...args),
+  getCompOffSettlementSummaryAction: (...args: any[]) => mockGetCompOffSettlementSummaryAction(...args),
 }))
 
 vi.mock('@/actions/leave.actions', () => ({
@@ -298,17 +324,59 @@ vi.mock('@/lib/actions/time-tracking', () => ({
 
 vi.mock('@/lib/actions/ledgerly-accounting', () => ({
   getLedgerlyDashboardPayloadAction: (...args: any[]) => mockGetLedgerlyDashboardPayloadAction(...args),
+  getLedgerlyServicesAction: (...args: any[]) => mockGetLedgerlyServicesAction(...args),
 }))
 
 vi.mock('@/lib/actions/accounting', () => ({
   getAccountingDashboardData: (...args: any[]) => mockGetAccountingDashboardData(...args),
   getRetainerContracts: (...args: any[]) => mockGetRetainerContracts(...args),
   getReceivables: (...args: any[]) => mockGetReceivables(...args),
+  getBankAccounts: (...args: any[]) => mockGetBankAccounts(...args),
+  getIncomeRecords: (...args: any[]) => mockGetIncomeRecords(...args),
+  getExpenseRecords: (...args: any[]) => mockGetExpenseRecords(...args),
+  getVendors: (...args: any[]) => mockGetVendors(...args),
 }))
 
 vi.mock('@/lib/actions/accounting-documents', () => ({
   getQuotations: (...args: any[]) => mockGetQuotations(...args),
   getInvoices: (...args: any[]) => mockGetInvoices(...args),
+  getPaymentReceipts: (...args: any[]) => mockGetPaymentReceipts(...args),
+}))
+
+vi.mock('@/lib/actions/accounting-campaigns', () => ({
+  getCampaignsListAction: (...args: any[]) => mockGetCampaignsListAction(...args),
+}))
+
+vi.mock('@/lib/actions/accounting-petty-cash', () => ({
+  getPettyCashDataAction: (...args: any[]) => mockGetPettyCashDataAction(...args),
+}))
+
+vi.mock('@/lib/actions/accounting-loans', () => ({
+  getLoansDataAction: (...args: any[]) => mockGetLoansDataAction(...args),
+}))
+
+vi.mock('@/lib/actions/accounting-investments', () => ({
+  getInvestmentsDataAction: (...args: any[]) => mockGetInvestmentsDataAction(...args),
+}))
+
+vi.mock('@/lib/actions/accounting-terms', () => ({
+  getTermsTemplatesAction: (...args: any[]) => mockGetTermsTemplatesAction(...args),
+}))
+
+vi.mock('@/lib/actions/clients', () => ({
+  getClients: (...args: any[]) => mockGetClients(...args),
+}))
+
+vi.mock('@/lib/actions/content-management', () => ({
+  getContentItems: (...args: any[]) => mockGetContentItems(...args),
+}))
+
+vi.mock('@/lib/actions/notes', () => ({
+  getPersonalNotesAction: (...args: any[]) => mockGetPersonalNotesAction(...args),
+}))
+
+vi.mock('@/lib/actions/security-audit', () => ({
+  getEmployeeAuditLogs: (...args: any[]) => mockGetEmployeeAuditLogs(...args),
 }))
 
 import { createErpTools } from '@/lib/ai/tools'
@@ -356,6 +424,8 @@ const adminUser: AuthUser = {
 const SELF_SERVICE_TOOL_NAMES = [
   'get_my_tasks',
   'get_my_projects',
+  'query_projects_and_services',
+  'get_my_notes_and_shared_notes',
   'get_my_attendance_summary',
   'get_my_compoff_and_leaves',
   'get_my_payroll_summary',
@@ -876,5 +946,204 @@ describe('createErpTools', () => {
     expect(serialized).not.toContain('1997')
     expect(serialized).not.toContain('dob')
     expect(serialized).not.toContain('age')
+  })
+
+  it('matches typo-tolerant service names in query_projects_and_services', async () => {
+    mockGetProjects.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'proj-calc-1',
+          name: 'Maleehouse Calculator Portal',
+          status: 'Active',
+          department: 'Development',
+          service_type: 'Calculation Software',
+          services: ['Calculation Software', 'Web Development'],
+          client_name: 'Maleehouse',
+          project_manager_name: 'Asha Rao',
+          progress: 75,
+          is_frozen: false,
+        },
+        {
+          id: 'proj-brand-2',
+          name: 'Acme Brand Refresh',
+          status: 'Active',
+          department: 'Content',
+          service_type: 'Branding',
+          services: ['Branding'],
+          client_name: 'Acme',
+          project_manager_name: 'Riya Sharma',
+          progress: 40,
+          is_frozen: false,
+        },
+      ],
+    })
+
+    const adminTools = createErpTools(adminUser)
+    const res: any = await adminTools.query_projects_and_services.execute!(
+      { serviceSearch: 'calcuation software' },
+      { toolCallId: 'tc-fuzzy-svc', messages: [] }
+    )
+    expect(res.totalMatched).toBe(1)
+    expect(res.projects[0].name).toBe('Maleehouse Calculator Portal')
+    expect(res.projects[0].href).toBe('/projects/proj-calc-1')
+  })
+
+  it('returns accounting campaigns, treasury, bank accounts, services, and receipts/terms for Admin only', async () => {
+    mockGetCampaignsListAction.mockResolvedValueOnce({
+      success: true,
+      data: {
+        summary: { totalBudget: 100000, totalSpent: 45000 },
+        campaigns: [
+          {
+            id: 'cmp-1',
+            name: 'Q4 Shoot Campaign',
+            client_name: 'Maleehouse',
+            total_budget: 100000,
+            total_spent: 45000,
+            status: 'Active',
+          },
+        ],
+      },
+    })
+    mockGetPettyCashDataAction.mockResolvedValueOnce({
+      success: true,
+      data: { boxes: [{ id: 'box-1', name: 'Mumbai Office Cash', current_balance: 12500 }], entries: [] },
+    })
+    mockGetLoansDataAction.mockResolvedValueOnce({
+      success: true,
+      data: { loans: [{ id: 'ln-1', party_name: 'HDFC', direction: 'BORROWED', principal: 500000, remaining_balance: 300000, status: 'Active' }] },
+    })
+    mockGetInvestmentsDataAction.mockResolvedValueOnce({
+      success: true,
+      data: { investments: [{ id: 'inv-1', name: 'Liquid Fund', invested_amount: 200000, current_value: 215000 }] },
+    })
+    mockGetBankAccounts.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'ba-1', account_name: 'HDFC Current', account_number: '123456789012', current_balance: 850000, is_active: true }],
+    })
+    mockGetIncomeRecords.mockResolvedValueOnce({ success: true, data: [{ id: 'inc-1', amount: 50000, date: '2026-12-10', description: 'Retainer' }] })
+    mockGetExpenseRecords.mockResolvedValueOnce({ success: true, data: [{ id: 'exp-1', amount: 12000, date: '2026-12-11', description: 'AWS' }] })
+    mockGetVendors.mockResolvedValueOnce({ success: true, data: [{ id: 'v-1', name: 'Amazon Web Services' }] })
+    mockGetLedgerlyServicesAction.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'svc-1', name: 'Development', department: 'Development', is_active: true, sub_services: [{ name: 'Calculation Software' }] }],
+    })
+    mockGetQuotations.mockResolvedValueOnce({ success: true, data: [] })
+    mockGetInvoices.mockResolvedValueOnce({ success: true, data: [] })
+    mockGetReceivables.mockResolvedValueOnce({ success: true, data: [] })
+    mockGetPaymentReceipts.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'rc-1', receipt_number: 'REC-12-2026-1', client_name: 'Maleehouse', amount_received: 50000 }],
+    })
+    mockGetTermsTemplatesAction.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'tm-1', title: 'Standard Payment Terms' }],
+    })
+
+    const adminTools = createErpTools(adminUser)
+    const empTools = createErpTools(employeeUser)
+
+    expect(empTools.get_accounting_campaigns_summary).toBeUndefined()
+    expect(empTools.get_accounting_treasury_summary).toBeUndefined()
+    expect(empTools.get_accounting_bank_accounts_and_transactions).toBeUndefined()
+    expect(empTools.get_accounting_services_and_subservices).toBeUndefined()
+
+    const campaigns: any = await adminTools.get_accounting_campaigns_summary.execute!({}, { toolCallId: 'tc-cmp', messages: [] })
+    expect(campaigns.totalMatched).toBe(1)
+
+    const treasury: any = await adminTools.get_accounting_treasury_summary.execute!({}, { toolCallId: 'tc-trs', messages: [] })
+    expect(treasury.pettyCash.boxes).toHaveLength(1)
+    expect(treasury.loans.loans).toHaveLength(1)
+    expect(treasury.investments.investments).toHaveLength(1)
+
+    const bankTx: any = await adminTools.get_accounting_bank_accounts_and_transactions.execute!({}, { toolCallId: 'tc-bnk', messages: [] })
+    expect(bankTx.bankAccounts[0].maskedAccountNumber).toBe('****9012')
+
+    const services: any = await adminTools.get_accounting_services_and_subservices.execute!({}, { toolCallId: 'tc-svcs', messages: [] })
+    expect(services.totalServices).toBe(1)
+
+    const docs: any = await adminTools.get_accounting_quotations_and_invoices.execute!({ focus: 'all' }, { toolCallId: 'tc-docs', messages: [] })
+    expect(docs.receiptsCount).toBe(1)
+    expect(docs.termsTemplatesCount).toBe(1)
+  })
+
+  it('returns notes, clients, content, security audit, and Office Wi-Fi late entry details with strict RBAC', async () => {
+    mockGetPersonalNotesAction.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'n-1', user_id: 'emp-user-123', title: 'Sprint Plan', content: '<p>Check <b>API</b></p>', is_owner: true, shared_with: [] }],
+    })
+    mockGetClients.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'cl-1', name: 'Maleehouse', client_id_display: 'CL-001', status: 'Active', city: 'Mumbai' }],
+    })
+    mockGetContentItems.mockResolvedValueOnce({
+      success: true,
+      data: [{ id: 'cnt-1', title: 'Reel #12', status: 'Scheduled', publish_date: '2026-12-20' }],
+    })
+    mockGetEmployeeAuditLogs.mockResolvedValueOnce({
+      summary: { totalAttempts: 14, successfulLogins: 14, failedLogins: 0, activeSessions: 1 },
+      records: [{ id: 'log-1', event_type: 'login_success', created_at: '2026-12-16T05:00:00Z' }],
+      totalCount: 1,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+    })
+    mockGetEODHistory.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'eod-1',
+          report_date: '2026-12-16',
+          office_hours: 8.5,
+          status: 'Submitted',
+          clock_in_time: '10:25 AM',
+          is_office_wifi: true,
+          is_late_entry: true,
+          late_by_minutes: 10,
+        },
+      ],
+    })
+    mockGetEODStreak.mockResolvedValueOnce({ success: true, streak: 4 })
+    mockGetTimeTrackingDashboardData.mockResolvedValueOnce({
+      success: true,
+      overview: { totalEmployees: 10, clockedInCount: 8, totalWorkedHours: 60 },
+      employees: [
+        {
+          id: 'emp-1',
+          name: 'Asha Rao',
+          status: 'Working',
+          isOfficeWifi: true,
+          isLateEntry: true,
+          lateByMinutes: 12,
+        },
+      ],
+    })
+
+    const empTools = createErpTools(employeeUser)
+    expect(empTools.get_security_audit_summary).toBeUndefined()
+    expect(empTools.get_clients_directory_summary).toBeUndefined()
+
+    const notes: any = await empTools.get_my_notes_and_shared_notes.execute!({}, { toolCallId: 'tc-notes', messages: [] })
+    expect(notes.notes[0].preview).toBe('Check API')
+
+    const eod: any = await empTools.get_my_eod_status.execute!({}, { toolCallId: 'tc-eod', messages: [] })
+    expect(eod.isDesktopOnlySubmission).toBe(true)
+    expect(eod.recentLogs[0].is_late_entry).toBe(true)
+    expect(eod.recentLogs[0].late_by_minutes).toBe(10)
+
+    const adminTools = createErpTools(adminUser)
+    const clients: any = await adminTools.get_clients_directory_summary.execute!({}, { toolCallId: 'tc-cli', messages: [] })
+    expect(clients.totalMatched).toBe(1)
+
+    const content: any = await adminTools.get_content_management_summary.execute!({}, { toolCallId: 'tc-cnt', messages: [] })
+    expect(content.totalMatched).toBe(1)
+
+    const audit: any = await adminTools.get_security_audit_summary.execute!({ employeeSearch: 'Asha' }, { toolCallId: 'tc-aud', messages: [] })
+    expect(audit.summary.totalAttempts).toBe(14)
+
+    const tt: any = await adminTools.get_time_tracking_today_overview.execute!({}, { toolCallId: 'tc-tt', messages: [] })
+    expect(tt.employees[0].isOfficeWifi).toBe(true)
+    expect(tt.employees[0].isLateEntry).toBe(true)
   })
 })

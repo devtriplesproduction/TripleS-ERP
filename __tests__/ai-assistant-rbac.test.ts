@@ -165,7 +165,11 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/actions/tasks', () => ({ getMyTasks: vi.fn(), getTasks: vi.fn() }))
 vi.mock('@/lib/actions/projects', () => ({ getMyProjects: vi.fn(), getProjects: vi.fn() }))
 vi.mock('@/lib/actions/attendance', () => ({ getEmployeeAttendance: vi.fn() }))
-vi.mock('@/lib/actions/compoff', () => ({ getCompOffBalance: vi.fn(), getCompOffOverview: vi.fn() }))
+vi.mock('@/lib/actions/compoff', () => ({
+  getCompOffBalance: vi.fn(),
+  getCompOffOverview: vi.fn(),
+  getCompOffSettlementSummaryAction: vi.fn(),
+}))
 vi.mock('@/actions/leave.actions', () => ({ resolveEmployeeOnboardingId: vi.fn() }))
 vi.mock('@/lib/actions/payroll', () => ({ getMyMonthlyPayrollAction: vi.fn(), getMonthlyPayrollAction: vi.fn() }))
 vi.mock('@/lib/actions/eod', () => ({ getEODHistory: vi.fn(), getEODStreak: vi.fn(), getPendingEODs: vi.fn(), getAllEODs: vi.fn() }))
@@ -178,16 +182,33 @@ vi.mock('@/lib/actions/upscaling', () => ({ getMyUpscalingItemsAction: vi.fn(), 
 vi.mock('@/lib/actions/announcements', () => ({ getDashboardAnnouncements: vi.fn() }))
 vi.mock('@/actions/holiday.actions', () => ({ getHolidaysAction: vi.fn() }))
 vi.mock('@/lib/actions/time-tracking', () => ({ getTimeTrackingDashboardData: vi.fn() }))
-vi.mock('@/lib/actions/ledgerly-accounting', () => ({ getLedgerlyDashboardPayloadAction: vi.fn() }))
+vi.mock('@/lib/actions/ledgerly-accounting', () => ({
+  getLedgerlyDashboardPayloadAction: vi.fn(),
+  getLedgerlyServicesAction: vi.fn(),
+}))
 vi.mock('@/lib/actions/accounting', () => ({
   getAccountingDashboardData: vi.fn(),
   getRetainerContracts: vi.fn(),
   getReceivables: vi.fn(),
+  getBankAccounts: vi.fn(),
+  getIncomeRecords: vi.fn(),
+  getExpenseRecords: vi.fn(),
+  getVendors: vi.fn(),
 }))
 vi.mock('@/lib/actions/accounting-documents', () => ({
   getQuotations: vi.fn(),
   getInvoices: vi.fn(),
+  getPaymentReceipts: vi.fn(),
 }))
+vi.mock('@/lib/actions/accounting-campaigns', () => ({ getCampaignsListAction: vi.fn() }))
+vi.mock('@/lib/actions/accounting-petty-cash', () => ({ getPettyCashDataAction: vi.fn() }))
+vi.mock('@/lib/actions/accounting-loans', () => ({ getLoansDataAction: vi.fn() }))
+vi.mock('@/lib/actions/accounting-investments', () => ({ getInvestmentsDataAction: vi.fn() }))
+vi.mock('@/lib/actions/accounting-terms', () => ({ getTermsTemplatesAction: vi.fn() }))
+vi.mock('@/lib/actions/clients', () => ({ getClients: vi.fn() }))
+vi.mock('@/lib/actions/content-management', () => ({ getContentItems: vi.fn() }))
+vi.mock('@/lib/actions/notes', () => ({ getPersonalNotesAction: vi.fn() }))
+vi.mock('@/lib/actions/security-audit', () => ({ getEmployeeAuditLogs: vi.fn() }))
 
 import { createErpTools } from '@/lib/ai/tools'
 import {
@@ -258,6 +279,11 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
       expect(tools.get_org_payroll_summary).toBeUndefined()
       expect(tools.get_time_tracking_today_overview).toBeUndefined()
       expect(tools.get_accounting_summary).toBeUndefined()
+      expect(tools.get_accounting_campaigns_summary).toBeUndefined()
+      expect(tools.get_accounting_treasury_summary).toBeUndefined()
+      expect(tools.get_accounting_bank_accounts_and_transactions).toBeUndefined()
+      expect(tools.get_accounting_services_and_subservices).toBeUndefined()
+      expect(tools.get_security_audit_summary).toBeUndefined()
       expect(tools.get_sales_crm_summary).toBeUndefined()
       expect(tools.get_accounting_quotations_and_invoices).toBeUndefined()
       expect(tools.query_leave_and_wfh_requests).toBeUndefined()
@@ -265,6 +291,8 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
       expect(tools.get_employee_attendance_by_person).toBeUndefined()
       expect(tools.get_employee_compoff_details_by_person).toBeUndefined()
     }
+    expect(empTools.get_clients_directory_summary).toBeUndefined()
+    expect(hodTools.get_clients_directory_summary).toBeDefined()
   })
 
   it('prevents HR from accessing Admin-only Accounting and Time Tracking tools', () => {
@@ -273,6 +301,11 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
     expect(hrTools.get_hr_operations_overview).toBeDefined()
     expect(hrTools.get_org_payroll_summary).toBeDefined()
     expect(hrTools.get_accounting_summary).toBeUndefined()
+    expect(hrTools.get_accounting_campaigns_summary).toBeUndefined()
+    expect(hrTools.get_accounting_treasury_summary).toBeUndefined()
+    expect(hrTools.get_accounting_bank_accounts_and_transactions).toBeUndefined()
+    expect(hrTools.get_accounting_services_and_subservices).toBeUndefined()
+    expect(hrTools.get_security_audit_summary).toBeUndefined()
     expect(hrTools.get_time_tracking_today_overview).toBeUndefined()
     expect(hrTools.get_sales_crm_summary).toBeUndefined()
     expect(hrTools.get_accounting_quotations_and_invoices).toBeUndefined()
@@ -283,6 +316,12 @@ describe('AI Assistant End-to-End RBAC & Chat History Privacy', () => {
     const toolNames = Object.keys(adminTools)
 
     expect(adminTools.get_accounting_summary).toBeDefined()
+    expect(adminTools.get_accounting_campaigns_summary).toBeDefined()
+    expect(adminTools.get_accounting_treasury_summary).toBeDefined()
+    expect(adminTools.get_accounting_bank_accounts_and_transactions).toBeDefined()
+    expect(adminTools.get_accounting_services_and_subservices).toBeDefined()
+    expect(adminTools.get_security_audit_summary).toBeDefined()
+    expect(adminTools.get_clients_directory_summary).toBeDefined()
     expect(adminTools.get_time_tracking_today_overview).toBeDefined()
     expect(adminTools.get_sales_crm_summary).toBeDefined()
     expect(adminTools.get_accounting_quotations_and_invoices).toBeDefined()

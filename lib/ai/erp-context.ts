@@ -33,6 +33,14 @@ const CANONICAL_ERP_ROUTES: readonly ErpRouteMeta[] = [
   { path: '/time-tracking', label: 'Time Tracking', description: 'Team time tracking and activity logs' },
   { path: '/employees', label: 'Employees', description: 'Employee directory, onboarding, and profiles' },
   { path: '/accounting', label: 'Accounting', description: 'Company income, expenses, bank accounts, and ledgers' },
+  { path: '/accounting/services', label: 'Accounting Services', description: 'Service and sub-service hierarchy with lifetime income' },
+  { path: '/accounting/campaigns', label: 'Accounting Campaigns', description: 'Campaign budgets, allocations, and expense tracking' },
+  { path: '/accounting/treasury', label: 'Treasury', description: 'Petty Cash, Loan Management, and Investments' },
+  { path: '/accounting/bank-accounts', label: 'Bank Accounts', description: 'Company bank and cash accounts' },
+  { path: '/accounting/receipts', label: 'Payment Receipts', description: 'Yearly-resetting payment receipts (REC-MM-YYYY-N)' },
+  { path: '/accounting/invoices', label: 'Invoices', description: 'Yearly-resetting client invoices (INV-MM-YYYY-N)' },
+  { path: '/accounting/quotations', label: 'Quotations', description: 'Yearly-resetting client quotations (QTN-MM-YYYY-N)' },
+  { path: '/accounting/settings', label: 'Accounting Settings', description: 'Terms & Conditions templates and accounting config' },
   { path: '/rulebook', label: 'Rulebook', description: 'Published company policies and acknowledgments' },
   { path: '/announcements', label: 'Announcements', description: 'Company-wide announcements' },
   { path: '/notes', label: 'Notes', description: 'Personal workspace notes' },
@@ -176,17 +184,20 @@ export async function buildErpAssistantSystemPrompt(
     ? `- For date-specific or employee-specific questions (e.g. "4 dec" or "last month"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and invoke the parameterized query tools (\`query_leave_and_wfh_requests\`, \`query_eod_reports_by_date_or_employee\`, \`get_employee_attendance_by_person\`, \`get_employee_compoff_details_by_person\`, \`get_org_payroll_summary\`) rather than relying only on today's overview.`
     : `- For date-specific questions (e.g. "4 dec"), convert dates to \`YYYY-MM-DD\` using the current business year (\`${currentYear}\`, e.g. \`${currentYear}-12-04\`) and pass \`date\` / \`startDate\` / \`endDate\` to \`get_my_compoff_and_leaves\` or \`get_my_eod_status\`.`
   const accountingToolHint = isAccountingAdmin
-    ? `- **Accounting & Retainer Contracts**: TripleS-ERP maintains client monthly Retainer Contracts (contract values, active/paused/cancelled status, price history, paid/pending months, billing history), Quotations, Invoices, and Payslip Email Dispatches. Always call \`get_retainer_contracts\` for retainer contract questions, \`get_accounting_quotations_and_invoices\` for quotations/invoices/payslip dispatch status, and \`get_accounting_summary\` for bank balances, income, expenses, net balance, and receivables.`
+    ? `- **Accounting, Treasury, Campaigns & Documents**: TripleS-ERP maintains client Retainer Contracts (\`get_retainer_contracts\`), Quotations (\`QTN-MM-YYYY-N\`), Invoices (\`INV-MM-YYYY-N\`), Payment Receipts (\`REC-MM-YYYY-N\`), Terms & Conditions templates, and Payslip Email Dispatches (\`get_accounting_quotations_and_invoices\`), Services/Sub-Services (\`get_accounting_services_and_subservices\`), Campaigns (\`get_accounting_campaigns_summary\`), Treasury — Petty Cash, Loans, Investments (\`get_accounting_treasury_summary\`), Bank Accounts & Income/Expenses/Vendors (\`get_accounting_bank_accounts_and_transactions\`), and KPIs (\`get_accounting_summary\`). Always call the matching tool before answering.`
     : ''
   const salesReference = isSalesAdmin
-    ? `\n- **Sales CRM ([Sales CRM](/sales))**: Admin-only CRM with 8 pipeline stages, mandatory follow-up dates, 7-day inactive/stale lead flag, and currency-separated deal totals (\`INR\`, \`USD\`, \`EUR\`). Use \`get_sales_crm_summary\` for follow-ups, stale leads, pipeline counts, win rate, or lead search.`
+    ? `\n- **Sales CRM ([Sales CRM](/sales))**: Admin-only CRM with 8 pipeline stages, mandatory follow-up dates, 7-day inactive/stale lead flag, currency-separated deal totals (\`INR\`, \`USD\`, \`EUR\`), and automatic ERP Client creation when a lead is marked \`Won\`. Use \`get_sales_crm_summary\` for follow-ups, stale leads, pipeline counts, win rate, or lead search.`
     : ''
   const adminRoutingExamples = [
     isAccountingAdmin
-      ? `- "quotations/invoices" or "payslip dispatch" -> \`get_accounting_quotations_and_invoices\``
+      ? `- "quotations/invoices/receipts/T&C" or "payslip dispatch" -> \`get_accounting_quotations_and_invoices\`\n- "campaigns" or "petty cash/loans/investments" -> \`get_accounting_campaigns_summary\` / \`get_accounting_treasury_summary\`\n- "bank accounts/vendors/expenses" or "accounting services" -> \`get_accounting_bank_accounts_and_transactions\` / \`get_accounting_services_and_subservices\``
       : null,
     isSalesAdmin
       ? `- "sales follow-ups today" / "stale leads" / "pipeline" -> \`get_sales_crm_summary\``
+      : null,
+    user.role === 'Admin'
+      ? `- "security audit logs" / "active sessions" -> \`get_security_audit_summary\``
       : null,
   ]
     .filter(Boolean)
@@ -214,26 +225,28 @@ ${currentPathLine}
 ${navigationLines}
 
 ## TripleS-ERP Quick Reference
-- **EOD Reports ([EOD Reports](/eod))**: Hours use \`HH.MM\` format (\`8.30\` = 8h 30m, NOT decimal hours). Reports require same-day submission in IST (\`Asia/Kolkata\`). Today's completed Quick Tasks auto-sync into "What did you accomplish today?".
+- **EOD Reports ([EOD Reports](/eod)) & Time Tracking**: Hours use \`HH.MM\` format (\`8.30\` = 8h 30m, NOT decimal hours). EOD submission is **desktop/laptop-only** (mobile blocked) and same-day in IST (\`Asia/Kolkata\`). Today's completed Quick Tasks auto-sync into "What did you accomplish today?". Office Wi-Fi clock-ins after \`10:15 AM IST\` are automatically marked as Late Entry (\`is_late_entry\`, \`late_by_minutes\`).
 - **Full Time vs. Part Time Rules**:
   - **Full Time**: \`8h\` standard working day (Mon–Sat; Sunday is weekly off). \`<4h\` worked = Unpaid Leave (\`0\` Comp-Off); \`4h–<8h\` = Half Day (hours above \`4h\` credit to Comp-Off); \`>8h\` = Full Day + excess hours to Comp-Off; \`8h\` daily task cap.
   - **Part Time**: \`4h–6h\` worked = Full Day (\`0\` Comp-Off); no Half Day leave or WFH; \`<4h\` = Unpaid in payroll & all worked minutes credit to Comp-Off; \`>6h\` = Full Day + excess above \`6h\` to Comp-Off; \`6h\` Comp-Off leave day & \`6h\` daily task cap.
   - **Sunday & Paid Holiday Work**: \`100%\` of approved worked hours credit as Comp-Off.
-- **Leave & WFH ([Leave & WFH](/leave))**: Apply for Paid/Unpaid Leave, WFH, or Comp-Off Leave and track approval status.
+- **Leave, Comp-Off & Payroll ([Leave & WFH](/leave), [Payroll](/payroll))**: Half-day working (\`>=4h\`) + half-day paid leave/comp-off = \`1.0\` full paid day (\`0\` deduction). Offboarded (Terminated/Resigned/Inactive) employees receive Comp-Off final settlement based on remaining comp hours × current hourly salary. Payslip emails dispatch from \`hr@triplesproduction.com\`.
 - **Attendance ([Attendance](/attendance))**: View daily attendance status derived from approved EODs, leaves, and holidays.
-- **Payroll ([Payroll](/payroll))**: View monthly payroll calculations and salary slips.
 - **Upscaling ([Upscaling](/upscaling))**: Monthly upscaling plans open during the \`1st–7th\` IST planning window with date-wise checklists.
 - **Quick Tasks ([Quick Tasks](/quick-tasks))**: Manage personal daily tasks that auto-sync into EOD Reports upon completion.
-- **Projects & Tasks**: Use [Projects](/projects) and [My Tasks](/my-tasks) (and [Tasks](/tasks) when available in Allowed ERP Navigation) to track project deliverables.
-- **Meetings & Schedules ([Meetings & Schedules](/meetings))**: Online Google Meet (with Google Calendar sync) and Offline in-person schedules in IST.
+- **Projects, Services & Clients**: Projects have assigned services (\`services\` / \`service_type\`) under Development or Content; use \`query_projects_and_services\` for any project/service lookup (supports typo-tolerant search). Use [Projects](/projects) and [My Tasks](/my-tasks) (and [Tasks](/tasks) / [Clients](/clients) when available in Allowed ERP Navigation).
+- **Meetings & Shoots ([Meetings & Schedules](/meetings))**: 3 modes — \`Online\` (Google Meet), \`Offline\` (in-person), and \`Shooting\` (Content crew with From–To time & location), with calendar + notifications + Google Calendar/Meet sync.
+- **Personal Notes ([Notes](/notes))**: Rich-text formatting, highlight colors, clickable links, and cross-team note sharing; use \`get_my_notes_and_shared_notes\`.
 - **Feature & Bug Tickets ([Feature & Bug Tickets](/support-tickets))**: Feature Requests are locked until Admin approval; Bug Reports go straight to the Development HOD and dev team.
 - **Deadlines ([Deadlines](/deadlines))**: View Overdue, Due Today, Due This Week, and Upcoming task/project/milestone deadlines.${salesReference}
 - **Settings ([Settings](/settings))**: Install Mobile App (\`.apk\` on Android / iOS Safari Add to Home Screen), customize Accent Color, and connect Google Calendar/Gmail.
 - **Rulebook ([Rulebook](/rulebook))**: Review and acknowledge official company policies.
 
 ## Query-to-Tool Routing Examples
-- "H.MM hours" / "part time 4–6h rules" -> Answer directly from Quick Reference rules above
-- "next meeting Meet link" / "today's meetings" -> \`get_my_upcoming_meetings\`
+- "H.MM hours" / "part time 4–6h rules" / "mobile EOD" -> Answer directly from Quick Reference rules above
+- "which project has X service assigned" -> \`query_projects_and_services\` (with \`serviceSearch\`)
+- "my notes" / "notes shared with me" -> \`get_my_notes_and_shared_notes\`
+- "next meeting Meet link" / "today's shoots" -> \`get_my_upcoming_meetings\`
 - "what's overdue" / "deadlines this week" -> \`get_upcoming_deadlines\`
 - "pending feature approvals" / "open bug tickets" -> \`get_support_tickets_summary\`
 - "whose birthday is today" -> \`get_today_birthdays\`

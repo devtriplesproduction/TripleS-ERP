@@ -184,7 +184,14 @@ export const POST = withApiTiming('/api/chat', async (req: NextRequest) => {
       system,
       messages: modelMessages,
       tools,
-      stopWhen: stepCountIs(8),
+      stopWhen: stepCountIs(10),
+      prepareStep: ({ stepNumber }) => {
+        // Force a final text synthesis before hitting the step cap so the user never receives an empty response.
+        if (stepNumber >= 8) {
+          return { toolChoice: 'none' as const, activeTools: [] }
+        }
+        return undefined
+      },
       abortSignal: req.signal,
       onFinish: async ({ text, steps }) => {
         if (!sessionId || !text?.trim() || !latestUserText.trim()) return

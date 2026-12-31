@@ -11,7 +11,7 @@ import { getMyTasks, getTasks } from '@/lib/actions/tasks'
 import { getMyProjects, getProjects } from '@/lib/actions/projects'
 import { getEmployeeAttendance } from '@/lib/actions/attendance'
 import { calculateAttendanceSummary } from '@/lib/utils/attendance-summary'
-import { getCompOffBalance, getCompOffOverview } from '@/lib/actions/compoff'
+import { getCompOffBalance, getCompOffOverview, getCompOffSettlementSummaryAction } from '@/lib/actions/compoff'
 import { resolveEmployeeOnboardingId } from '@/actions/leave.actions'
 import { getMyMonthlyPayrollAction, getMonthlyPayrollAction } from '@/lib/actions/payroll'
 import { getEODHistory, getEODStreak, getPendingEODs, getAllEODs } from '@/lib/actions/eod'
@@ -21,12 +21,29 @@ import { getMyUpscalingItemsAction, getOrganizationUpscalingAuditAction } from '
 import { getDashboardAnnouncements } from '@/lib/actions/announcements'
 import { getHolidaysAction } from '@/actions/holiday.actions'
 import { getTimeTrackingDashboardData } from '@/lib/actions/time-tracking'
-import { getLedgerlyDashboardPayloadAction } from '@/lib/actions/ledgerly-accounting'
-import { getAccountingDashboardData, getReceivables, getRetainerContracts } from '@/lib/actions/accounting'
-import { getInvoices, getQuotations } from '@/lib/actions/accounting-documents'
+import { getLedgerlyDashboardPayloadAction, getLedgerlyServicesAction } from '@/lib/actions/ledgerly-accounting'
+import {
+  getAccountingDashboardData,
+  getBankAccounts,
+  getExpenseRecords,
+  getIncomeRecords,
+  getReceivables,
+  getRetainerContracts,
+  getVendors,
+} from '@/lib/actions/accounting'
+import { getInvoices, getPaymentReceipts, getQuotations } from '@/lib/actions/accounting-documents'
+import { getCampaignsListAction } from '@/lib/actions/accounting-campaigns'
+import { getPettyCashDataAction } from '@/lib/actions/accounting-petty-cash'
+import { getLoansDataAction } from '@/lib/actions/accounting-loans'
+import { getInvestmentsDataAction } from '@/lib/actions/accounting-investments'
+import { getTermsTemplatesAction } from '@/lib/actions/accounting-terms'
 import { getMeetingsAction, getNavbarUpcomingMeetingsAction } from '@/lib/actions/meetings'
 import { getErpTicketsAction } from '@/lib/actions/support-tickets'
 import { getSalesLeadsAction, getSalesReportDataAction } from '@/lib/actions/sales'
+import { getClients } from '@/lib/actions/clients'
+import { getContentItems } from '@/lib/actions/content-management'
+import { getPersonalNotesAction } from '@/lib/actions/notes'
+import { getEmployeeAuditLogs } from '@/lib/actions/security-audit'
 
 function getCurrentISTYearMonth(): { year: number; month: number; todayIST: string } {
   const todayIST = getISTDateString()
@@ -51,6 +68,69 @@ function toSafeError(err: unknown, fallback: string): { error: string } {
     return { error: err.message }
   }
   return { error: fallback }
+}
+
+function stripHtmlText(html?: string | null, maxLen = 300): string {
+  if (!html) return ''
+  const clean = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  return clean.length <= maxLen ? clean : `${clean.slice(0, maxLen - 1).trimEnd()}…`
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length
+  const n = b.length
+  if (m === 0) return n
+  if (n === 0) return m
+  const dp: number[] = Array.from({ length: n + 1 }, (_, i) => i)
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0]
+    dp[0] = i
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j]
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1])
+      prev = temp
+    }
+  }
+  return dp[n]
+}
+
+/**
+ * Typo-tolerant fuzzy matcher: matches exact substrings, collapsed alphanumeric
+ * strings, and word-level Levenshtein distance <= 2 (e.g. "calcuation" -> "Calculation").
+ */
+function fuzzyMatchesText(haystack: string, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const h = haystack.toLowerCase()
+  if (h.includes(q)) return true
+
+  const norm = (s: string) => s.replace(/[^a-z0-9]/g, '')
+  const hNorm = norm(h)
+  const qNorm = norm(q)
+  if (qNorm && hNorm.includes(qNorm)) return true
+
+  const qWords = q
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2)
+  const hWords = h
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+
+  if (qWords.length === 0 || hWords.length === 0) return false
+
+  return qWords.every((qw) => {
+    const maxDist = qw.length <= 4 ? 1 : 2
+    return hWords.some((hw) => hw.includes(qw) || levenshteinDistance(qw, hw) <= maxDist)
+  })
+}
+
+function maskAccountNumber(acc?: string | null): string | null {
+  if (!acc) return null
+  const trimmed = String(acc).trim()
+  if (trimmed.length <= 4) return trimmed
+  return `****${trimmed.slice(-4)}`
 }
 
 interface EmployeeDirectoryEntry {
@@ -199,7 +279,8 @@ export function createErpTools(user: AuthUser): ToolSet {
     }),
 
     get_my_projects: tool({
-      description: 'Get the projects the current user is assigned to or owns.',
+      description:
+        'Get the projects the current user is assigned to or owns, including assigned services, client, manager, dates, and status.',
       inputSchema: z.object({}),
       execute: async () => {
         try {
@@ -207,17 +288,130 @@ export function createErpTools(user: AuthUser): ToolSet {
           if (!res?.success) {
             return { error: res?.error || 'Failed to fetch projects.' }
           }
-          const projects = (res.data || []).slice(0, 25).map((p: any) => ({
+          const projects = (res.data || []).slice(0, 30).map((p: any) => ({
             id: p.id,
             name: p.name,
+            services: Array.isArray(p.services) ? p.services : [],
+            serviceType: p.service_type || null,
+            clientName: p.client_name || null,
+            department: p.department || null,
+            projectManager: p.project_manager_name || null,
+            startDate: p.start_date || null,
+            deadline: p.deadline || null,
             status: p.status,
             is_frozen: Boolean(p.is_frozen),
-            department: p.department || null,
             progress: p.progress ?? p.completion_percentage ?? null,
+            href: `/projects/${p.id}`,
           }))
           return { total: res.data?.length || 0, projects }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch projects.')
+        }
+      },
+    }),
+
+    query_projects_and_services: tool({
+      description:
+        'Search projects by assigned service (typo-tolerant, e.g. "Calculation Software", "E-commerce Website", "Branding"), project name, client name, department, or status. Scoped strictly to user role.',
+      inputSchema: z.object({
+        serviceSearch: z.string().optional(),
+        projectName: z.string().optional(),
+        clientName: z.string().optional(),
+        department: z.string().optional(),
+        status: z.string().optional(),
+      }),
+      execute: async ({ serviceSearch, projectName, clientName, department, status }) => {
+        try {
+          const res = isProjectManagerOrHod
+            ? await getProjects({ status, department })
+            : await getMyProjects()
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch projects.' }
+          }
+
+          let rows = Array.isArray(res.data) ? res.data : []
+
+          if (status) {
+            rows = rows.filter((p: any) => String(p.status || '').toLowerCase() === status.toLowerCase())
+          }
+          if (department) {
+            rows = rows.filter((p: any) =>
+              fuzzyMatchesText(String(p.department || ''), department)
+            )
+          }
+          if (projectName) {
+            rows = rows.filter((p: any) => fuzzyMatchesText(String(p.name || ''), projectName))
+          }
+          if (clientName) {
+            rows = rows.filter((p: any) =>
+              fuzzyMatchesText(String(p.client_name || ''), clientName)
+            )
+          }
+          if (serviceSearch) {
+            rows = rows.filter((p: any) => {
+              const serviceHaystack = [
+                ...(Array.isArray(p.services) ? p.services : []),
+                p.service_type || '',
+              ].join(' ')
+              return fuzzyMatchesText(serviceHaystack, serviceSearch)
+            })
+          }
+
+          return {
+            totalMatched: rows.length,
+            projects: rows.slice(0, 30).map((p: any) => ({
+              id: p.id,
+              name: p.name,
+              services: Array.isArray(p.services) ? p.services : [],
+              serviceType: p.service_type || null,
+              clientName: p.client_name || null,
+              department: p.department || null,
+              projectManager: p.project_manager_name || null,
+              startDate: p.start_date || null,
+              deadline: p.deadline || null,
+              status: p.status,
+              progress: p.progress ?? p.completion_percentage ?? null,
+              isFrozen: Boolean(p.is_frozen),
+              href: `/projects/${p.id}`,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to search projects and services.')
+        }
+      },
+    }),
+
+    get_my_notes_and_shared_notes: tool({
+      description:
+        'Search the signed-in user’s own Personal Notes and notes shared with them (strips HTML cleanly; never accesses other users’ private notes).',
+      inputSchema: z.object({
+        search: z.string().optional(),
+      }),
+      execute: async ({ search }) => {
+        try {
+          const res: any = await getPersonalNotesAction({ search })
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch personal notes.' }
+          }
+          const notes = Array.isArray(res.data) ? res.data : []
+          const scoped = notes.filter(
+            (n: any) =>
+              n.user_id === user.id ||
+              (Array.isArray(n.shared_with) && n.shared_with.includes(user.id))
+          )
+          return {
+            total: scoped.length,
+            notes: scoped.slice(0, 20).map((n: any) => ({
+              id: n.id,
+              title: n.title || 'Untitled Note',
+              preview: stripHtmlText(n.content, 240),
+              isSharedWithMe: n.user_id !== user.id,
+              isPinned: Boolean(n.is_pinned),
+              updatedAt: n.updated_at || n.created_at || null,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch personal notes.')
         }
       },
     }),
@@ -428,8 +622,13 @@ export function createErpTools(user: AuthUser): ToolSet {
 
           return {
             todayIST,
+            isDesktopOnlySubmission: true,
             todayStatus: todayLog ? todayLog.status || 'Submitted' : 'Not Submitted',
             todayWorkedHours: todayLog?.office_hours ?? null,
+            todayClockInTime: todayLog?.clock_in_time ?? null,
+            todayIsOfficeWifi: Boolean(todayLog?.is_office_wifi),
+            todayIsLateEntry: Boolean(todayLog?.is_late_entry),
+            todayLateByMinutes: Number(todayLog?.late_by_minutes || 0),
             streak: streakRes?.success ? streakRes.streak ?? 0 : 0,
             recentLogs: filteredLogs.slice(0, 15).map((l: any) => ({
               id: l.id,
@@ -437,6 +636,10 @@ export function createErpTools(user: AuthUser): ToolSet {
               status: l.status,
               office_hours: l.office_hours,
               location: l.location || null,
+              clock_in_time: l.clock_in_time || null,
+              is_office_wifi: Boolean(l.is_office_wifi),
+              is_late_entry: Boolean(l.is_late_entry),
+              late_by_minutes: Number(l.late_by_minutes || 0),
               ...(includeTasks && l.tasks_accomplished
                 ? { tasks_accomplished: String(l.tasks_accomplished).slice(0, 300) }
                 : {}),
@@ -557,7 +760,7 @@ export function createErpTools(user: AuthUser): ToolSet {
 
     get_my_upcoming_meetings: tool({
       description:
-        'Get the current user’s live and upcoming Online (Google Meet) and Offline meetings in IST, including Meet links, locations, and times.',
+        'Get the current user’s live and upcoming Online (Google Meet), Offline (in-person), and Shooting (Content crew) schedules in IST, including Meet links, locations, and times.',
       inputSchema: z.object({}),
       execute: async () => {
         try {
@@ -582,6 +785,9 @@ export function createErpTools(user: AuthUser): ToolSet {
                   endTime: m.end_time,
                   meetLink: m.meet_link || m.google_meet_link || null,
                   location: m.location || null,
+                  shootCrew: Array.isArray(m.participants)
+                    ? m.participants.map((p: any) => p.name || p.email).filter(Boolean)
+                    : undefined,
                   status: m.status || 'SCHEDULED',
                 }
               : null
@@ -1107,6 +1313,10 @@ export function createErpTools(user: AuthUser): ToolSet {
               office_hours: r.office_hours,
               status: r.status,
               location: r.location || null,
+              clock_in_time: r.clock_in_time || null,
+              is_office_wifi: Boolean(r.is_office_wifi),
+              is_late_entry: Boolean(r.is_late_entry),
+              late_by_minutes: Number(r.late_by_minutes || 0),
               tasks_accomplished: r.tasks_accomplished
                 ? String(r.tasks_accomplished).slice(0, 300)
                 : null,
@@ -1245,6 +1455,13 @@ export function createErpTools(user: AuthUser): ToolSet {
           const availableHours = Math.round(Math.max(0, earned - usedHours) * 100) / 100
           const policy = getWorkPolicy(emp.employment_type)
           const availableDays = Math.floor(availableHours / policy.compOffDayHours)
+          const settlementRes = emp.onboarding_id
+            ? await Promise.resolve(
+                getCompOffSettlementSummaryAction(emp.onboarding_id, {
+                  previewForDeactivation: true,
+                })
+              ).catch(() => null)
+            : null
 
           return {
             employee: {
@@ -1258,6 +1475,8 @@ export function createErpTools(user: AuthUser): ToolSet {
             usedHours,
             availableHours,
             availableDays,
+            halfDayCombinedRule: '0.5 paid comp-off/leave + 0.5 worked shift (>=4h) = 1.0 Full Day (0 deduction)',
+            compOffSettlement: settlementRes?.success ? settlementRes.data || null : null,
             recentLedger: (ledgerRows || []).slice(0, 15).map((r: any) => ({
               transaction_type: r.transaction_type,
               hours: r.hours,
@@ -1441,6 +1660,7 @@ export function createErpTools(user: AuthUser): ToolSet {
               totalDeductions: Number(r.totalDeductions || 0),
               daysAbsent: Number(r.daysAbsent || 0),
               daysHalfDay: Number(r.daysHalfDay || 0),
+              compOffSettlementAmount: Number(r.compOffSettlementAmount || r.compOffEncashment || 0),
               hasMissingSalary: Boolean(r.hasMissingSalary),
             }
           })
@@ -1502,6 +1722,7 @@ export function createErpTools(user: AuthUser): ToolSet {
             totalGrossPay: Math.round(totalGross),
             totalDeductions: Math.round(totalDeductions),
             totalNetPayable: Math.round(totalNet),
+            payslipDispatchSender: 'hr@triplesproduction.com',
             missingSalaryWarnings: missingSalary,
             employees: mappedEmployees,
           }
@@ -1515,12 +1736,13 @@ export function createErpTools(user: AuthUser): ToolSet {
   if (isProjectManagerOrHod) {
     tools.get_team_projects_and_tasks_overview = tool({
       description:
-        'Admin/Manager/HOD only: Get department/team projects and task counts (active, overdue, and project progress).',
+        'Admin/Manager/HOD only: Get department/team projects (with services, client, manager, dates, progress) and task counts (active, overdue). Supports optional serviceSearch, status, search.',
       inputSchema: z.object({
         status: z.string().optional(),
         search: z.string().optional(),
+        serviceSearch: z.string().optional(),
       }),
-      execute: async ({ status, search }) => {
+      execute: async ({ status, search, serviceSearch }) => {
         if (user.role !== 'Admin' && user.role !== 'Manager' && !user.is_hod) {
           return { error: 'Unauthorized: Manager or HOD access required.' }
         }
@@ -1531,7 +1753,15 @@ export function createErpTools(user: AuthUser): ToolSet {
             getTasks({ status, search, limit: 50 }),
           ])
 
-          const projects = projRes?.success && Array.isArray(projRes.data) ? projRes.data : []
+          let projects = projRes?.success && Array.isArray(projRes.data) ? projRes.data : []
+          if (serviceSearch && serviceSearch.trim()) {
+            projects = projects.filter((p: any) =>
+              fuzzyMatchesText(
+                [...(Array.isArray(p.services) ? p.services : []), p.service_type || ''].join(' '),
+                serviceSearch
+              )
+            )
+          }
           const tasks = taskRes?.success && Array.isArray(taskRes.data) ? taskRes.data : []
 
           const overdueCount = tasks.filter(
@@ -1543,12 +1773,20 @@ export function createErpTools(user: AuthUser): ToolSet {
 
           return {
             projectsCount: projects.length,
-            projects: projects.slice(0, 20).map((p: any) => ({
+            projects: projects.slice(0, 25).map((p: any) => ({
               id: p.id,
               name: p.name,
-              status: p.status,
+              services: Array.isArray(p.services) ? p.services : [],
+              serviceType: p.service_type || null,
+              clientName: p.client_name || null,
               department: p.department || null,
+              projectManager: p.project_manager_name || null,
+              startDate: p.start_date || null,
+              deadline: p.deadline || null,
+              status: p.status,
+              isFrozen: Boolean(p.is_frozen),
               progress: p.progress ?? p.completion_percentage ?? null,
+              href: `/projects/${p.id}`,
             })),
             tasksSampleCount: tasks.length,
             activeTasksCount: activeCount,
@@ -1556,6 +1794,96 @@ export function createErpTools(user: AuthUser): ToolSet {
           }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch team projects and tasks.')
+        }
+      },
+    })
+
+    tools.get_clients_directory_summary = tool({
+      description:
+        'Admin/Manager/HOD only: Get ERP clients directory summary (Admin/Manager see contact details; HODs see name, ID, location, status only).',
+      inputSchema: z.object({
+        search: z.string().optional(),
+        status: z.string().optional(),
+      }),
+      execute: async ({ search, status }) => {
+        if (user.role !== 'Admin' && user.role !== 'Manager' && !user.is_hod) {
+          return { error: 'Unauthorized: Manager or HOD access required.' }
+        }
+        try {
+          const res: any = await getClients()
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch clients.' }
+          }
+          let rows = Array.isArray(res.data) ? res.data : []
+          if (status) {
+            rows = rows.filter((c: any) => String(c.status || '').toLowerCase() === status.toLowerCase())
+          }
+          if (search && search.trim()) {
+            rows = rows.filter((c: any) =>
+              fuzzyMatchesText(
+                [c.name, c.client_id_display, c.location].filter(Boolean).join(' '),
+                search
+              )
+            )
+          }
+          return {
+            totalMatched: rows.length,
+            clients: rows.slice(0, 30),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch clients directory.')
+        }
+      },
+    })
+  }
+
+  const isContentAllowed =
+    user.role === 'Admin' ||
+    user.role === 'Manager' ||
+    Boolean(user.is_hod) ||
+    normalizeDepartmentKey(user.department) === 'content'
+
+  if (isContentAllowed) {
+    tools.get_content_management_summary = tool({
+      description:
+        'Content/Manager/HOD/Admin only: Get Content Management items, statuses, shoot/publish dates, and assigned creators.',
+      inputSchema: z.object({
+        status: z.string().optional(),
+        search: z.string().optional(),
+      }),
+      execute: async ({ status, search }) => {
+        if (!isContentAllowed) {
+          return { error: 'Unauthorized: Content Management access required.' }
+        }
+        try {
+          const res: any = await getContentItems({ search })
+          if (!res?.success) {
+            return { error: 'Failed to fetch content items.' }
+          }
+          let items = Array.isArray(res.data) ? res.data : []
+          if (status) {
+            items = items.filter((i: any) => String(i.status || '').toLowerCase() === status.toLowerCase())
+          }
+          const statusCounts: Record<string, number> = {}
+          for (const item of items) {
+            const st = String(item.status || 'UNKNOWN')
+            statusCounts[st] = (statusCounts[st] || 0) + 1
+          }
+          return {
+            totalMatched: items.length,
+            statusCounts,
+            items: items.slice(0, 25).map((i: any) => ({
+              id: i.id,
+              title: i.title,
+              status: i.status,
+              contentType: i.content_type || i.content_type_id || null,
+              shootDate: i.shoot_date || null,
+              publishDate: i.publish_date || i.scheduled_date || null,
+              assignedTo: i.assigned_to_name || null,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch content management summary.')
         }
       },
     })
@@ -1590,6 +1918,9 @@ export function createErpTools(user: AuthUser): ToolSet {
             clockOutTime: e.clockOutTime || null,
             workedHours: e.workedHours || '0h 0m',
             activeHours: e.activeHours || '0h 0m',
+            isOfficeWifi: Boolean(e.is_office_wifi ?? e.isOfficeWifi),
+            isLateEntry: Boolean(e.is_late_entry ?? e.isLateEntry),
+            lateByMinutes: Number(e.late_by_minutes ?? e.lateByMinutes ?? 0),
             efficiency:
               typeof e.workedMinutes === 'number' && e.workedMinutes > 0
                 ? Math.round(((e.activeMinutes || 0) / e.workedMinutes) * 100)
@@ -1605,6 +1936,66 @@ export function createErpTools(user: AuthUser): ToolSet {
           }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch time tracking overview.')
+        }
+      },
+    })
+
+    tools.get_security_audit_summary = tool({
+      description:
+        'Admin only: Get recent login/security audit events, active/revoked sessions, or employee-specific security logs.',
+      inputSchema: z.object({
+        employeeSearch: z.string().optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+      execute: async ({ employeeSearch, limit = 25 }) => {
+        if (user.role !== 'Admin') {
+          return { error: 'Unauthorized: Admin access required.' }
+        }
+        try {
+          const admin = await createAdminClient()
+          if (employeeSearch && employeeSearch.trim()) {
+            const dir = await resolveEmployeeDirectoryMaps(admin)
+            const matches = dir.findMatchingEmployees(employeeSearch)
+            if (matches.length === 0) {
+              return { error: `No employee found matching "${employeeSearch}".` }
+            }
+            const targetId = matches[0].profile_id || matches[0].onboarding_id
+            if (!targetId) return { error: 'Employee has no auth profile ID.' }
+            const logsRes = await getEmployeeAuditLogs(targetId, { page: 1, pageSize: limit })
+            return {
+              employee: matches[0].name,
+              summary: logsRes.summary,
+              logs: (logsRes.records || []).slice(0, limit).map((l: any) => ({
+                eventType: l.event_type,
+                ipAddress: l.ip_address || null,
+                device: l.device_info || l.browser || null,
+                createdAt: l.created_at,
+              })),
+            }
+          }
+
+          const [eventsRes, sessionsRes] = await Promise.all([
+            admin
+              .from('security_audit_logs')
+              .select('id, user_id, event_type, ip_address, created_at')
+              .order('created_at', { ascending: false })
+              .limit(limit),
+            admin
+              .from('user_sessions')
+              .select('id, user_id, is_revoked, last_active_at')
+              .limit(100),
+          ])
+
+          const events = eventsRes?.data || []
+          const sessions = sessionsRes?.data || []
+          return {
+            recentEventsCount: events.length,
+            activeSessionsCount: sessions.filter((s: any) => !s.is_revoked).length,
+            revokedSessionsCount: sessions.filter((s: any) => s.is_revoked).length,
+            recentEvents: events.slice(0, limit),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch security audit summary.')
         }
       },
     })
@@ -1757,9 +2148,11 @@ export function createErpTools(user: AuthUser): ToolSet {
 
     tools.get_accounting_quotations_and_invoices = tool({
       description:
-        'Accounting Admin only: Get quotations, invoices, pending receivables, and recent payroll payslip email dispatch status.',
+        'Accounting Admin only: Get Quotations (QTN-MM-YYYY-N), Invoices (INV-MM-YYYY-N), Payment Receipts (REC-MM-YYYY-N), pending receivables, Terms & Conditions templates, and recent payroll payslip email dispatch status.',
       inputSchema: z.object({
-        focus: z.enum(['all', 'quotations', 'invoices', 'receivables', 'payslips']).optional(),
+        focus: z
+          .enum(['all', 'quotations', 'invoices', 'receipts', 'receivables', 'terms', 'payslips'])
+          .optional(),
         search: z.string().optional(),
       }),
       execute: async ({ focus = 'all', search }) => {
@@ -1768,15 +2161,21 @@ export function createErpTools(user: AuthUser): ToolSet {
         }
         try {
           const admin = await createAdminClient()
-          const [quotRes, invRes, recRes, dispRes] = await Promise.all([
+          const [quotRes, invRes, recpRes, recRes, termsRes, dispRes] = await Promise.all([
             focus === 'all' || focus === 'quotations'
               ? getQuotations().catch(() => ({ success: false, data: [] }))
               : Promise.resolve({ success: true, data: [] }),
             focus === 'all' || focus === 'invoices'
               ? getInvoices().catch(() => ({ success: false, data: [] }))
               : Promise.resolve({ success: true, data: [] }),
+            focus === 'all' || focus === 'receipts'
+              ? getPaymentReceipts().catch(() => ({ success: false, data: [] }))
+              : Promise.resolve({ success: true, data: [] }),
             focus === 'all' || focus === 'receivables'
               ? getReceivables().catch(() => ({ success: false, data: [] }))
+              : Promise.resolve({ success: true, data: [] }),
+            focus === 'all' || focus === 'terms'
+              ? getTermsTemplatesAction().catch(() => ({ success: false, data: [] }))
               : Promise.resolve({ success: true, data: [] }),
             focus === 'all' || focus === 'payslips'
               ? admin
@@ -1789,9 +2188,8 @@ export function createErpTools(user: AuthUser): ToolSet {
 
           const filterBySearch = <T extends Record<string, any>>(rows: T[], fields: string[]): T[] => {
             if (!search || !search.trim()) return rows
-            const q = search.trim().toLowerCase()
             return rows.filter((r) =>
-              fields.some((f) => r[f] && String(r[f]).toLowerCase().includes(q))
+              fields.some((f) => r[f] && fuzzyMatchesText(String(r[f]), search))
             )
           }
 
@@ -1807,11 +2205,17 @@ export function createErpTools(user: AuthUser): ToolSet {
             'title',
             'status',
           ])
+          const receipts = filterBySearch((recpRes as any)?.data || [], [
+            'receipt_number',
+            'client_name',
+            'payment_method',
+          ])
           const receivables = filterBySearch((recRes as any)?.data || [], [
             'client_name',
             'description',
             'status',
           ])
+          const termsTemplates = filterBySearch((termsRes as any)?.data || [], ['name', 'title', 'category'])
           const payslips = filterBySearch((dispRes as any)?.data || [], [
             'employee_name',
             'employee_id',
@@ -1835,6 +2239,13 @@ export function createErpTools(user: AuthUser): ToolSet {
               status: inv.status,
               dueDate: inv.due_date || null,
             })),
+            receiptsCount: receipts.length,
+            receipts: receipts.slice(0, 15).map((r: any) => ({
+              receiptNumber: r.receipt_number,
+              clientName: r.client_name,
+              amount: Number(r.amount ?? r.total_amount ?? 0),
+              paymentDate: r.payment_date || r.created_at || null,
+            })),
             receivablesCount: receivables.length,
             receivables: receivables.slice(0, 15).map((r: any) => ({
               clientName: r.client_name || null,
@@ -1842,11 +2253,193 @@ export function createErpTools(user: AuthUser): ToolSet {
               status: r.status,
               dueDate: r.due_date || null,
             })),
+            termsTemplatesCount: termsTemplates.length,
+            termsTemplates: termsTemplates.slice(0, 10).map((t: any) => ({
+              id: t.id,
+              name: t.name || t.title,
+              isDefault: Boolean(t.is_default),
+            })),
             payslipDispatchesCount: payslips.length,
             payslipDispatches: payslips.slice(0, 20),
           }
         } catch (err) {
           return toSafeError(err, 'Failed to fetch accounting documents.')
+        }
+      },
+    })
+
+    tools.get_accounting_services_and_subservices = tool({
+      description:
+        'Accounting Admin only: Get parent services, sub-services, departments (Content/Development), lifetime income, client counts, and status.',
+      inputSchema: z.object({
+        search: z.string().optional(),
+      }),
+      execute: async ({ search }) => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const res: any = await getLedgerlyServicesAction()
+          if (!res?.success) {
+            return { error: res?.error || 'Failed to fetch accounting services.' }
+          }
+          let services = Array.isArray(res.data) ? res.data : []
+          if (search && search.trim()) {
+            services = services.filter((s: any) =>
+              fuzzyMatchesText([s.name, s.department, s.description].filter(Boolean).join(' '), search)
+            )
+          }
+          return {
+            totalServices: services.length,
+            services: services.slice(0, 30),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch accounting services.')
+        }
+      },
+    })
+
+    tools.get_accounting_campaigns_summary = tool({
+      description:
+        'Accounting Admin only: Get campaigns, client names, total_budget, spent, remaining, and category allocations/spends (TRAVEL, ACCOMMODATION, FOOD, OTHER).',
+      inputSchema: z.object({
+        search: z.string().optional(),
+      }),
+      execute: async ({ search }) => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const res: any = await getCampaignsListAction()
+          if (!res?.success || !res.data) {
+            return { error: res?.error || 'Failed to fetch campaigns.' }
+          }
+          let campaigns = Array.isArray(res.data.campaigns) ? res.data.campaigns : []
+          if (search && search.trim()) {
+            campaigns = campaigns.filter((c: any) =>
+              fuzzyMatchesText([c.name, c.client_name, c.status].filter(Boolean).join(' '), search)
+            )
+          }
+          return {
+            summary: res.data.summary || null,
+            totalMatched: campaigns.length,
+            campaigns: campaigns.slice(0, 25).map((c: any) => ({
+              id: c.id,
+              name: c.name,
+              clientName: c.client_name || null,
+              status: c.status,
+              totalBudget: Number(c.total_budget || 0),
+              spent: Number(c.spent ?? c.total_spent ?? 0),
+              remaining: Number(c.remaining ?? (Number(c.total_budget || 0) - Number(c.spent ?? c.total_spent ?? 0))),
+              categoryTotals: c.category_totals || c.allocations || null,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch campaigns summary.')
+        }
+      },
+    })
+
+    tools.get_accounting_treasury_summary = tool({
+      description:
+        'Accounting Admin only: Get Petty Cash boxes & balances, Loan Management (borrowed/lent, outstanding principal, EMI, next due dates), and Investments (invested capital, current value, gain/loss %, dividends).',
+      inputSchema: z.object({
+        focus: z.enum(['all', 'petty_cash', 'loans', 'investments']).optional(),
+      }),
+      execute: async ({ focus = 'all' }) => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const [pettyRes, loansRes, invRes] = await Promise.all([
+            focus === 'all' || focus === 'petty_cash'
+              ? getPettyCashDataAction().catch(() => null)
+              : Promise.resolve(null),
+            focus === 'all' || focus === 'loans'
+              ? getLoansDataAction().catch(() => null)
+              : Promise.resolve(null),
+            focus === 'all' || focus === 'investments'
+              ? getInvestmentsDataAction().catch(() => null)
+              : Promise.resolve(null),
+          ])
+
+          return {
+            pettyCash: pettyRes?.success ? pettyRes.data || null : null,
+            loans: loansRes?.success ? loansRes.data || null : null,
+            investments: invRes?.success ? invRes.data || null : null,
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch accounting treasury summary.')
+        }
+      },
+    })
+
+    tools.get_accounting_bank_accounts_and_transactions = tool({
+      description:
+        'Accounting Admin only: Get active bank/cash accounts (masked account numbers) with live balances, plus searchable Income, Expenses, and Vendor summaries.',
+      inputSchema: z.object({
+        search: z.string().optional(),
+        limit: z.number().int().min(1).max(30).optional(),
+      }),
+      execute: async ({ search, limit = 15 }) => {
+        if (!canAccessAccounting(user) || isDashboardViewBlocked(user, 'ACCOUNTING')) {
+          return { error: 'Unauthorized: Accounting access is restricted to Admin.' }
+        }
+        try {
+          const [bankRes, incRes, expRes, venRes] = await Promise.all([
+            getBankAccounts().catch(() => ({ success: false, data: [] })),
+            getIncomeRecords().catch(() => ({ success: false, data: [] })),
+            getExpenseRecords().catch(() => ({ success: false, data: [] })),
+            getVendors().catch(() => ({ success: false, data: [] })),
+          ])
+
+          const filterRows = <T extends Record<string, any>>(rows: T[], fields: string[]): T[] => {
+            if (!search || !search.trim()) return rows
+            return rows.filter((r) =>
+              fields.some((f) => r[f] && fuzzyMatchesText(String(r[f]), search))
+            )
+          }
+
+          const banks = (bankRes?.data || []).map((b: any) => ({
+            id: b.id,
+            name: b.bank_name || b.account_name || b.name,
+            accountType: b.account_type || null,
+            maskedAccountNumber: maskAccountNumber(b.account_number),
+            balance: Number(b.current_balance ?? b.balance ?? 0),
+            isActive: b.is_active !== false,
+          }))
+
+          const income = filterRows(incRes?.data || [], ['customer_name', 'category', 'description', 'status'])
+          const expenses = filterRows(expRes?.data || [], ['vendor_name', 'category', 'description', 'status'])
+          const vendors = filterRows(venRes?.data || [], ['name', 'category', 'gst_number'])
+
+          return {
+            bankAccounts: banks,
+            incomeCount: income.length,
+            recentIncome: income.slice(0, limit).map((i: any) => ({
+              date: i.income_date,
+              customerName: i.customer_name || null,
+              category: i.category,
+              amount: Number(i.total_amount ?? i.amount ?? 0),
+              status: i.status,
+            })),
+            expensesCount: expenses.length,
+            recentExpenses: expenses.slice(0, limit).map((e: any) => ({
+              date: e.expense_date,
+              vendorName: e.vendor_name || null,
+              category: e.category,
+              amount: Number(e.total_amount ?? e.amount ?? 0),
+              status: e.status,
+            })),
+            vendorsCount: vendors.length,
+            vendors: vendors.slice(0, limit).map((v: any) => ({
+              id: v.id,
+              name: v.name,
+              category: v.category || null,
+            })),
+          }
+        } catch (err) {
+          return toSafeError(err, 'Failed to fetch bank accounts and transactions.')
         }
       },
     })
