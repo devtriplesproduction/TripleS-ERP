@@ -16,6 +16,7 @@ import {
   Ticket,
   Wallet,
   CalendarClock,
+  ClipboardList,
   X,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { toast } from 'sonner'
 import { broadcastNotificationUpdate, clearNotificationSessionCache } from '@/lib/notifications-client'
+import { dedupedAction } from '@/lib/utils/client-fetch-cache'
 import {
   getUserNotificationsAction,
   markNotificationAsReadAction,
@@ -46,7 +48,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
   const [unreadCount, setUnreadCount] = useState<number>(0)
   const [isMounted, setIsMounted] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<'all' | 'PAYSLIP_READY' | 'meeting' | 'rulebook' | 'holiday' | 'announcement' | 'ticket'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'PAYSLIP_READY' | 'meeting' | 'eod_swap' | 'rulebook' | 'holiday' | 'announcement' | 'ticket'>('all')
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<ERPNotificationItem | null>(null)
   const [isMarkingAll, setIsMarkingAll] = useState(false)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -77,9 +79,18 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
   }, [])
 
   // Load notifications from server action (server derives userId and computes unreadCount)
-  const loadNotifications = useCallback(async (targetPage = 1, append = false) => {
+  const loadNotifications = useCallback(async (targetPage = 1, append = false, force = true) => {
     try {
-      const res = await getUserNotificationsAction({ page: targetPage, pageSize })
+      const uid = activeUserIdRef.current || 'anon'
+      const res =
+        targetPage === 1 && !append
+          ? await dedupedAction(
+              `navbar:notifications:${uid}:p1`,
+              15_000,
+              () => getUserNotificationsAction({ page: 1, pageSize }),
+              force
+            )
+          : await getUserNotificationsAction({ page: targetPage, pageSize })
       if (isMountedRef.current) {
         const nextItems = res.notifications || []
         const nextCount = res.unreadCount ?? 0
@@ -120,7 +131,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
         }
       }
     } catch { }
-    loadNotifications(1, false)
+    loadNotifications(1, false, false)
 
     // 1. Setup Supabase Realtime subscriptions
     const supabase = createClient()
@@ -207,6 +218,15 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
                   },
                 })
                 window.dispatchEvent(new CustomEvent('erp-notes-update'))
+              } else if (row?.type === 'eod_swap') {
+                toast.info(row.title || 'EOD Swap Request', {
+                  description: row.message || 'There is an update on a missing EOD swap request.',
+                  action: {
+                    label: 'View Swaps',
+                    onClick: () => router.push(row.link || '/eod?tab=swap-requests'),
+                  },
+                })
+                window.dispatchEvent(new CustomEvent('erp-eod-swap-update'))
               }
               loadNotifications()
             }
@@ -249,7 +269,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
       const nextUid = session?.user?.id || null
       if (nextUid && nextUid !== activeUserIdRef.current) {
         activeUserIdRef.current = nextUid
-        loadNotifications(1, false)
+        loadNotifications(1, false, false)
       }
     })
 
@@ -458,6 +478,12 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
           badgeColor: 'bg-violet-500/10 text-violet-600 dark:text-violet-300 border-violet-500/25',
           iconBg: 'bg-violet-500/10 text-violet-600 dark:text-violet-300',
         }
+      case 'eod_swap':
+        return {
+          icon: ClipboardList,
+          badgeColor: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+          iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        }
       case 'announcement':
       default:
         return {
@@ -518,6 +544,7 @@ export function NotificationBell({ userId }: { userId?: string } = {}) {
               [
                 { key: 'all', label: 'All' },
                 { key: 'meeting', label: 'Meetings' },
+                { key: 'eod_swap', label: 'EOD Swaps' },
                 { key: 'PAYSLIP_READY', label: 'Payslips' },
                 { key: 'ticket', label: 'Tickets' },
                 { key: 'rulebook', label: 'Policies' },

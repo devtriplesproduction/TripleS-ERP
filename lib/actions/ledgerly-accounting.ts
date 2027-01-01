@@ -705,7 +705,7 @@ async function readServicesPersistent(): Promise<LedgerlyServiceItem[]> {
       const admin = await createAdminClient()
       const { data, error } = await admin
         .from('accounting_services')
-        .select('*')
+        .select('id, name, department, parent_id, status, created_at, updated_at')
         .order('name', { ascending: true })
 
       if (!error && data) {

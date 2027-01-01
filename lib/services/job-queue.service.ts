@@ -22,6 +22,9 @@ export interface RetryOptions {
   jitterMs?: number;
 }
 
+const JOB_COLUMNS =
+  'id, job_type, status, payload, result, idempotency_key, retry_count, max_retries, last_error, created_at, updated_at';
+
 /**
  * Concurrency limiter to bound parallel database / HTTP operations
  */
@@ -107,7 +110,7 @@ export async function enqueueJob<T = any>(
     if (idempotencyKey) {
       const { data: existing } = await supabase
         .from('background_jobs')
-        .select('*')
+        .select(JOB_COLUMNS)
         .eq('idempotency_key', idempotencyKey)
         .maybeSingle();
 
@@ -134,7 +137,7 @@ export async function enqueueJob<T = any>(
     const { data: inserted, error } = await supabase
       .from('background_jobs')
       .insert(newJob)
-      .select('*')
+      .select(JOB_COLUMNS)
       .single();
 
     if (error) {
@@ -142,7 +145,7 @@ export async function enqueueJob<T = any>(
       if (idempotencyKey && (error.code === '23505' || error.message.includes('unique'))) {
         const { data: existingAfterConflict } = await supabase
           .from('background_jobs')
-          .select('*')
+          .select(JOB_COLUMNS)
           .eq('idempotency_key', idempotencyKey)
           .maybeSingle();
         if (existingAfterConflict) {

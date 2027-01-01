@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 
 export interface PageHeaderProps {
   title: string | ReactNode;
+  mobileTitle?: string;
   subtitle?: string | ReactNode;
   icon?: LucideIcon;
   hideIcon?: boolean;
@@ -42,6 +43,69 @@ export interface PageHeaderProps {
   containerClassName?: string;
   actions?: ReactNode;
   className?: string;
+}
+
+const MOBILE_SINGLE_WORD_TITLES: Record<string, string> = {
+  "company settings": "Company",
+  "employees directory": "Employees",
+  "eod reports": "EOD",
+  "settings & profile": "Settings",
+  "campaign expenses": "Campaigns",
+  "accounting dashboard": "Accounting",
+  "expense ledger": "Expenses",
+  "income & revenue": "Income",
+  "receivables & dues": "Receivables",
+  "recurring expenses": "Recurring",
+  "recurring income": "Recurring",
+  "retainer contracts": "Retainers",
+  "reports & analytics": "Reports",
+  "service categories": "Services",
+  "vendor payments": "Vendors",
+  "vendors & accounts payable": "Vendors",
+  "treasury & capital": "Treasury",
+  "bank & cash accounts": "Accounts",
+  "bank reconciliation (brs)": "Reconciliation",
+  "financial statements": "Statements",
+  "invoices & billing": "Invoices",
+  "journal entries": "Journal",
+  "chart of accounts": "Accounts",
+  "quotations & estimates": "Quotations",
+  "payment receipts": "Receipts",
+  "trial balance": "Trial",
+  "company announcements": "Announcements",
+  "clients directory": "Clients",
+  "project deadlines": "Deadlines",
+  "attendance & leaves": "Attendance",
+  "employee attendance": "Attendance",
+  "create employee profile": "Onboarding",
+  "my payroll": "Payroll",
+  "salary slip": "Payslip",
+  "payroll management": "Payroll",
+  "meetings & schedules": "Meetings",
+  "personal notes": "Notes",
+  "projects & deliverables": "Projects",
+  "quick tasks": "Tasks",
+  "company rulebook": "Rulebook",
+  "sales reports": "Reports",
+  "sales crm": "Sales",
+  "accounting settings": "Settings",
+  "feature & bug tickets": "Tickets",
+  "my tasks & daily view": "Tasks",
+  "my tickets": "Tickets",
+  "skill upscaling": "Upscaling",
+  "comp-off credits": "Credits",
+  "worklog & hours": "Worklog",
+  "leave & wfh request": "Leave",
+  "leave & wfh requests": "Leave",
+};
+
+function resolveMobileTitle(title: string | ReactNode, mobileTitle?: string): string | null {
+  if (mobileTitle) return mobileTitle;
+  if (typeof title === "string") {
+    const key = title.trim().toLowerCase();
+    if (MOBILE_SINGLE_WORD_TITLES[key]) return MOBILE_SINGLE_WORD_TITLES[key];
+  }
+  return null;
 }
 
 export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIcon): LucideIcon {
@@ -83,6 +147,7 @@ export function getPageHeaderIcon(title: string | ReactNode, PropIcon?: LucideIc
 
 export function PageHeader({
   title,
+  mobileTitle,
   subtitle: _subtitle,
   icon: PropIcon,
   hideIcon = false,
@@ -92,6 +157,7 @@ export function PageHeader({
   className
 }: PageHeaderProps) {
   const IconComponent = getPageHeaderIcon(title, PropIcon);
+  const resolvedMobileTitle = resolveMobileTitle(title, mobileTitle);
 
   return (
     <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 w-full min-w-0 select-none", className)}>
@@ -109,7 +175,14 @@ export function PageHeader({
         )}
         <div className="min-w-0 flex-1">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-tight line-clamp-2 sm:truncate font-sans">
-            {title}
+            {resolvedMobileTitle ? (
+              <>
+                <span className="sm:hidden">{resolvedMobileTitle}</span>
+                <span className="hidden sm:inline">{title}</span>
+              </>
+            ) : (
+              title
+            )}
           </h1>
         </div>
       </div>

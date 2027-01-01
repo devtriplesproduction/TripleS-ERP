@@ -41,6 +41,12 @@ const repaymentSchema = z.object({
   notes: z.string().trim().max(500).nullable().optional(),
 })
 
+const LOAN_COLUMNS =
+  'id, loan_name, lender_or_party, loan_direction, loan_type, principal_amount, interest_rate_annual, interest_type, tenure_months, emi_amount, start_date, next_due_date, payment_account, status, notes, created_by, created_at, updated_at'
+
+const LOAN_REPAYMENT_COLUMNS =
+  'id, loan_id, installment_number, payment_date, amount_paid, principal_component, interest_component, payment_method, reference_number, notes, created_by, created_at'
+
 function normalizeLoan(row: Record<string, unknown>): AccountingLoan {
   return {
     id: String(row.id),
@@ -93,10 +99,10 @@ export async function getLoansDataAction(): Promise<{
   try {
     const admin = await createAdminClient()
     const [loansRes, repaymentsRes] = await Promise.all([
-      admin.from('accounting_loans').select('*').order('created_at', { ascending: false }),
+      admin.from('accounting_loans').select(LOAN_COLUMNS).order('created_at', { ascending: false }),
       admin
         .from('accounting_loan_repayments')
-        .select('*')
+        .select(LOAN_REPAYMENT_COLUMNS)
         .order('installment_number', { ascending: false }),
     ])
 
@@ -259,7 +265,7 @@ export async function recordLoanRepaymentAction(
   try {
     const admin = await createAdminClient()
     const [loanRes, repsRes] = await Promise.all([
-      admin.from('accounting_loans').select('*').eq('id', parsed.data.loan_id).single(),
+      admin.from('accounting_loans').select('id, principal_amount, next_due_date, status').eq('id', parsed.data.loan_id).single(),
       admin
         .from('accounting_loan_repayments')
         .select('installment_number, principal_component')

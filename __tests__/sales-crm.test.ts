@@ -323,7 +323,7 @@ describe('Sales CRM — Validation, Duplicate Normalization & Staleness', () => 
     expect(normalizeEmail('  Founder@Acme.COM ')).toBe('founder@acme.com')
   })
 
-  it('rejects lead when both contact_no and email are missing', () => {
+  it('allows creating a lead without contact_no, whatsapp_no, email, or linkedin_url', () => {
     const res = createSalesLeadSchema.safeParse({
       name: 'No Contact Lead',
       location: 'Delhi, India',
@@ -331,7 +331,7 @@ describe('Sales CRM — Validation, Duplicate Normalization & Staleness', () => 
       status: 'New',
       next_follow_up_date: '2026-12-20',
     })
-    expect(res.success).toBe(false)
+    expect(res.success).toBe(true)
   })
 
   it('requires next_follow_up_date for all open statuses', () => {

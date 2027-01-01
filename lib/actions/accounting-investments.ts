@@ -34,6 +34,12 @@ const investmentTxSchema = z.object({
   notes: z.string().trim().max(500).nullable().optional(),
 })
 
+const INVESTMENT_COLUMNS =
+  'id, name, investment_type, platform_or_institution, folio_or_account_no, invested_amount, current_value, expected_return_rate, start_date, maturity_date, status, notes, created_by, created_at, updated_at'
+
+const INVESTMENT_TX_COLUMNS =
+  'id, investment_id, tx_type, tx_date, amount, notes, created_by, created_at, updated_at'
+
 function normalizeInvestment(row: Record<string, unknown>): AccountingInvestment {
   return {
     id: String(row.id),
@@ -79,10 +85,10 @@ export async function getInvestmentsDataAction(): Promise<{
   try {
     const admin = await createAdminClient()
     const [invRes, txRes] = await Promise.all([
-      admin.from('accounting_investments').select('*').order('created_at', { ascending: false }),
+      admin.from('accounting_investments').select(INVESTMENT_COLUMNS).order('created_at', { ascending: false }),
       admin
         .from('accounting_investment_transactions')
-        .select('*')
+        .select(INVESTMENT_TX_COLUMNS)
         .order('tx_date', { ascending: false })
         .order('created_at', { ascending: false }),
     ])
@@ -177,7 +183,7 @@ export async function upsertInvestmentAction(
       const { data: created, error } = await admin
         .from('accounting_investments')
         .insert({ ...parsed.data, created_by: auth.user.id })
-        .select('*')
+        .select('id')
         .single()
       if (error) return { success: false, error: error.message }
 
@@ -243,7 +249,7 @@ export async function recordInvestmentActivityAction(
     const admin = await createAdminClient()
     const { data: inv, error: invErr } = await admin
       .from('accounting_investments')
-      .select('*')
+      .select('id, invested_amount, current_value, status')
       .eq('id', parsed.data.investment_id)
       .single()
 

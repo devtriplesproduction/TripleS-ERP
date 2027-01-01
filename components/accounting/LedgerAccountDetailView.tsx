@@ -117,6 +117,7 @@ export function LedgerAccountDetailView({ initialData }: LedgerAccountDetailView
       </div>
 
       <PageHeader
+        mobileTitle="Ledger"
         title={`${account.account_code} - ${account.account_name}`}
         subtitle="Account statement and ledger transaction history"
         actions={

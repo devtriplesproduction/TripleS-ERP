@@ -25,16 +25,25 @@ export function NavbarIdBadgeTrigger({ user }: NavbarIdBadgeTriggerProps) {
     bloodGroup: 'O+',
   })
 
+  const [hasLoadedProfile, setHasLoadedProfile] = useState(false)
+
   // Prevent rendering on Admin side
   if (user.role === 'Admin' || user.role === 'HR') {
     return null
   }
 
   useEffect(() => {
+    if (!isOpen || hasLoadedProfile) return
+    let cancelled = false
+
     async function loadProfile() {
       try {
         const supabase = createClient()
-        let query = supabase.from('employee_onboarding').select('*')
+        let query = supabase
+          .from('employee_onboarding')
+          .select(
+            'id, first_name, last_name, email, employee_id_number, department, designation, job_title, joining_date, blood_group, phone, emergency_contact, profile_photo, work_location, employment_status'
+          )
         if (user.onboarding_id) {
           query = query.eq('id', user.onboarding_id)
         } else if (user.employee_id) {
@@ -46,6 +55,8 @@ export function NavbarIdBadgeTrigger({ user }: NavbarIdBadgeTriggerProps) {
         }
 
         const { data } = await query.maybeSingle()
+        if (cancelled) return
+        setHasLoadedProfile(true)
         if (data) {
           let photoUrl = data.profile_photo
           if (photoUrl && !photoUrl.startsWith('http://') && !photoUrl.startsWith('https://') && !photoUrl.startsWith('data:') && !photoUrl.startsWith('/')) {
@@ -74,7 +85,10 @@ export function NavbarIdBadgeTrigger({ user }: NavbarIdBadgeTriggerProps) {
       }
     }
     loadProfile()
-  }, [user])
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, hasLoadedProfile, user])
 
   return (
     <>

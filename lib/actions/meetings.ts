@@ -123,13 +123,25 @@ function isActiveEmploymentStatus(status?: string | null): boolean {
   return !['deactivated', 'inactive', 'terminated', 'resigned', 'exited'].includes(s)
 }
 
+const PARTICIPANTS_CACHE_TTL_MS = 60 * 1000
+let meetingParticipantsCache: { data: MeetingParticipantOption[]; timestamp: number } | null = null
+
+export async function invalidateMeetingParticipantsCache(): Promise<void> {
+  meetingParticipantsCache = null
+}
+
 /**
  * Fetches selectable active ERP participants for the meeting scheduler.
  */
 export async function fetchMeetingParticipants(): Promise<MeetingParticipantOption[]> {
   try {
+    const now = Date.now()
+    if (meetingParticipantsCache && now - meetingParticipantsCache.timestamp < PARTICIPANTS_CACHE_TTL_MS) {
+      return meetingParticipantsCache.data
+    }
+
     const admin = await createAdminClient()
-    const [profilesRes, onboardingRes, authUsersRes] = await Promise.all([
+    const [profilesRes, onboardingRes] = await Promise.all([
       admin
         .from('profiles')
         .select('id, first_name, last_name, role, employee_id')
@@ -139,7 +151,6 @@ export async function fetchMeetingParticipants(): Promise<MeetingParticipantOpti
         .select(
           'id, employee_id_number, first_name, last_name, email, personal_email, department, designation, profile_photo, employment_status'
         ),
-      admin.auth.admin.listUsers({ perPage: 1000 }).catch(() => ({ data: { users: [] }, error: null })),
     ])
 
     const profiles = (profilesRes.data || []) as Array<{
@@ -162,13 +173,6 @@ export async function fetchMeetingParticipants(): Promise<MeetingParticipantOpti
       employment_status?: string | null
     }>
 
-    const authEmailById = new Map<string, string>()
-    for (const u of authUsersRes?.data?.users || []) {
-      if (u?.id && u?.email) {
-        authEmailById.set(String(u.id), String(u.email).trim().toLowerCase())
-      }
-    }
-
     const onbById = new Map<string, (typeof onboardings)[number]>()
     const onbByEmpId = new Map<string, (typeof onboardings)[number]>()
     const onbByEmail = new Map<string, (typeof onboardings)[number]>()
@@ -176,6 +180,26 @@ export async function fetchMeetingParticipants(): Promise<MeetingParticipantOpti
       if (eo.id) onbById.set(String(eo.id), eo)
       if (eo.employee_id_number) onbByEmpId.set(String(eo.employee_id_number).trim(), eo)
       if (eo.email) onbByEmail.set(String(eo.email).trim().toLowerCase(), eo)
+    }
+
+    // Only hit Supabase Auth Admin listUsers if any profile lacks an onboarding email match
+    const needsAuthFallback = profiles.some((p) => {
+      if (!p.id) return false
+      const empKey = p.employee_id ? String(p.employee_id).trim() : ''
+      const eo = onbById.get(String(p.id)) || (empKey ? onbByEmpId.get(empKey) : undefined)
+      return !eo?.email
+    })
+
+    const authEmailById = new Map<string, string>()
+    if (needsAuthFallback) {
+      const authUsersRes = await admin.auth.admin
+        .listUsers({ perPage: 1000 })
+        .catch(() => ({ data: { users: [] }, error: null }))
+      for (const u of authUsersRes?.data?.users || []) {
+        if (u?.id && u?.email) {
+          authEmailById.set(String(u.id), String(u.email).trim().toLowerCase())
+        }
+      }
     }
 
     const result: MeetingParticipantOption[] = []
@@ -211,6 +235,7 @@ export async function fetchMeetingParticipants(): Promise<MeetingParticipantOpti
     }
 
     result.sort((a, b) => a.name.localeCompare(b.name))
+    meetingParticipantsCache = { data: result, timestamp: Date.now() }
     return result
   } catch (err) {
     console.error('[Meetings] fetchMeetingParticipants error:', err)

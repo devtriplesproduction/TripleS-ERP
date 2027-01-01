@@ -215,9 +215,12 @@ export async function getEmployeeAuditLogs(
     if (orClauses.length > 0 && isSecurityAuditLogsTableAvailable) {
       const auditLogsRes = await admin
         .from('security_audit_logs')
-        .select('*')
+        .select(
+          'id, user_id, employee_id, employee_id_number, event_type, session_id, session_status, ip_address, user_agent, device_type, browser, os, client_type, app_name, app_version, runtime, browser_version, browser_engine, os_version, country, region, city, isp, timezone, latitude, longitude, clock_in, clock_out, worked_minutes, active_minutes, last_activity_at, metadata, created_at'
+        )
         .or(orClauses.join(','))
         .order('created_at', { ascending: false })
+        .limit(500)
 
         if (!auditLogsRes.error && auditLogsRes.data) {
           dbAuditRecords = (auditLogsRes.data as any[]).map(row => {

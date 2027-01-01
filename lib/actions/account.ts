@@ -26,7 +26,7 @@ export async function createEmployeeAccount(employeeId: string) {
   // 2. Fetch employee details
   const { data: employee, error: empError } = await supabase
     .from('employee_onboarding')
-    .select('*')
+    .select('id, email, first_name, last_name, auth_user_id, employee_id_number, department, division, designation, role')
     .eq('id', employeeId)
     .single()
 

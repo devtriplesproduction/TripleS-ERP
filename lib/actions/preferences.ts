@@ -20,6 +20,9 @@ const accentPreferenceSchema = z
   })
   .transform((val) => normalizeAccentPreference(val))
 
+const ACCENT_CACHE_TTL_MS = 60 * 1000
+const accentPrefCache = new Map<string, { value: string | null; expiresAt: number }>()
+
 export interface AccentPreferenceResult {
   success: boolean
   accentColor: string
@@ -37,6 +40,11 @@ export async function getUserAccentPreferenceAction(userId?: string): Promise<st
     const resolvedUserId = userId ?? (await getCurrentUser())?.id
     if (!resolvedUserId) return null
 
+    const cached = accentPrefCache.get(resolvedUserId)
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value
+    }
+
     const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('user_ui_preferences')
@@ -45,10 +53,13 @@ export async function getUserAccentPreferenceAction(userId?: string): Promise<st
       .maybeSingle()
 
     if (error || !data?.accent_color) {
+      accentPrefCache.set(resolvedUserId, { value: null, expiresAt: Date.now() + ACCENT_CACHE_TTL_MS })
       return null
     }
 
-    return normalizeAccentPreference(data.accent_color)
+    const normalized = normalizeAccentPreference(data.accent_color)
+    accentPrefCache.set(resolvedUserId, { value: normalized, expiresAt: Date.now() + ACCENT_CACHE_TTL_MS })
+    return normalized
   } catch {
     return null
   }
@@ -117,6 +128,7 @@ export async function updateUserAccentPreferenceAction(
       }
     }
 
+    accentPrefCache.set(user.id, { value: normalized, expiresAt: Date.now() + ACCENT_CACHE_TTL_MS })
     revalidatePath('/settings')
     return {
       success: true,

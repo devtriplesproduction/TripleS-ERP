@@ -44,7 +44,11 @@ export function UserProfileIdCardButton({ user }: UserProfileIdCardButtonProps) 
     async function loadProfile() {
       try {
         const supabase = createClient()
-        let query = supabase.from('employee_onboarding').select('*')
+        let query = supabase
+          .from('employee_onboarding')
+          .select(
+            'id, first_name, last_name, email, employee_id_number, department, designation, job_title, joining_date, blood_group, phone, emergency_contact, profile_photo, work_location, employment_status'
+          )
         if (user.onboarding_id) {
           query = query.eq('id', user.onboarding_id)
         } else if (user.employee_id) {

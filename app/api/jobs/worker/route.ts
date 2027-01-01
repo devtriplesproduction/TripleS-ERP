@@ -47,7 +47,7 @@ export const POST = withApiTiming('/api/jobs/worker', async (req: NextRequest) =
     const supabase = await createAdminClient();
     const { data: jobs, error } = await supabase
       .from('background_jobs')
-      .select('*')
+      .select('id, job_type, status, payload, result, idempotency_key, retry_count, max_retries, last_error, created_at, updated_at')
       .in('status', ['PENDING', 'FAILED'])
       .lt('retry_count', 3)
       .order('created_at', { ascending: true })

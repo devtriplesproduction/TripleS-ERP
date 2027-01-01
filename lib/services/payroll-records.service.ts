@@ -113,6 +113,12 @@ export async function isPayrollFinalized(year: number, month: number): Promise<b
   return Boolean(run && run.status === 'FINALIZED' && run.finalized_at);
 }
 
+const PAYROLL_RUN_COLUMNS =
+  'id, year, month, status, total_employees, total_payout, created_at, updated_at, finalized_at, finalized_by';
+
+const PAYROLL_ITEM_COLUMNS =
+  'id, payroll_run_id, employee_id, name, department, designation, employee_id_number, salary, standard_hours, actual_worked_hours, credited_leave_hours, unpaid_leave_hours, paid_holiday_hours, wfh_hours, extra_hours, short_hours, total_paid_hours, days_full_day, days_half_day, days_unpaid_leave_eod, days_absent, payable_worked_hours, payable_hours, comp_off_minutes_earned, overtime_pay, attendance_deduction, unpaid_leave_deduction, manual_deductions, short_hours_deduction, gross_pay, total_deductions, net_payable, is_locked, has_payroll_data, metadata, created_at, updated_at';
+
 /**
  * Fetch the finalized payroll snapshot for a year and month.
  * Returns null if the payroll run does not exist or is not finalized.
@@ -129,7 +135,7 @@ export async function getFinalizedPayroll(
     const supabase = await createAdminClient();
     const { data: runData, error: runErr } = await supabase
       .from('payroll_runs')
-      .select('*')
+      .select(PAYROLL_RUN_COLUMNS)
       .eq('year', year)
       .eq('month', month)
       .maybeSingle();
@@ -138,7 +144,7 @@ export async function getFinalizedPayroll(
       run = runData as PayrollRun;
       let itemsQuery = supabase
         .from('payroll_items')
-        .select('*')
+        .select(PAYROLL_ITEM_COLUMNS)
         .eq('payroll_run_id', run.id);
 
       if (employeeIds && employeeIds.length > 0) {

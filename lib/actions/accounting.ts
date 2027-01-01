@@ -752,6 +752,23 @@ function getDefaultReceivables(): ReceivableRecord[] {
 // Bank Accounts Actions
 // ==========================================
 
+const BANK_ACCOUNT_COLUMNS =
+  'id, account_name, bank_name, account_number, account_type, ifsc_code, branch, opening_balance, current_balance, status, created_by, created_at, updated_at'
+
+const INCOME_RECORD_COLUMNS =
+  'id, income_number, income_date, client_id, customer_name, campaign_project, project_id, project_name, income_scope, income_nature, needs_project_review, invoice_number, invoice_id, description, category, amount, tax_type, tax_rate, tax_amount, total_amount, payment_method, payment_reference, payment_date, upi_id, card_holder_name, card_last4, bank_name, account_name, cheque_number, cheque_date, cheque_status, bank_account_id, bank_account_name, notes, attachment_url, status, received_amount, pending_amount, created_by, created_at, updated_at'
+
+const EXPENSE_RECORD_COLUMNS =
+  'id, expense_number, expense_date, due_date, category, vendor_payee, vendor_id, vendor_name, cost_center_id, cost_center_name, project_id, project_name, expense_scope, needs_project_review, campaign_project, invoice_number, description, amount, tax_type, tax_rate, tax_amount, total_amount, payment_method, payment_reference, payment_date, upi_id, card_holder_name, card_last4, bank_name, account_name, cheque_number, cheque_date, cheque_status, bank_account_id, bank_account_name, notes, attachment_url, status, paid_amount, pending_amount, is_recurring, recurring_frequency, created_by, created_at, updated_at'
+
+const COMPANY_SETTINGS_COLUMNS =
+  'id, company_name, business_type, gstin, tax_gst_number, pan_number, address_line, city, state, zip_code, company_address, telephone, mobile_number, contact_phone, email, contact_email, website, currency, currency_symbol, financial_year_start, financial_year_end, closed_through_date, default_bank_account_id, default_payment_method, updated_at'
+
+const COST_CENTER_COLUMNS = 'id, code, name, department, is_active, created_at, updated_at'
+
+const VENDOR_COLUMNS =
+  'id, name, gstin, pan, contact_email, contact_phone, payment_terms, is_active, created_at, updated_at'
+
 export async function getBankAccounts(): Promise<AccountingActionResponse<BankAccount[]>> {
   const __accountingAuth = await requireAccountingAdmin();
   if (!__accountingAuth.authorized) {
@@ -767,7 +784,7 @@ export async function getBankAccounts(): Promise<AccountingActionResponse<BankAc
         const admin = await createAdminClient()
         const { data, error } = await admin
           .from('bank_accounts')
-          .select('*')
+          .select(BANK_ACCOUNT_COLUMNS)
           .order('created_at', { ascending: false })
 
         if (error) {
@@ -803,7 +820,7 @@ export async function getBankAccountById(id: string): Promise<AccountingActionRe
         const admin = await createAdminClient()
         const { data, error } = await admin
           .from('bank_accounts')
-          .select('*')
+          .select(BANK_ACCOUNT_COLUMNS)
           .eq('id', id)
           .single()
 
@@ -1223,7 +1240,7 @@ export async function getIncomeRecords(filters?: {
         const admin = await createAdminClient()
         let query = admin
           .from('accounting_income')
-          .select('*')
+          .select(INCOME_RECORD_COLUMNS)
           .order('income_date', { ascending: false })
 
         if (filters?.projectId) query = query.eq('project_id', filters.projectId)
@@ -1958,7 +1975,7 @@ export async function getExpenseRecords(filters?: {
         const admin = await createAdminClient()
         let query = admin
           .from('accounting_expenses')
-          .select('*')
+          .select(EXPENSE_RECORD_COLUMNS)
           .order('expense_date', { ascending: false })
 
         if (filters?.projectId) query = query.eq('project_id', filters.projectId)
@@ -2810,6 +2827,9 @@ export async function createManualLedgerEntryAction(
 // Company Settings Actions
 // ==========================================
 
+const COMPANY_SETTINGS_CACHE_TTL_MS = 60 * 1000
+let companySettingsCache: { data: AccountingCompanySettings; timestamp: number } | null = null
+
 export async function getCompanySettings(): Promise<AccountingActionResponse<AccountingCompanySettings>> {
   const __accountingAuth = await requireAccountingAdmin();
   if (!__accountingAuth.authorized) {
@@ -2819,16 +2839,27 @@ export async function getCompanySettings(): Promise<AccountingActionResponse<Acc
     const user = await getCurrentUser()
     if (!user) return { success: false, error: 'Authentication required' }
 
+    if (
+      companySettingsCache &&
+      Date.now() - companySettingsCache.timestamp < COMPANY_SETTINGS_CACHE_TTL_MS
+    ) {
+      return { success: true, data: companySettingsCache.data }
+    }
+
     if (shouldTrySupabase('accounting_company_settings')) {
       try {
         const admin = await createAdminClient()
         const { data, error } = await admin
           .from('accounting_company_settings')
-          .select('*')
+          .select(COMPANY_SETTINGS_COLUMNS)
           .limit(1)
           .single()
 
         if (!error && data) {
+          companySettingsCache = {
+            data: data as AccountingCompanySettings,
+            timestamp: Date.now(),
+          }
           return { success: true, data: data as AccountingCompanySettings }
         }
       } catch {
@@ -2891,6 +2922,7 @@ export async function updateCompanySettingsAction(
     }
 
     store.companySettings = updatedSettings
+    companySettingsCache = { data: updatedSettings, timestamp: Date.now() }
     writeStore(store)
 
     try {
@@ -7741,7 +7773,7 @@ export async function getCostCenters(): Promise<AccountingActionResponse<CostCen
         const admin = await createAdminClient()
         const { data, error } = await admin
           .from('accounting_cost_centers')
-          .select('*')
+          .select(COST_CENTER_COLUMNS)
           .eq('is_active', true)
           .order('code', { ascending: true })
 
@@ -7861,7 +7893,7 @@ export async function getVendors(): Promise<AccountingActionResponse<Vendor[]>> 
         const admin = await createAdminClient()
         const { data, error } = await admin
           .from('accounting_vendors')
-          .select('*')
+          .select(VENDOR_COLUMNS)
           .order('name', { ascending: true })
 
         if (!error && data && data.length > 0) {

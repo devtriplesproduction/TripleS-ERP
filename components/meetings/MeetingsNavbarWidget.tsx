@@ -22,6 +22,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { getNavbarUpcomingMeetingsAction } from '@/lib/actions/meetings'
+import { dedupedAction } from '@/lib/utils/client-fetch-cache'
 import {
   formatISTDate,
   formatISTRange,
@@ -96,9 +97,14 @@ export function MeetingsNavbarWidget() {
   const [selectedDayKey, setSelectedDayKey] = useState<string>(todayInitialKey)
   const isMountedRef = useRef(true)
 
-  const fetchUpcoming = useCallback(async () => {
+  const fetchUpcoming = useCallback(async (force = false) => {
     try {
-      const res = await getNavbarUpcomingMeetingsAction()
+      const res = await dedupedAction(
+        'navbar:meetings:upcoming',
+        20_000,
+        () => getNavbarUpcomingMeetingsAction(),
+        force
+      )
       if (!isMountedRef.current || !res.success || !res.data) return
       setData(res.data)
       setNowTick(Date.now())
@@ -109,16 +115,20 @@ export function MeetingsNavbarWidget() {
 
   useEffect(() => {
     isMountedRef.current = true
-    fetchUpcoming()
+    fetchUpcoming(false)
 
     const intervalId = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        fetchUpcoming()
+        fetchUpcoming(true)
       }
     }, POLL_INTERVAL_MS)
 
-    const handleUpdate = () => fetchUpcoming()
-    const handleFocus = () => fetchUpcoming()
+    const handleUpdate = () => fetchUpcoming(true)
+    const handleFocus = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        fetchUpcoming(false)
+      }
+    }
     window.addEventListener('erp-meetings-updated', handleUpdate)
     window.addEventListener('focus', handleFocus)
 

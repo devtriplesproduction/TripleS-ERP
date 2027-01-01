@@ -63,6 +63,7 @@ interface LeadFormDraft {
   email: string
   whatsappSame: boolean
   whatsappNo: string
+  linkedinUrl: string
   location: string
   requirements: SalesRequirement[]
   extraDetails: string
@@ -101,6 +102,7 @@ export function LeadFormModal({
   const [email, setEmail] = useState('')
   const [whatsappSame, setWhatsappSame] = useState(false)
   const [whatsappNo, setWhatsappNo] = useState('')
+  const [linkedinUrl, setLinkedinUrl] = useState('')
   const [location, setLocation] = useState('')
   const [requirements, setRequirements] = useState<SalesRequirement[]>(['Website Development'])
   const [extraDetails, setExtraDetails] = useState('')
@@ -135,6 +137,7 @@ export function LeadFormModal({
     setEmail('')
     setWhatsappSame(true)
     setWhatsappNo('')
+    setLinkedinUrl('')
     setLocation('')
     setRequirements(['Website Development'])
     setExtraDetails('')
@@ -156,6 +159,7 @@ export function LeadFormModal({
         contactNo.trim() ||
         email.trim() ||
         whatsappNo.trim() ||
+        linkedinUrl.trim() ||
         location.trim() ||
         extraDetails.trim()
     )
@@ -170,6 +174,7 @@ export function LeadFormModal({
       setEmail(lead.email || '')
       setWhatsappSame(lead.whatsapp_same_as_contact)
       setWhatsappNo(lead.whatsapp_no || '')
+      setLinkedinUrl(lead.linkedin_url || '')
       setLocation(lead.location)
       setRequirements(lead.requirements?.length ? lead.requirements : ['Other'])
       setExtraDetails(lead.extra_details || '')
@@ -196,6 +201,7 @@ export function LeadFormModal({
           setEmail(parsed.email || '')
           setWhatsappSame(parsed.whatsappSame ?? true)
           setWhatsappNo(parsed.whatsappNo || '')
+          setLinkedinUrl(parsed.linkedinUrl || '')
           setLocation(parsed.location || '')
           setRequirements(
             Array.isArray(parsed.requirements) && parsed.requirements.length > 0
@@ -235,6 +241,7 @@ export function LeadFormModal({
         contactNo.trim() ||
         email.trim() ||
         whatsappNo.trim() ||
+        linkedinUrl.trim() ||
         location.trim() ||
         extraDetails.trim()
     )
@@ -251,6 +258,7 @@ export function LeadFormModal({
         email,
         whatsappSame,
         whatsappNo,
+        linkedinUrl,
         location,
         requirements,
         extraDetails,
@@ -276,6 +284,7 @@ export function LeadFormModal({
     email,
     whatsappSame,
     whatsappNo,
+    linkedinUrl,
     location,
     requirements,
     extraDetails,
@@ -321,10 +330,6 @@ export function LeadFormModal({
   const validateStep1 = (): boolean => {
     if (!name.trim()) {
       toast.error('Lead Name is required.')
-      return false
-    }
-    if (!contactNo.trim() && !email.trim()) {
-      toast.error('Please enter at least a Contact No or Email address.')
       return false
     }
     if (!location.trim()) {
@@ -378,7 +383,7 @@ export function LeadFormModal({
         location,
         requirements,
         extra_details: extraDetails || null,
-        linkedin_url: lead?.linkedin_url ?? null,
+        linkedin_url: linkedinUrl.trim() || null,
         source,
         status,
         owner_id: ownerId || null,
@@ -618,6 +623,16 @@ export function LeadFormModal({
                 required
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="lead-linkedin">LinkedIn URL</Label>
+            <Input
+              id="lead-linkedin"
+              value={linkedinUrl}
+              onChange={(e) => setLinkedinUrl(e.target.value)}
+              placeholder="https://linkedin.com/in/..."
+            />
           </div>
 
           <div className="space-y-2 pt-1">

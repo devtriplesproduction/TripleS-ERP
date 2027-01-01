@@ -340,7 +340,7 @@ export async function updateProjectFileAction(
     // Get current file record
     const { data: currentFile, error: fetchErr } = await admin
       .from('project_files')
-      .select('*')
+      .select('id, project_id, file_name, storage_path')
       .eq('id', fileId)
       .eq('project_id', projectId)
       .single()

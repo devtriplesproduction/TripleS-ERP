@@ -8,13 +8,13 @@ import { readTicketNotificationsStore } from '@/lib/utils/tickets-store'
 
 import { formatISTDate, formatISTRange } from '@/lib/utils/meetings'
 
-export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY' | 'meeting' | 'note_share'
+export type NotificationType = 'rulebook' | 'holiday' | 'announcement' | 'ticket' | 'PAYSLIP_READY' | 'meeting' | 'note_share' | 'eod_swap'
 
 export interface ERPNotificationItem {
   id: string
   rawId: string
   type: NotificationType
-  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready' | 'Meeting' | 'Shoot' | 'Shared Note'
+  typeLabel: 'Rulebook Policy' | 'Holiday' | 'Announcement' | 'Project Ticket' | 'Payslip Ready' | 'Meeting' | 'Shoot' | 'Shared Note' | 'EOD Swap'
   title: string
   description: string
   creatorName: string
@@ -518,7 +518,7 @@ async function fetchNotificationCandidates(
   // Query user-specific notifications from `notifications` table (ticket, rulebook reminders, PAYSLIP_READY)
   let dbTicketNotifs: any[] = []
   try {
-    const [ticketsRes, rulebookRemindersRes, payslipsRes, noteShareRes] = await Promise.all([
+    const [ticketsRes, rulebookRemindersRes, payslipsRes, noteShareRes, eodSwapRes] = await Promise.all([
       supabase
         .from('notifications')
         .select('id, user_id, title, message, link, type, is_read, metadata, created_at')
@@ -547,10 +547,40 @@ async function fetchNotificationCandidates(
         .eq('type', 'note_share')
         .order('created_at', { ascending: false })
         .limit(Math.min(maxPerSource, 50)),
+      supabase
+        .from('notifications')
+        .select('id, user_id, title, message, link, type, is_read, metadata, created_at')
+        .eq('user_id', user.id)
+        .eq('type', 'eod_swap')
+        .order('created_at', { ascending: false })
+        .limit(Math.min(maxPerSource, 50)),
     ])
 
     if (!ticketsRes.error && ticketsRes.data) {
       dbTicketNotifs = ticketsRes.data
+    }
+
+    if (!eodSwapRes.error && eodSwapRes.data) {
+      for (const sw of eodSwapRes.data) {
+        const swCreatedIso = sw.created_at || nowIso
+        candidates.push({
+          item: {
+            id: `eod_swap_${sw.id}`,
+            rawId: sw.id,
+            type: 'eod_swap',
+            typeLabel: 'EOD Swap',
+            title: sw.title || 'EOD Swap Update',
+            description: sw.message || 'There is an update on a missing EOD swap request.',
+            creatorName: sw.metadata?.actor_name || 'TripleS ERP',
+            date: sw.created_at,
+            createdAt: swCreatedIso,
+            link: sw.link || '/eod?tab=swap-requests',
+            priority: 'high',
+            meta: sw.metadata || sw,
+          },
+          initialReadAt: sw.is_read ? swCreatedIso : null,
+        })
+      }
     }
 
     if (!noteShareRes.error && noteShareRes.data) {
@@ -825,6 +855,7 @@ async function markOwnNotificationRowRead(
     type === 'PAYSLIP_READY' ||
     type === 'ticket' ||
     type === 'note_share' ||
+    type === 'eod_swap' ||
     (type === 'rulebook' && Boolean(notifId?.startsWith('rule_reminder_')))
   if (!isNotificationsTableType) return
 

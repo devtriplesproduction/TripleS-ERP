@@ -18,6 +18,7 @@ import {
   markQuickTasksSeenAction,
 } from '@/lib/actions/quick-tasks'
 import { createClient } from '@/lib/supabase/client'
+import { dedupedAction } from '@/lib/utils/client-fetch-cache'
 import type { AuthUser } from '@/lib/auth'
 
 interface QuickTasksNavbarTriggerProps {
@@ -37,18 +38,23 @@ export function QuickTasksNavbarTrigger({ user }: QuickTasksNavbarTriggerProps) 
     }
     lastBadgeFetchRef.current = now
     try {
-      const res = await getQuickTasksBadgeCountAction()
+      const res = await dedupedAction(
+        `navbar:quick-tasks:badge:${user.id}`,
+        20_000,
+        () => getQuickTasksBadgeCountAction(),
+        force
+      )
       if (isMountedRef.current) {
         setHasUnreadAssignment(Boolean(res.hasUnreadAssignment))
       }
     } catch {
       // ignore
     }
-  }, [])
+  }, [user.id])
 
   useEffect(() => {
     isMountedRef.current = true
-    loadBadgeState(true)
+    loadBadgeState(false)
 
     // 1. Supabase Realtime subscription
     const supabase = createClient()

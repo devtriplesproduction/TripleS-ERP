@@ -14,6 +14,8 @@ import {
 import {
   dedupedFetchJson,
   invalidateClientFetchCache,
+  dedupedAction,
+  invalidateClientActionCache,
 } from '@/lib/utils/client-fetch-cache'
 
 describe('API & Performance Optimization Regressions', () => {
@@ -29,6 +31,7 @@ describe('API & Performance Optimization Regressions', () => {
       }
     }
     invalidateClientFetchCache()
+    invalidateClientActionCache()
     vi.restoreAllMocks()
   })
 
@@ -130,6 +133,34 @@ describe('API & Performance Optimization Regressions', () => {
       invalidateClientFetchCache('/api/chat/sessions')
       await dedupedFetchJson('/api/chat/sessions', 10_000)
       expect(fetchMock).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('dedupedAction', () => {
+    it('deduplicates concurrent Server Action calls and supports force/invalidation', async () => {
+      const actionMock = vi.fn().mockResolvedValue({ success: true, count: 3 })
+
+      const [a, b] = await Promise.all([
+        dedupedAction('navbar:test', 10_000, actionMock),
+        dedupedAction('navbar:test', 10_000, actionMock),
+      ])
+
+      expect(a).toEqual({ success: true, count: 3 })
+      expect(b).toEqual({ success: true, count: 3 })
+      expect(actionMock).toHaveBeenCalledTimes(1)
+
+      // Cached hit within TTL
+      await dedupedAction('navbar:test', 10_000, actionMock)
+      expect(actionMock).toHaveBeenCalledTimes(1)
+
+      // Force bypasses TTL cache
+      await dedupedAction('navbar:test', 10_000, actionMock, true)
+      expect(actionMock).toHaveBeenCalledTimes(2)
+
+      // Invalidate prefix clears cache
+      invalidateClientActionCache('navbar:')
+      await dedupedAction('navbar:test', 10_000, actionMock)
+      expect(actionMock).toHaveBeenCalledTimes(3)
     })
   })
 })

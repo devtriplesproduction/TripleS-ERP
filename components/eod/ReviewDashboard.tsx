@@ -258,82 +258,71 @@ export function ReviewDashboard({
 
   return (
     <div className="space-y-6 w-full">
-      {/* Top Header matching reference image */}
+      {/* Top Header */}
       {showHeader && (
         <PageHeader
           title={title}
           subtitle={subtitle}
           icon={icon || (typeof title === 'string' && title.toLowerCase().includes('report') ? ClipboardList : FileText)}
-          className="gap-y-4 xl:flex-nowrap"
           actions={
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 sm:flex-nowrap sm:justify-end w-full sm:w-auto">
-              {tabs && <div className="col-span-2 sm:col-span-1 shrink-0">{tabs}</div>}
-
-              {/* Reports */}
-              <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted/50 border border-border/80 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
-                  <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground/80" />
-                </div>
-                <div className="min-w-0 flex flex-col justify-center">
-                  <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground leading-none truncate">
-                    Reports
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5 sm:mt-1">
-                    {totalReports}
-                  </span>
-                </div>
+            tabs ? (
+              <div className="flex items-center flex-wrap gap-2.5 shrink-0">
+                {tabs}
               </div>
-
-              {/* Approved */}
-              <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" />
-                </div>
-                <div className="min-w-0 flex flex-col justify-center">
-                  <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground leading-none truncate">
-                    Approved
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5 sm:mt-1">
-                    {approved}
-                  </span>
-                </div>
-              </div>
-
-              {/* Pending */}
-              <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
-                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400" />
-                </div>
-                <div className="min-w-0 flex flex-col justify-center">
-                  <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground leading-none truncate">
-                    Pending
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5 sm:mt-1">
-                    {pending}
-                  </span>
-                </div>
-              </div>
-
-              {/* Today */}
-              {showTodayKpi && (
-                <div className="w-full sm:w-[118px] xl:w-[126px] h-[48px] rounded-xl border border-border/80 bg-card/60 px-2.5 sm:px-3 py-1.5 flex items-center shrink-0 shadow-xs">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted/50 border border-border/80 flex items-center justify-center shrink-0 mr-2 sm:mr-2.5">
-                    <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground/80" />
-                  </div>
-                  <div className="min-w-0 flex flex-col justify-center">
-                    <span className="text-[10px] sm:text-[11px] font-medium text-muted-foreground leading-none truncate">
-                      Today
-                    </span>
-                    <span className="text-base sm:text-lg font-bold text-foreground leading-tight mt-0.5 sm:mt-1">
-                      {reportsToday}
-                    </span>
-                  </div>
-                </div>
-              )}
-            </div>
+            ) : undefined
           }
         />
       )}
+
+      {/* KPI Summary Row */}
+      <div
+        className={cn(
+          'grid gap-3 sm:gap-4',
+          showTodayKpi ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'
+        )}
+      >
+        <div className="rounded-xl border border-border/80 bg-card/60 p-4 flex items-center justify-between shadow-xs">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">Reports</p>
+            <p className="text-2xl font-bold text-foreground mt-1 leading-tight">{totalReports}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-muted/50 border border-border/80 flex items-center justify-center shrink-0">
+            <FileText className="w-5 h-5 text-foreground/80" />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/80 bg-card/60 p-4 flex items-center justify-between shadow-xs">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">Approved</p>
+            <p className="text-2xl font-bold text-foreground mt-1 leading-tight">{approved}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/80 bg-card/60 p-4 flex items-center justify-between shadow-xs">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">Pending</p>
+            <p className="text-2xl font-bold text-foreground mt-1 leading-tight">{pending}</p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          </div>
+        </div>
+
+        {showTodayKpi && (
+          <div className="rounded-xl border border-border/80 bg-card/60 p-4 flex items-center justify-between shadow-xs">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted-foreground">Today</p>
+              <p className="text-2xl font-bold text-foreground mt-1 leading-tight">{reportsToday}</p>
+            </div>
+            <div className="w-10 h-10 rounded-xl bg-muted/50 border border-border/80 flex items-center justify-center shrink-0">
+              <BarChart2 className="w-5 h-5 text-foreground/80" />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Modern Filter Row */}
       <div className="grid grid-cols-2 sm:flex sm:flex-row sm:items-center gap-2 sm:gap-3 w-full">
@@ -380,7 +369,7 @@ export function ReviewDashboard({
           variant="outline"
           onClick={() => setLateEntriesOnly((prev) => !prev)}
           className={cn(
-            'col-span-1 sm:order-last w-full sm:w-auto !h-9 sm:!h-11 rounded-xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium shrink-0 whitespace-nowrap shadow-none transition-colors justify-center',
+            'col-span-1 sm:order-last w-full sm:w-auto !h-9 rounded-xl px-3 sm:px-3.5 text-xs sm:text-sm font-medium shrink-0 whitespace-nowrap shadow-none transition-colors justify-center',
             lateEntriesOnly
               ? 'bg-foreground text-background hover:bg-foreground/90 border-foreground'
               : 'bg-card dark:bg-[#141416] hover:bg-card/90 dark:hover:bg-[#1a1a1d] border-border/80 hover:border-border text-muted-foreground hover:text-foreground'
@@ -396,7 +385,7 @@ export function ReviewDashboard({
             placeholder="Start Date"
             value={fromDate}
             onChange={(date) => setFromDate(date)}
-            className="!h-9 sm:!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
+            className="!h-9 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
           />
         </div>
 
@@ -406,7 +395,7 @@ export function ReviewDashboard({
             placeholder="End Date"
             value={toDate}
             onChange={(date) => setToDate(date)}
-            className="!h-9 sm:!h-11 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
+            className="!h-9 !w-full !rounded-xl !bg-card dark:!bg-[#141416] hover:!bg-card/90 dark:hover:!bg-[#1a1a1d] !border !border-border/80 hover:!border-border focus-visible:!border-neutral-500 !text-xs sm:!text-sm !text-foreground !px-3 sm:!px-3.5 !justify-between !flex !items-center !shadow-none transition-colors"
           />
         </div>
       </div>

@@ -17,12 +17,18 @@ export interface AssignableEmployee {
   employment_type?: string | null
 }
 
-// In-memory cache for assignable employees (60s TTL)
+// In-memory cache for assignable employees & note share members (60s TTL)
 let assignableEmployeesCache: { data: AssignableEmployee[]; timestamp: number } | null = null
+let noteShareMembersCache: { data: AssignableEmployee[]; timestamp: number } | null = null
 const ASSIGNABLE_CACHE_TTL_MS = 60 * 1000 // 60 seconds
 
 export async function invalidateAssignableEmployeesCache(): Promise<void> {
   assignableEmployeesCache = null
+  noteShareMembersCache = null
+}
+
+export async function invalidateNoteShareMembersCache(): Promise<void> {
+  noteShareMembersCache = null
 }
 
 /**
@@ -133,6 +139,14 @@ export async function getNoteShareMembersAction(): Promise<{
       return { success: false, data: [], error: 'Authentication required' }
     }
 
+    const now = Date.now()
+    if (noteShareMembersCache && now - noteShareMembersCache.timestamp < ASSIGNABLE_CACHE_TTL_MS) {
+      return {
+        success: true,
+        data: noteShareMembersCache.data.filter((m) => m.id !== user.id),
+      }
+    }
+
     const admin = await createAdminClient()
 
     const [profilesRes, onboardingRes] = await Promise.all([
@@ -163,7 +177,6 @@ export async function getNoteShareMembersAction(): Promise<{
 
     const result: AssignableEmployee[] = profiles
       .filter((p: any) => {
-        if (p.id === user.id) return false
         if (p.is_active === false || p.deactivated_at != null) return false
 
         const emp = p.employee_id ? onboardingMap.get(p.employee_id) : null
@@ -199,7 +212,9 @@ export async function getNoteShareMembersAction(): Promise<{
       })
       .sort((a, b) => a.name.localeCompare(b.name))
 
-    return { success: true, data: result }
+    noteShareMembersCache = { data: result, timestamp: Date.now() }
+
+    return { success: true, data: result.filter((m) => m.id !== user.id) }
   } catch (err: any) {
     return {
       success: false,

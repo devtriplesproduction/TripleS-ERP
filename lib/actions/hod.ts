@@ -256,7 +256,7 @@ export async function getHodAssignmentsForEmployee(authUserId: string, employeeI
   // Fallback to history table
   const { data, error } = await (supabase as any)
     .from('department_hod_assignments')
-    .select('*')
+    .select('department, employee_id, is_active')
     .eq('employee_id', authUserId)
     .eq('is_active', true)
 

@@ -16,6 +16,8 @@ import { RecentEODLogs } from "@/components/eod/RecentEODLogs"
 import { BranchSelectorClient } from "@/components/eod/BranchSelectorClient"
 import { EodTabsClient } from "@/components/eod/EodTabsClient"
 import { EodMonthlyPdfDownload } from "@/components/eod/EodMonthlyPdfDownload"
+import { EodSwapRequestsPanel } from "@/components/eod/EodSwapRequestsPanel"
+import { getEodSwapRequests, getEligibleMissedEodDates } from "@/lib/actions/eod-swap"
 import { requireRole } from '@/lib/auth'
 import { headers } from 'next/headers'
 import { isMobileSubmissionDevice } from '@/lib/utils/device-parser'
@@ -51,8 +53,27 @@ export default async function EODPage({ searchParams }: PageProps) {
   const isMobileRestricted = isMobileSubmissionDevice(await headers()).blocked
 
   const params = searchParams ? await searchParams : {}
-  const activeTab = canReview ? (params?.tab || 'review') : 'submit'
+  const requestedTab = params?.tab
+  const activeTab =
+    requestedTab === 'swap-requests'
+      ? 'swap-requests'
+      : canReview
+        ? requestedTab === 'submit' && !isSuperAdmin
+          ? 'submit'
+          : 'review'
+        : 'submit'
   const selectedBranch = params?.branch || 'all'
+
+  const swapRequestsRes = await getEodSwapRequests({ status: 'All' }).catch(() => ({ success: false, data: [] }))
+  const initialSwapRequests = swapRequestsRes.success && Array.isArray(swapRequestsRes.data) ? swapRequestsRes.data : []
+  const pendingSwapCount = initialSwapRequests.filter((r) => r.status === 'Pending').length
+
+  const eligibleSwapDatesRes =
+    activeTab === 'swap-requests' && !isSuperAdmin
+      ? await getEligibleMissedEodDates().catch(() => ({ success: false, data: [] }))
+      : { success: true, data: [] }
+  const initialEligibleSwapDates =
+    eligibleSwapDatesRes.success && Array.isArray(eligibleSwapDatesRes.data) ? eligibleSwapDatesRes.data : []
 
   let activeBranches: { id: string; name: string }[] = []
   if (isSuperAdmin) {
@@ -184,10 +205,19 @@ export default async function EODPage({ searchParams }: PageProps) {
     todayReportsCount = allEODs.filter((e) => e.report_date === todayStr2).length
   }
 
+  const tabsElement = (
+    <EodTabsClient
+      activeTab={activeTab}
+      canReview={canReview}
+      isSuperAdmin={isSuperAdmin}
+      pendingSwapCount={pendingSwapCount}
+    />
+  )
+
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto">
       {/* Top-level EOD Reports header is rendered for Submit view only */}
-      {activeTab !== 'review' && (
+      {activeTab === 'submit' && (
         <PageHeader
           title="EOD Reports"
           subtitle={
@@ -196,41 +226,28 @@ export default async function EODPage({ searchParams }: PageProps) {
               : 'Daily end-of-day task summary'
           }
           icon={ClipboardList}
-          className={
-            canReview
-              ? "sm:flex-col sm:items-start 2xl:flex-row 2xl:items-center"
-              : "sm:flex-col sm:items-start lg:flex-row lg:items-center"
-          }
           actions={
-            <div className={
-              canReview
-                ? "flex items-center flex-wrap gap-2.5 sm:gap-3 w-full justify-start 2xl:w-auto 2xl:justify-end"
-                : "flex items-center flex-wrap gap-2.5 sm:gap-3 w-full justify-start lg:w-auto lg:justify-end"
-            }>
-              {canReview && (
-                <EodTabsClient activeTab={activeTab} isSuperAdmin={isSuperAdmin} />
-              )}
-
-              <EodMonthlyPdfDownload
-                employeeId={authUser.id}
-                employee={{
-                  first_name: user.first_name || authUser.employee_name || '',
-                  last_name: user.last_name || '',
-                  employee_id: user.employee_id_number || authUser.employee_id || '',
-                  department: user.department || 'General',
-                  designation: user.designation || '',
-                }}
-              />
-
-              <div className="glass-active px-4 h-10 rounded-xl font-semibold flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm">
-                Current Streak: {approvedEodsCount} days 🔥
-              </div>
+            <div className="glass-active px-4 h-9 rounded-xl font-semibold flex items-center gap-2 whitespace-nowrap text-xs sm:text-sm">
+              Current Streak: {approvedEodsCount} days 🔥
             </div>
           }
         />
       )}
 
-      {activeTab === 'review' && canReview ? (
+      {activeTab === 'swap-requests' ? (
+        <EodSwapRequestsPanel
+          initialRequests={initialSwapRequests}
+          initialEligibleDates={initialEligibleSwapDates}
+          employees={allEmployees}
+          canReview={canReview}
+          isSuperAdmin={isSuperAdmin}
+          currentUserId={authUser.id}
+          isMobileDevice={isMobileRestricted}
+          roleContext={authUser.role === 'HR' ? 'HR' : 'Employee'}
+          tabs={tabsElement}
+          branchSelector={isSuperAdmin ? <BranchSelectorClient branches={activeBranches} /> : null}
+        />
+      ) : activeTab === 'review' && canReview ? (
         <ReviewDashboard
           initialEods={allEODs}
           employees={allEmployees}
@@ -241,7 +258,7 @@ export default async function EODPage({ searchParams }: PageProps) {
               ? "Team daily reports and updates"
               : "Employee end-of-day report reviews"
           }
-          tabs={canReview && !isSuperAdmin ? <EodTabsClient activeTab={activeTab} isSuperAdmin={isSuperAdmin} /> : null}
+          tabs={tabsElement}
           todayReportsCount={todayReportsCount}
           showTodayKpi={isSuperAdmin}
           branchSelector={isSuperAdmin ? <BranchSelectorClient branches={activeBranches} /> : null}
@@ -249,6 +266,21 @@ export default async function EODPage({ searchParams }: PageProps) {
         />
       ) : (
         <div className="max-w-[1280px] mx-auto space-y-4 w-full">
+          {/* Action bar placed below the page header for clean spacing */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+            {tabsElement}
+            <EodMonthlyPdfDownload
+              employeeId={authUser.id}
+              employee={{
+                first_name: user.first_name || authUser.employee_name || '',
+                last_name: user.last_name || '',
+                employee_id: user.employee_id_number || authUser.employee_id || '',
+                department: user.department || 'General',
+                designation: user.designation || '',
+              }}
+            />
+          </div>
+
           {/* Form */}
           <div className="bg-card text-card-foreground border-border rounded-2xl border shadow-sm overflow-hidden">
             <div className="px-5 py-4 border-b border-border bg-muted/30 flex flex-col md:flex-row md:items-center justify-between gap-3">

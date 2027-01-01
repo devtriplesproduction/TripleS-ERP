@@ -90,6 +90,7 @@ function readStoreTemplates(): {
 }
 
 function revalidateTermsPaths() {
+  termsTemplatesCache = null
   try {
     revalidatePath('/accounting/settings')
     revalidatePath('/accounting/invoices')
@@ -97,6 +98,9 @@ function revalidateTermsPaths() {
     // ignore outside Next request context (e.g. vitest)
   }
 }
+
+const TERMS_CACHE_TTL_MS = 60 * 1000
+let termsTemplatesCache: { data: AccountingTermsTemplate[]; timestamp: number } | null = null
 
 export async function getTermsTemplatesAction(options?: {
   activeOnly?: boolean
@@ -110,22 +114,27 @@ export async function getTermsTemplatesAction(options?: {
     return { success: false, error: auth.response.error || 'Forbidden' }
   }
 
+  if (termsTemplatesCache && Date.now() - termsTemplatesCache.timestamp < TERMS_CACHE_TTL_MS) {
+    const cached = options?.activeOnly
+      ? termsTemplatesCache.data.filter((t) => t.is_active !== false)
+      : termsTemplatesCache.data
+    return { success: true, data: cached }
+  }
+
   if (!termsTableMissing) {
     try {
       const admin = await createAdminClient()
-      let query = admin
+      const { data, error } = await admin
         .from('accounting_terms_templates')
-        .select('*')
+        .select('id, name, type, content, is_default, is_active, created_at, updated_at')
         .order('is_default', { ascending: false })
         .order('created_at', { ascending: true })
 
-      if (options?.activeOnly) {
-        query = query.eq('is_active', true)
-      }
-
-      const { data, error } = await query
       if (!error && data) {
-        return { success: true, data: data as AccountingTermsTemplate[] }
+        const all = data as AccountingTermsTemplate[]
+        termsTemplatesCache = { data: all, timestamp: Date.now() }
+        const filtered = options?.activeOnly ? all.filter((t) => t.is_active !== false) : all
+        return { success: true, data: filtered }
       }
       if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
         termsTableMissing = true

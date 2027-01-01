@@ -1683,6 +1683,7 @@ export function ContentManagementView({
       {/* Page Header */}
       {!hideHeader && (
         <PageHeader
+          mobileTitle="Content"
           title={
             <div className="flex items-center gap-3">
               <span>Content Management</span>

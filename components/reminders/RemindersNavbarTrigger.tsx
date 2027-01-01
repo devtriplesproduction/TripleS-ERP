@@ -25,6 +25,7 @@ import {
   updateReminderAction,
 } from '@/lib/actions/reminders'
 import { createClient } from '@/lib/supabase/client'
+import { dedupedAction } from '@/lib/utils/client-fetch-cache'
 import type { AuthUser } from '@/lib/auth'
 import type { Reminder, RemindersBadgeState } from '@/types/reminders'
 import { toast } from 'sonner'
@@ -56,7 +57,12 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
     if (!force && now - lastCheckAtRef.current < 2_000) return
     lastCheckAtRef.current = now
     try {
-      const res = await getRemindersBadgeAndDueAction()
+      const res = await dedupedAction(
+        `navbar:reminders:badge:${user.id}`,
+        20_000,
+        () => getRemindersBadgeAndDueAction(),
+        force
+      )
       if (!isMountedRef.current || !res.success || !res.data) return
 
       setBadge(res.data.badge)
@@ -77,11 +83,11 @@ export function RemindersNavbarTrigger({ user }: RemindersNavbarTriggerProps) {
 
   useEffect(() => {
     isMountedRef.current = true
-    checkReminders(true)
+    checkReminders(false)
 
     const intervalId = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        checkReminders()
+        checkReminders(true)
       }
     }, POLL_INTERVAL_MS)
 

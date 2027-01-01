@@ -61,3 +61,56 @@ export function invalidateClientFetchCache(urlPrefix?: string) {
     }
   }
 }
+
+const actionCache = new Map<string, CacheEntry>()
+const inflightActions = new Map<string, Promise<unknown>>()
+
+/**
+ * Deduplicates concurrent in-flight Server Action / async calls by key
+ * and caches successful results for `ttlMs` milliseconds across route transitions.
+ */
+export async function dedupedAction<T>(
+  key: string,
+  ttlMs: number,
+  fn: () => Promise<T>,
+  force = false
+): Promise<T> {
+  if (!force) {
+    const now = Date.now()
+    const cached = actionCache.get(key)
+    if (cached && cached.expiresAt > now) {
+      return cached.data as T
+    }
+  }
+
+  const existing = inflightActions.get(key)
+  if (existing) {
+    return existing as Promise<T>
+  }
+
+  const promise = fn()
+    .then((res) => {
+      if (ttlMs > 0) {
+        actionCache.set(key, { data: res, expiresAt: Date.now() + ttlMs })
+      }
+      return res
+    })
+    .finally(() => {
+      inflightActions.delete(key)
+    })
+
+  inflightActions.set(key, promise)
+  return promise
+}
+
+export function invalidateClientActionCache(keyPrefix?: string) {
+  if (!keyPrefix) {
+    actionCache.clear()
+    return
+  }
+  for (const key of actionCache.keys()) {
+    if (key.startsWith(keyPrefix)) {
+      actionCache.delete(key)
+    }
+  }
+}

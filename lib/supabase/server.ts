@@ -1,5 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
+
+let cachedAdminClient: { key: string; client: SupabaseClient } | null = null
 
 function sanitizeEnv(value: string | undefined): string {
   if (!value) return ''
@@ -72,17 +75,20 @@ export async function createAdminClient() {
 
   const url = rawUrl || 'https://placeholder.supabase.co'
   const serviceKey = rawServiceKey || 'placeholder'
+  const cacheKey = `${url}::${serviceKey}`
 
-  return createServerClient(
-    url,
-    serviceKey,
-    {
-      cookies: {
-        getAll() {
-          return []
-        },
-        setAll() {}
-      },
-    }
-  )
+  if (cachedAdminClient && cachedAdminClient.key === cacheKey) {
+    return cachedAdminClient.client
+  }
+
+  const client = createSupabaseClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  })
+
+  cachedAdminClient = { key: cacheKey, client }
+  return client
 }

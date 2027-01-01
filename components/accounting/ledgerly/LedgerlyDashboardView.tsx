@@ -170,6 +170,7 @@ export function LedgerlyDashboardView({ initialData, userName, hideHeader = fals
         </div>
       ) : (
         <PageHeader
+          mobileTitle="Accounting"
           title={greeting ? `${greeting}, ${userName || 'Founder'}.` : 'Accounting Dashboard'}
           subtitle={
             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">

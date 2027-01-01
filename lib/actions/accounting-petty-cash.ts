@@ -33,6 +33,12 @@ const entrySchema = z.object({
   allow_overdraft: z.boolean().optional(),
 })
 
+const PETTY_CASH_FUND_COLUMNS =
+  'id, name, custodian_id, custodian_name, opening_balance, imprest_limit, status, created_by, created_at, updated_at'
+
+const PETTY_CASH_ENTRY_COLUMNS =
+  'id, fund_id, entry_type, entry_date, category, description, recipient_name, voucher_number, payment_method, amount, notes, created_by, created_at, updated_at'
+
 function normalizeFund(row: Record<string, unknown>): PettyCashFund {
   return {
     id: String(row.id),
@@ -87,11 +93,11 @@ export async function getPettyCashDataAction(): Promise<{
     const [fundsRes, entriesRes, profilesRes] = await Promise.all([
       admin
         .from('accounting_petty_cash_funds')
-        .select('*')
+        .select(PETTY_CASH_FUND_COLUMNS)
         .order('created_at', { ascending: true }),
       admin
         .from('accounting_petty_cash_entries')
-        .select('*')
+        .select(PETTY_CASH_ENTRY_COLUMNS)
         .order('entry_date', { ascending: false })
         .order('created_at', { ascending: false }),
       admin
@@ -194,7 +200,7 @@ export async function upsertPettyCashFundAction(
         .from('accounting_petty_cash_funds')
         .update({ ...parsed.data, updated_at: new Date().toISOString() })
         .eq('id', input.id)
-        .select('*')
+        .select(PETTY_CASH_FUND_COLUMNS)
         .single()
       if (error) return { success: false, error: error.message }
       return { success: true, data: normalizeFund(data as Record<string, unknown>) }
@@ -202,7 +208,7 @@ export async function upsertPettyCashFundAction(
       const { data, error } = await admin
         .from('accounting_petty_cash_funds')
         .insert({ ...parsed.data, created_by: auth.user.id })
-        .select('*')
+        .select(PETTY_CASH_FUND_COLUMNS)
         .single()
       if (error) return { success: false, error: error.message }
       return { success: true, data: normalizeFund(data as Record<string, unknown>) }

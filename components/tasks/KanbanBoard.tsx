@@ -198,7 +198,8 @@ export function KanbanBoard({
       <PageHeader
         title={
           <span className="flex items-center justify-between gap-2 w-full">
-            <span className="truncate">Tasks Board</span>
+            <span className="truncate sm:hidden">Tasks</span>
+            <span className="hidden sm:inline truncate">Tasks Board</span>
             <span className="sm:hidden shrink-0 font-normal">
               {renderViewSwitcher()}
             </span>

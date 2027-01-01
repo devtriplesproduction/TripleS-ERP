@@ -65,20 +65,24 @@ export function LedgerlyExpensesView({
           const newFrom = new Date(fromParam)
           const newTo = new Date(toParam)
           if (!isNaN(newFrom.getTime()) && !isNaN(newTo.getTime())) {
-            if (
-              newFrom.getTime() !== dateRange.from.getTime() ||
-              newTo.getTime() !== dateRange.to.getTime()
-            ) {
-              setDateRange({ from: newFrom, to: newTo })
-              setPage(1)
-            }
+            setDateRange((prev) => {
+              if (
+                newFrom.getTime() !== prev.from.getTime() ||
+                newTo.getTime() !== prev.to.getTime()
+              ) {
+                setPage(1)
+                return { from: newFrom, to: newTo }
+              }
+              return prev
+            })
           }
         }
       }
     }
-    const interval = setInterval(updateDateRangeFromURL, 300)
-    return () => clearInterval(interval)
-  }, [dateRange])
+    updateDateRangeFromURL()
+    window.addEventListener('popstate', updateDateRangeFromURL)
+    return () => window.removeEventListener('popstate', updateDateRangeFromURL)
+  }, [])
 
   const fetchExpenses = useCallback(async () => {
     setIsLoading(true)

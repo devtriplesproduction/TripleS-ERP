@@ -474,10 +474,13 @@ export function TimeTrackingAdminDashboard() {
     }
   }, [viewMode, selectedDate, selectedMonth, selectedDept, selectedStatus, effectiveEmpId])
 
-  // Auto-refresh interval (every 30 seconds for live telemetry)
+  // Auto-refresh interval (every 30 seconds for live telemetry, paused when tab is hidden)
   useEffect(() => {
     if (!autoRefresh) return
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return
+      }
       if (viewMode === 'daily' || viewMode === 'screenshots') {
         fetchDailyReports(true)
       } else {

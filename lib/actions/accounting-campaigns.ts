@@ -51,6 +51,12 @@ const campaignExpenseSchema = z.object({
   payment_method: z.enum(['ONLINE', 'CASH', 'UPI', 'CARD', 'BANK_TRANSFER']).default('ONLINE'),
 })
 
+const CAMPAIGN_COLUMNS =
+  'id, name, client_id, client_name, total_budget, start_date, end_date, status, travel_budget, accommodation_budget, food_budget, other_budget, created_by, created_at, updated_at'
+
+const CAMPAIGN_EXPENSE_COLUMNS =
+  'id, campaign_id, expense_date, category, description, amount, payment_method, created_by, created_at, updated_at'
+
 function normalizeCampaignRow(row: Record<string, unknown>): AccountingCampaign {
   return {
     id: String(row.id),
@@ -165,11 +171,11 @@ export async function getCampaignsListAction(): Promise<{
     const [campaignsRes, expensesRes, clientsRes] = await Promise.all([
       admin
         .from('accounting_campaigns')
-        .select('*')
+        .select(CAMPAIGN_COLUMNS)
         .order('created_at', { ascending: false }),
       admin
         .from('accounting_campaign_expenses')
-        .select('id, campaign_id, expense_date, category, description, amount, payment_method, created_by, created_at, updated_at'),
+        .select(CAMPAIGN_EXPENSE_COLUMNS),
       getClients().catch(() => ({ success: false, data: [] })),
     ])
 
@@ -222,10 +228,10 @@ export async function getCampaignDetailAction(campaignId: string): Promise<{
   try {
     const admin = await createAdminClient()
     const [campaignRes, expensesRes, clientsRes] = await Promise.all([
-      admin.from('accounting_campaigns').select('*').eq('id', campaignId).maybeSingle(),
+      admin.from('accounting_campaigns').select(CAMPAIGN_COLUMNS).eq('id', campaignId).maybeSingle(),
       admin
         .from('accounting_campaign_expenses')
-        .select('*')
+        .select(CAMPAIGN_EXPENSE_COLUMNS)
         .eq('campaign_id', campaignId)
         .order('expense_date', { ascending: false })
         .order('created_at', { ascending: false }),
@@ -295,7 +301,7 @@ export async function createCampaignAction(input: {
     const { data, error } = await admin
       .from('accounting_campaigns')
       .insert(payload)
-      .select('*')
+      .select(CAMPAIGN_COLUMNS)
       .single()
 
     if (error) {
@@ -353,7 +359,7 @@ export async function updateCampaignAction(
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
-      .select('*')
+      .select(CAMPAIGN_COLUMNS)
       .single()
 
     if (error) {
@@ -425,7 +431,7 @@ export async function createCampaignExpenseAction(input: {
         ...parsed.data,
         created_by: auth.user.id,
       })
-      .select('*')
+      .select(CAMPAIGN_EXPENSE_COLUMNS)
       .single()
 
     if (error) {
@@ -481,7 +487,7 @@ export async function updateCampaignExpenseAction(
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
-      .select('*')
+      .select(CAMPAIGN_EXPENSE_COLUMNS)
       .single()
 
     if (error) {

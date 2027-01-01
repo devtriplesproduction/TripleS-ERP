@@ -116,13 +116,13 @@ export async function getSalaryHistoryAction(employeeId: string) {
     const supabase = await createClient()
     const empQuery = supabase
       .from('employee_onboarding')
-      .select('*')
+      .select('id, first_name, last_name, employee_id_number, department, designation, salary, stipend, employment_type, joining_date')
       .eq('id', employeeId)
 
     const [historyRes, empRes] = await Promise.all([
       supabase
         .from('salary_history')
-        .select('*')
+        .select('id, employee_id, previous_salary, new_salary, increment_percentage, effective_date, reason, changed_by, created_at')
         .eq('employee_id', employeeId)
         .order('effective_date', { ascending: false })
         .order('created_at', { ascending: false }),

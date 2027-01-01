@@ -126,6 +126,7 @@ export function HolidayManager({ initialHolidays, isAdmin }: { initialHolidays: 
     <div className="space-y-6">
       <PageHeader 
         title={<>Holiday <span className="text-primary">Calendar</span></>}
+        mobileTitle="Holidays"
         subtitle={`${totalHolidays} public ${totalHolidays === 1 ? "holiday" : "holidays"} in ${currentYear}`}
         icon={CalendarIcon}
         actions={

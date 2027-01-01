@@ -145,14 +145,6 @@ export const salesLeadBaseSchema = z.object({
 })
 
 export const createSalesLeadSchema = salesLeadBaseSchema.superRefine((data, ctx) => {
-  if (!data.contact_no && !data.email) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'At least one of Contact No or Email is required',
-      path: ['contact_no'],
-    })
-  }
-
   if (isOpenSalesStatus(data.status) && !data.next_follow_up_date) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

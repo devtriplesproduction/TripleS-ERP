@@ -127,7 +127,11 @@ export async function getEmployeeById(id: string): Promise<{ employee: Employee 
   
   const [employeeRes, tasksRes] = await Promise.all([
     supabase.from('employee_onboarding').select('*').eq('id', id).single(),
-    supabase.from('onboarding_tasks').select('*').eq('employee_id', id).order('created_at', { ascending: true })
+    supabase
+      .from('onboarding_tasks')
+      .select('id, employee_id, task_name, title, description, is_completed, is_required, category, due_date, completed_at, created_at, updated_at')
+      .eq('employee_id', id)
+      .order('created_at', { ascending: true })
   ])
 
   let employee = employeeRes.data as Employee | null
@@ -251,7 +255,7 @@ export async function updateEmployeeData(id: string, data: Partial<Employee>): P
   // 1. Fetch current employee
   const { data: currentEmployee, error: fetchError } = await adminClient
     .from('employee_onboarding')
-    .select('*')
+    .select('id, employee_id_number, email, first_name, last_name, department, division, designation, employment_type, employment_status, probation_period, probation_end_date, notes')
     .eq('id', id)
     .single()
 
@@ -412,6 +416,14 @@ export async function updateEmployeeData(id: string, data: Partial<Employee>): P
     }
   }
 
+  try {
+    const { invalidateAssignableEmployeesCache } = await import('@/lib/actions/team')
+    const { invalidateMeetingParticipantsCache } = await import('@/lib/actions/meetings')
+    await Promise.all([invalidateAssignableEmployeesCache(), invalidateMeetingParticipantsCache()])
+  } catch {
+    // ignore cache invalidation errors
+  }
+
   revalidatePath(`/employees/${id}`)
   revalidatePath('/employees')
   revalidatePath(`/hr/onboarding/${id}`)
@@ -432,6 +444,14 @@ export async function deleteEmployee(id: string) {
     throw new Error(error.message)
   }
 
+  try {
+    const { invalidateAssignableEmployeesCache } = await import('@/lib/actions/team')
+    const { invalidateMeetingParticipantsCache } = await import('@/lib/actions/meetings')
+    await Promise.all([invalidateAssignableEmployeesCache(), invalidateMeetingParticipantsCache()])
+  } catch {
+    // ignore cache invalidation errors
+  }
+
   revalidatePath('/employees')
   revalidatePath('/hr/onboarding')
   redirect('/employees')
@@ -448,6 +468,14 @@ export async function deleteEmployeesBulk(ids: string[]) {
 
   if (error) {
     throw new Error(error.message)
+  }
+
+  try {
+    const { invalidateAssignableEmployeesCache } = await import('@/lib/actions/team')
+    const { invalidateMeetingParticipantsCache } = await import('@/lib/actions/meetings')
+    await Promise.all([invalidateAssignableEmployeesCache(), invalidateMeetingParticipantsCache()])
+  } catch {
+    // ignore cache invalidation errors
   }
 
   revalidatePath('/employees')
@@ -481,7 +509,7 @@ async function updateEmployeeStatusFromTasks(employeeId: string) {
 
   const { data: tasks, error } = await supabase
     .from('onboarding_tasks')
-    .select('*')
+    .select('id, is_completed, is_required')
     .eq('employee_id', employeeId)
 
   if (error || !tasks) return

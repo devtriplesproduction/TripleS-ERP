@@ -733,21 +733,21 @@ export function UpscalingClientPage({
                           </button>
 
                           {isExpanded && (
-                            <div className="divide-y divide-border/40">
+                            <div className="p-3 sm:p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 border-t border-border/50 bg-muted/10">
                             {group.items.map((item) => (
                               <div
                                 key={item.id}
-                                className="px-4 py-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4"
+                                className="rounded-xl border border-border/60 bg-card p-3.5 sm:p-4 flex flex-col justify-between gap-3 shadow-xs hover:border-border transition-colors min-w-0"
                               >
-                                <div className="space-y-2 flex-1 min-w-0">
-                                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-2">
+                                <div className="space-y-2 min-w-0">
+                                  <div className="flex flex-col gap-1.5">
                                     <button
                                       type="button"
                                       onClick={() => {
                                         setAuditModalReadOnly(!canHrAuditGroup)
                                         setAuditModalItem(item)
                                       }}
-                                      className="font-semibold text-sm text-left leading-snug hover:text-primary hover:underline cursor-pointer"
+                                      className="font-semibold text-sm text-left leading-snug hover:text-primary hover:underline cursor-pointer line-clamp-1"
                                     >
                                       {item.title}
                                     </button>
@@ -768,7 +768,7 @@ export function UpscalingClientPage({
                                         <Badge variant="outline" className="text-[10px] gap-1">
                                           <ListChecks className="h-3 w-3 text-primary" />
                                           {(item.checklist || []).filter((c) => c.is_completed).length}/
-                                          {(item.checklist || []).length} Checklist
+                                          {(item.checklist || []).length}
                                         </Badge>
                                       )}
                                     </div>
@@ -781,16 +781,13 @@ export function UpscalingClientPage({
                                   )}
 
                                   {(item.resource_url || item.added_by_reason) && (
-                                    <div className={cn(
-                                      'flex-wrap items-center gap-3 text-xs text-muted-foreground',
-                                      item.added_by_reason ? 'flex' : 'hidden sm:flex'
-                                    )}>
+                                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                                       {item.resource_url && (
                                         <a
                                           href={item.resource_url}
                                           target="_blank"
                                           rel="noreferrer"
-                                          className="hidden sm:inline-flex items-center gap-1 text-primary hover:underline"
+                                          className="inline-flex items-center gap-1 text-primary hover:underline"
                                         >
                                           <ExternalLink className="h-3 w-3" />
                                           Proof
@@ -805,63 +802,45 @@ export function UpscalingClientPage({
                                   )}
 
                                   {item.learning_notes && (
-                                    <p className="hidden sm:line-clamp-2 text-xs text-foreground/80">
+                                    <p className="line-clamp-2 text-xs text-foreground/80">
                                       {item.learning_notes}
                                     </p>
                                   )}
-
-                                  <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 pt-1">
-                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                      <Badge
-                                        variant="outline"
-                                        className={cn(
-                                          'text-[10px]',
-                                          getAuditBadgeClass(item.hr_audit_status)
-                                        )}
-                                      >
-                                        HR: {item.hr_audit_status}
-                                      </Badge>
-                                      {item.hr_audit_note && (
-                                        <span className="text-xs text-muted-foreground">
-                                          “{item.hr_audit_note}”
-                                        </span>
-                                      )}
-                                      <Badge
-                                        variant="outline"
-                                        className={cn(
-                                          'text-[10px]',
-                                          getAuditBadgeClass(item.admin_audit_status)
-                                        )}
-                                      >
-                                        Admin: {item.admin_audit_status}
-                                      </Badge>
-                                      {item.admin_audit_note && (
-                                        <span className="text-xs text-muted-foreground">
-                                          “{item.admin_audit_note}”
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {item.resource_url && (
-                                      <a
-                                        href={item.resource_url}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="sm:hidden inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
-                                      >
-                                        <ExternalLink className="h-3 w-3" />
-                                        Proof
-                                      </a>
-                                    )}
-                                  </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 pt-0.5 lg:pt-0">
+                                <div className="space-y-2.5 pt-2 border-t border-border/50">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        'text-[10px]',
+                                        getAuditBadgeClass(item.hr_audit_status)
+                                      )}
+                                    >
+                                      HR: {item.hr_audit_status}
+                                    </Badge>
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        'text-[10px]',
+                                        getAuditBadgeClass(item.admin_audit_status)
+                                      )}
+                                    >
+                                      Admin: {item.admin_audit_status}
+                                    </Badge>
+                                  </div>
+
+                                  {(item.hr_audit_note || item.admin_audit_note) && (
+                                    <p className="text-[11px] text-muted-foreground line-clamp-1">
+                                      {item.hr_audit_note ? `HR: “${item.hr_audit_note}” ` : ''}
+                                      {item.admin_audit_note ? `Admin: “${item.admin_audit_note}”` : ''}
+                                    </p>
+                                  )}
+
                                   {canHrAuditGroup ? (
                                     <Button
                                       size="sm"
-                                      variant="outline"
-                                      className="w-full sm:w-auto justify-center gap-1.5 h-9 sm:h-8 text-xs"
+                                      className="w-full justify-center gap-1.5 h-8 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
                                       onClick={() => {
                                         setAuditModalReadOnly(false)
                                         setAuditModalItem(item)
@@ -873,8 +852,7 @@ export function UpscalingClientPage({
                                   ) : (
                                     <Button
                                       size="sm"
-                                      variant="outline"
-                                      className="w-full sm:w-auto justify-center gap-1.5 h-9 sm:h-8 text-xs"
+                                      className="w-full justify-center gap-1.5 h-8 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
                                       onClick={() => {
                                         setAuditModalReadOnly(true)
                                         setAuditModalItem(item)

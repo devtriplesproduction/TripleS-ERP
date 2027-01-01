@@ -22,6 +22,9 @@ import fs from 'fs'
 import path from 'path'
 import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-cache'
 
+const QUICK_TASK_COLUMNS =
+  'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, order_index, completed_at, completed_by, eod_synced_at, eod_report_date, recurring_rule_id, occurrence_date, is_recurring, created_at, updated_at'
+
 const QUICK_TASK_RECURRING_RULE_COLUMNS =
   'id, title, description, created_by, assigned_to, schedule_type, priority, is_active, last_generated_date, created_at, updated_at'
 
@@ -761,7 +764,7 @@ export async function getQuickTasksAction(
     const supabase = await createAdminClient()
 
     // Try Supabase first
-    let query = supabase.from('quick_tasks').select('*')
+    let query = supabase.from('quick_tasks').select(QUICK_TASK_COLUMNS)
 
     // Role-based scoping:
     if (!isAdmin) {
@@ -1052,7 +1055,7 @@ export async function createQuickTasksAction(
       } else if (createdRuleIds.length > 0) {
         const { data: todayRows } = await supabase
           .from('quick_tasks')
-          .select('*')
+          .select(QUICK_TASK_COLUMNS)
           .in('recurring_rule_id', createdRuleIds)
           .eq('occurrence_date', todayIST)
         createdTasks = (todayRows || []) as QuickTask[]
@@ -2083,7 +2086,7 @@ export async function completeAndMoveQuickTaskToEODAction(
 
     const { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
-      .select('*')
+      .select(QUICK_TASK_COLUMNS)
       .eq('id', taskId)
       .single()
 
@@ -2691,7 +2694,7 @@ export async function getDashboardDailyQuickTasksAction(
     const supabase = await createAdminClient()
     const { data, error } = await supabase
       .from('quick_tasks')
-      .select('*')
+      .select(QUICK_TASK_COLUMNS)
       .eq('assigned_to', user.id)
       .eq('status', 'Pending')
       .order('created_at', { ascending: false })

@@ -13,6 +13,7 @@ import {
   markSharedNoteNotificationsReadAction,
 } from '@/lib/actions/notes'
 import { createClient } from '@/lib/supabase/client'
+import { dedupedAction } from '@/lib/utils/client-fetch-cache'
 
 const NotesPopoverPanel = dynamic(
   () => import('./NotesPopoverPanel').then((mod) => mod.NotesPopoverPanel),
@@ -23,7 +24,7 @@ interface NotesNavbarTriggerProps {
   userId?: string
 }
 
-const POLL_INTERVAL_MS = 15_000
+const POLL_INTERVAL_MS = 60_000
 
 function getSeenStorageKey(userId: string) {
   return `erp_notes_shared_seen_${userId}`
@@ -51,10 +52,15 @@ export function NotesNavbarTrigger({ userId }: NotesNavbarTriggerProps) {
   const latestSharedAtRef = useRef<string | null>(null)
   const isMountedRef = useRef(true)
 
-  const refreshUnreadCount = useCallback(async () => {
+  const refreshUnreadCount = useCallback(async (force = false) => {
     if (!userId) return
     try {
-      const res = await getUnreadSharedNotesCountAction()
+      const res = await dedupedAction(
+        `navbar:notes:unread:${userId}`,
+        20_000,
+        () => getUnreadSharedNotesCountAction(),
+        force
+      )
       if (!isMountedRef.current || !res.success || !res.data) return
 
       const { unreadCount, latestSharedAt } = res.data
@@ -82,11 +88,11 @@ export function NotesNavbarTrigger({ userId }: NotesNavbarTriggerProps) {
     isMountedRef.current = true
     if (!userId) return
 
-    refreshUnreadCount()
+    refreshUnreadCount(false)
 
     const intervalId = setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
-        refreshUnreadCount()
+        refreshUnreadCount(true)
       }
     }, POLL_INTERVAL_MS)
 
@@ -102,7 +108,7 @@ export function NotesNavbarTrigger({ userId }: NotesNavbarTriggerProps) {
           filter: `user_id=eq.${userId}`,
         },
         () => {
-          refreshUnreadCount()
+          refreshUnreadCount(true)
         }
       )
       .on(
@@ -113,7 +119,7 @@ export function NotesNavbarTrigger({ userId }: NotesNavbarTriggerProps) {
           table: 'personal_notes',
         },
         () => {
-          refreshUnreadCount()
+          refreshUnreadCount(true)
         }
       )
       .subscribe()

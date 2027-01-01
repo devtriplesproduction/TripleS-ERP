@@ -884,7 +884,7 @@ export function EmployeePayrollClientPage({
         <TabsContent value="breakdown" className="space-y-6 pt-4">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Earnings Card */}
-            <Card className="border-border/70 shadow-xs">
+            <Card className="bg-card border-border/70 shadow-xs">
               <CardHeader className="pb-3 border-b border-border/40">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -919,7 +919,7 @@ export function EmployeePayrollClientPage({
             </Card>
 
             {/* Deductions Card */}
-            <Card className="border-border/70 shadow-xs">
+            <Card className="bg-card border-border/70 shadow-xs">
               <CardHeader className="pb-3 border-b border-border/40">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-bold flex items-center gap-2">
@@ -980,7 +980,7 @@ export function EmployeePayrollClientPage({
 
         {/* ============ TAB 2: TIME & ATTENDANCE ============ */}
         <TabsContent value="attendance" className="space-y-6 pt-4">
-          <Card className="border-border/70 shadow-xs">
+          <Card className="bg-card border-border/70 shadow-xs">
             <CardHeader className="pb-3 border-b border-border/40">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-500" />
@@ -1124,7 +1124,7 @@ export function EmployeePayrollClientPage({
 
         {/* ============ TAB 3: SALARY & HIKE HISTORY ============ */}
         <TabsContent value="history" className="space-y-6 pt-4">
-          <Card className="border-border/70 shadow-xs">
+          <Card className="bg-card border-border/70 shadow-xs">
             <CardHeader className="pb-3 border-b border-border/40">
               <div className="flex items-center justify-between">
                 <div>
