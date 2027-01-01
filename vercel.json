@@ -1,3 +1,9 @@
 {
-  "regions": ["bom1"]
+  "regions": ["bom1"],
+  "crons": [
+    {
+      "path": "/api/cron/screenshots-cleanup",
+      "schedule": "0 2 * * *"
+    }
+  ]
 }

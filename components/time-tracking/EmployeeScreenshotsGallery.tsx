@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import type { ScreenshotItem } from '@/lib/actions/time-tracking'
 import { ScreenshotLightboxModal } from './ScreenshotLightboxModal'
+import { DeleteScreenshotConfirmationModal } from './DeleteScreenshotConfirmationModal'
 import { Pagination } from '@/components/ui/pagination'
 import { useUrlPagination } from '@/hooks/useUrlPagination'
 import { DatePicker } from '@/components/ui/date-picker'
@@ -63,6 +64,7 @@ interface EmployeeScreenshotsGalleryProps {
     isGenerating: boolean
     progress: { completed: number; total: number } | null
   }) => void
+  onScreenshotsDeleted?: (deletedIds: string[]) => void
 }
 
 // Fallback high-fidelity sample screenshots matching the user's reference images
@@ -272,6 +274,7 @@ export function EmployeeScreenshotsGallery({
   hideDownloadPdf = false,
   downloadPdfTriggerRef,
   onPdfStatusChange,
+  onScreenshotsDeleted,
 }: EmployeeScreenshotsGalleryProps) {
   // Current active date state
   const [currentDate, setCurrentDate] = useState<string>(selectedDate || '')
@@ -415,6 +418,8 @@ export function EmployeeScreenshotsGallery({
 
   // Selection state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[]>([])
+  const [isDeleting, setIsDeleting] = useState<boolean>(false)
 
   // Pagination state (12 items per page for card grid, synced with URL query params)
   const {
@@ -602,8 +607,64 @@ export function EmployeeScreenshotsGallery({
       toast.error('No screenshots selected to delete', { position: 'bottom-right' })
       return
     }
-    toast.success(`Deleted ${selectedIds.size} screenshots`, { position: 'bottom-right' })
-    setSelectedIds(new Set())
+    setPendingDeleteIds(Array.from(selectedIds))
+  }
+
+  const handleConfirmDelete = async () => {
+    if (pendingDeleteIds.length === 0 || isDeleting) return
+    setIsDeleting(true)
+    try {
+      const res = await fetch('/api/time-tracking/admin/reports', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ screenshotIds: pendingDeleteIds }),
+      })
+      const data = await res.json().catch(() => null)
+
+      if (!res.ok || !data?.success) {
+        toast.error(data?.error || 'Failed to delete screenshots', { position: 'bottom-right' })
+        return
+      }
+
+      const deletedSet = new Set<string>(
+        Array.isArray(data.deletedIds) && data.deletedIds.length > 0
+          ? data.deletedIds
+          : pendingDeleteIds
+      )
+
+      setLiveScreenshots((prev) =>
+        (prev ?? rawScreenshots).filter((shot) => !deletedSet.has(shot.id))
+      )
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        deletedSet.forEach((id) => next.delete(id))
+        return next
+      })
+      setPendingDeleteIds([])
+
+      const count = typeof data.deletedCount === 'number' ? data.deletedCount : deletedSet.size
+      if (count === 0) {
+        toast.info(data?.warnings?.[0] || 'Selected screenshots were already deleted', {
+          position: 'bottom-right',
+        })
+      } else {
+        toast.success(
+          count === 1 ? 'Deleted 1 screenshot' : `Deleted ${count} screenshots`,
+          { position: 'bottom-right' }
+        )
+      }
+
+      if (Array.isArray(data.warnings) && data.warnings.length > 0 && count > 0) {
+        toast.warning(data.warnings[0], { position: 'bottom-right' })
+      }
+
+      onScreenshotsDeleted?.(Array.from(deletedSet))
+    } catch (err: any) {
+      console.error('[EmployeeScreenshotsGallery] Failed to delete screenshots:', err)
+      toast.error(err?.message || 'Failed to delete screenshots', { position: 'bottom-right' })
+    } finally {
+      setIsDeleting(false)
+    }
   }
 
   // Toggle sort order
@@ -1124,6 +1185,16 @@ export function EmployeeScreenshotsGallery({
                           <Copy size={13} />
                           <span>Copy Info</span>
                         </button>
+                        <button
+                          onClick={() => {
+                            setActiveMenuId(null)
+                            setPendingDeleteIds([shot.id])
+                          }}
+                          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-destructive/10 text-destructive text-left font-medium"
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete Screenshot</span>
+                        </button>
                       </div>
                     )}
                   </div>
@@ -1228,6 +1299,27 @@ export function EmployeeScreenshotsGallery({
           onClose={() => setLightboxIndex(null)}
         />
       )}
+
+      {/* Backend Deletion Confirmation Modal */}
+      <DeleteScreenshotConfirmationModal
+        isOpen={pendingDeleteIds.length > 0}
+        onClose={() => {
+          if (!isDeleting) setPendingDeleteIds([])
+        }}
+        onConfirm={handleConfirmDelete}
+        itemCount={pendingDeleteIds.length}
+        isDeleting={isDeleting}
+        screenshotTitle={
+          pendingDeleteIds.length === 1
+            ? (() => {
+                const target = rawScreenshots.find((s) => s.id === pendingDeleteIds[0])
+                return target
+                  ? `${target.appName || 'Screenshot'} — ${target.employeeName || 'Employee'} (${target.capturedAtFormatted || ''})`
+                  : undefined
+              })()
+            : undefined
+        }
+      />
     </div>
   )
 }
