@@ -37,6 +37,10 @@ export function LeaveForm({
   initialLeaveType?: string
 }) {
   const workPolicy = getWorkPolicy(employmentType)
+  const halfDayCompOffHours = workPolicy.compOffDayHours / 2
+  const minCompOffRequired = workPolicy.halfDaySupported ? halfDayCompOffHours : workPolicy.compOffDayHours
+  const canUseCompOff = compOffBalance >= minCompOffRequired
+  const hasFullDayCompOff = compOffBalance >= workPolicy.compOffDayHours
   const [requestType, setRequestType] = useState(initialRequestType)
   const [leaveType, setLeaveType] = useState(initialLeaveType)
   const [duration, setDuration] = useState("Full Day")
@@ -47,12 +51,20 @@ export function LeaveForm({
   const [loading, setLoading] = useState(false)
   const supabase = createClient()
 
+  const compOffHalfDayOnly =
+    requestType === 'LEAVE' &&
+    leaveType === 'Compensatory Off' &&
+    workPolicy.halfDaySupported &&
+    !hasFullDayCompOff
+
   // Enforce Full Day duration for employment types without half-day support (e.g., Part Time)
   useEffect(() => {
     if (!workPolicy.halfDaySupported && duration !== "Full Day") {
       setDuration("Full Day")
+    } else if (compOffHalfDayOnly && duration !== "Half Day") {
+      setDuration("Half Day")
     }
-  }, [workPolicy.halfDaySupported, duration])
+  }, [workPolicy.halfDaySupported, compOffHalfDayOnly, duration])
 
   // Clear unsaved file if switching away from Sick Leave or if switching to WFH
   useEffect(() => {
@@ -74,6 +86,12 @@ export function LeaveForm({
     setLeaveType(val)
     if (val !== 'Sick Leave') {
       setFile(null)
+    }
+    if (val === 'Compensatory Off' && workPolicy.halfDaySupported && !hasFullDayCompOff) {
+      setDuration('Half Day')
+      if (startDate && !endDate) {
+        setEndDate(startDate)
+      }
     }
   }
 
@@ -110,6 +128,11 @@ export function LeaveForm({
     }
 
     if (requestType === 'LEAVE' && leaveType === 'Compensatory Off') {
+      if (duration === 'Half Day' && startDate !== endDate) {
+        toast.error("Half Day Compensatory Off must be for a single date (Start Date and End Date must match).");
+        return;
+      }
+
       const sDate = new Date(startDate);
       const eDate = new Date(endDate);
       const diffTime = Math.abs(eDate.getTime() - sDate.getTime());
@@ -208,9 +231,12 @@ export function LeaveForm({
                 <SelectContent>
                   <SelectItem value="Casual Leave">Casual Leave</SelectItem>
                   <SelectItem value="Sick Leave">Sick Leave</SelectItem>
-                  {compOffBalance >= workPolicy.compOffDayHours && (
+                  {canUseCompOff && (
                     <SelectItem value="Compensatory Off">
-                      Compensatory Off ({formatHoursMinutes(compOffBalance)} • {Math.floor(compOffBalance / workPolicy.compOffDayHours)} {Math.floor(compOffBalance / workPolicy.compOffDayHours) === 1 ? 'day' : 'days'} available)
+                      Compensatory Off ({formatHoursMinutes(compOffBalance)} •{' '}
+                      {hasFullDayCompOff
+                        ? `${Math.floor(compOffBalance / workPolicy.compOffDayHours)} ${Math.floor(compOffBalance / workPolicy.compOffDayHours) === 1 ? 'day' : 'days'} available`
+                        : 'Half Day available'})
                     </SelectItem>
                   )}
                   <SelectItem value="Unpaid Leave">Unpaid Leave</SelectItem>
@@ -225,17 +251,28 @@ export function LeaveForm({
           <Label className="flex items-center gap-2 text-xs sm:text-sm font-medium text-foreground">
             <Clock className="w-4 h-4 text-muted-foreground shrink-0" /> {requestType === 'WFH' ? 'WFH Duration' : 'Leave Duration'}
           </Label>
-          <Select value={workPolicy.halfDaySupported ? duration : "Full Day"} onValueChange={(val) => val && setDuration(val)}>
+          <Select
+            value={workPolicy.halfDaySupported ? (compOffHalfDayOnly ? "Half Day" : duration) : "Full Day"}
+            onValueChange={(val) => val && setDuration(val)}
+          >
             <SelectTrigger className="w-full bg-background border-border h-10 text-xs sm:text-sm">
               <SelectValue placeholder="Select Duration" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Full Day">Full Day{workPolicy.isPartTime ? ` (${workPolicy.standardHours}h)` : ''}</SelectItem>
+              {!compOffHalfDayOnly && (
+                <SelectItem value="Full Day">Full Day{workPolicy.isPartTime ? ` (${workPolicy.standardHours}h)` : ''}</SelectItem>
+              )}
               {workPolicy.halfDaySupported && (
-                <SelectItem value="Half Day">Half Day</SelectItem>
+                <SelectItem value="Half Day">Half Day{requestType === 'LEAVE' && leaveType === 'Compensatory Off' ? ` (${halfDayCompOffHours}h)` : ''}</SelectItem>
               )}
             </SelectContent>
           </Select>
+          {compOffHalfDayOnly && (
+            <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+              Your current Comp-Off balance ({formatHoursMinutes(compOffBalance)}) covers Half Day ({halfDayCompOffHours}h required; {workPolicy.compOffDayHours}h needed for Full Day).
+            </p>
+          )}
           {!workPolicy.halfDaySupported && (
             <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
               <Info className="w-3.5 h-3.5 shrink-0 text-violet-500" />
