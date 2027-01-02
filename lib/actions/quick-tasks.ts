@@ -25,6 +25,9 @@ import { readJsonStoreSync, writeJsonStoreSync } from '@/lib/utils/file-store-ca
 const QUICK_TASK_COLUMNS =
   'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, order_index, completed_at, completed_by, eod_synced_at, eod_report_date, recurring_rule_id, occurrence_date, is_recurring, created_at, updated_at'
 
+const QUICK_TASK_CORE_COLUMNS =
+  'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, completed_at, completed_by, created_at, updated_at'
+
 const QUICK_TASK_RECURRING_RULE_COLUMNS =
   'id, title, description, created_by, assigned_to, schedule_type, priority, is_active, last_generated_date, created_at, updated_at'
 
@@ -801,8 +804,7 @@ export async function getQuickTasksAction(
         '[QuickTasks] Missing optional column in quick_tasks (check migrations 20261130000000_quick_tasks_order_index.sql, 20261203000000_quick_tasks_eod_sync.sql, 20261209150000_quick_tasks_daily_recurring.sql). Retrying with core columns.',
         { code: error.code, message: error.message, details: (error as any).details }
       )
-      const CORE_COLS =
-        'id, title, description, assigned_by, assigned_to, is_personal, is_read, seen_at, due_date, priority, status, completed_at, completed_by, created_at, updated_at'
+      const CORE_COLS = QUICK_TASK_CORE_COLUMNS
       let coreQuery = supabase.from('quick_tasks').select(CORE_COLS)
       if (!isAdmin) {
         coreQuery = coreQuery.or(`assigned_to.eq.${user.id},assigned_by.eq.${user.id}`)
@@ -1053,11 +1055,19 @@ export async function createQuickTasksAction(
         const ruleSet = new Set(createdRuleIds)
         createdTasks = allTasks.filter((t) => t.recurring_rule_id && ruleSet.has(t.recurring_rule_id))
       } else if (createdRuleIds.length > 0) {
-        const { data: todayRows } = await supabase
+        let { data: todayRows, error: todayRowsError } = await supabase
           .from('quick_tasks')
           .select(QUICK_TASK_COLUMNS)
           .in('recurring_rule_id', createdRuleIds)
           .eq('occurrence_date', todayIST)
+        if (todayRowsError && (todayRowsError.code === '42703' || todayRowsError.code === 'PGRST204')) {
+          const coreRes = await supabase
+            .from('quick_tasks')
+            .select(QUICK_TASK_CORE_COLUMNS)
+            .in('recurring_rule_id', createdRuleIds)
+            .eq('occurrence_date', todayIST)
+          todayRows = coreRes.data as any
+        }
         createdTasks = (todayRows || []) as QuickTask[]
       }
 
@@ -2084,11 +2094,25 @@ export async function completeAndMoveQuickTaskToEODAction(
     const supabase = await createAdminClient()
     const isAdmin = user.role === 'Admin'
 
-    const { data: existingTask, error: fetchError } = await supabase
+    let { data: existingTask, error: fetchError } = await supabase
       .from('quick_tasks')
       .select(QUICK_TASK_COLUMNS)
       .eq('id', taskId)
       .single()
+
+    if (fetchError && (fetchError.code === '42703' || fetchError.code === 'PGRST204')) {
+      console.warn(
+        '[QuickTasks] Missing optional column in quick_tasks during completeAndMoveQuickTaskToEODAction. Retrying with core columns.',
+        { code: fetchError.code, message: fetchError.message }
+      )
+      const coreRes = await supabase
+        .from('quick_tasks')
+        .select(QUICK_TASK_CORE_COLUMNS)
+        .eq('id', taskId)
+        .single()
+      existingTask = coreRes.data as any
+      fetchError = coreRes.error
+    }
 
     if (fetchError) {
       if (
@@ -2692,12 +2716,27 @@ export async function getDashboardDailyQuickTasksAction(
     }
 
     const supabase = await createAdminClient()
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('quick_tasks')
       .select(QUICK_TASK_COLUMNS)
       .eq('assigned_to', user.id)
       .eq('status', 'Pending')
       .order('created_at', { ascending: false })
+
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      console.warn(
+        '[QuickTasks] Missing optional column in quick_tasks during getDashboardDailyQuickTasksAction. Retrying with core columns.',
+        { code: error.code, message: error.message }
+      )
+      const coreRes = await supabase
+        .from('quick_tasks')
+        .select(QUICK_TASK_CORE_COLUMNS)
+        .eq('assigned_to', user.id)
+        .eq('status', 'Pending')
+        .order('created_at', { ascending: false })
+      data = coreRes.data as any
+      error = coreRes.error
+    }
 
     if (error) {
       if ((error.code === 'PGRST205' || error.code === '42703') && shouldAllowLocalFallback()) {
